@@ -106,6 +106,9 @@ func _exit_tree() -> void:
 	if cur == self:
 		cur = null
 	Combat.base_time_scale = _base_ts
+	if _left_game():
+		Hud.show_game_hud(false)
+		return
 	if is_instance_valid(pl):
 		pl.remove_meta("dying")
 	_restore_view()
@@ -196,6 +199,12 @@ func _dying() -> void:
 		Combat.base_time_scale = _base_ts
 		pl.remove_meta("dying")
 		_respawn.call()   # karanlıkta: hastane / sığınak
+		if _left_game():
+			# Ironman "oyun bitti": geri çağrı ana menüye döndü, oyuncu siliniyor. Görüntü oyuncu kamerasına geri
+			# bağlanırsa ekran efektleri oyuncuyla birlikte silinir (sonraki kayıt yüklenirken hata), oyun arayüzü de
+			# menünün üstünde kalırdı.
+			queue_free()
+			return
 		_restore_view()
 		pl.input_locked = 99.0
 		pl.model.play("getup", 0.0, 0.8, true)   # uyanış: yerden kalkar
@@ -216,6 +225,10 @@ func _waking() -> void:
 		pl.input_locked = 0.0
 		pl.model.play("idle", 0.3)
 		queue_free()
+
+
+func _left_game() -> bool:
+	return not is_instance_valid(pl) or pl.is_queued_for_deletion() or Game.player != pl or Game.profile.is_empty()
 
 
 ## Oyuncu kamerasına ve arayüzün yerine dönüş (yeniden doğuşta / sahne yarıda kalırsa)

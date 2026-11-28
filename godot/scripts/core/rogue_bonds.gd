@@ -30,6 +30,8 @@ static func pr() -> Dictionary:
 static func spareable(e: Enemy, info: Dictionary) -> bool:
 	if not info.get("attacker") is Player or e.team != "enemy" or e.has_meta("yielded"):
 		return false
+	if e.has_meta("village_guard") or e.has_meta("kage_of"):
+		return false   # köyünü savunan ninja pes etmez (2026-11-28: çöküp "pes" eden klan ninjası ölmüyor, köy saldırısı bitmiyordu)
 	# dövüşü kazanmakta olan pes etmez: rakibinin canı (oran olarak) kendisininkinden azsa bitirmeye oynar
 	var atk: Player = info.get("attacker")
 	if atk.hp / maxf(atk.max_hp, 1.0) <= e.hp / maxf(e.max_hp, 1.0):

@@ -154,8 +154,10 @@ func to_main_menu() -> void:
 	for f in get_tree().get_nodes_in_group("fighters"):
 		if f is Enemy and is_instance_valid(f) and not f.is_dead() and (f.has_meta("village_guard") or f.has_meta("hunter_nin")):
 			f.queue_free()
+		elif f is Enemy and is_instance_valid(f) and not f.is_dead() and not bool(f.arch.get("respawn", true)):
+			f.queue_free()   # görev / olay / baskın düşmanı: o oyuna aitti
 		elif f is Enemy and is_instance_valid(f) and not f.is_dead() and f.target != null:
-			f.lose_target(5.0)
+			f.lose_target(60.0)
 			f.state = "idle"
 	# sahnedeki insanlar önceki oyunun kayıtlarını taşır (sana bakışı, dostluk, kan davası): hepsi kalkar, yeni oyun
 	# kendi dünyasından yeniden doldurur (2026-11-28: "Ironman öldüm, kayıt silindi ama önceki oyundaki her şey duruyor")

@@ -624,6 +624,16 @@ func _tech(i: int) -> void:
 		var vd: Vector3 = ar[1]
 		if (aim - from).dot(vd) < 8.0 * maxf(1.0, s * 0.5):
 			aim = from + vd * 220.0
+		# dev gövde (On Kuyruk: ağız onlarca metre yukarıda): nişan ışını 220 m içinde yere değmezse nokta havada kalıyor,
+		# top ufka / göğe gidiyordu ("tam dönüşümde havaya sıkıyor"). Atış düz ya da yukarı çıkacaksa bakış yönünde
+		# ilerideki ZEMİNE indirilir (kilitli hedef varsa bu dal çalışmaz: havadaki hedefe yine atılır).
+		if giant and (aim - from).normalized().y > -0.03:
+			var fd2 = Vector3(vd.x, 0.0, vd.z)
+			fd2 = fd2.normalized() if fd2.length() > 0.01 else p.face_dir()
+			var far2 = clampf(30.0 * s, 70.0, 420.0)
+			var gp2: Vector3 = Vector3(from.x, 0.0, from.z) + fd2 * far2
+			gp2.y = Game.terrain_height(gp2.x, gp2.z)
+			aim = gp2
 	if giant:
 		rig.rotation.y = p.facing
 		rig.play_action(String(an[0]), float(an[1]))

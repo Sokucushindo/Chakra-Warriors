@@ -2972,6 +2972,10 @@ static func _ms_editor_fill(box: VBoxContainer, d: Dictionary) -> void:
 		if Eyes.copy_design(Game.profile, from):
 			Hud.msg("Desen diğer göze aktarıldı.", Color(1, 0.6, 0.6))
 			apply_pv.call()
+			# Gözler ekranı iki gözü yan yana çizer: diğer gözün deseni de hemen değişsin (eskiden ekran yenilenmiyordu,
+			# diğer taraf eski desenle kalıyor, ancak göz açılınca belli oluyordu)
+			if not _eq_slot in ["sag_goz", "sol_goz"]:   # Gözler sekmesi (iki göz birlikte çizilir)
+				ninja_menu.call_deferred(Game.get_tree().current_scene, "eyes")
 		else:
 			Hud.msg("Diğer gözde Mangekyō yok.", Color(0.85, 0.8, 0.7)), 190, "eye"))
 	box.add_child(cr)

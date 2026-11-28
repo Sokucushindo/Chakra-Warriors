@@ -107,6 +107,8 @@ func _spawn(pp: Vector3) -> void:
 	start.y = Game.ground_height(start.x, start.z)
 	if Game.terrain_height(start.x, start.z) < -0.5:
 		return
+	if LazyFx.g("VillageFall").dead_at(start) or LazyFx.g("VillageFall").dead_at(pp):
+		return   # yok olmuş köyün yıkıntısında devriye / takım gezmez
 	var dest = start - side * randf_range(220.0, 320.0) + fw * randf_range(-40.0, 40.0)
 	dest.y = Game.ground_height(dest.x, dest.z)
 	# yakında yol varsa takım yolun üstünde doğar ve yolu izler (göreve giden / dönen takım); yol yoksa kırdan geçer
@@ -117,6 +119,8 @@ func _spawn(pp: Vector3) -> void:
 	var vid = LazyFx.g("Outfits").village_near(start)
 	var hi: Dictionary = Progress.HOME_VILLAGES.get(vid, Progress.HOME_VILLAGES["konoha"])
 	# köyün kalıcı takımlarından biri (isimleri, görünüşleri, rütbeleri kayıtlı; tanışınca dost olurlar)
+	if LazyFx.g("VillageFall").down(vid):
+		return   # yok olmuş köyün takımı yollara çıkmaz
 	var ros: Array = roster(vid)
 	var busy = []
 	for tm0 in teams:

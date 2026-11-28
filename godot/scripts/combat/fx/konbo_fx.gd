@@ -55,6 +55,7 @@ class Chain extends MultiMeshInstance3D:
 			return
 		visible = true
 		global_transform = Transform3D.IDENTITY
+		custom_aabb = AABB(A - Vector3.ONE * 12.0, Vector3.ONE * 24.0)   # (sabit kutu dünya merkezinde kalıyor, zincir çizilmiyordu)
 		var B: Vector3 = b.global_transform * pb
 		var L = A.distance_to(B)
 		var stretch = maxf(1.4, (L / N) / 0.06)   # uzun atışta halkalar uzar, zincirde boşluk kalmaz

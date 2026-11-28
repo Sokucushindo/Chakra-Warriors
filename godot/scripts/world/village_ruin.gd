@@ -41,6 +41,21 @@ static func _root_of(vid: String) -> Node3D:
 
 
 static func _drop(st: Dictionary, restore: bool, host: Node) -> void:
+	for fe in st.get("flat", []):
+		var fmi = fe[0].get_ref()
+		if fmi != null and is_instance_valid(fmi) and fmi.multimesh and int(fe[1]) < fmi.multimesh.instance_count:
+			fmi.multimesh.set_instance_transform(int(fe[1]), fe[2])
+	st.erase("flat")
+	for wr in st.get("story", []):
+		var sn = wr.get_ref()
+		if sn != null and is_instance_valid(sn):
+			sn.visible = true
+	st.erase("story")
+	for wr in st.get("story_cs", []):
+		var scs = wr.get_ref()
+		if scs != null and is_instance_valid(scs):
+			scs.set_deferred("disabled", false)
+	st.erase("story_cs")
 	for wr in st.get("big", []):
 		if wr.get_ref() != null:
 			wr.get_ref().visible = true
@@ -132,18 +147,129 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 	# yok edilmiş köy (total): örnekli evlerin dışında kalan tek parça büyük yapılar (akademi, hastane, kule gibi önemli
 	# binalar) da iner — bölge içindeki bina boyundaki mesh'ler gizlenir (çarpışmaları aşağıdaki kümelemede moloza döner),
 	# bölge kalkınca geri gelir
+	if _total:
+		# önemli yapılar (Kage kulesi, akademi, stadyum, hastane, ANBU) köyün dışında ayrı düğümlerde durur: onlar da iner,
+		# uzak köy silueti de kalkar
+		var story: Array = []
+		var story_cs: Array = []
+		var story_g: Array = st.get("big_g", [])
+		var vid0 = String(z["vid"])
+		for sn in tree.current_scene.find_children("*_%s*" % vid0, "Node3D", true, false):
+			var nm = String(sn.name)
+			if not sn.visible or not (nm.begins_with("Story_%s_" % vid0) or nm == "Silhouet_%s" % vid0):
+				continue
+			sn.visible = false
+			story.append(weakref(sn))
+			for scs in sn.find_children("*", "CollisionShape3D", true, false):
+				if not scs.disabled:
+					scs.set_deferred("disabled", true)
+					story_cs.append(weakref(scs))
+			if nm.begins_with("Silhouet_"):
+				continue
+			var sab := AABB()
+			var first := true
+			for smi in sn.find_children("*", "VisualInstance3D", true, false):
+				var a3: AABB = smi.global_transform * smi.get_aabb()
+				if a3.size.y < 3.0:
+					continue
+				sab = a3 if first else sab.merge(a3)
+				first = false
+			if first:
+				continue
+			var sc3 = sab.get_center()
+			var sg = {"pos": Vector3(sc3.x, Game.ground_height(sc3.x, sc3.z), sc3.z), "w": sab.size.x, "d": sab.size.z, "wall": Color(0.8, 0.76, 0.68), "roof": Color(0.5, 0.3, 0.24), "basis": Basis.IDENTITY}
+			_rubble(sg, host, false)
+			if is_instance_valid(sg.get("rubble")):
+				var k3 = clampf(maxf(sab.size.x, sab.size.z) / 26.0, 1.0, 3.2)
+				sg["rubble"].scale = Vector3(k3, k3, k3)
+			story_g.append(sg)
+		# birleşik karolu köylerde yüksek yapılar (apartman kuleleri, Kage binası) her zaman görünen ayrı karolarda durur ve
+		# çarpışmaları karonun kendi şeklidir (taban izi yok): 12-130 m boyundaki bu karolar tümden iner. Daha yüksekleri
+		# kaya sütunudur (Iwa), kalır.
+		if cells_on:
+			var boxes: Array = []
+			for tmi in root.find_children("K?_*", "MeshInstance3D", true, false):
+				if not tmi.visible or tmi.mesh == null or not (String(tmi.name).begins_with("K1_") or String(tmi.name).begins_with("K2_")):
+					continue
+				var tab: AABB = tmi.global_transform * tmi.get_aabb()
+				var tc = tab.get_center()
+				if tab.size.y < 12.0 or tab.size.y > 155.0 or Vector2(tc.x - c.x, tc.z - c.y).length() > R:
+					continue
+				tmi.visible = false
+				story.append(weakref(tmi))
+				boxes.append(tab)
+				var tg = {"pos": Vector3(tc.x, Game.ground_height(tc.x, tc.z), tc.z), "w": tab.size.x, "d": tab.size.z, "wall": Color(0.8, 0.76, 0.7), "roof": Color(0.5, 0.42, 0.4), "basis": Basis.IDENTITY}
+				_rubble(tg, host, false)
+				if is_instance_valid(tg.get("rubble")):
+					var k4 = clampf(maxf(tab.size.x, tab.size.z) / 26.0, 1.0, 3.0)
+					tg["rubble"].scale = Vector3(k4, k4, k4)
+				story_g.append(tg)
+			if not boxes.is_empty():
+				for ccs in root.find_children("*", "CollisionShape3D", true, false):
+					if ccs.disabled or ccs.shape == null:
+						continue
+					if not (ccs.shape is ConcavePolygonShape3D):
+						# kulenin kutu / silindir parçaları: inen karonun alanında, yerden yüksekte duranlar (kapı / sur hariç)
+						var gp4: Vector3 = ccs.global_position
+						if gp4.y - Game.ground_height(gp4.x, gp4.z) < 2.0 or String(ccs.get_parent().get_parent().name).begins_with("Gate_"):
+							continue
+						for bx4 in boxes:
+							if gp4.x > bx4.position.x and gp4.x < bx4.end.x and gp4.z > bx4.position.z and gp4.z < bx4.end.z:
+								ccs.set_deferred("disabled", true)
+								story_cs.append(weakref(ccs))
+								break
+						continue
+					var fs: PackedVector3Array = ccs.shape.get_faces()
+					if fs.is_empty():
+						continue
+					var lo := Vector3(1e9, 1e9, 1e9)
+					var hi := -lo
+					for q in range(0, fs.size(), 7):
+						lo = lo.min(fs[q])
+						hi = hi.max(fs[q])
+					var cc3: Vector3 = ccs.global_transform * ((lo + hi) * 0.5)
+					var ch = (hi.y - lo.y) * ccs.global_transform.basis.get_scale().y
+					if ch < 12.0 or ch > 155.0:
+						continue
+					for bx in boxes:
+						if cc3.x > bx.position.x and cc3.x < bx.end.x and cc3.z > bx.position.z and cc3.z < bx.end.z:
+							ccs.set_deferred("disabled", true)
+							story_cs.append(weakref(ccs))
+							break
+		# uzak görünüm panoları (yüksek yapıların düz resimleri): köyün içindekiler de kalkar, çevredeki dağ panoları kalır
+		var flat: Array = []
+		for fmi in root.find_children("*", "MultiMeshInstance3D", true, false):
+			var fm: MultiMesh = fmi.multimesh
+			if fm == null or fm.mesh == null or fm.mesh.get_aabb().size.z > 0.05 or fm.mesh.get_aabb().size.y > 2.0:
+				continue
+			for fi in fm.instance_count:
+				var fx: Transform3D = fm.get_instance_transform(fi)
+				if fx.basis.get_scale().y < 20.0:
+					continue
+				var fo: Vector3 = fmi.global_transform * fx.origin
+				if Vector2(fo.x - c.x, fo.z - c.y).length() < R * 0.97:
+					flat.append([weakref(fmi), fi, fx])
+					fm.set_instance_transform(fi, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), fx.origin))
+		st["flat"] = flat
+		st["story"] = story
+		st["story_cs"] = story_cs
+		st["big_g"] = story_g
 	if _total and not cells_on:
 		var big: Array = []
-		var big_g: Array = []
+		var big_g: Array = st.get("big_g", [])
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			if not mi.visible or mi.mesh == null or mi.get_parent() != root:
 				continue
 			var ab: AABB = mi.global_transform * mi.get_aabb()
 			var foot = maxf(ab.size.x, ab.size.z)
-			if ab.size.y < 5.0 or ab.size.y > 60.0 or foot < 6.0 or foot > 120.0:
-				continue
 			var bc = ab.get_center()
-			if Vector2(bc.x - c.x, bc.z - c.y).length() > R:
+			var bd = Vector2(bc.x - c.x, bc.z - c.y).length()
+			# tek parça yapı (5-60 m boy) ya da içinde yüksek yapı duran köy karosu (Kage kulesi, akademi, hastane köyün
+			# karolarına gömülü: karo 12-100 m boyundaysa içinde önemli bina vardır). Yar / Kage kayası (100 m+) ve en dıştaki
+			# sur karoları kalır.
+			var solo = ab.size.y >= 5.0 and ab.size.y <= 60.0 and foot >= 6.0 and foot <= 120.0
+			var tile = ab.size.y >= 12.0 and ab.size.y <= 100.0 and foot > 120.0 and bd < R * 0.9
+			if not (solo or tile) or bd > R:
 				continue
 			mi.visible = false
 			big.append(weakref(mi))
@@ -152,11 +278,26 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 			if not big_g.any(func(o): return (o["pos"] as Vector3).distance_to(gp) < 7.0):
 				var bg = {"pos": gp, "w": ab.size.x, "d": ab.size.z, "wall": Color(0.8, 0.76, 0.68), "roof": Color(0.5, 0.3, 0.24), "basis": Basis.IDENTITY}
 				_rubble(bg, host, false)
-				var kx = maxf(1.0, ab.size.x / 26.0)
-				var kz = maxf(1.0, ab.size.z / 26.0)
+				var kx = clampf(ab.size.x / 26.0, 1.0, 2.4)
+				var kz = clampf(ab.size.z / 26.0, 1.0, 2.4)
 				if is_instance_valid(bg.get("rubble")):
 					bg["rubble"].scale = Vector3(kx, maxf(kx, kz), kz)
 				big_g.append(bg)
+		# yapıların süsleri (pencere kepenkleri, tabelalar, asılı fener ipleri) ayrı düğümlerde durur: bina inince havada
+		# asılı kalıyordu. Köyün alt düğümlerindeki, yerden 2,5 m+ yüksekte duran her parça da kalkar.
+		for sub in root.get_children():
+			if sub is MeshInstance3D or sub is MultiMeshInstance3D or not sub is Node3D:
+				continue
+			for mi2 in sub.find_children("*", "MeshInstance3D", true, false):
+				if not mi2.visible or mi2.mesh == null:
+					continue
+				var ab2: AABB = mi2.global_transform * mi2.get_aabb()
+				var c2 = ab2.get_center()
+				if Vector2(c2.x - c.x, c2.z - c.y).length() > R or ab2.size.y > 100.0:
+					continue
+				if c2.y - Game.terrain_height(c2.x, c2.z) > 2.5:
+					mi2.visible = false
+					big.append(weakref(mi2))
 		st["big"] = big
 		st["big_g"] = big_g
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
@@ -262,7 +403,7 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 		var gp: Vector3 = cs.global_position
 		if absf(gp.x - c.x) > R or absf(gp.z - c.y) > R:
 			continue
-		if cs.shape is BoxShape3D and maxf(cs.shape.size.x, cs.shape.size.z) > 30.0:
+		if cs.shape is BoxShape3D and maxf(cs.shape.size.x, cs.shape.size.z) > (90.0 if _total else 30.0):
 			continue
 		var ck = Vector2i(floori(gp.x / GCELL), floori(gp.z / GCELL))
 		var best = null

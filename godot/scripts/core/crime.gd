@@ -35,7 +35,7 @@ static func _village_at(p: Vector3) -> String:
 	var m := Game.to_map(p)
 	for v in Game.world_info["villages"]:
 		if m.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]):
-			return String(v["id"])
+			return "" if LazyFx.g("VillageFall").down(String(v["id"])) else String(v["id"])   # yok olmuş köyde muhafız / aranma yok
 	return ""
 
 
