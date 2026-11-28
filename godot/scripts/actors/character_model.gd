@@ -1679,7 +1679,12 @@ func _time_comp() -> float:
 
 
 ## Animasyon oynat (aynı animasyon tekrar istenirse yeniden başlatmaz, restart=true hariç)
+## Ölüm kilidi (2026-11-28, "ayakta ölüm çok oluyor"): ölüm animasyonu başladıktan sonra gecikmeli gelen hiçbir hareket
+## (darbe tepkisi, yerden kalkış, teknik / kombo zamanlayıcısı, bekleyiş) onu ezemez; ceset ayağa kalkmaz.
+var death_lock := false
 func play(key: String, blend := 0.15, speed := 1.0, restart := false) -> void:
+	if death_lock and key != "death":
+		return
 	var full: String = ANIM.get(key, key)
 	if not anim.has_animation(full):
 		return

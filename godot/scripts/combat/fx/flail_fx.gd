@@ -58,10 +58,22 @@ static func _head() -> Mesh:
 
 
 static func _link() -> Mesh:
-	return Kit.cached_mesh("flail_halka", func():
-		var b = MB.new()
-		b.add("torus", Vector3.ZERO, Vector3(0.07, 0.11, 0.036), Color(0.16, 0.16, 0.19), Vector3.ZERO, 8)
-		return b.build(LazyFx.g("Props").toon()))
+	return Kit.cached_mesh("flail_halka2", func():
+		# kalın demir halka (eskisi 3 mm tel kalınlığındaydı: oyun kamerasından zincir görünmüyordu)
+		var t = TorusMesh.new()
+		t.outer_radius = 0.05
+		t.inner_radius = 0.024
+		t.rings = 10
+		t.ring_segments = 6
+		var arr: Array = t.get_mesh_arrays()
+		var cols = PackedColorArray()
+		cols.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		cols.fill(Color(0.2, 0.2, 0.24))
+		arr[Mesh.ARRAY_COLOR] = cols
+		var m = ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		m.surface_set_material(0, LazyFx.g("Props").toon())
+		return m)
 
 
 ## CharacterModel._weapons: silah kurulurken

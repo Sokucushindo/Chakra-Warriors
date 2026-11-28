@@ -65,6 +65,7 @@ func _process(dt: float) -> void:
 		return
 	visible = true
 	global_transform = Transform3D.IDENTITY
+	custom_aabb = AABB(A - Vector3.ONE * 12.0, Vector3.ONE * 24.0)   # (sabit kutu dünyanın sıfır noktasında kalıyordu: zincir çizilmiyordu)
 	if not ready_pts or (pts[0] as Vector3).distance_to(A) > 3.5:
 		_reset(A)
 	var h = minf(dt, 0.033)
@@ -74,6 +75,8 @@ func _process(dt: float) -> void:
 		prv[i] = p
 		pts[i] = p + v + Vector3.DOWN * GRAV * h * h
 	var seg = length / N
+	if is_instance_valid(body) and body.get("drawn") == false:
+		seg *= 0.32   # kınlıyken zincir sapa dolanmış: baş sapın hemen altında asılı (yerde sürüklenmez)
 	var driving = d_t >= 0.0 and d_path.is_valid()
 	if driving:
 		d_t += dt

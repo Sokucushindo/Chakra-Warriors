@@ -248,6 +248,8 @@ func set_dreamy(on: bool) -> void:
 
 
 func attach_post(cam: Camera3D) -> void:
+	if not is_instance_valid(post) or not is_instance_valid(cam):
+		return   # (ekran efekti düğümü silinmişse oyun buna takılıp açılışı yarıda bırakmasın)
 	if post.get_parent():
 		post.get_parent().remove_child(post)
 	cam.add_child(post)

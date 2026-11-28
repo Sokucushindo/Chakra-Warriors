@@ -190,7 +190,77 @@ static func destroy(vid: String) -> void:
 	for n in Game.get_tree().get_nodes_in_group("talkers"):
 		if n is Villager and is_instance_valid(n) and vid_at(n.global_position, 1.05) == vid and not n.get("interior") == true:
 			n.queue_free()
+	# köyün savaşçıları dağılır, alarm biter; köyün sağ kalan ninjaları (klansızlar) dağılıp kaybolur — yıkıntıda devriye /
+	# muhafız / köy takımı çıkmaz. Köy yeniden kurulunca geri dönerler.
+	Orgs._blood = {}
+	Orgs._end_raid()
+	for f in Game.get_tree().get_nodes_in_group("fighters"):
+		if f is Enemy and is_instance_valid(f) and not f.is_dead() and (String(f.get_meta("village_guard", "")) == vid or String(f.get_meta("faction", "")) == vid):
+			f.queue_free()
+	resettle(vid)
 	Game.save_game()
+
+
+## Sağ kalanlar başka köylere yerleşir (2026-11-28: "köyden kaçıp hayatta kalanlar diğer köylere yerleşebilsin, anne baba
+## da olsa"): köyün yaşayan ninjaları, dostların ve ailen yıkıntıda yaşamaya devam etmez — çoğu aynı sığınak köye (küçük
+## köyler önde), kalanı başka köylere dağılır. Köy yeniden kurulsa da geri dönmezler (köyü yeni aileler doldurur).
+static func refuge_of(vid: String) -> String:
+	var r = rec(vid)
+	var cur = String(r.get("refuge", ""))
+	if cur != "" and not Game.village(cur).is_empty() and not down(cur):
+		return cur
+	var c0: Vector3 = center(vid)
+	var best := ""
+	var bd := 1e18
+	for v in Game.world_info.get("villages", []):
+		var id = String(v["id"])
+		if id == vid or down(id) or not (id in WorldPeople.MAJOR or id in WorldPeople.MINOR):
+			continue
+		var d: float = center(id).distance_to(c0) * (0.6 if id in WorldPeople.MINOR else 1.0)   # küçük köyler önde
+		if d < bd:
+			bd = d
+			best = id
+	r["refuge"] = best
+	return best
+
+
+static func _refuge_pick(vid: String) -> String:
+	var main_r = refuge_of(vid)
+	if main_r == "" or randf() < 0.65:
+		return main_r
+	var others: Array = []
+	for v in Game.world_info.get("villages", []):
+		var id = String(v["id"])
+		if id != vid and not down(id) and (id in WorldPeople.MAJOR or id in WorldPeople.MINOR):
+			others.append(id)
+	return String(others.pick_random()) if not others.is_empty() else main_r
+
+
+static func resettle(vid: String) -> void:
+	if refuge_of(vid) == "":
+		return   # sığınacak köy kalmadı
+	var vn = String(rec(vid).get("old_name", Game.village(vid).get("name", vid)))
+	for wp in WorldPeople.all().values():
+		if not WorldPeople.alive(wp) or WorldPeople.is_rogue(wp):
+			continue
+		if String(wp["village"]) == vid or String(wp.get("fall_gone", "")) == vid:
+			var nv = _refuge_pick(vid)
+			wp["village"] = nv
+			wp["missing"] = false
+			wp.erase("fall_gone")
+			wp["from_fall"] = vid
+			WorldPeople.log_event(wp, "%s yok olunca %s köyüne sığındı" % [vn, WorldPeople.vname(nv)])
+	var moved: Array = []
+	for f in LazyFx.g("Friends").all().values():
+		if not f is Dictionary or String(f.get("village", "")) != vid or bool(f.get("rogue", false)) or String(f.get("status", "")) in ["öldü", "kaçak"]:
+			continue
+		var nv2 = _refuge_pick(vid)
+		f["village"] = nv2
+		f["from_fall"] = vid
+		LazyFx.g("Friends").log_event(f, "%s yok olunca %s köyüne sığındı" % [vn, WorldPeople.vname(nv2)])
+		moved.append("%s (%s)" % [String(f.get("name", "?")), WorldPeople.vname(nv2)])
+	if not moved.is_empty():
+		Hud.msg("Sağ kalan tanıdıkların başka köylere sığındı: %s" % ", ".join(moved.slice(0, 6)), Color(0.85, 0.85, 0.7), 10.0)
 
 
 # ------------------------------------------------------------------ yeniden kurma
@@ -265,6 +335,19 @@ static func tick(dt: float) -> void:
 	_t = 1.0
 	if Game.player == null or Game.profile.is_empty():
 		return
+	# yıkıntıda kimse gezmez (2026-11-28: "hâlâ patrol falan geziyor"): yok olmuş köyün içine giren / orada doğan her köylü,
+	# devriye ve köy takımı kalkar; yanında gezdirdiğin yoldaşların ve sana saldıran düşmanlar hariç
+	if any_down():
+		for vd in D():
+			if down(vd) and not bool(D()[vd].get("resettled", false)):
+				D()[vd]["resettled"] = true
+				resettle(vd)   # bu düzen gelmeden önce yok edilmiş köylerin sağ kalanları da yerleşir
+		for n in Game.get_tree().get_nodes_in_group("talkers"):
+			if is_instance_valid(n) and n is Villager and not n.is_queued_for_deletion() and not n.get("interior") == true 					and n.get("follow") != Game.player and not n.has_meta("friend_id") and dead_at(n.global_position):
+				n.queue_free()
+		for f in Game.get_tree().get_nodes_in_group("fighters"):
+			if f is Enemy and is_instance_valid(f) and not f.is_dead() and f.has_meta("village_guard") and down(String(f.get_meta("village_guard"))):
+				f.queue_free()
 	# kuşatma bırakıldı: 20 dk boyunca o köyde kimse senin elinden ölmedi ve köyde değilsin -> köy toparlanır, yeni Kage seçer
 	for vid0 in D():
 		if siege(vid0) and Game.now() - float(D()[vid0].get("siege_t", Game.now())) > SIEGE_HOLD and vid_at(Game.player.global_position, 1.2) != vid0:
@@ -284,11 +367,28 @@ static func tick(dt: float) -> void:
 			var n = RebuildFlag.new()
 			n.vid = vid
 			Game.get_tree().current_scene.add_child(n)
-			n.global_position = Missions.open_ground(center(vid), 8.0)
+			n.global_position = flag_pos(vid)
 			_flag[vid] = weakref(n)
+		if near and vid_at(pp, 1.0) == vid and not bool(_hinted.get(vid, false)):
+			_hinted[vid] = true
+			Hud.msg("Köyü yeniden kurmak için Kage binasının yerindeki devrik sancağa git: üstünde altın bir ışık sütunu yükseliyor.", Color(1.0, 0.85, 0.45), 9.0)
 		elif not near and have:
 			fl.get_ref().queue_free()
 			_flag.erase(vid)
+
+
+static var _hinted := {}
+## Sancağın yeri: Kage binasının kapısının önü (2026-11-28: "köyü nereden geri kuruyoruz, bulamadım; Kage binasının oralara koy")
+static func flag_pos(vid: String) -> Vector3:
+	for it in Interact.items:
+		if it is Dictionary and String(it.get("room", "")) in ["hokage", "kage"] and String(it.get("vid", "konoha")) == vid:
+			var op: Vector3 = it.get("out", it["pos"])
+			var away: Vector3 = op - center(vid)
+			away.y = 0.0
+			var q: Vector3 = op - (away.normalized() * 9.0 if away.length() > 12.0 else Vector3(0, 0, 9.0))   # kapının köy meydanına bakan önü
+			q.y = Game.ground_height(q.x, q.z)
+			return q
+	return Missions.open_ground(center(vid), 8.0)
 
 
 class RebuildFlag extends Node3D:
@@ -311,6 +411,34 @@ class RebuildFlag extends Node3D:
 		var mi = MeshInstance3D.new()
 		mi.mesh = b.build(LazyFx.g("Props").toon())
 		add_child(mi)
+		# uzaktan görünsün: altın ışık sütunu + yazı
+		var beam = MeshInstance3D.new()
+		var cm = CylinderMesh.new()
+		cm.top_radius = 0.35
+		cm.bottom_radius = 0.9
+		cm.height = 90.0
+		cm.radial_segments = 10
+		beam.mesh = cm
+		var bm = StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		bm.albedo_color = Color(1.0, 0.8, 0.35, 0.3)
+		bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		beam.material_override = bm
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.position = Vector3(0, 45.0, 0)
+		add_child(beam)
+		var lb = Label3D.new()
+		lb.text = LazyFx.g("Lang").t("Köyü yeniden kur")
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.no_depth_test = true
+		lb.font_size = 64
+		lb.pixel_size = 0.012
+		lb.modulate = Color(1.0, 0.85, 0.45)
+		lb.outline_size = 14
+		lb.position = Vector3(0, 3.2, 0)
+		add_child(lb)
 
 	func catch() -> void:
 		LazyFx.g("VillageFall").ask_rebuild(vid)

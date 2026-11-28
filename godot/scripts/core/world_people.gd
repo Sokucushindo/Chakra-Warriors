@@ -702,6 +702,20 @@ static func on_bingo_killed(e: Dictionary) -> void:
 
 # ------------------------------------------------------------------ sahaya çıkış (köy takımı, düello, karşılaşma)
 ## Kişinin dövüş kalıbı: kendi Güç'ü, klanı, element(ler)i ve öğrendiği jutsular (AI eşitliği: aynı jutsu sistemi)
+## Dünya ninjasının silahı: her üç kişiden biri silah taşır. Kişiye bağlı ve kalıcı (kimliğinden türer, her karşılaşmada aynı);
+## havuz sabit liste değil, dükkânda satılan sıradan silahların tamamı (yeni eklenen silah kendiliğinden girer).
+static func weapon_of(p: Dictionary) -> String:
+	if p.has("weapon"):
+		return String(p["weapon"])
+	var h = absi(String(p.get("id", "")).hash())
+	if h % 100 >= 34:
+		return ""
+	var ws: Array = ChuninExam._plain_weapons()
+	if ws.is_empty():
+		return ""
+	return String(ws[absi((String(p.get("id", "")) + "/silah").hash()) % ws.size()])
+
+
 static func arch_of(p: Dictionary, outfit := "") -> Dictionary:
 	var lv = int(p["level"])
 	var a: Dictionary
@@ -733,6 +747,10 @@ static func arch_of(p: Dictionary, outfit := "") -> Dictionary:
 	else:
 		LazyFx.g("Stats").npc_ninja(a, lv)
 	a["look"] = look_of(p)
+	var wpn = weapon_of(p)
+	if wpn != "" and String(a["look"].get("weapon_r", "") if a["look"].get("weapon_r") != null else "") == "":
+		a["look"] = (a["look"] as Dictionary).duplicate()
+		a["look"]["weapon_r"] = wpn   # silahını taşır, dövüşte çeker ve o silahın kombosuyla vurur (oyuncuyla aynı kurallar)
 	a["world_person"] = String(p["id"])
 	LazyFx.g("WorldAmbition").arch(a, p)   # bedenine canavar mühürlüyse jinchūriki olarak dövüşür
 	WorldAkatsuki.dress(a, p)  # Akatsuki üyesi: kızıl bulutlu pelerin

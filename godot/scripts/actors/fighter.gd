@@ -311,6 +311,16 @@ func die(_info: Dictionary) -> void:
 		tk.tween_callback(queue_free)
 		return
 	model.play("death", 0.1)
+	if not model is CharacterModel:
+		pass
+	else:
+		model.death_lock = true
+	if model is CharacterModel and model.overlay != null:   # ölü bedende poz katmanı kalmaz (dövüş duruşu, mühür, tutma pozu ölüm klibini ayakta tutuyordu)
+		for pk in model.overlay.weights.keys():
+			model.overlay.set_pose(pk, 0.0)
+		model.overlay.key_t = -1.0
+	if model is CharacterModel:
+		model.fight_on = false
 	# cesedin altında kan gölü yayılır (ceset kalkınca söner); dev yaratıklar/klonlar hariç
 	if size < 2.5 and not self is ShadowClone and not _info.get("no_blood", false):   # ruhu sökülen ölüde yara yok
 		get_tree().create_timer(0.8).timeout.connect(func():

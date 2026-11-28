@@ -682,6 +682,9 @@ func blood_alarm(vid: String) -> void:
 
 
 func _village_ban(dt: float) -> void:
+	if not _raid.is_empty() and LazyFx.g("VillageFall").down(String(_raid.get("vid", ""))):
+		_blood = {}
+		_end_raid()   # köy düştü: kalan dalgalar dağılır
 	if (not is_rogue() and not blood_on()) or Game.player == null:
 		_blood = {}
 		_end_raid()
@@ -691,8 +694,8 @@ func _village_ban(dt: float) -> void:
 	var inside = ""
 	for vid in ROGUE_BANNED:
 		var v = Game.village(vid)
-		if v.is_empty():
-			continue
+		if v.is_empty() or LazyFx.g("VillageFall").down(vid):
+			continue   # yok olmuş köy: muhafızı, alarmı, baskını yok (2026-11-28: "köy yok olsa da sürekli guard spawnlıyor")
 		if m.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * 1.08:   # kapı ve nöbetçileri de köyün içi (eskiden 0.95: kapı nöbetçisi görmüyordu)
 			inside = vid
 			break
@@ -727,8 +730,11 @@ func _village_ban(dt: float) -> void:
 		_raid = {"vid": inside, "wave": 0, "t": 2.0, "out_t": 0.0, "nodes": [], "kage": false}
 		Hud.banner("KAÇAK KÖYDE!", "%s alarmda: muhafızlar sana saldıracak. Kaldıkça daha güçlüleri gelir — en sonunda Kage." % Game.village(inside).get("name", inside), Color(0.95, 0.25, 0.2))
 		Sfx.play("roar", null, 0.7, 0.5)
+	if not _raid.has("vid"):
+		_raid = {}
+		return
 	var vid: String = _raid["vid"]
-	_raid["nodes"] = (_raid["nodes"] as Array).filter(func(n): return is_instance_valid(n) and not n.dead)
+	_raid["nodes"] = (_raid["nodes"] as Array).filter(func(n): return is_instance_valid(n) and not n.dead and not n.has_meta("yielded") and n.team == "enemy")
 	_alarm_ninjas(dt)   # alarm sürerken surun dışına çıksan da yakındaki köy ninjaları katılır (eskiden sur dışındakiler izliyordu)
 	if inside != vid:
 		_raid["out_t"] = float(_raid["out_t"]) + dt
@@ -749,6 +755,9 @@ func _village_ban(dt: float) -> void:
 				_raid["t"] = 8.0
 			else:
 				LazyFx.g("VillageFall").check(vid)
+				if _raid.is_empty() or not _raid.has("vid"):
+					_raid = {}
+					return   # köy düştü: baskın kaydı kapandı
 				_raid["t"] = 5.0
 	elif w < RAID_WAVES.size():
 		_raid_wave(vid, RAID_WAVES[w])
@@ -837,7 +846,7 @@ func rogue_confront(v: Node) -> bool:
 	var inside = ""
 	for vid in ROGUE_BANNED:
 		var vv = Game.village(vid)
-		if not vv.is_empty() and m.distance_to(Vector2(vv["x"], vv["y"])) < float(vv["r"]) * 1.08:
+		if not vv.is_empty() and not LazyFx.g("VillageFall").down(vid) and m.distance_to(Vector2(vv["x"], vv["y"])) < float(vv["r"]) * 1.08:
 			inside = vid
 			break
 	Combat.popup_text(v.global_position + Vector3.UP * 2.3, "Sen... kaçak ninja! Alarm!" if is_rogue() else "Katil! Durdurun onu!", Color(1, 0.35, 0.3))

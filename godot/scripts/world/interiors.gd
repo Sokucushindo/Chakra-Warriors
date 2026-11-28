@@ -109,6 +109,10 @@ func enter(it: Dictionary) -> void:
 	var op: Vector3 = it.get("out", it["pos"])
 	origin = Vector3(op.x, Game.terrain_height(op.x, op.z) + ALT, op.z)
 	var kind: String = it.get("room", "home")
+	# köy alarmdayken (kan döküldü / kuşatma) ya da kaçak olarak girilen köy binasında içeride kimse olmaz: Kage masasında
+	# oturup adamlarıyla beklemez, dükkâncı tezgâhta durmaz (2026-11-28). Kendi evin ve sığınaklar hariç.
+	var dvid = String(LazyFx.g("VillageFall").vid_at(op, 1.08))
+	_no_people = dvid != "" and (Orgs.blood_on(dvid) or Orgs.is_rogue()) and not kind.begins_with("lair") and not kind in ["home_player", "secret_hq"]
 	_build(kind, int(it.get("seed", 0)))
 	inside = kind
 	_teleport(origin + Vector3(0, 0.05, -2.4), 0.0)
@@ -318,7 +322,10 @@ func act(x: float, d: float, radius: float, kind: String, label: String, data :=
 
 
 ## İnsan: rol + yerel konum + bakış (derece; 0 = kapıya doğru bakar) + isteğe bağlı ad/replikler
+var _no_people := false
 func person(role: String, x: float, d: float, face_deg: float, display := "", lines: Array = [], extra := {}) -> void:
+	if _no_people:
+		return
 	var y = float(extra.get("y", 0.0))   # balkon gibi yüksek yerlerde duranlar
 	var ex = extra.duplicate()
 	ex.erase("y")
