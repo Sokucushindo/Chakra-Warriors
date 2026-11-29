@@ -315,6 +315,9 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 	cnt.resize(nb)
 	sum.fill(0.0)
 	cnt.fill(0)
+	var osum := []
+	osum.resize(nb)
+	osum.fill(Vector3.ZERO)
 	var cap := 0.13 if leg else 0.095
 	var V: PackedVector3Array = k.c["V"]
 	var sx: float = l["sg"]
@@ -335,6 +338,7 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 			var bi := mini(nb - 1, int(s * nb))
 			sum[bi] += dd
 			cnt[bi] += 1
+			osum[bi] += q - a - ab * t
 			break
 	var rad := []
 	var fall := 0.09 if leg else 0.05
@@ -342,6 +346,8 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 		if cnt[i] > 0:
 			fall = float(sum[i]) / cnt[i] * 1.1
 		rad.append(fall)
+	if not leg:
+		_arm_center(l, V.slice(0, int(k.c.get("nbody", V.size()))), nb, cnt, osum, rad)
 	l["rad"] = rad
 	return l
 
@@ -349,8 +355,72 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 static func _lp(l: Dictionary, s: float) -> Vector3:
 	var kn: float = l["kn"]
 	if s < kn:
-		return (l["p0"] as Vector3).lerp(l["p1"], s / kn)
-	return (l["p1"] as Vector3).lerp(l["p2"], (s - kn) / (1.0 - kn))
+		return (l["p0"] as Vector3).lerp(l["p1"], s / kn) + _loff(l, s)
+	return (l["p1"] as Vector3).lerp(l["p2"], (s - kn) / (1.0 - kn)) + _loff(l, s)
+
+## Önkol: deri kemik ekseninden ~3 cm kaymış duruyor; tüp eksene göre kurulunca kolu sarmak için karşı yanda şişiyordu
+## (kolluk / manşet çıplak koldan 1,5 kat kalın, el içinde kayboluyordu — 2026-11-29). Dirsekten bileğe tüp derinin kendi
+## kesit merkezine oturur, yarıçap o merkezden (kesitin %90'ını saran uzaklık). Omuz / üst kol eskisi gibi.
+static func _arm_center(l: Dictionary, V: PackedVector3Array, nb: int, cnt: Array, osum: Array, rad: Array) -> void:
+	var kn: float = l["kn"]
+	var off := []
+	var last := Vector3.ZERO
+	for i in nb:
+		if int(cnt[i]) >= 6:
+			last = (osum[i] as Vector3) / float(cnt[i])
+			if last.length() > 0.05:
+				last = last.normalized() * 0.05
+		off.append(last)
+	var wts := []
+	for i in nb:
+		wts.append(smoothstep(kn - 0.2, kn - 0.05, (float(i) + 0.5) / nb))
+	var ds := []
+	for i in nb:
+		ds.append([])
+	var p0: Vector3 = l["p0"]
+	var p1: Vector3 = l["p1"]
+	var p2: Vector3 = l["p2"]
+	var sx: float = l["sg"]
+	for q: Vector3 in V:
+		if q.x * sx < 0.01:
+			continue
+		for seg in 2:
+			var a: Vector3 = p0 if seg == 0 else p1
+			var b: Vector3 = p1 if seg == 0 else p2
+			var ab: Vector3 = b - a
+			var t: float = (q - a).dot(ab) / ab.length_squared()
+			if t < 0.0 or t > 1.0:
+				continue
+			var pv: Vector3 = q - a - ab * t
+			if pv.length() > 0.095:
+				continue
+			var s: float = t * kn if seg == 0 else lerpf(kn, 1.0, t)
+			var bi: int = mini(nb - 1, int(s * nb))
+			if float(wts[bi]) > 0.0:
+				(ds[bi] as Array).append((pv - (off[bi] as Vector3)).length())
+			break
+	for i in nb:
+		var w: float = wts[i]
+		var dl: Array = ds[i]
+		if w <= 0.0 or dl.size() < 6:
+			off[i] = (off[i] as Vector3) * (w if dl.size() >= 6 else 0.0)
+			continue
+		dl.sort()
+		var r90: float = float(dl[int(dl.size() * 0.9)]) * 1.03
+		rad[i] = lerpf(float(rad[i]), minf(float(rad[i]), r90), w)
+		off[i] = (off[i] as Vector3) * w
+	l["off"] = off
+
+
+## Tüp ekseninden derinin kesit merkezine kayma (yalnız kollar; _arm_center yazar)
+static func _loff(l: Dictionary, s: float) -> Vector3:
+	if not l.has("off"):
+		return Vector3.ZERO
+	var off: Array = l["off"]
+	var f := clampf(s * off.size() - 0.5, 0.0, off.size() - 1.001)
+	var i := int(f)
+	return (off[i] as Vector3).lerp(off[i + 1], f - i)
+
 
 
 static func _ld(l: Dictionary, s: float) -> Vector3:

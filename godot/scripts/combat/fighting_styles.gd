@@ -25,8 +25,12 @@ const STYLES := {
 		"desc": "Kol taş gibi dev balyoza dönüşür; dirsekten buhar jetiyle atılan yumruklar, yere çakış, dikenli kol saplaması, jetli aparkat. Yavaş ama çok sert."},
 	"yuki": {"name": "Hyōton — Yuki", "key": "style_yuki", "src": "clan:yuki", "range": "orta", "stop": 5.0,
 		"desc": "Çevik, sekerek: parmak arasından buz iğneleri, yakında donduran buz avucu, takip eden buz kırlangıçları (Tsubame Fubuki); bitiriş rakibin çevresinde beliren bin iğne (Sensatsu Suishō)."},
-	"sabaku": {"name": "Suna — Sabaku", "key": "style_sabaku", "src": "clan:sabaku", "range": "uzak", "stop": 7.0,
-		"desc": "Kıpırdamazsın, kum dövüşür: yerden kum yumruğu, kum shurikenleri, kum dalgası, rakibi saran Sabaku Kyū ve avucu kapatınca sıkıştıran Sōsō. Yakında yavaş."},
+	"sabaku": {"name": "Suna — Sabaku", "key": "style_sabaku", "src": "sand:suna", "range": "uzak", "stop": 7.0,
+		"desc": "Kıpırdamazsın, kum dövüşür: yerden yükselip kavrayan kum eli, kum shurikenleri, kum dalgası, rakibi saran Sabaku Kyū, tepeden kum mermisi yağmuru ve avucu kapatınca sıkıştıran Sōsō. Kum kendiliğinden önüne geçer (Suna no Tate): darbeyi tamamen durdurur, ama Sekiz Kapı hızı ve Chidori deler. Yakında yavaş."},
+	"sakin": {"name": "Sakin — Altın Kum (Rasa)", "key": "style_sakin", "src": "sand:sakin", "range": "uzak (ağır)", "stop": 6.5,
+		"desc": "Dördüncü Kazekage'nin altın tozu: ağır topaklar, yere yapışık altın akıntı, hedefi çiviye çeviren altın ağırlığı, öne devrilen altın duvar, altın dalga; bitiriş altın küreyle sıkıştırma. Yavaş ama ezici; altın kumdan ağırdır, kum kullananı ayrıca sersemletir."},
+	"satetsu": {"name": "Satetsu — Demir Kum (Üçüncü Kazekage)", "key": "style_satetsu", "src": "sand:satetsu", "range": "orta", "stop": 5.0,
+		"desc": "Üçüncü Kazekage'nin demir kumu: iğne gibi demir kumu yağmuru, yerden dallanan dikenler, mıknatısla çekip vurma, demir kumundan çekiç, rakibi saran kıymık kafes; bitiriş her yöne dallanan dikenlerle patlayan Satetsu Kaihō. Hızlı ve keskin."},
 	"uzumaki": {"name": "Kongō Fūsa — Uzumaki", "key": "style_uzumaki", "src": "clan:uzumaki", "range": "orta", "stop": 4.5,
 		"desc": "Gövdeden çıkan chakra zincirleri: kırbaç, mızrak gibi saplanan zincir, rakibi sarıp chakrasını mühürleyen bağ, çevreyi süpüren zincirler; bitiriş zincirle kaldırıp yere çarpma."},
 	"yotsuki": {"name": "Raiton Nintai — Yotsuki", "key": "style_yotsuki", "src": "clan:yotsuki", "range": "yakın (atılış)", "stop": 1.6,
@@ -143,6 +147,11 @@ static func _has_src(p: Dictionary, src: String) -> bool:
 		if src == "clan:senju" and Eyes.has_senju_dna(p):   # nakledilmiş Senju hücresi (Yamato/Danzō/Madara) Senju tarzını açar
 			return true
 		return String(p.get("clan", "none")) == src.substr(5)
+	if src.begins_with("sand:"):   # Kazekage ailesi: üç kum soyunun her biri kendi tarzı (oyuncu yaratıcıda soy seçer)
+		var ln := String(p.get("sand_line", "suna"))
+		if ln == "":
+			ln = "suna"
+		return String(p.get("clan", "none")) == "sabaku" and ln == src.substr(5)
 	if src.begins_with("path:"):   # yolda olmak (LegendPaths durum 4 = JOINED)
 		var pd = (p.get("paths", {}) as Dictionary).get(src.substr(5), {}) if p.get("paths") is Dictionary else {}
 		return pd is Dictionary and int(pd.get("s", 0)) >= 4
@@ -164,7 +173,7 @@ const WAKE_POWER := 10
 
 
 static func wakes(src: String, level: int) -> bool:
-	return level >= WAKE_POWER or not (src.begins_with("clan:") or src.begins_with("kg:"))
+	return level >= WAKE_POWER or not (src.begins_with("clan:") or src.begins_with("kg:") or src.begins_with("sand:"))
 
 
 ## Oyuncunun seçebileceği tarzlar ("" = temel taijutsu her zaman ilk)
@@ -188,7 +197,7 @@ static func on_power(p: Dictionary, old_lv: int, new_lv: int) -> void:
 		return
 	for id in STYLES:
 		var src = String(STYLES[id]["src"])
-		if (src.begins_with("clan:") or src.begins_with("kg:")) and _has_src(p, src):
+		if (src.begins_with("clan:") or src.begins_with("kg:") or src.begins_with("sand:")) and _has_src(p, src):
 			Hud.banner("DÖVÜŞ TARZI UYANDI", "%s — Ninja menüsünden seçebilirsin." % String(STYLES[id]["name"]), Color(1.0, 0.82, 0.45))
 			if String(p.get("fight_style", "")) == "":
 				p["fight_style"] = id   # ilk uyanan tarz kendiliğinden kuşanılır
@@ -203,7 +212,10 @@ static func player_key(p: Dictionary) -> String:
 
 
 ## NPC/düşman: klanının tarzı (oyuncuyla aynı kombo)
-static func npc_key(clan: String) -> String:
+static func npc_key(clan: String, jutsu: Array = []) -> String:
+	if clan == "sabaku":   # Kazekage ailesi NPC'si: bildiği tekniklerin soyu (kum / altın / demir) kendi tarzını verir
+		var line: String = load("res://scripts/combat/style_kazekage.gd").line_of_jutsu(jutsu)
+		return {"suna": "style_sabaku", "sakin": "style_sakin", "satetsu": "style_satetsu"}.get(line, "style_sabaku")
 	for id in STYLES:
 		if String(STYLES[id]["src"]) == "clan:" + clan:
 			return String(STYLES[id]["key"])

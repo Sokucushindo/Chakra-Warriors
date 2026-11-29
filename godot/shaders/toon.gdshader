@@ -30,10 +30,28 @@ vec3 _recol(vec3 vc, vec3 s, vec3 d, float tol, bool by_hue) {
 	vec3 hs = _hsv(s);
 	vec3 hv = _hsv(vc);
 	if (by_hue && hs.y > 0.2) {
-		if (k < 0.25 || k > 3.2) return vc;
-		float dh = abs(hv.x - hs.x);
-		dh = min(dh, 1.0 - dh);
-		if (dh > tol || hv.y < hs.y * 0.35) return vc;
+		// renkli kumaş: aynı renk tonundaki her şey (koyu kıvrım gölgesi, açık kenar) boyanır; çok koyu gölgenin tonu
+		// ölçülemez, kumaşın parçası sayılır (eskiden gölgeler ve açık tonlar boyanmayıp leke leke kalıyordu)
+		if (k > 6.0) return vc;
+		if (hv.z >= 0.09) {
+			float dh = abs(hv.x - hs.x);
+			dh = min(dh, 1.0 - dh);
+			if (dh > 0.085 || hv.y < hs.y * 0.2) return vc;
+		}
+	} else if (by_hue) {
+		// siyah / gri / beyaz kumaş: renksizlik + parlaklık aralığıyla eşleşir (koyu renklerde oran ölçüsü tutmuyordu:
+		// siyah kıyafetlerin çoğu hiç boyanmıyordu)
+		float cv = max(vc.r, max(vc.g, vc.b)) - min(vc.r, min(vc.g, vc.b));
+		float cs = max(s.r, max(s.g, s.b)) - min(s.r, min(s.g, s.b));
+		float lo = ls < 0.3 ? 0.0 : ls * 0.3;
+		float hi = ls * 1.8 + 0.12;
+		if (lv < lo || lv > hi) return vc;
+		if (cv > cs * 2.0 + 0.07) return vc;
+		if (cs > 0.04 && cv > 0.05) {
+			float dh2 = abs(hv.x - hs.x);
+			dh2 = min(dh2, 1.0 - dh2);
+			if (dh2 > 0.15) return vc;
+		}
 	} else {
 		if (k < 0.35 || k > 1.8) return vc;
 		if (distance(vc / lv, s / ls) > tol) return vc;

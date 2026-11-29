@@ -643,8 +643,8 @@ static func _palette(cols: PackedColorArray, skin: Color) -> Array:
 ## Paletteki hangi renk üstte (bel üstü gövde), hangisi altta (bacak): köşe renklerini palet ailelerine dağıtıp yüksekliğe göre sayar.
 ## Ağ başına bir kez (meta "pal_ud"); diskten gelen hazır setlerde de çalışır.
 static func _pal_ud(mesh: Mesh, skin: Color) -> Array:
-	if mesh.has_meta("pal_ud_c"):
-		return mesh.get_meta("pal_ud_c")
+	if mesh.has_meta("pal_ud_e"):
+		return mesh.get_meta("pal_ud_e")
 	var arr: Array = MeshArr.get_arrays(mesh, 0)
 	var res := []
 	if arr.size() > Mesh.ARRAY_COLOR and arr[Mesh.ARRAY_COLOR] is PackedColorArray and arr[Mesh.ARRAY_VERTEX] is PackedVector3Array:
@@ -673,17 +673,35 @@ static func _pal_ud(mesh: Mesh, skin: Color) -> Array:
 			var area := (vs[i1] - vs[i0]).cross(vs[i2] - vs[i0]).length() * 0.5
 			# renk AİLESİ (parlaklıktan bağımsız): kıvrım gölgeleri aynı kumaşı onlarca tona bölüyordu; çok koyu renkler ayrı aile
 			var fam := Vector3(c0.r, c0.g, c0.b) / l
-			var q := Vector3i(roundi(fam.x * 4.0), roundi(fam.y * 4.0), roundi(fam.z * 4.0)) if l > 0.16 else Vector3i(-1, -1, roundi(l * 20.0))
+			var cv0 := maxf(c0.r, maxf(c0.g, c0.b)) - minf(c0.r, minf(c0.g, c0.b))
+			var q := Vector3i(roundi(fam.x * 4.0), roundi(fam.y * 4.0), roundi(fam.z * 4.0)) if (l > 0.16 and not (l <= 0.24 and cv0 < 0.05)) else Vector3i(-1, -1, 0)   # siyah kumaş tek aile (eskiden koyuluk kademelerine bölünüp alanı dağılıyor, siyah pantolon "alt renk" seçilemiyordu)
 			cnt[zone][q] = float(cnt[zone].get(q, 0.0)) + area
 			var qk := [q, Vector3i(roundi(c0.r * 20.0), roundi(c0.g * 20.0), roundi(c0.b * 20.0))]
 			rep[qk] = float(rep.get(qk, 0.0)) + area   # ailenin içinde en çok alan kaplayan gerçek ton
-		for z in 2:
+		var bests := [null, null]
+		for z in [1, 0]:
 			var best = null
 			var bn := 0.0
+			var tot := 0.0
 			for q in cnt[z]:
+				tot += float(cnt[z][q])
 				if float(cnt[z][q]) > bn:
 					bn = float(cnt[z][q])
 					best = q
+			# üstte en çok alanı kaplayan renk bacaktakiyle aynıysa (içteki tek parça giysi) ve üstte ayrı bir giysi
+			# (yelek, ceket) alanın dörtte birini tutuyorsa "üst renk" odur: yoksa üst boyası pantolona gidiyordu
+			if z == 0 and best != null and best == bests[1]:
+				var alt = null
+				var an := 0.0
+				for q in cnt[0]:
+					if q != best and float(cnt[0][q]) > an:
+						an = float(cnt[0][q])
+						alt = q
+				if alt != null and an >= tot * 0.25:
+					best = alt
+			bests[z] = best
+		for z in 2:
+			var best = bests[z]
 			var col = null
 			if best != null:
 				var ba := -1.0
@@ -693,7 +711,7 @@ static func _pal_ud(mesh: Mesh, skin: Color) -> Array:
 						var e: Vector3i = qk[1]
 						col = Color(e.x / 20.0, e.y / 20.0, e.z / 20.0)
 			res.append(col)
-	mesh.set_meta("pal_ud_c", res)
+	mesh.set_meta("pal_ud_e", res)
 	return res
 
 

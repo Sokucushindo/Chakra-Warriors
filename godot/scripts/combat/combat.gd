@@ -658,6 +658,11 @@ func hostile(a: Node, b: Node) -> bool:
 	if a is Prey or b is Prey:   # av hayvanı: yalnız oyuncu (ve klonu / çağrısı) avlar; köy takımları, haydutlar karışmaz
 		var o = b if a is Prey else a
 		return o == Game.player or o is ShadowClone or (o is Summon and o.get("owner_f") == Game.player)
+	# dostça idman / düello: rakip yalnız oyuncuyla dövüşür; yandaki ninjalar, takım arkadaşların, başka düşmanlar karışmaz
+	if a.has_meta("spar") or b.has_meta("spar") or a.has_meta("duel_rival") or b.has_meta("duel_rival"):
+		var duelist = a if (a.has_meta("spar") or a.has_meta("duel_rival")) else b
+		var other = b if duelist == a else a
+		return other == Game.player
 	var ta = a.get("team"); var tb = b.get("team")
 	if ta == null or tb == null:
 		return false
@@ -688,7 +693,11 @@ func faction_hostile(fa: String, fb: String) -> bool:
 func _rogue_strike(attacker: Node3D, center: Vector3, radius: float, info: Dictionary) -> void:
 	if not attacker is Player or float(info.get("dmg", 0.0)) <= 0.0 or info.get("heal", false):
 		return
-	# köylüye inen her gerçek vuruş saldırıdır (konuşmadaki "saldır" seçeneğine gerek yok); kimse görmezse alarm çalmaz
+	# köyüne bağlıyken vuruş köylünün içinden geçer: antrenmanda / dövüşte yanlışlıkla değen vuruş suç ve kalıcı düşmanlık
+	# doğurmuyordu (2026-11-29 kullanıcı: "köylüye yanlışlıkla vursan hemen kaçak oluyorsun"). Bağlıyken saldırı yalnız konuşmadan.
+	if not Orgs.is_rogue():
+		return
+	# kaçakken köylüye inen her gerçek vuruş saldırıdır (konuşmadaki "saldır" seçeneğine gerek yok); kimse görmezse alarm çalmaz
 	for v in get_tree().get_nodes_in_group("talkers"):
 		if not is_instance_valid(v) or not v is Villager or not v.visible or v.is_queued_for_deletion():
 			continue
@@ -775,7 +784,9 @@ func _lion_drain(attacker: Node3D, f: Node3D) -> void:
 func provoke(n: Node) -> void:
 	if not n.is_in_group("ambient_team"):
 		return
-	var at = get_tree().current_scene.find_child("AmbientTeams", true, false)
+	if not Orgs.is_rogue():
+		return   # köyüne bağlıyken yanlışlıkla değen vuruş takımı düşmana çevirmez (2026-11-29: "takımca gezen geninlere vurabiliyorum")
+	var at =get_tree().current_scene.find_child("AmbientTeams", true, false)
 	if at != null and at.has_method("provoke"):
 		at.provoke(n)
 

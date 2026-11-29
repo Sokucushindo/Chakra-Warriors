@@ -94,11 +94,22 @@ static func pick(f: Dictionary) -> Dictionary:
 	var amb = String(f.get("ambition", ""))
 	# Kage'yi devirme / Kage adaylığı yalnız jōnin ve üstü için (kullanıcı: "geninler niye darbe planlıyor"; genin küçük planlar kurabilir)
 	var senior = int(f.get("rank", 0)) >= 2
-	var ok_kind = func(s: Dictionary) -> bool: return senior or not String(s["kind"]) in ["coup", "kage_bid"]
+	# senin ailenden biri (kardeş, anne, baba) "babam / ağabeyim" diye kendi ailesinden söz eden senaryoyu almaz: o aile senin de ailen
+	var is_kin = String(f.get("kin", "")) != ""
+	var ok_kind = func(s: Dictionary) -> bool: return (senior or not String(s["kind"]) in ["coup", "kage_bid"]) and not (is_kin and _family_talk(s))
 	var c = SCENARIOS.filter(func(s): return amb in s["amb"] and (s["good"] == (loyal >= 45)) and ok_kind.call(s))
 	if c.is_empty():
 		c = SCENARIOS.filter(func(s): return s["good"] == (loyal >= 45) and ok_kind.call(s))
 	return c.pick_random() if not c.is_empty() else {}
+
+
+const FAMILY_WORDS := ["babam", "annem", "ağabeyim", "ablam", "kardeşim", "dedem", "ninem", "amcam", "dayım", "teyzem", "halam"]
+static func _family_talk(s: Dictionary) -> bool:
+	var t := (String(s.get("pitch", "")) + " " + String(s.get("join", "")) + " " + String(s.get("refuse", ""))).to_lower()
+	for w in FAMILY_WORDS:
+		if t.contains(w):
+			return true
+	return false
 
 
 ## Plan başlar: dostun seninle konuşmak istediği bir şey olur (yanına gidip konuşunca seçenek çıkar)

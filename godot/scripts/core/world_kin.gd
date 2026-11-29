@@ -574,7 +574,8 @@ func _moment() -> void:
 			_look_at(kid, a.global_position)
 			_look_at(a, kid.global_position)
 			_pose(a, "pat", {"anim": "idle", "with": kid})
-			_say(kid, ["Baba! Beni omzuna alsana!", "Bugün ben de antrenman yaptım!"].pick_random(), 2.8)
+			var a_f = a.get("look") is Dictionary and String(a.look.get("gender", "m")) == "f"   # anneyse "Anne!" (eskiden her ebeveyne "Baba!")
+			_say(kid, ["Anne! Beni omzuna alsana!" if a_f else "Baba! Beni omzuna alsana!", "Bugün ben de antrenman yaptım!"].pick_random(), 2.8)
 			await _wait(3.0)
 			if not _ok_nodes():
 				return

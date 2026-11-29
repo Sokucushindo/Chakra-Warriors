@@ -133,7 +133,7 @@ const ID_TH := [["mushi", "th_bugs"], ["kikai", "th_bugs"], ["hachi", "th_bees"]
 	["kaiten", "th_palm"], ["hakke", "th_palm"], ["juken", "th_palm"], ["kusho", "th_palm"], ["kemuri", "th_smoke"], ["hanachiri", "th_leaves"], ["konoha", "th_leaves"],
 	["hyoton", "th_ice"], ["futton", "th_steam"], ["yoton", "th_lava"]]
 ## Dövüş tarzı vuruş sesi: [tema, perde] — her adımda hafif, bitirişte (5) tam
-const STYLE_TH := {"style_aburame": ["th_bugs", 1.0], "style_kamizuru": ["th_bees", 1.0], "style_sabaku": ["th_sand", 1.0], "style_jin_shukaku": ["th_sand", 0.85],
+const STYLE_TH := {"style_aburame": ["th_bugs", 1.0], "style_kamizuru": ["th_bees", 1.0], "style_sabaku": ["th_sand", 1.0], "style_sakin": ["th_sand", 0.8], "style_satetsu": ["th_sand", 1.2], "style_jin_shukaku": ["th_sand", 0.85],
 	"style_inuzuka": ["th_dog", 1.0], "style_akimichi": ["th_growth", 1.0], "style_juken": ["th_palm", 1.0], "style_nara": ["th_shadow", 1.1],
 	"style_kaguya": ["th_bone", 1.0], "style_iburi": ["th_smoke", 1.0], "style_yuki": ["th_ice", 1.0], "style_jugo": ["growl", 1.0],
 	"style_akasuna": ["th_puppet", 1.0], "style_kagit": ["th_paper", 1.0], "style_sumi": ["th_ink", 1.0], "style_kil": ["th_clay", 1.0],

@@ -113,6 +113,8 @@ const TABLE := {
 	"style_jugo": [preload("res://scripts/combat/style_jugo_anim.gd"), 0.92],
 	"style_yuki": [preload("res://scripts/combat/style_yuki_anim.gd"), 1.1],
 	"style_sabaku": [preload("res://scripts/combat/style_sabaku_anim.gd"), 0.95],
+	"style_sakin": [preload("res://scripts/combat/style_sakin_anim.gd"), 0.85],
+	"style_satetsu": [preload("res://scripts/combat/style_satetsu_anim.gd"), 1.08],
 	"style_uzumaki": [preload("res://scripts/combat/style_uzumaki_anim.gd"), 1.0],
 	"style_yotsuki": [preload("res://scripts/combat/style_yotsuki_anim.gd"), 1.15],
 	"style_kamizuru": [preload("res://scripts/combat/style_kamizuru_anim.gd"), 1.0],
@@ -169,7 +171,7 @@ const MASS := {"temari_ogi": 0.65, "uc_tirpan": 1.0, "samehada": 0.9, "kabutowar
 	"yumi": 0.12, "arbalet": 0.5, "fukiya": 0.06, "sapan": 0.05, "bilek_senbon": 0.08, "kyomei_supika": 0.3, "amagasa": 0.18, "sasumata": 0.45, "konbo": 0.92, "kanabo": 1.0, "ono": 0.88, "tate": 0.3, "katar": 0.12, "natato": 0.9, "oni_kote": 0.6, "kunai_to": 0.3, "kaeri_yari": 0.12, "kusari_fundo": 0.22, "kurosawa": 0.32, "tekko": 0.18, "shinobigote": 0.1, "katoringu": 0.8, "nunoboko": 0.5, "flail": 0.7, "kusari_fubo": 0.25, "cift_tirpan": 0.55, "nester": 0.04, "kunai_hasshaki": 0.42, "enmaku_kote": 0.15, "igne_tufegi": 0.12, "dako": 0.25, "tsurukame": 0.5, "jidanda": 0.95, "hasami_kote": 0.72, "soha_kote": 0.16, "doriru_ude": 0.95, "kajiki_mori": 0.5, "ei_yumi": 0.15, "hono_ken": 0.62, "gariando": 0.34, "fujaku": 0.14, "kuwa": 0.6, "naitosodo": 0.25, "hiraki_tate": 0.2, "nobi_ude": 0.55, "sekka_kote": 0.25, "tenro_doriru": 0.7, "ryujin": 0.25, "jo": 0.25, "chakra_oltasi": 0.1, "shakujo": 0.55, "sai": 0.2, "chakra_bicak": 0.25, "ruzgar_bicak": 0.1, "hiraishin_kunai": 0.15, "homatsu_kiseru": 0.3, "kusanagi": 0.35, "kusarigama": 0.55, "fuma_shuriken": 0.4, "kyodai_shuriken": 1.0, "fuma_makimono": 0.15, "nuibari": 0.25, "savas_cekici": 1.0, "zincirli_kunai": 0.3, "tonfa": 0.3, "bashosen": 0.35, "kubikiribocho": 0.95, "yagura_sopa": 0.4, "yelpaze": 0.6, "kongo_asa": 0.45, "kama": 0.75, "pence": 0.15, "senbon": 0.05, "hiramekarei": 0.7, "bo": 0.35, "kiba": 0.25, "nanato": 0.3, "kokuto": 0.3, "shichiseiken": 0.75, "johyo": 0.2, "nunchaku": 0.15, "mizrak": 0.4, "kamci": 0.12, "sansetsukon": 0.35, "tanto": 0.1, "hakko_chakura_to": 0.08, "mateki": 0.06, "wakizashi": 0.25, "nodachi": 0.7, "musta": 0.15, "raikage_kote": 0.15,
 	"style_juken": 0.08, "style_akimichi": 0.65, "style_inuzuka": 0.12, "style_kaguya": 0.2,
 	"style_uchiha": 0.1, "style_hozuki": 0.3, "style_aburame": 0.05, "style_jugo": 0.7,
-	"style_yuki": 0.05, "style_sabaku": 0.05, "style_uzumaki": 0.1, "style_yotsuki": 0.3, "style_kamizuru": 0.05, "style_iburi": 0.05, "style_kurosuki": 0.15, "style_senju": 0.45, "style_sarutobi": 0.12, "style_hatake": 0.1, "style_nara": 0.05, "style_kapi": 0.15, "style_kil": 0.05, "style_akasuna": 0.05, "style_kagit": 0.05, "style_sumi": 0.05, "style_yilan": 0.1, "style_gama": 0.2, "style_chidori": 0.1, "style_hiraishin": 0.05, "style_rinnegan": 0.1, "style_tip": 0.12, "style_kakuzu": 0.3, "style_jashin": 0.5, "style_hachibi": 0.35, "style_silah": 0.1, "style_jin_shukaku": 0.5, "style_jin_matatabi": 0.15, "style_jin_isobu": 0.3, "style_jin_son_goku": 0.45, "style_jin_kokuo": 0.3, "style_jin_saiken": 0.1, "style_jin_chomei": 0.1, "style_jin_gyuki": 0.4, "style_jin_kurama": 0.3,
+	"style_yuki": 0.05, "style_sabaku": 0.05, "style_sakin": 0.05, "style_satetsu": 0.05, "style_uzumaki": 0.1, "style_yotsuki": 0.3, "style_kamizuru": 0.05, "style_iburi": 0.05, "style_kurosuki": 0.15, "style_senju": 0.45, "style_sarutobi": 0.12, "style_hatake": 0.1, "style_nara": 0.05, "style_kapi": 0.15, "style_kil": 0.05, "style_akasuna": 0.05, "style_kagit": 0.05, "style_sumi": 0.05, "style_yilan": 0.1, "style_gama": 0.2, "style_chidori": 0.1, "style_hiraishin": 0.05, "style_rinnegan": 0.1, "style_tip": 0.12, "style_kakuzu": 0.3, "style_jashin": 0.5, "style_hachibi": 0.35, "style_silah": 0.1, "style_jin_shukaku": 0.5, "style_jin_matatabi": 0.15, "style_jin_isobu": 0.3, "style_jin_son_goku": 0.45, "style_jin_kokuo": 0.3, "style_jin_saiken": 0.1, "style_jin_chomei": 0.1, "style_jin_gyuki": 0.4, "style_jin_kurama": 0.3,
 	"style_ranton": 0.08, "style_yoton": 0.45, "style_bakuton": 0.3, "style_shakuton": 0.06, "style_shoton": 0.25, "style_jinton": 0.1, "style_mokuton": 0.2,
 	"style_koton": 0.6, "style_taiton": 0.05, "style_meiton": 0.1, "style_jinsoku": 0.05, "style_deiton": 0.15}
 
@@ -445,6 +447,8 @@ static func mods(id: String, i: int) -> Dictionary:
 				m.merge({"lunge_mul": 1.1, "freeze": true, "knock": 3.0})
 			return m
 		"style_sabaku":   # uzak: kıpırdamaz, el değmez, kum vurur
+			return {"lunge_mul": 0.0, "special": "", "knock": 1.0}
+		"style_sakin", "style_satetsu":   # Kazekage soyları: el değmez, altın / demir kumu vurur
 			return {"lunge_mul": 0.0, "special": "", "knock": 1.0}
 		"style_uzumaki":
 			var m = {"lunge_mul": 0.2, "special": ""}
@@ -4044,6 +4048,15 @@ static func _style_start(id: String, i: int, who: Node3D) -> void:
 						who.velocity.x = sd.x * 5.5 - fb.x * 2.0
 						who.velocity.z = sd.z * 5.5 - fb.z * 2.0
 						who.velocity.y = 2.5)
+		"style_sakin":
+			ov.fist = {"Right": -1.0, "Left": 0.5}
+			if i == 5:   # Ōgon Sōsō: iki açık avuç vuruş anında yumruğa kapanır
+				var tk6 = tok
+				who.get_tree().create_timer(0.7 / speed(id)).timeout.connect(func():
+					if is_instance_valid(who) and int(who.get_meta("style_tok", 0)) == tk6:
+						ov.fist = {"Right": 1.0, "Left": 1.0})
+		"style_satetsu":
+			ov.fist = {"Right": -1.0, "Left": -1.0}   # parmaklar açık: mıknatıs
 		"style_sabaku":
 			ov.fist = {"Right": -1.0, "Left": 0.6}
 			if i == 5:   # Sōsō: açık avuç vuruş anında yumruğa kapanır
@@ -4700,6 +4713,10 @@ static func _tenketsu(who: Node3D, h: Node3D, i: int) -> void:
 
 
 ## Vuruş anı görselleri + alan/mermi (isabetten bağımsız)
+const KAZE = preload("res://scripts/combat/style_kazekage.gd")
+const GAARA_S = preload("res://scripts/combat/style_gaara.gd")
+
+
 static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector3, side: Vector3) -> void:
 	var at = who.global_position + Vector3.UP * 1.1 + f * 1.1
 	Sfx.play_style(id, i, at)   # dövüş tarzının kendi sesi (böcek, kum, kemik, Mokuton toprağı, kâğıt...)
@@ -6233,13 +6250,16 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 				5:   # Sensatsu Suishō: rakibin çevresinde iğneler belirir, içe saplanır
 					if tg:
 						_sensatsu(who, tg, dmg)
+		"style_sakin":
+			KAZE.sakin(i, who, dmg, f, side)
+		"style_satetsu":
+			KAZE.satetsu(i, who, dmg, f, side)
 		"style_sabaku":
 			var tg = _near_foe(who, 16.0)
 			match i:
-				0:   # Suna no Te: yerden kum yumruğu
+				0:   # Suna no Te: yerden kum eli yükselir, kavrar, yere çarpar
 					if tg:
-						_sand_burst(tg.global_position, 1.0)
-						Combat.hit_sphere(who, tg.global_position + Vector3.UP, 1.6, _kinfo(dmg, 1.0, {"element": "doton", "knock": 7.0, "launch": 4.0, "kind": "heavy"}))
+						GAARA_S.suna_no_te(who, tg, dmg, _kinfo(dmg, 1.0, {"element": "doton", "knock": 7.0, "launch": 2.0, "kind": "heavy"}))
 				1:   # Suna Shuriken
 					for k in 3:
 						_sand_ball(who, who.global_position + Vector3.UP * 1.3 + f * 0.8 + side * (k - 1) * 0.4, tg, dmg * 0.45, 0.22, (k - 1) * 0.08)
@@ -6257,14 +6277,9 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 						if tg.has_method("apply_status"):
 							tg.apply_status("bind", 1.3)
 						Combat.hit_sphere(who, tg.global_position + Vector3.UP, 1.2, _kinfo(dmg, 0.5, {"element": "doton", "knock": 0.0, "kind": "light"}))
-				4:   # kum yağmuru
+				4:   # Suna Shigure: tepeden sıkıştırılmış kum mermileri yağar
 					if tg:
-						var p4 = tg.global_position
-						for k in 6:
-							who.get_tree().create_timer(k * 0.07).timeout.connect(func():
-								if is_instance_valid(who):
-									_sand_burst(p4 + Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2)), 0.5))
-						Combat.hit_sphere(who, p4 + Vector3.UP, 2.0, _kinfo(dmg, 0.9, {"element": "doton", "knock": 3.0, "kind": "heavy"}))
+						GAARA_S.shigure(who, tg, _kinfo(dmg, 1.4, {"element": "doton", "knock": 3.0, "kind": "heavy"}))
 				5:   # Sabaku Sōsō: sarılı kum sıkıştırır
 					if tg:
 						var stc = LazyFx.g("SandCoat").apply(tg, 0.82, 0.22)   # Sabaku Kyū kaplaması tırmanır...

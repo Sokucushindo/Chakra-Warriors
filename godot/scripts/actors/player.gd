@@ -1432,6 +1432,9 @@ func is_dead() -> bool:
 	return hp <= 0.0
 
 
+const GAARA = preload("res://scripts/combat/style_gaara.gd")
+
+
 func take_hit(info: Dictionary) -> void:
 	if Cheats.on("god"):
 		return   # hile: ölümsüzlük
@@ -1467,6 +1470,8 @@ func take_hit(info: Dictionary) -> void:
 	if Combat.speed_dodge(self, info):   # Jinton: Mikiri — bulanık yan adım
 		return
 	if NunoFX.block(self, info):   # dönen kumaş darbeyi tam durdurur (düşmanla aynı)
+		return
+	if GAARA.sand_shield(self, info):   # Gaara tarzı: kum kendiliğinden önüne geçer (düşmanla aynı)
 		return
 	if KusariFundoFX.parry(self, info):   # gergin zincir yakın darbeyi yakalar (düşmanla aynı)
 		return
