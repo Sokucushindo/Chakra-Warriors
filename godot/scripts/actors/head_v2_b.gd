@@ -6,7 +6,7 @@ const Kit = preload("res://scripts/actors/head_kit.gd")
 
 const STYLES := ["akatsuki", "han", "teuchi", "miğfer", "kabuto", "samuray_s", "samuray_k",
 	"tetsu_kabuto", "tsuno_kabuto", "daimyo_kanmuri", "kozan_kabuto"]
-const HIDE_HAIR := ["akatsuki", "han", "kage", "kabuto", "miğfer", "tetsu_kabuto", "tsuno_kabuto", "daimyo_kanmuri"]
+const HIDE_HAIR := ["akatsuki", "han", "kabuto", "miğfer", "tetsu_kabuto", "tsuno_kabuto", "daimyo_kanmuri"]
 
 const GOLD := Color(0.86, 0.68, 0.27)
 const BRASS := Color(0.68, 0.52, 0.24)

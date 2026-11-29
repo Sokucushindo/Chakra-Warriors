@@ -32,6 +32,8 @@ var toe_pitch = 0.0     # VRoid: içe aktarıcı ayak parmağı kemiğini yükse
 var cast_pose := {}
 var probe_bones: Array = []   # son pozu istenen kemikler
 var probe := {}               # kemik adı -> dünya konumu (bir önceki karenin son pozu)
+var probe_all := false        # test: tüm kemiklerin katman sonrası küresel pozu (probe_pose: indeks -> Transform3D, iskelet uzayı)
+var probe_pose := {}
 var key_anim := {}       # anahtar karelerle el yapımı animasyon (SamehadaAnim adımı): {len, keys:[{t, crouch, hips_yaw, spine, neck, blade, b:{kemik:yön}}]}
 var key_t := -1.0
 var key_spd := 1.0
@@ -524,6 +526,13 @@ func _process_modification() -> void:
 			var li = _fb(sk, b)
 			if li >= 0:
 				sk.set_bone_pose_scale(li, _limb_base(b))
+		# kas / kilo kalınlığı çoğunlukla üst kolda (pazı); önkol üst kolun kalınlığının yarısını taşır (eskiden tamamını alıyordu,
+		# el ters ölçekle inceldiği için bilekte basamak oluşuyordu; büyük eşitsiz ölçek bükülen dirsekte kolu yumru gibi çarpıtıyordu)
+		for lb in ["LeftLowerArm", "RightLowerArm"]:
+			var lo = _fb(sk, lb)
+			if lo >= 0 and not grow.has(lb) and not hide.has(lb):
+				var kf := 1.0 / sqrt(maxf(0.5, b_arm))
+				sk.set_bone_pose_scale(lo, Vector3(kf, 1.0, kf))
 	for bb in bulk.keys():
 		var bi2 = _fb(sk, String(bb))
 		var sv = float(bulk[bb])
@@ -540,8 +549,9 @@ func _process_modification() -> void:
 		if hix < 0 or hide.has(hn) or grow.has(hn):
 			continue
 		var hs := Vector3.ONE * HAND_K
-		if b_arm != 1.0:
-			hs *= Vector3(1.0 / b_arm, 1.0, 1.0 / b_arm)
+		if b_arm != 1.0:   # önkol b^0.5 kalın; el b^0.25 (bilekte basamak yok, el yine de kolla şişmez)
+			var hk := pow(maxf(0.5, b_arm), -0.25)
+			hs *= Vector3(hk, 1.0, hk)
 		var ubn: String = String(hn).replace("Hand", "UpperArm")
 		if bulk.has(ubn) and absf(float(bulk[ubn]) - 1.0) > 0.001:
 			hs *= Vector3(1.0 / float(bulk[ubn]), 1.0, 1.0 / float(bulk[ubn]))
@@ -614,6 +624,9 @@ func _process_modification() -> void:
 		var pi = _fb(sk, String(pb))
 		if pi >= 0:
 			probe[pb] = sk.global_transform * sk.get_bone_global_pose(pi).origin
+	if probe_all:
+		for bi in sk.get_bone_count():
+			probe_pose[bi] = sk.get_bone_global_pose(bi)
 
 
 ## Üst kol / üst bacak taban ölçeği: yaş oranı x vücut tipi (kol boyu, genişleyen göğüsle uzamasın diye geri alınır)

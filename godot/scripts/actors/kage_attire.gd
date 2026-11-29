@@ -196,12 +196,20 @@ static func _hat_striker(model: Node, vid: String) -> void:
 	l.rotation = Vector3(deg_to_rad(-(90.0 - slope)), 0, 0)
 	l.position = kp
 	mi.add_child(l)
-	_veil(model, Vector3(cen.x, brim_y - 0.004, cen.z), hw * 0.6, hh, white)
-	model.hair_mask_plane(Vector3.UP, Vector3(0, brim_y + 0.01, 0))
+	# örtü şapkanın içine bağlanır (2026-11-29: aşağıdan bakınca üst kenarı şapkanın altında havada duruyordu): üst kenar
+	# o yarıçapta koninin iç yüzüne kadar yükselir, arada boşluk kalmaz
+	var r_v: float = hw * (float(OS.get_environment("VEILR")) if OS.get_environment("VEILR") != "" else 0.75)   # 2026-11-29: örtü şapkanın iç yüzüne geniş halkadan bağlanır (0.6 başa yapışık, aşağıdan ayrık görünüyordu)
+	var rise: float = maxf(0.0, H * (1.0 - r_v / R) - 0.012) if OS.get_environment("NORISE") == "" else 0.0
+	_veil(model, Vector3(cen.x, brim_y - 0.004, cen.z), r_v, hh, white, rise)
+	# saç şapkanın içinde kalır ama kafatası tepesine dek görünür (2026-11-29: kenar hizasından kesiliyordu, aşağıdan bakınca
+	# şapkanın altında kel kafa görünüyordu); yalnız koninin tepesinden taşabilecek kısmı gizlenir
+	# koninin dışı: yüzeye teğet 12 düzlem (yüzeyin 7 mm içinden) — şapkanın içinden dışarı taşan saç gizlenir, içi ve kenarın
+	# altındaki saç kalır
+	model.hair_mask_cone(Vector3(cen.x, apex_y, cen.z), R, H, brim_y + 0.01, 0.01)
 
 
 ## Kage örtüsü: pilili tek parça kumaş + zincirli ikincil hareket (önü açık, yan önler uzun, arkası omza)
-static func _veil(model: Node, top: Vector3, r_in: float, hh: float, white: Color) -> void:
+static func _veil(model: Node, top: Vector3, r_in: float, hh: float, white: Color, rise := 0.0) -> void:
 	var a0 := deg_to_rad(58.0)
 	var a1 := deg_to_rad(302.0)
 	var len_at = func(a: float) -> float:
@@ -214,7 +222,7 @@ static func _veil(model: Node, top: Vector3, r_in: float, hh: float, white: Colo
 		var out := Vector3(sin(a), 0, cos(a))
 		var L: float = len_at.call(a)
 		var pleat: float = sin(a * 16.0) * 0.0045 * smoothstep(0.05, 0.45, v)
-		return top + out * (r_in + float(flare_at.call(a)) * L * v * v + pleat) + Vector3(0, -L * v, 0)
+		return top + out * (r_in + float(flare_at.call(a)) * L * v * v + pleat) + Vector3(0, rise - (L + rise) * v, 0)
 	var mb := MB.new()
 	var NU := 64
 	var NV := 9

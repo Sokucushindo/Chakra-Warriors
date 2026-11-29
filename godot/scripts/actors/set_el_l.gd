@@ -103,6 +103,8 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 	var la: float = (p1 - p0).length()
 	var lb: float = (p2 - p1).length()
 	var l := {"p0": p0, "p1": p1, "p2": p2, "bo": bo, "kn": la / (la + lb), "leg": leg, "sd": sd, "sg": 1.0 if sd == "Left" else -1.0, "sj": 0.0}
+	if not leg:   # bileğin s'i: yen ucu buradan sonra el kemiğini de izler
+		l["sw"] = (la + ((m._bp(sd + "Hand") as Vector3) - p1).length()) / (la + lb)
 	if not leg:   # omuz ekleminin tüp üstündeki yeri: içerisi gövdeyle gider, kol inince boynuz gibi kalkmaz
 		l["sj"] = ((m._bp(sd + "UpperArm") as Vector3) - p0).length() / (la + lb)
 	var nb := 14
@@ -143,8 +145,50 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 		if cnt[i] > 0:
 			fall = float(sum[i]) / cnt[i] * 1.1
 		rad.append(fall)
-	if not leg:
-		pass   # kol merkezi kaydırma KAPALI (2026-11-29: kolu muz gibi büküyor, eli manşetin yanından çıkarıyordu); yarıçap yalnız bedenden
+	if not leg and OS.get_environment("NOFAC") == "":
+		# önkol ekseni derinin kesit merkezine (2026-11-29, ölçüm: kemik çizgisi önkol etinin ortasından 2-4 cm kaymış; yen ağzı
+		# bileğin kenarına düşüyordu). Bilek tarafındaki dilimlerin ORTALAMA kayması tek vektör; dirsekte 0'dan bilekte tam değere
+		# doğrusal yayılır (dilim dilim kaydırma kolu muz gibi büküyordu). Yarıçap yeni merkezden yeniden ölçülür.
+		var kn0: float = l["kn"]
+		var ow := Vector3.ZERO
+		var on := 0
+		for i in nb:
+			var si := (float(i) + 0.5) / nb
+			if si > kn0 + (1.0 - kn0) * 0.45 and int(cnt[i]) >= 6:
+				ow += (osum[i] as Vector3) / float(cnt[i])
+				on += 1
+		if on > 0:
+			ow /= on
+			if ow.length() > 0.04:
+				ow = ow.normalized() * 0.04
+			var offs := []
+			for i in nb:
+				var si2 := (float(i) + 0.5) / nb
+				offs.append(ow * clampf((si2 - kn0) / maxf(0.05, (1.0 - kn0) * 0.8), 0.0, 1.0))
+			l["off"] = offs
+			var s2 := []
+			var c2 := []
+			s2.resize(nb)
+			c2.resize(nb)
+			s2.fill(0.0)
+			c2.fill(0)
+			for q: Vector3 in V:
+				if q.x * sx < 0.01:
+					continue
+				var ab2 := p2 - p1
+				var t2 := (q - p1).dot(ab2) / ab2.length_squared()
+				if t2 < 0.0 or t2 > 1.0:
+					continue
+				var s3: float = lerpf(kn0, 1.0, t2)
+				var bi2 := mini(nb - 1, int(s3 * nb))
+				var pv2: Vector3 = q - p1 - ab2 * t2 - (offs[bi2] as Vector3)
+				if pv2.length() > cap:
+					continue
+				s2[bi2] += pv2.length()
+				c2[bi2] += 1
+			for i in nb:
+				if (float(i) + 0.5) / nb > kn0 and int(c2[i]) >= 6:
+					rad[i] = float(s2[i]) / c2[i] * 1.1
 	l["rad"] = rad
 	return l
 
@@ -246,6 +290,10 @@ static func _lskin(l: Dictionary, s: float) -> Array:
 	var kn: float = l["kn"]
 	var bw: float = 0.13 if OS.get_environment("ELBW") == "" else float(OS.get_environment("ELBW"))
 	var w: float = smoothstep(kn - bw, kn + bw, s)   # dirsek / diz geçişi geniş
+	if l.has("sw") and s > float(l["sw"]) - 0.07:   # yen ucu bilekte el kemiğini de izler (gövde derisi gibi)
+		var wh := 0.5 * smoothstep(float(l["sw"]) - 0.07, float(l["sw"]) + 0.02, s)
+		if wh > 0.0:
+			return [[bo[0], (1.0 - w)], [bo[1], w * (1.0 - wh)], [String(l["sd"]) + "Hand", w * wh]]
 	if w > 0.0:
 		return [[bo[0], 1.0 - w], [bo[1], w]]
 	if not l["leg"]:
