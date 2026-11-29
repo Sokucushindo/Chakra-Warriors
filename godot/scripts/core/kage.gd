@@ -421,11 +421,24 @@ func _reign_tick(dt: float) -> void:
 	_reign_t -= dt
 	if _reign_t > 0.0:
 		return
+	_attire_fix()
 	_reign_t = REIGN_CHECK * randf_range(0.7, 1.3)
 	var cands = GREAT.filter(func(v): return not (is_kage() and v == Progress.home()))
 	if cands.is_empty() or randf() > 0.45:
 		return
 	succeed(String(cands.pick_random()))
+
+
+## Eski kayıt onarımı (bir kez): Kage iken üstündeki ortak "Kage Shōzoku" cübbesi köyünün kendi cübbesi + şapkasıyla değişir
+## (Kazekage yeşil şapka + kırmızı kenarlı Hokage cübbesi giyiyordu)
+func _attire_fix() -> void:
+	if not is_kage() or Game.profile.get("flags", {}).get("kage_attire_v2", false):
+		return
+	Game.profile["flags"]["kage_attire_v2"] = true
+	var eq = LazyFx.g("Gear").equipped(Game.profile, "set")
+	if eq.is_empty() or String(eq.get("id", "")) != "set_kage":
+		return
+	_grant_attire()
 
 
 ## Belirli bir dost Kage olur (darbe / seçim kampanyası)
@@ -690,10 +703,24 @@ func inaugurate() -> void:
 
 func _inaug_grant() -> void:
 	Progress.promote(6)
+	_grant_attire()
+
+
+func _grant_attire() -> void:
 	var pr = p()
 	LazyFx.g("Gear").ensure(pr)
-	LazyFx.g("Gear").grant(pr, "set_kage", "set")
-	LazyFx.g("Gear").grant(pr, "kage_sapkasi", "kafa", Progress.home_info()["band"].lerp(Color.WHITE, 0.6))
+	# köyün kendi Kage cübbesi + şapkası (2026-11-29: herkese ortak kırmızı kenarlı cübbe veriliyordu, Kazekage şapkası yeşil cübbe kırmızı)
+	var KV: Dictionary = LazyFx.g("Gear").KAGE_VID
+	var my_set := "set_kage"
+	var my_hat := "kage_sapkasi"
+	for k in KV:
+		if String(KV[k]) == Progress.home():
+			if String(k).begins_with("set_"):
+				my_set = String(k)
+			elif String(k).ends_with("_sapkasi"):
+				my_hat = String(k)
+	LazyFx.g("Gear").grant(pr, my_set, "set")
+	LazyFx.g("Gear").grant(pr, my_hat, "kafa", Progress.home_info()["band"].lerp(Color.WHITE, 0.6) if my_hat == "kage_sapkasi" else null)
 	LazyFx.g("Gear").apply_look(pr)
 	if Game.player:
 		Game.player.rebuild_model()

@@ -14152,5 +14152,9 @@
 "Kilitli: %s": "Locked: %s",
 "AKTİF": "ACTIVE",
 "Anne! Beni omzuna alsana!": "Mom! Put me on your shoulders!",
-"Suna no Tate": "Suna no Tate"
+"Suna no Tate": "Suna no Tate",
+"Artık kaçak değilsin: %s'in kurucusu olarak anılıyorsun. Köy tamamlanınca yemin edeceksin.": "You are no longer a rogue: you are known as the founder of %s. You will take the oath once the village is complete.",
+"Yemin töreni": "Oath ceremony",
+"KÖY TAMAMLANDI": "VILLAGE COMPLETE",
+"%s yeniden ayağa kalktı. Yemin edip Kage olmak için köye dön.": "%s stands again. Return to the village to take the oath and become Kage."
 }
