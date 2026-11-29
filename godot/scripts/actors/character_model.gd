@@ -1737,7 +1737,7 @@ func apply_shape() -> void:
 	overlay.b_belly = Vector2(1.0 + 0.42 * f - 0.07 * th - 0.03 * old, 1.0 + 0.58 * f - 0.06 * th)
 	overlay.b_rib = 1.0 + 0.18 * f + 0.05 * mus - 0.04 * th
 	overlay.b_chest = 1.0 + 0.02 * f + 0.11 * mus - 0.05 * th - 0.04 * old
-	overlay.b_arm = 1.0 + 0.22 * f + 0.26 * mus - 0.11 * th - 0.09 * old
+	overlay.b_arm = 1.0 + 0.14 * f + 0.16 * mus - 0.11 * th - 0.09 * old   # 2026-11-29: kaslı / kilolu kol fazla şişiyordu (0.22 / 0.26)
 	overlay.b_leg = 1.0 + 0.27 * f + 0.15 * mus - 0.10 * th - 0.08 * old
 	overlay.b_neck = 1.0 + 0.2 * f + 0.17 * mus - 0.05 * th - 0.04 * old
 	overlay.b_face = 1.0 + 0.1 * f - 0.025 * th
@@ -10592,6 +10592,14 @@ func hair_mask_slab(y0: float, y1: float, c: Vector2, rx: float, rz: float) -> v
 	_hm_slabs.append([Vector4(y0, y1, rx, rz), c])
 
 
+var _hm_cone := Vector4.ZERO
+var _hm_cone_b := Vector2(99.0, 0.0)
+## Geniş koni şapka: kenarın üstünde koninin dışına taşan saç kesilir (içi ve kenarın altı kalır)
+func hair_mask_cone(apex: Vector3, radius: float, height: float, brim_y: float, margin := 0.007) -> void:
+	_hm_cone = Vector4(apex.x, apex.y, apex.z, radius / maxf(height, 0.001))
+	_hm_cone_b = Vector2(brim_y, margin)
+
+
 func hair_mask_plane(n: Vector3, through: Vector3) -> void:
 	n = n.normalized()
 	_hm_planes.append(Vector4(n.x, n.y, n.z, n.dot(through)))
@@ -10617,7 +10625,7 @@ func hair_mask_band(y: float, h: float, pad := 0.004) -> void:
 
 
 func _apply_hair_mask() -> void:
-	if _hm_slabs.is_empty() and _hm_planes.is_empty():
+	if _hm_slabs.is_empty() and _hm_planes.is_empty() and _hm_cone.w <= 0.0:
 		return
 	for e in _hair_mats:
 		var m: ShaderMaterial = e[0]
@@ -10629,6 +10637,9 @@ func _apply_hair_mask() -> void:
 				m.set_shader_parameter("hm_c%d" % i, _hm_slabs[i][1])
 			if i < _hm_planes.size():
 				m.set_shader_parameter("hm_plane%d" % i, _hm_planes[i])
+		if _hm_cone.w > 0.0:
+			m.set_shader_parameter("hm_cone", _hm_cone)
+			m.set_shader_parameter("hm_cone_b", _hm_cone_b)
 
 
 ## Hazır paketi (saç vb.) bir kemiğe takar

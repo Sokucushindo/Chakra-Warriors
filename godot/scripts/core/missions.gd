@@ -3751,7 +3751,15 @@ func _bingo_killed(boss: Node) -> void:
 				var bid = String(e["beast"])
 				var at = boss.global_position
 				get_tree().create_timer(2.5).timeout.connect(func(): TailedBeasts.release_from_host(bid, at))
-			Progress.add_ryo(int(e["bounty"]))
+			if WorldAkatsuki.player_in():
+				# kanon (Kakuzu'nun kasası): Akatsuki üyesinin ödül avı örgütü besler; yarısı kasaya, yarısı sana
+				var cut := int(e["bounty"]) / 2
+				var ad: Dictionary = WorldAkatsuki.D()
+				ad["funds"] = int(ad.get("funds", 0)) + int(e["bounty"]) - cut
+				Progress.add_ryo(cut)
+				Hud.msg("Akatsuki kasasına %d Ryō (kasa: %d Ryō), sana %d Ryō." % [int(e["bounty"]) - cut, int(ad["funds"]), cut], Color(0.9, 0.4, 0.4))
+			else:
+				Progress.add_ryo(int(e["bounty"]))
 			var gid = LazyFx.g("Gear").random_legendary() if e["rank"] == "S" or (e["rank"] == "A" and randf() < 0.4) else LazyFx.g("Gear").random_reward(RANK_IDX.get(e["rank"], 1) + 1)
 			if gid != "" and not LazyFx.g("Gear").item(gid).is_empty():
 				LazyFx.g("Gear").grant(Game.profile, gid)

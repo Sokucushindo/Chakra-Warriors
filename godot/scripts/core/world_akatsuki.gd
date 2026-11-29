@@ -209,8 +209,11 @@ static func _dissolve(text: String) -> void:
 static func _recruit() -> void:
 	var d = D()
 	var sl: Array = d["slots"]
-	var free = sl.find("", 1)
-	if free < 0 or randf() > 0.15:
+	# oyuncunun ortağı yoksa ilk yeni üye onun ortağı olur (ve beklemez)
+	var ps := slot_of("player")
+	var for_player: bool = ps >= 0 and (ps ^ 1) < sl.size() and String(sl[ps ^ 1]) == ""
+	var free = (ps ^ 1) if for_player else sl.find("", 1)
+	if free < 0 or (randf() > 0.15 and not for_player):
 		return
 	var cs = _candidates(MEMBER_LV)
 	if cs.is_empty():
@@ -227,6 +230,8 @@ static func _recruit() -> void:
 	var p: Dictionary = cs[0]
 	sl[free] = String(p["id"])
 	WorldPeople.log_event(p, "Akatsuki'ye katıldı; %s yüzüğünü taktı" % ring(free))
+	if for_player:
+		Hud.banner("AKATSUKI", "Yeni ortağın: %s (%s yüzüğü). Mağarada seni bekliyor." % [String(p["name"]), ring(free)], Color(0.85, 0.15, 0.18))
 	var mate = partner_of(String(p["id"]))
 	_news("%s Akatsuki'ye katıldı ve %s yüzüğünü taktı%s." % [String(p["name"]), ring(free), ". Takım arkadaşı: %s" % String(WorldPeople.get_p(mate)["name"]) if _ok(mate) else ""])
 
@@ -608,7 +613,14 @@ static func _break_seal() -> void:
 static func _join() -> void:
 	var d = D()
 	var sl: Array = d["slots"]
-	var free = sl.find("", 1)
+	# ortağı olan boş yüzük önce (Discord 2026-11-29: "katıldım ama ortak gelmedi" — ilk boş yüzüğün eşi de boştu)
+	var free := -1
+	for i in range(1, sl.size()):
+		if String(sl[i]) == "" and (i ^ 1) < sl.size() and _ok(String(sl[i ^ 1])):
+			free = i
+			break
+	if free < 0:
+		free = sl.find("", 1)
 	if free < 0:
 		Hud.msg("Sahipsiz yüzük kalmadı.", Color(0.9, 0.4, 0.4))
 		return
@@ -620,6 +632,8 @@ static func _join() -> void:
 	LazyFx.g("Gear").apply_look(Game.profile)
 	Game.player.rebuild_model()
 	Orgs.add_infamy(300)
+	if partner_of("player") == "":
+		_recruit()   # eşi boş yüzük: ortak hemen gelir (dünyanın alım sırasını beklemez)
 	var pid = partner_of("player")
 	var pn = String(WorldPeople.get_p(pid)["name"]) if _ok(pid) else ""
 	Hud.banner("AKATSUKI", "%s yüzüğü artık senin. %s" % [ring(free), ("Ortağın: %s." % pn) if pn != "" else "Ortağın henüz yok; yüzüğü sahipsiz."], Color(0.85, 0.15, 0.18))
