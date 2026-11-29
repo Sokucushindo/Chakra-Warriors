@@ -3,6 +3,8 @@ config_version=5
 
 [application]
 config/name="Chakra Warriors"
+config/icon="res://icon_cw.png"
+config/windows_native_icon="res://icon_cw.ico"
 config/use_custom_user_dir=true
 config/quit_on_go_back=false
 config/custom_user_dir_name="Godot/app_userdata/Shinobi Yolu"

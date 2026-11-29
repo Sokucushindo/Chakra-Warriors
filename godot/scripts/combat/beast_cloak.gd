@@ -44,6 +44,7 @@ func beast_id() -> String:
 ## yanında yeniden yapay zekâyla savaşır. Sharingan tuttuğu için güven düşüklüğünden kontrol kaybı ve pelerin yanığı yok.
 var ride_id := ""
 var ride_life := 0.0
+var ride_phase := 1   # On Kuyruk: bindiğin formu (üçüncü formda insansı model) binişte ve inişte korur
 var _ride_ending := false
 
 
@@ -54,6 +55,7 @@ func ride_start(b) -> void:
 		deactivate()   # kendi pelerinin açıksa önce kapanır (iki canavar aynı anda olmaz)
 	ride_id = String(b.id)
 	ride_life = float(b.ally_life)
+	ride_phase = int(b.get("phase")) if b.get("phase") != null else 1
 	var at: Vector3 = b.global_position
 	b.dead = true
 	b.queue_free()
@@ -84,6 +86,11 @@ func ride_end(respawn := true) -> void:
 		b.global_position = q
 		b.home = q
 		b.make_ally(p, life)
+		if id == "jubi" and WorldJubi.is_mine():
+			WorldJubi.actor = b   # Gedō Mazō ile diriltilmiş kendi On Kuyruk'un: dünya kaydı yine bu canavar (ikincisi doğmaz)
+			b.display_name = "Jūbi (emrinde)"
+			if ride_phase > 1:
+				b.set_form(ride_phase)   # sırtından indiğin formda kalır
 		Hud.msg("%s yanında savaşmaya devam ediyor (%d sn)." % [String(LazyFx.g("BeastModels").INFO[id]["name"]).split(" — ")[0], int(life)], chakra_col())
 	else:
 		Hud.msg("Sharingan bağı çözüldü: canavar geri döndü.", Color(0.85, 0.85, 0.9))
@@ -401,7 +408,10 @@ func _full_transform() -> void:
 			tl[0].visible = false
 	var id = beast_id()
 	var h = maxf(22.0, float(LazyFx.g("BeastModels").INFO[id]["height"]) * 0.4)
+	if id == "jubi" and ride_id == "jubi" and ride_phase > 1:
+		LazyFx.g("BeastModels").jubi_form = ride_phase
 	rig = LazyFx.g("BeastModels").build(id, h)
+	LazyFx.g("BeastModels").jubi_form = 1
 	p.add_child(rig)
 	rig.remove_colliders()   # oyuncunun kendi canavarı ona çarpmasın
 	rig.show_weak(false)

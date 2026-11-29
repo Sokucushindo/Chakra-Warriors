@@ -74,7 +74,7 @@ func hit_react(dir_model: Vector3, amp: float, head := false, up := 0.0, heavy :
 	if heavy > 0.5:
 		hit_kind = 1
 const FINGERS := ["Index", "Middle", "Ring", "Little"]
-const HAND_K := 0.9   # el boyu (bileğe göre); silah tutuşu ters ölçekle korunur
+const HAND_K := 1.0   # el boyu (0.9 denendi: bilekte basamak yaptı, el kola oturmadı — geri alındı) (bileğe göre); silah tutuşu ters ölçekle korunur
 const FINGER_SEG := ["Proximal", "Intermediate", "Distal"]
 const THUMB_SEG := ["Metacarpal", "Proximal", "Distal"]
 static var STANCE := {

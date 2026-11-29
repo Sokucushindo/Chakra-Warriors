@@ -311,7 +311,7 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 	osum.resize(nb)
 	osum.fill(Vector3.ZERO)
 	var cap := 0.13 if leg else 0.095
-	var V: PackedVector3Array = k.c["V"]
+	var V: PackedVector3Array = (k.c["V"] as PackedVector3Array).slice(0, int(k.c.get("nbody", (k.c["V"] as PackedVector3Array).size())))   # yalnız beden
 	var sx: float = l["sg"]
 	for q: Vector3 in V:
 		if q.x * sx < 0.01:
@@ -339,7 +339,7 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 			fall = float(sum[i]) / cnt[i] * 1.1
 		rad.append(fall)
 	if not leg:
-		_arm_center(l, V.slice(0, int(k.c.get("nbody", V.size()))), nb, cnt, osum, rad)
+		pass   # kol merkezi kaydırma KAPALI (2026-11-29: kolu muz gibi büküyor, eli manşetin yanından çıkarıyordu); yarıçap yalnız bedenden
 	l["rad"] = rad
 	return l
 
@@ -1004,7 +1004,7 @@ static func _kumo_kunoichi(k) -> void:
 		_lt(k, ar, func(s, a): return 0.01 + 0.04 * smoothstep(0.14, 0.46, float(s)) + float(sf.call(float(s), float(a))) - 0.014 * (1.0 - smoothstep(0.0, 0.11, float(s))), func(s, a, ins):
 			return gy.darkened(0.42) if ins else _fs(gy, float(sf.call(float(s), float(a))), 26.0), 0.0, 0.5, 20, 22, 0.28)
 		# bordo kolluk: dirsek tarafı sivri
-		_lts(k, ar, func(s, _a): return 0.006 + 0.012 * (1.0 - smoothstep(0.72, 0.84, float(s))), func(_s, _a, ins): return mr.darkened(0.45) if ins else mr, func(a): return 0.72 - 0.035 * pow(maxf(0.0, cos(float(a))), 2.0), 0.965, 10, 18)
+		_lts(k, ar, func(s, _a): return 0.005 + 0.006 * (1.0 - smoothstep(0.72, 0.84, float(s))), func(_s, _a, ins): return mr.darkened(0.45) if ins else mr, func(a): return 0.72 - 0.035 * pow(maxf(0.0, cos(float(a))), 2.0), 0.965, 10, 18)
 		k.wrap_turn(_lp(ar, 0.955), _ld(ar, 0.955), _lr(ar, 0.955) + 0.008, 0.007, 0.0, mr.darkened(0.2), _lskin(ar, 0.955))
 		# konç: diz altında önde sivri, ayağa iner
 		_lts(k, le, func(s, a): return 0.012 + 0.016 * (1.0 - smoothstep(kn + 0.08, kn + 0.3, float(s))) + 0.0016 * sin(float(a) * 3.0 + float(s) * 22.0) - 0.002 * smoothstep(0.9, 1.0, float(s)), func(s, _a, ins):

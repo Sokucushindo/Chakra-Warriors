@@ -16,6 +16,8 @@ const LEAD_MAX := 480.0
 const GAP := 1800.0        # iki saldırı arası en az (dünya saati sn; 450 sn = 1 yıl)
 const REBUILD := 1350.0    # yıkıntının tamamen onarılması: 3 yıl
 const MIN_POWER := 230.0   # köy yıkacak güç (Kage ~200)
+const WIPE_RATIO := 1.5    # köyü tamamen yok edebilmek için saldıranın köy savunmasına üstünlüğü
+const WIPE_P := 0.12       # ezici zaferde köyün tamamen yok olma ihtimali (Pain'in Konoha'sı)
 const LIVE_MAX := 420.0
 static var live := {}      # canlı sahne: {who, vid, e, allies, t, zone, grow_t, max_r}
 
@@ -221,6 +223,13 @@ static func _abstract(p: Dictionary, pl: Dictionary, bonus: float, zone: Diction
 	else:
 		zone["r"] = maxf(float(zone["r"]), r)
 		zone["t"] = Aging.clock()
+	# Pain tarzı tam yıkım (2026-11-28 madde 36: "güçlü NPC'ler köye saldırınca düşük ihtimalle köyü yok edebilsin"):
+	# ezici üstünlükte küçük ihtimal; senin Kage olduğun köy bu yoldan düşmez (orada savaşa sen çıkarsın)
+	var wipe: bool = ratio >= WIPE_RATIO and randf() < WIPE_P and not (Kage.is_kage() and vid == Progress.home()) 		and not LazyFx.g("VillageFall").down(vid) and OS.get_environment("NOWIPE") != "1" or OS.get_environment("WIPE") == "1"
+	if wipe:
+		dead_n = defs.size()   # savunmaya çıkan herkes düşer
+		kage_p = 0.0           # Kage'nin ölümü aşağıda: yerine kimse seçilmez (köy yok)
+		die_p = 0.0
 	defs.shuffle()
 	var fallen = []
 	for q in defs.slice(0, dead_n):
@@ -248,6 +257,13 @@ static func _abstract(p: Dictionary, pl: Dictionary, bonus: float, zone: Diction
 			txt = "%s, %s'e saldırdı. Köyün büyük bir bölümü yıkıldı, %d ninja öldü; saldıran çekildi." % [nm, vn, fallen.size()]
 		else:
 			txt = "%s, %s'i yerle bir etti. Köyün yarısı yıkıntı, %d ninja öldü. Kimse onu durduramadı." % [nm, vn, fallen.size()]
+	if wipe:
+		D()["ruins"].erase(zone)   # kısmi yıkıntı bölgesi kalkar: tüm köyü tek "tam yıkım" bölgesi kaplar (ikisi üst üste binince binalar ayakta kalıyordu)
+		LazyFx.g("VillageFall").destroy(vid, nm)
+		txt = "%s, %s'i haritadan sildi. Kage ve köyü savunan %d ninja öldü; sağ kalanlar başka köylere sığındı." % [nm, vn, fallen.size()]
+		_announce(vid, "%s YOK OLDU" % vn.to_upper(), txt)
+		D()["next"] = Aging.clock() + GAP * randf_range(0.8, 1.4)
+		return
 	_announce(vid, "%s SALDIRIYA UĞRADI" % vn.to_upper(), txt)
 	D()["next"] = Aging.clock() + GAP * randf_range(0.8, 1.4)
 

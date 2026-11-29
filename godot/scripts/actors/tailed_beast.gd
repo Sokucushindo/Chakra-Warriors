@@ -227,6 +227,14 @@ func make_ally(owner_n: Node3D, life: float) -> void:
 func _physics_process(dt: float) -> void:
 	if dead or Game.paused:
 		return
+	# büyük form sahibinin chakrasını emer (ikinci form 3/sn, son form 6/sn); biterse eksik forma döner
+	if id == "jubi" and ally_owner != null and phase > 1 and is_instance_valid(ally_owner) and ally_owner.get("chakra") != null:
+		var ch: float = float(ally_owner.get("chakra")) - (phase - 1) * 3.0 * dt
+		ally_owner.set("chakra", maxf(0.0, ch))
+		if ch <= 0.0:
+			set_form(1)
+			if ally_owner == Game.player:
+				Hud.msg("Chakran tükendi: On Kuyruk eksik formuna döndü.", Color(1.0, 0.6, 0.5))
 	if ally_owner != null:
 		ally_life -= dt
 		if ally_life <= 0.0 or not is_instance_valid(ally_owner) or hp < max_hp * 0.15:
@@ -288,11 +296,23 @@ func _physics_process(dt: float) -> void:
 		hpf = 1.0   # müttefik: öfke fazları/afiş yok
 	if phase == 1 and hpf < PHASE2:
 		phase = 2
-		Hud.banner(display_name, "ÖFKELENDİ — Kuyruklu Canavar Topu!", Color(1, 0.35, 0.25))
+		if id == "jubi":   # kanon evreleri: eksik form → ikinci form → son form (Tanrı Ağacı'na dönüşme)
+			Hud.banner(display_name, "İKİNCİ FORM — On Kuyruk büyüdü: Kuyruklu Canavar Topu yağmuru, küçük kopyaları saldırıyor!", Color(0.85, 0.6, 1.0))
+			_swap_model(2)
+			_jubi_grow(1.18)
+		else:
+			Hud.banner(display_name, "ÖFKELENDİ — Kuyruklu Canavar Topu!", Color(1, 0.35, 0.25))
 		_begin("roar", 1.6)
 	elif phase == 2 and hpf < PHASE3:
 		phase = 3
-		Hud.banner(display_name, "ÇILGINLIK — chakra taşıyor!", Color(1, 0.2, 0.2))
+		if id == "jubi":
+			Hud.banner(display_name, "SON FORM — On Kuyruk Tanrı Ağacı'na dönüşmeye başlıyor!", Color(0.95, 0.3, 0.3))
+			_swap_model(3)
+			_jubi_grow(1.35)
+			WorldJubi._tint(0.25)   # gök kızarır (Tanrı Ağacı / ay)
+			get_tree().create_timer(20.0).timeout.connect(func(): WorldJubi._tint(0.0))
+		else:
+			Hud.banner(display_name, "ÇILGINLIK — chakra taşıyor!", Color(1, 0.2, 0.2))
 		_begin("roar", 1.6)
 	# saldırı yürüt
 	if atk != "":
@@ -312,6 +332,56 @@ func _physics_process(dt: float) -> void:
 		rig.move_speed = move_toward(rig.move_speed, 0.0, dt * 2.0)
 	if atk_cd <= 0.0:
 		_choose(dist)
+
+
+## Emrindeki On Kuyruk'un formu (oyuncu yolu): 1 eksik, 2 ikinci, 3 son. Evre güçleri (_dmg, saldırı sıklığı, top, kopyalar)
+## düşman bossla aynı; büyük form sahibinin chakrasını emer
+func set_form(n: int) -> void:
+	n = clampi(n, 1, 3)
+	if n == phase:
+		return
+	var was: int = int(phase)
+	phase = n
+	if n != was:
+		_swap_model(n)   # her formun kendi modeli (ilk / ikinci sıska / üçüncü insansı)
+	var k: float = [1.0, 1.18, 1.35][n - 1]
+	var tw := rig.create_tween()
+	tw.tween_property(rig, "scale", Vector3.ONE * k, 1.4).set_trans(Tween.TRANS_ELASTIC if n > 1 else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if n > 1:
+		Hud.banner(LazyFx.g("Lang").t(["", "İKİNCİ FORM", "SON FORM"][n - 1]), LazyFx.g("Lang").t("Emrindeki On Kuyruk büyüdü. Büyük form chakranı emiyor."), Color(0.85, 0.6, 1.0))
+		_begin("roar", 1.6)
+		if Game.world and Game.world.env:
+			Game.world.env.add_shake(1.5)
+
+
+## On Kuyruk modeli forma göre değişir (kanon: ilk form → üçüncü insansı form): eski gövde gider, yenisi aynı ölçekte gelir
+func _swap_model(form: int) -> void:
+	if id != "jubi" or rig == null:
+		return
+	var sc: Vector3 = rig.scale
+	var old := rig
+	LazyFx.g("BeastModels").jubi_form = form
+	rig = LazyFx.g("BeastModels").build(id, height)
+	LazyFx.g("BeastModels").jubi_form = 1
+	add_child(rig)
+	rig.scale = sc
+	rig.rotation = old.rotation
+	if ally_owner != null:
+		rig.set_sharingan(true)
+	old.remove_colliders()
+	old.queue_free()
+	LazyFx.g("BeastFX").vanish(global_position + Vector3.UP * height * 0.5, height, info["chakra"])   # dönüşüm anı: chakra patlaması
+
+
+## On Kuyruk evre büyümesi: gövde kükreyerek büyür (kanon ikinci / son form); çarpışma boyu da büyür
+func _jubi_grow(k: float) -> void:
+	if rig == null:
+		return
+	var tw := rig.create_tween()
+	tw.tween_property(rig, "scale", Vector3.ONE * k, 1.6).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	if Game.world and Game.world.env:
+		Game.world.env.add_shake(1.5)
+	Sfx.play("roar", global_position, 1.0, 0.4)
 
 
 func _walk_to(p: Vector3, dt: float, mul: float) -> void:

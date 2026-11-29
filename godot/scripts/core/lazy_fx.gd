@@ -269,6 +269,7 @@ const PATHS := {
 	"WorldAssault": "res://scripts/core/world_assault.gd",
 	"WorldFolk": "res://scripts/core/world_folk.gd",
 	"WorldJubi": "res://scripts/core/world_jubi.gd",
+	"ClanPolitics": "res://scripts/core/clan_politics.gd",
 	"WorldKin": "res://scripts/core/world_kin.gd",
 	"WorldNews": "res://scripts/core/world_news.gd",
 	"WorldRelations": "res://scripts/core/world_relations.gd",

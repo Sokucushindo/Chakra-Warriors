@@ -52,6 +52,9 @@ static func _brow(mb: MB, eye_pos: Vector3, sx: float, w: float, col: Color) -> 
 	Loft.tube(mb, [a, a.lerp(b, 0.5) + Vector3(0, w * 0.12, -w * 0.12), b], [Vector2(w * 0.22, w * 0.14), Vector2(w * 0.26, w * 0.18), Vector2(w * 0.1, w * 0.08)], col, 10, 3)
 
 
+static var jubi_form := 1   # On Kuyruk modeli: 1 ilk form, 2 ikinci (sıska) form, 3 üçüncü (insansı) form (TailedBeast._swap_model ayarlar)
+
+
 static func build(id: String, height_m := -1.0) -> BeastRig:
 	var r = BeastRig.new()
 	r.id = id
@@ -77,7 +80,11 @@ static func build(id: String, height_m := -1.0) -> BeastRig:
 		"chomei": BeastChomei.build(r, root)
 		"gyuki": BeastGyuki.build(r, root)
 		"jubi":
-			if JUBI_EL and OS.get_environment("JUBI_EL") != "0":
+			if jubi_form == 3:
+				load("res://scripts/actors/beast_el_jubi3.gd").build(r, root)   # üçüncü form (insansı, elli kuyruklar)
+			elif jubi_form == 2:
+				load("res://scripts/actors/beast_el_jubi2.gd").build(r, root)   # ikinci form (sıska, çömelik, sol kol güdük)
+			elif JUBI_EL and OS.get_environment("JUBI_EL") != "0":
 				load("res://scripts/actors/beast_el_jubi.gd").build(r, root)
 			else:
 				BeastJubi.build(r, root)

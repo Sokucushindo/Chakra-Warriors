@@ -91,24 +91,10 @@ static func _pant(k, le: Dictionary, col: Color, base: float, bag: float, s1: fl
 
 
 ## Parmaksız eldiven: bilek ağzı + el sırtı + avuç bandı
-static func _glove(k, sd: String, ar: Dictionary, col: Color, pl: Color) -> void:
-	var hd: Vector3 = k.m._bp(sd + "Hand")
-	var el: Vector3 = k.m._bp(sd + "LowerArm")
-	var d: Vector3 = (hd - el).normalized()
-	P._lt(k, ar, func(s, _a): return 0.0115 + 0.0045 * smoothstep(0.9, 0.86, s), func(_s, _a, ins): return col.darkened(0.4) if ins else col, 0.84, 0.99, 8, 18)
-	var w: Vector3 = (Vector3.BACK - d * d.dot(Vector3.BACK)).normalized()
-	var t: Vector3 = d.cross(w).normalized()
-	var rows := []
-	var skin_h := [[sd + "Hand", 1.0]]
-	for e in [[-0.012, 0.031, 0.026], [0.02, 0.043, 0.025], [0.055, 0.051, 0.024], [0.08, 0.051, 0.022], [0.09, 0.045, 0.016], [0.084, 0.03, 0.008]]:
-		var ro := []
-		for i in 16:
-			var a := TAU * i / 16.0 - PI
-			ro.append(hd + d * float(e[0]) + w * cos(a) * float(e[1]) + t * sin(a) * float(e[2]))
-		rows.append(ro)
-	k.grid(rows, true, func(_i, j, _p): return col.darkened(0.3) if j >= 4 else col, func(_i, _j, _p): return skin_h)
-	var o2: Vector3 = t if t.y > 0.0 else -t
-	P._boxr(k, hd + d * 0.048 + o2 * 0.0245, w * 0.03, d * 0.022, o2 * 0.0045, pl, skin_h, 0.25)
+## Parmaksız eldiven: J._glove ile aynı — avuç kılıfı elin KENDİ köşelerinden ölçülür (eskiden sabit 10x5 cm kutu: elin
+## üstünde blok gibi duruyor, el altından çıkıyordu — 2026-11-29); el sırtı plakası J'de
+static func _glove(k, sd: String, ar: Dictionary, col: Color, _pl: Color) -> void:
+	load("res://scripts/actors/set_el_j.gd")._glove(k, sd, ar, col)
 
 
 static func _torso_keys(k, b: Dictionary, p: float, y1: float, py1: float) -> Array:

@@ -531,6 +531,7 @@ const PANIM := {
 	"pein_rikudo": {"base": "summon", "pre": 0.4, "post": 0.8, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.85, -0.45, 0.1), Vector3(0.9, -0.3, 0.2), Vector3(0.9, -0.2, 0.3)], "fR": [0.0, 1.5, 1.5, 1.5, 0.9], "fL": [0, 0, 0, 0, 0], "spine": 6.0}},
 	"raiton_sandageto": {"base": "sky", "pre": 0.4, "post": 1.4, "wind": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [1.2, 1.2, 1.2, 1.2, 0.7], "fL": [1.2, 1.2, 1.2, 1.2, 0.7]}, "rel": {"R": [Vector3(-0.15, 0.98, 0.1), Vector3(-0.05, 1.0, 0.05), Vector3(0.0, 1.0, 0.0)], "L": [Vector3(0.15, 0.98, 0.1), Vector3(0.05, 1.0, 0.05), Vector3(-0.0, 1.0, 0.0)], "fR": [1.2, 1.2, 1.2, 1.2, 0.7], "fL": [1.2, 1.2, 1.2, 1.2, 0.7], "spine": -14.0, "neck": -20.0}},
 	"renzoku_bijudama": {"base": "breath", "pre": 0.5, "post": 1.4, "wind": {"R": [Vector3(-0.85, -0.45, 0.1), Vector3(-0.9, -0.3, 0.2), Vector3(-0.9, -0.2, 0.3)], "L": [Vector3(0.85, -0.45, 0.1), Vector3(0.9, -0.3, 0.2), Vector3(0.9, -0.2, 0.3)], "fR": [0.6, 0.6, 0.6, 0.6, 0.4], "fL": [0.6, 0.6, 0.6, 0.6, 0.4], "spine": 30.0, "crouch": 0.6}, "rel": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0.6, 0.6, 0.6, 0.6, 0.4], "fL": [0.6, 0.6, 0.6, 0.6, 0.4], "spine": 28.0, "neck": 15.0, "crouch": 0.4}},
+	"jubi_keitai_henka": {"base": "seal", "pre": 0.5, "post": 0.6},
 	"rikudo_jubi_kyuin": {"base": "seal", "pre": 0.5, "post": 0.9, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": -10.0}},
 	"rikudo_no_in_no_chikara": {"base": "palm", "pre": 0.3, "post": 0.8, "wind": {"R": [Vector3(-0.25, -0.96, -0.05), Vector3(-0.1, -0.97, 0.2), Vector3(0.0, -1.0, 0.1)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0]}, "rel": {"R": [Vector3(-0.85, -0.45, 0.1), Vector3(-0.9, -0.3, 0.2), Vector3(-0.9, -0.2, 0.3)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 16.0}},
 	"rikudo_no_jutsu": {"base": "power", "pre": 0.5, "post": 0.6, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.9, 1.4, 1.4, 1.4, 0.9], "fL": [0.9, 1.4, 1.4, 1.4, 0.9]}, "rel": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": -14.0, "neck": -18.0}},
@@ -7492,67 +7493,9 @@ func p_mokuton_mokujin_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("MokutonFXA").mokuton_mokujin_no_jutsu(self, c, t)
 
 
-## Sonsuz Tsukuyomi: göğe dev beyaz ay yükselir, üzerinde Rinne-Sharingan deseni açılır — beyaz ışık her şeyi örter, menzildeki herkes rüyaya düşer, kökler sarar
-func p_mugen_tsukuyomi(c: Node3D, _t: Node3D) -> void:
-	busy(c, 2.0)
-	var sky = c.global_position + c.face_dir() * 48.0 + Vector3.UP * 16.0
-	var moon = MeshInstance3D.new()
-	moon.mesh = SphereMesh.new()
-	var m = StandardMaterial3D.new()
-	m.albedo_color = Color(1, 0.97, 0.9)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	moon.material_override = m
-	get_tree().current_scene.add_child(moon)
-	moon.global_position = sky
-	moon.scale = Vector3.ONE * 0.5
-	var eye = Node3D.new()
-	moon.add_child(eye)
-	var red = StandardMaterial3D.new()
-	red.albedo_color = Color(0.85, 0.1, 0.15)
-	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for r in [0.18, 0.3, 0.42]:
-		var ring = MeshInstance3D.new()
-		var tm = TorusMesh.new()
-		tm.inner_radius = r; tm.outer_radius = r + 0.015; tm.rings = 32; tm.ring_segments = 4
-		ring.mesh = tm
-		ring.material_override = red
-		ring.rotation.x = PI * 0.5
-		eye.add_child(ring)
-	for k in 9:
-		var tom = MeshInstance3D.new()
-		tom.mesh = SphereMesh.new()
-		tom.material_override = red
-		var r = [0.18, 0.3, 0.42][k / 3]
-		var a = k * TAU / 3.0 + (k / 3) * 0.5
-		tom.position = Vector3(cos(a) * r, sin(a) * r, 0)
-		tom.scale = Vector3.ONE * 0.06
-		eye.add_child(tom)
-	eye.position = Vector3(0, 0, -0.5)
-	eye.look_at_from_position(eye.position, -(c.global_position - sky).normalized() * 2.0, Vector3.UP)
-	eye.scale = Vector3.ONE * 0.02
-	var tw = moon.create_tween()
-	tw.tween_property(moon, "scale", Vector3.ONE * 16.0, 0.8).set_trans(Tween.TRANS_QUAD)
-	tw.parallel().tween_property(eye, "scale", Vector3.ONE, 1.0)
-	tw.tween_callback(func():
-		if c is Player:
-			VFX.screen_lines(0.8, 2.0, Color(1, 1, 1))
-		VFX.star(sky, Color(1, 1, 1), 30.0, 0.6)
-		for e in enemies_near(c, c.global_position, 40.0):
-			st(e, "stun", 6.0)
-			st(e, "bind", 6.0)
-			for j in 3:
-				var root = _branch(3.0, 0.15)
-				e.add_child(root)
-				fit_body(e, root)   # hedef boyunda (kuyruklu/dev hedefte küçük kalmasın)
-				root.position = Vector3(cos(j * 2.1) * 0.35, 0.6 + j * 0.4, sin(j * 2.1) * 0.35)
-				root.rotation = Vector3(randf_range(-1, 1), randf() * TAU, randf_range(-1, 1))
-				get_tree().create_timer(6.0).timeout.connect(root.queue_free)
-			e.take_hit(inf(c, "mugen_tsukuyomi", 1.0, {"knock": 0.0, "kind": "heavy", "chakra_drain": 30.0}))
-		shake(1.2))
-	tw.tween_interval(3.0)
-	tw.tween_property(moon, "scale", Vector3.ONE * 0.05, 0.8)
-	tw.tween_callback(moon.queue_free)
-	Sfx.play("genjutsu", c.global_position, 0.4)
+## Mugen Tsukuyomi (kanon: On Kuyruk jinchūrikisi + Rinnegan): kızıl ay, sonsuz rüya, Shinju kökleri kozaya sarar — kendi efekt dosyası
+func p_mugen_tsukuyomi(c: Node3D, t: Node3D) -> void:
+	load("res://scripts/combat/fx/mugen_tsukuyomi_fx.gd").cast(self, c, t)
 
 
 ## Musekiyōjin (kanon, Obito — Altı Yol gücü şart): kara alıcı çubuklardan kurulan, Dört Kırmızı Yang'ı aşan bariyer —
@@ -20193,3 +20136,8 @@ func p_rendan_satetsu_shigure(c: Node3D, t: Node3D) -> void:
 
 func p_kurogane_jigoku(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("JitonFXS").kurogane_jigoku(self, c, t)
+
+
+## Jūbi: Keitai Henka — emrindeki On Kuyruk bir form büyür (WorldJubi.form_up)
+func p_jubi_keitai_henka(c: Node3D, _t: Node3D) -> void:
+	WorldJubi.form_up(c)

@@ -21,7 +21,7 @@ static func open(t := "") -> void:
 	var rail = UI.vbox(10)
 	rail.custom_minimum_size = Vector2(96, 0)
 	root.add_child(rail)
-	for tt in [["gorev", "mission", "Görevler"], ["koy", "village", "Köy"], ["diplomasi", "scroll", "Diplomasi"], ["olay", "info", "Olaylar"], ["kayit", "book", "Kayıt"]]:
+	for tt in [["gorev", "mission", "Görevler"], ["koy", "village", "Köy"], ["diplomasi", "scroll", "Diplomasi"], ["olay", "info", "Olaylar"], ["klan", "person", "Klanlar"], ["kayit", "book", "Kayıt"]]:
 		var b = UI.icon_button(tt[1], tt[2], func():
 			tab = tt[0]
 			open(), 88, tab == tt[0])
@@ -60,6 +60,8 @@ static func open(t := "") -> void:
 			_tab_diplo(dv)
 		"olay":
 			_tab_events(v)
+		"klan":
+			_tab_clans(v)
 		"kayit":
 			_tab_log(v)
 	Menus._close_button(bg, func(): ExamUI._resume())
@@ -299,6 +301,8 @@ static func _tab_events(v: VBoxContainer) -> void:
 				opts = [["kabul", "Festival düzenle (−12.000)"], ["ret", "İptal et"]]
 			"afet":
 				opts = [["kabul", "Yardım gönder (−15.000)"], ["ret", "Gönderme"]]
+			"darbe":
+				opts = [["uzlas", "Uzlaş (−30.000)"], ["baskin", "Önleyici baskın"], ["bekle", "Bekle, karşıla"]]
 			_:
 				opts = [["kabul", "Bizzat savun"], ["takim", "En güçlü takımı gönder"]]
 		for o in opts:
@@ -312,6 +316,48 @@ static func _tab_events(v: VBoxContainer) -> void:
 				open(), 260))
 		cv.add_child(row)
 		v.add_child(card)
+
+
+## İç işleri: köyün klanları, Kage'ye bağlılıkları, konsey koltuğu, ANBU gözetimi, ödenek
+static func _tab_clans(v: VBoxContainer) -> void:
+	var CP = LazyFx.g("ClanPolitics")
+	var vid := Progress.home()
+	v.add_child(UI.header("KLANLAR VE İÇ İŞLERİ", 18))
+	v.add_child(UI.label("Klanların sana bağlılığı. Bağlılığı çok düşen klan gizlice darbe hazırlar; yalnız ANBU gözetimindeki klanın planını önceden öğrenirsin. Konseyde en çok iki klan oturur.", 14, UI.MUTED))
+	var sc = Menus._scroll(v, 1100, 560)
+	var cs: Array = CP.clans_of(vid)
+	if cs.is_empty():
+		sc.add_child(UI.label("Köyünde klan yok.", 15, UI.MUTED))
+	for c in cs:
+		var r: Dictionary = CP.rec(vid, c)
+		var rel := int(r["rel"])
+		var col: Color = Color(0.45, 0.85, 0.45) if rel >= 30 else (Color(0.95, 0.8, 0.35) if rel >= -20 else Color(0.95, 0.35, 0.3))
+		var card = UI.card(col)
+		var cv = UI.vbox(6)
+		card.add_child(cv)
+		var tags := []
+		if c == Kage.kage_clan(vid):
+			tags.append("senin klanın")
+		if r.get("seat", false):
+			tags.append("konseyde")
+		if r.get("watch", false):
+			tags.append("ANBU gözetiminde")
+		if r.get("watch", false) and int(r.get("plot", 0)) == 1:
+			tags.append("DARBE HAZIRLIĞINDA")
+		cv.add_child(UI.label("%s klanı  •  Bağlılık %d  •  %d ninja, Güç %d%s" % [CP.cn(c), rel, CP.members(vid, c).size(), int(CP.power(vid, c)), ("  •  " + ", ".join(PackedStringArray(tags))) if not tags.is_empty() else ""], 17, col, HORIZONTAL_ALIGNMENT_LEFT, true))
+		var row = UI.hbox(8)
+		var cc: String = c
+		row.add_child(UI.button("Ödenek ver (−8.000)", func():
+			Hud.msg(CP.gift(vid, cc), Color(1, 0.85, 0.5))
+			open(), 230))
+		row.add_child(UI.button("Konseyden çıkar" if r.get("seat", false) else "Konseye al", func():
+			Hud.msg(CP.toggle_seat(vid, cc), Color(1, 0.85, 0.5))
+			open(), 200))
+		row.add_child(UI.button("Gözetimi kaldır" if r.get("watch", false) else "ANBU gözetimine al", func():
+			Hud.msg(CP.toggle_watch(vid, cc), Color(1, 0.85, 0.5))
+			open(), 290))
+		cv.add_child(row)
+		sc.add_child(card)
 
 
 static func _tab_log(v: VBoxContainer) -> void:

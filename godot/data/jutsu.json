@@ -41166,5 +41166,69 @@
   "kinjutsu": false,
   "series": "Naruto Shippūden",
   "meaning": "Kara Demir Cehennemi"
+ },
+ "mugen_tsukuyomi": {
+  "id": "mugen_tsukuyomi",
+  "name": "Mugen Tsukuyomi",
+  "name_en": "Infinite Tsukuyomi",
+  "cost": 220,
+  "cd": 600.0,
+  "element": "",
+  "elements": [],
+  "natures": [
+   "inton"
+  ],
+  "clan": "",
+  "level": 60,
+  "rank": 3,
+  "learn": "quest:jubi",
+  "desc": "On Kuyruk jinchūrikisi Rinnegan'ını aya yansıtır: ay kızarır, ışığı çevreyi sarar. Etraftaki herkes sonsuz bir rüyaya düşer, Tanrı Ağacı'nın kökleri onları kozaya sarar. Rinnegan sahipleri etkilenmez. On Kuyruk ve Rinnegan şart.",
+  "seals": [],
+  "canon_rank": "S",
+  "tier": 5,
+  "dmg_k": 0.6,
+  "category": "dojutsu",
+  "shape": "genjutsu_stun",
+  "range": "Long",
+  "requires": {
+   "eye": [
+    "Rinnegan"
+   ]
+  },
+  "signature": true,
+  "kinjutsu": false,
+  "series": "Naruto Shippūden",
+  "meaning": "Sonsuz Ay Okuyucu"
+ },
+ "jubi_keitai_henka": {
+  "id": "jubi_keitai_henka",
+  "name": "Jūbi: Keitai Henka",
+  "name_en": "Ten-Tails: Form Change",
+  "cost": 120,
+  "cd": 20.0,
+  "element": "",
+  "elements": [],
+  "natures": [],
+  "clan": "",
+  "level": 60,
+  "rank": 3,
+  "learn": "quest:jubi",
+  "desc": "Emrindeki On Kuyruk'u bir sonraki forma büyütür: ikinci form, sonra son form (Tanrı Ağacı'na yaklaşan). Her formda daha sert vurur, daha sık saldırır, Kuyruklu Canavar Topu yağdırır. Büyük form chakranı sürekli emer; chakran biterse eksik forma döner. Gedō Mazō ile diriltilmiş kendi On Kuyruk'un gerekli.",
+  "seals": [],
+  "canon_rank": "S",
+  "tier": 5,
+  "dmg_k": 1.0,
+  "category": "ninjutsu",
+  "shape": "self_buff",
+  "range": "",
+  "requires": {
+   "eye": [
+    "Rinnegan"
+   ]
+  },
+  "signature": false,
+  "kinjutsu": false,
+  "series": "Naruto Shippūden",
+  "meaning": "On Kuyruk: Form Değişimi"
  }
 }

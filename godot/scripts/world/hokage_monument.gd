@@ -531,10 +531,12 @@ static func _cr(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
 
 static var timing := {}
 ## surf_const: NAN değilse uçurum taranmaz, düz yüzey kullanılır (hız ölçümü)
-static func _head(b: Builder, fx: float, fy: float, cliff_n: float, H: float, col: Color, style: int, surf_const := NAN, top_y := 1e6) -> void:
+static func _head(b: Builder, fx: float, fy: float, cliff_n: float, H: float, col: Color, style: int, surf_const := NAN, top_y := 1e6, sc_in: Sculpt = null) -> void:
 	var t0 = Time.get_ticks_usec()
-	var sc = _sculpt(style)
-	sc.seed = 40 + style * 9
+	var sc = sc_in
+	if sc == null:
+		sc = _sculpt(style)
+		sc.seed = 40 + style * 9
 	var UW = 0.78; var VB = -1.2
 	var VT = minf(0.92, (top_y - 16.0 - fy) / H)   # uçurum ağzının kıvrımına taşmasın (orada yüzey dik değil)
 	var W = UW * 2.0 * H
@@ -674,3 +676,172 @@ static func _head(b: Builder, fx: float, fy: float, cliff_n: float, H: float, co
 	timing["surf"] += (t1 - t0) / 1000.0; timing["depth"] += (t2 - t1) / 1000.0
 	timing["mesh"] += (t3 - t2) / 1000.0; timing["coll"] += (t4 - t3) / 1000.0
 	timing["verts"] = int(timing.get("verts", 0)) + N
+
+
+# ================================================================ oyun sırasında: oyuncunun yüzü + yıkım hasarı
+## 2026-11-28 madde 26 (kullanıcı): köy yok olunca Kage kayasındaki yüzler hasarlı; yeniden kurup Kage olunca kayada
+## OYUNCUNUN yüzü. Kanonda her yeni Hokage'nin yüzü öncekilerin sağına oyulur: altıncı yüz beşincinin sağında, aynı
+## yöntemle (_head: uçurumun kendi yüzeyi ölçülür, çarpışma aynı ızgaradan). Hasar: yüzlerde kayanın kendi yüzeyine oturan
+## çatlaklar (ışınla ölçülür) + kayanın dibine kopup düşmüş kaya parçaları (çarpışmalı). Diğer köylerde Kage kayası yok.
+static var _rt := {}
+
+
+static func _params() -> Dictionary:
+	var v: Dictionary = Game.village("konoha")
+	var rock: Dictionary = v.get("hokage_rock", {})
+	var top = float(rock.get("top", float(v["base"]) + 165.0)) - float(v["base"])
+	return {"v": v, "cliff_n": float(rock.get("y", float(v["y"]) + 1170.0)) - float(v["y"]), "top": top,
+		"H": clampf(top * 0.42, 40.0, 78.0), "fy": top * 0.56, "gap": 92.0}
+
+
+## Konoha yerel (x boyunca, y yukarı, n kuzey) -> dünya (Builder.w ile aynı)
+static func _wpos(P: Dictionary, x: float, y: float, n: float) -> Vector3:
+	var v: Dictionary = P["v"]
+	return Vector3(float(v["x"]) + x, float(v["base"]) + y, -float(v["y"]) - n)
+
+
+## Oyuncunun yüzü: cinsiyet ve saç biçimine en yakın oyma tarzı, adından türeyen yüz oranları (çene, kaş, burun, ağız)
+static func _player_sculpt(look: Dictionary, nm: String) -> Sculpt:
+	var fem := String(look.get("gender", "m")) == "f"
+	var hs := String(look.get("hair_style", ""))
+	var base: int = 4 if fem else [0, 1, 3][absi(hs.hash()) % 3]
+	var s := _sculpt(base)
+	var h := absi(nm.hash())
+	s.seed = 90 + h % 37
+	var k := func(i: int) -> float: return float((h >> (i * 3)) % 9) / 8.0 - 0.5   # -0.5..0.5
+	s.jaw *= 1.0 + 0.08 * k.call(1)
+	s.chin_w *= 1.0 + 0.25 * k.call(2)
+	s.brow *= 1.0 + 0.3 * k.call(3)
+	s.nose_h *= 1.0 + 0.2 * k.call(4)
+	s.mouth_w *= 1.0 + 0.2 * k.call(5)
+	s.frown = clampf(s.frown + k.call(6), -0.3, 1.5)
+	s.age = clampf((float(look.get("age_years", 30.0)) - 25.0) / 45.0, 0.0, 1.0)
+	return s
+
+
+static func _face_wanted() -> bool:
+	var f: Dictionary = Game.profile.get("kage_face", {})
+	return f.has("konoha")
+
+
+static func rt_tick() -> void:
+	if Game.profile.is_empty() or Game.player == null or Game.village("konoha").is_empty():
+		return
+	# Konoha'nın Kage'si oldun: yüzün kayıt edilir (sonra Kage'lik bitse de kayada kalır)
+	if Kage.is_kage() and Progress.home() == "konoha" and not _face_wanted():
+		if not Game.profile.has("kage_face"):
+			Game.profile["kage_face"] = {}
+		var lk: Dictionary = Game.profile.get("look", {})
+		Game.profile["kage_face"]["konoha"] = {"name": String(Game.profile.get("name", "")), "gender": String(lk.get("gender", Game.profile.get("gender", "m"))),
+			"hair_style": String(lk.get("hair_style", "")), "age_years": Aging.years(Game.profile) if Game.profile.has("born_t") else 30.0}
+		Hud.msg("Hokage Kayası'na yüzün oyuluyor: köyün üstünde, öncekilerin sağında.", Color(1.0, 0.85, 0.45), 8.0)
+	var P := _params()
+	var c := _wpos(P, 0.0, 0.0, 0.0)
+	var d: float = Vector2(Game.player.global_position.x - c.x, Game.player.global_position.z - c.z).length()
+	var near := d < 2400.0
+	var fr = _rt.get("face")
+	var have_face: bool = fr != null and fr.get_ref() != null
+	if _face_wanted() and near and not have_face:
+		_carve_face(P)
+	elif have_face and (not near or not _face_wanted()):
+		fr.get_ref().queue_free()
+		_rt.erase("face")
+	var down: bool = LazyFx.g("VillageFall").down("konoha")
+	var dr = _rt.get("dmg")
+	var have_dmg: bool = dr != null and dr.get_ref() != null
+	if down and near and not have_dmg:
+		_damage(P)
+	elif have_dmg and (not down or not near):
+		dr.get_ref().queue_free()
+		_rt.erase("dmg")
+
+
+static func _carve_face(P: Dictionary) -> void:
+	var v: Dictionary = P["v"]
+	var f: Dictionary = Game.profile["kage_face"]["konoha"]
+	var b = Builder.new(Game.get_tree().current_scene, float(v["x"]), float(v["y"]), float(v["base"]), "KageKayasi_Yuz")
+	var sc := _player_sculpt(f, String(f.get("name", "")))
+	_head(b, 3.0 * float(P["gap"]), float(P["fy"]) + 0.01 * float(P["H"]), float(P["cliff_n"]), float(P["H"]), Color(0.74, 0.58, 0.36).lightened(0.03), 5, NAN, float(P["top"]), sc)
+	for eb in b.extra_bodies:   # yüzün çarpışması (üstüne basılır, tırmanılır)
+		if is_instance_valid(eb) and eb.get_parent() == null:
+			b.root.add_child(eb)
+	if is_instance_valid(b.body) and b.body.get_parent() == null:
+		b.body.free()
+	_rt["face"] = weakref(b.root)
+	_rt["face_x"] = 3.0 * float(P["gap"])
+
+
+## Hasar: her yüzün önünde kayaya oturan çatlaklar + dibe düşmüş kaya parçaları
+static func _damage(P: Dictionary) -> void:
+	var space: PhysicsDirectSpaceState3D = Game.player.get_world_3d().direct_space_state
+	var root := Node3D.new()
+	root.name = "KageKayasi_Hasar"
+	Game.get_tree().current_scene.add_child(root)
+	var mb := MB.new()
+	var H: float = P["H"]
+	var fy: float = P["fy"]
+	var cn: float = P["cliff_n"]
+	var xs := [-2.0, -1.0, 0.0, 1.0, 2.0]
+	if _rt.get("face") != null and _rt["face"].get_ref() != null:
+		xs.append(3.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 26
+	var hit_n := 0
+	var tries := 0
+	var on_rock := func(x: float, y: float) -> Variant:   # yüzün kendi yüzeyi: köy tarafından kayaya ışın
+		var a := _wpos(P, x, y, cn - 260.0)
+		var bb := _wpos(P, x, y, cn + 60.0)
+		var q := PhysicsRayQueryParameters3D.create(a, bb, 1)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return null
+		return (hit["position"] as Vector3) + (hit["normal"] as Vector3) * 0.35
+	for fi in xs:
+		var fx: float = float(fi) * float(P["gap"])
+		# 3 çatlak: tepeden çeneye inen uzun yarık + iki dal (Pain saldırısında yüzler çatlamıştı)
+		for ck in 3:
+			var x0 := fx + rng.randf_range(-0.35, 0.35) * H
+			var y0 := fy + rng.randf_range(0.2, 0.75) * H
+			var ln := rng.randf_range(0.6, 1.3) * H if ck == 0 else rng.randf_range(0.25, 0.5) * H
+			var pts := []
+			var rad := []
+			var x := x0
+			var y := y0
+			var n := 14
+			for i in n:
+				tries += 1
+				var p = on_rock.call(x, y)
+				if p != null:
+					pts.append(p)
+					rad.append(lerpf(0.55, 0.12, float(i) / (n - 1)) * (1.4 if ck == 0 else 0.9))
+					hit_n += 1
+				x += rng.randf_range(-0.08, 0.08) * H
+				y -= ln / n
+			if pts.size() >= 3:
+				LazyFx.g("Loft").tube(mb, pts, rad, Color(0.16, 0.11, 0.08), 5, 2, true, true)
+	# dibe düşmüş kaya parçaları: yüzlerin altında uçurum dibinde (her biri çarpışmalı: üstüne çıkılır)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	root.add_child(body)
+	for fi in xs:
+		var fx: float = float(fi) * float(P["gap"])
+		for k in 5:
+			var x := fx + rng.randf_range(-0.5, 0.5) * H
+			var n := cn - rng.randf_range(10.0, 45.0)
+			var wp := _wpos(P, x, 0.0, n)
+			wp.y = Game.ground_height(wp.x, wp.z)
+			var sz := Vector3(rng.randf_range(10.0, 26.0), rng.randf_range(6.0, 15.0), rng.randf_range(10.0, 22.0))   # yüzlerden kopan kaya kütleleri (baş ~140 m)
+			var col := Color(0.66, 0.52, 0.33).darkened(rng.randf_range(0.0, 0.25))
+			var rot := Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))
+			mb.add("sphere", wp + Vector3.UP * sz.y * 0.35, sz, col, rot, 7)
+			var cs := CollisionShape3D.new()
+			var sp := SphereShape3D.new()
+			sp.radius = minf(sz.x, sz.z) * 0.42
+			cs.shape = sp
+			body.add_child(cs)
+			cs.global_position = wp + Vector3.UP * sz.y * 0.2
+	var mi := MeshInstance3D.new()
+	mi.mesh = mb.build(Props.toon())
+	root.add_child(mi)
+	_rt["dmg"] = weakref(root)
+	_rt["dmg_hits"] = [hit_n, tries]

@@ -973,6 +973,10 @@ func resolve_event(ev_id: int, choice: String) -> String:
 		return ""
 	k["events"].erase(ev)
 	var out = ""
+	if String(ev["type"]) == "darbe":
+		out = LazyFx.g("ClanPolitics").resolve(ev, choice)
+		add_log("%s: %s" % [ev["title"], out])
+		return out
 	match [ev["type"], choice]:
 		["mektup", "kabul"]:
 			change_relation(String(ev["village"]), 15)
@@ -1184,6 +1188,7 @@ func _process(dt: float) -> void:
 	if Game.player == null or Game.profile.is_empty() or Game.paused:
 		return
 	_reign_tick(dt)
+	LazyFx.g("ClanPolitics").tick(dt)   # klan bağlılığı, darbe (dünyanın tüm büyük köyleri)
 	_raid_tick(dt)
 	_assist_tick(dt)
 	if not is_kage():

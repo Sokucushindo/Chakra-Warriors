@@ -11,6 +11,7 @@ extends RefCounted
 const NEED := 30            # Kage'den sonra köyde öldürülmesi gereken kişi
 const COST := 50000         # yeniden kurma bedeli (Ryō)
 const REBUILD := 450.0      # yeniden kurulma süresi (dünya saati sn; 450 = 1 yıl)
+const NPC_REGROW := 900.0   # başkasının yok ettiği köy: sen kurmazsan sağ kalanlar 2 yıl sonra kendileri kurmaya başlar (kanon: Konoha)
 const PRE := ["Aka", "Shiro", "Kuro", "Mizu", "Hoshi", "Kaze", "Tsuki", "Yama", "Hana", "Ishi", "Take", "Mori", "Ao", "Kita", "Fuyu", "Asa", "Yoru", "Kawa", "Sora", "Toki"]
 const SUF := ["gane", "mura", "zaki", "hara", "mine", "tani", "bashi", "gami", "numa", "sato", "gawa", "mori", "hime", "kage", "nishi", "date"]
 static var _flag := {}      # vid -> WeakRef (sancak direği)
@@ -165,13 +166,14 @@ static func center(vid: String) -> Vector3:
 	return c
 
 
-static func destroy(vid: String) -> void:
+## by: köyü yok eden NPC'nin adı (boşsa oyuncu). NPC yıkımında Kage ölür, halef seçilmez; haber gelir, kötü şöhret yok.
+static func destroy(vid: String, by := "") -> void:
 	var r = rec(vid)
 	if bool(r.get("down", false)):
 		return
 	var v: Dictionary = Game.village(vid)
 	var vn = String(v.get("name", vid))
-	var z = WorldAssault._add_ruin(vid, center(vid), float(v["r"]) * 1.02, String(Game.profile.get("name", "")))
+	var z = WorldAssault._add_ruin(vid, center(vid), float(v["r"]) * 1.02, by if by != "" else String(Game.profile.get("name", "")))
 	z["perm"] = true     # kendi kendine onarılmaz
 	z["total"] = true    # önemli binalar da yıkılır
 	r["down"] = true
@@ -179,13 +181,21 @@ static func destroy(vid: String) -> void:
 	r["zone"] = int(z["id"])
 	r["t"] = Aging.clock()
 	r["old_name"] = vn
-	Hud.banner("%s YOK OLDU" % vn.to_upper(), "Kage'si öldü, halkı düştü. Geriye yalnız yıkıntılar kaldı.", Color(0.9, 0.2, 0.2))
-	LazyFx.g("Journal").add("%s'i yok ettim. Köyden geriye yıkıntı kaldı." % vn, "milestone")
-	TailedBeasts._news("HABER", "%s yok oldu! Köy tek bir ninjanın elinden düştü." % vn)
-	Orgs.add_infamy(3000)
-	if Game.world != null and Game.world.get("env") != null and Game.world.env.has_method("screen_flash"):
+	r["by"] = by
+	if by != "":
+		r["kage"] = true   # Kage öldü; köy yokken halef seçilmez (yeniden kurulunca seçilir)
+		var kn = Kage.kage_name(vid)
+		WorldDay.kage_leave(vid, "%s köyü yok ederken öldürüldü" % by)
+		LazyFx.g("Journal").add("%s, %s'i yok etti. %s öldü." % [by, vn, kn])
+	else:
+		Hud.banner("%s YOK OLDU" % vn.to_upper(), "Kage'si öldü, halkı düştü. Geriye yalnız yıkıntılar kaldı.", Color(0.9, 0.2, 0.2))
+		LazyFx.g("Journal").add("%s'i yok ettim. Köyden geriye yıkıntı kaldı." % vn, "milestone")
+		TailedBeasts._news("HABER", "%s yok oldu! Köy tek bir ninjanın elinden düştü." % vn)
+		Orgs.add_infamy(3000)
+	if by == "" and Game.world != null and Game.world.get("env") != null and Game.world.env.has_method("screen_flash"):
 		Game.world.env.screen_flash(0.5)
-	Sfx.play("thunder", Game.player.global_position if Game.player else center(vid))
+	if by == "":
+		Sfx.play("thunder", Game.player.global_position if Game.player else center(vid))
 	# köydekiler: sağ kalanlar kaçar (köy boşalır)
 	for n in Game.get_tree().get_nodes_in_group("talkers"):
 		if n is Villager and is_instance_valid(n) and vid_at(n.global_position, 1.05) == vid and not n.get("interior") == true:
@@ -321,6 +331,32 @@ static func rebuild(vid: String) -> void:
 	Game.save_game()
 
 
+## Başkasının (NPC) yok ettiği köy, sen kurmazsan zamanla sağ kalanlarca yeniden kurulur (kanon: Pain'den sonra Konoha):
+## yeni Kage seçilir, köy dışından içine inşa edilir; yeni aileler yerleşir. Kurucu sen değilsin, Kage törenin yok.
+static func _npc_rebuild(vid: String) -> void:
+	var r = rec(vid)
+	var vn = String(r.get("old_name", Game.village(vid).get("name", vid)))
+	for z in WorldAssault.D()["ruins"]:
+		if int(z.get("id", 0)) == int(r.get("zone", -1)):
+			z.erase("perm")
+			z["t"] = Aging.clock()
+			z["dur"] = REBUILD
+	r["down"] = false
+	r["rebuilt"] = true
+	r["kage"] = false
+	r["kills"] = 0
+	r["founder"] = ""
+	r["crowned"] = true
+	r["clans"] = new_clan_names(4)
+	r["done_at"] = Aging.clock() + REBUILD
+	var fl = _flag.get(vid)
+	if fl != null and fl.get_ref() != null:
+		fl.get_ref().queue_free()
+	_flag.erase(vid)
+	Kage.succeed(vid, "köy yeniden kurulurken seçildi")
+	TailedBeasts._news("HABER", "%s yeniden kuruluyor: sağ kalanlar yıkıntılara döndü, yeni Kage %s." % [vn, Kage.kage_name(vid)])
+
+
 ## Kurucu (2026-11-29, kullanıcı: "köyü kurdum ama hâlâ kaçak görünüyorum, Kage olmam gerekirken"): sancağa parayı verdiğin an
 ## kaçaklığın biter (ödül, av, köy alarmı kalkar), kurduğun köy senin köyün olur; köy tamamlanınca orada Kage yemin töreni (tick).
 static func _found_home(vid: String) -> void:
@@ -396,6 +432,7 @@ static func tick(dt: float) -> void:
 	if Game.player == null or Game.profile.is_empty():
 		return
 	_crown_tick()
+	LazyFx.g("HokageMonument").rt_tick()   # Kage kayası: oyuncunun yüzü + yıkım hasarı
 	# yıkıntıda kimse gezmez (2026-11-28: "hâlâ patrol falan geziyor"): yok olmuş köyün içine giren / orada doğan her köylü,
 	# devriye ve köy takımı kalkar; yanında gezdirdiğin yoldaşların ve sana saldıran düşmanlar hariç
 	if any_down():
@@ -403,6 +440,8 @@ static func tick(dt: float) -> void:
 			if down(vd) and not bool(D()[vd].get("resettled", false)):
 				D()[vd]["resettled"] = true
 				resettle(vd)   # bu düzen gelmeden önce yok edilmiş köylerin sağ kalanları da yerleşir
+			if down(vd) and String(D()[vd].get("by", "")) != "" and Aging.clock() - float(D()[vd].get("t", 0.0)) > NPC_REGROW 					and vid_at(Game.player.global_position, 1.2) != vd:
+				_npc_rebuild(vd)
 		for n in Game.get_tree().get_nodes_in_group("talkers"):
 			if is_instance_valid(n) and n is Villager and not n.is_queued_for_deletion() and not n.get("interior") == true 					and n.get("follow") != Game.player and not n.has_meta("friend_id") and dead_at(n.global_position):
 				n.queue_free()
