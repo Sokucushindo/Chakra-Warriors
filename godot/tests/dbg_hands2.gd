@@ -32,7 +32,7 @@ func _ready() -> void:
 		var sc: float = pl.model.scale.y
 		var tgt: Vector3 = pl.global_position + Vector3.UP * 1.0 * sc
 		var k := 0
-		for off in [f * 1.9, (f + r).normalized() * 1.9, r * 1.9]:
+		for off in [f * 1.9, (f + r).normalized() * 1.9, r * 1.9, (-f - r * 0.6).normalized() * 1.6]:
 			cam.global_position = tgt + off * sc + Vector3.UP * 0.1
 			cam.look_at(tgt)
 			await _w(0.25)
@@ -40,7 +40,7 @@ func _ready() -> void:
 			var w = im.get_width(); var h = im.get_height()
 			im = im.get_region(Rect2i(w / 2 - h / 2, 0, h, h))
 			im.resize(320, 320)
-			im.save_png("D:/Naruto 3D Game/_tmp/dye/a_%s_%s_%d.png" % [age, sid, k])
+			im.save_png("D:/Naruto 3D Game/_tmp/dye/a_%s%s_%s_%d.png" % [age, OS.get_environment("NOARMC"), sid, k])
 			k += 1
 	Game.delete_slot(96); Game.profile = {}
 	get_tree().quit()

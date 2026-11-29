@@ -21,18 +21,30 @@ func _ready() -> void:
 	var mb = MB.new()
 	# zemin (çarpışmalı) + su
 	_static_box(Vector3(0, -0.5, 0), Vector3(44, 1, 130))
-	mb.add("box", Vector3(0, -0.5, 0), Vector3(44, 1, 130), Color(0.08, 0.1, 0.1))
+	mb.add("box", Vector3(0, -0.5, 9), Vector3(44, 1, 114), Color(0.08, 0.1, 0.1))
+	# kafesin ardı: canavarın karanlık hücresi (kanon: kafes devasa bir karanlığa açılır) — geniş, yüksek, kapalı
+	mb.add("box", Vector3(0, -0.5, -90), Vector3(142, 1, 84), Color(0.05, 0.06, 0.06))
+	for sx in [-1.0, 1.0]:
+		mb.add("box", Vector3(71 * sx, 30, -90), Vector3(1, 62, 84), wall.darkened(0.55))
+		mb.add("box", Vector3(46.5 * sx, 30, -48.5), Vector3(48, 62, 1), wall.darkened(0.3))   # kafes duvarının iki yanı
+	mb.add("box", Vector3(0, 46.5, -48.5), Vector3(46, 31, 1), wall.darkened(0.3))   # kafesin üstü
+	mb.add("box", Vector3(0, 61, -90), Vector3(142, 1, 84), wall.darkened(0.6))
+	mb.add("box", Vector3(0, 30, -132), Vector3(142, 62, 1), Color(0.02, 0.02, 0.03))
 	# duvarlar, tavan, borular
 	for sx in [-1.0, 1.0]:
-		mb.add("box", Vector3(22.5 * sx, 15, 0), Vector3(1, 32, 130), wall)
+		mb.add("box", Vector3(22.5 * sx, 15, 9), Vector3(1, 32, 114), wall)   # kapalı koridor: hiçbir yandan gökyüzü görünmez
 		_static_box(Vector3(22.5 * sx, 15, 0), Vector3(1, 32, 130))
 		for i in 3:
 			mb.add("cyl", Vector3(19 * sx, 26 - i * 3.0, 0), Vector3(1.4 - i * 0.2, 128, 1.4 - i * 0.2), Color(0.25, 0.28, 0.24), Vector3(90, 0, 0), 10)
 		for z in range(-60, 61, 12):
 			mb.add("box", Vector3(21.5 * sx, 8, z), Vector3(1.2, 16, 1.2), wall.darkened(0.3))
-	mb.add("box", Vector3(0, 31.5, 0), Vector3(46, 1, 130), wall.darkened(0.4))
+	mb.add("box", Vector3(0, 31.5, 9), Vector3(46, 1, 114), wall.darkened(0.4))
 	mb.add("box", Vector3(0, 15, 65.5), Vector3(46, 32, 1), wall)
-	mb.add("box", Vector3(0, 15, -100), Vector3(46, 32, 1), Color(0.02, 0.02, 0.03))
+
+	# tavan + iki uç duvar katı (2026-11-29 Discord: çıkış ışığının ardından koridordan çıkıp 7000 m aşağı düşülüyordu)
+	_static_box(Vector3(0, 31.5, 0), Vector3(46, 1, 130))
+	_static_box(Vector3(0, 15, 65.5), Vector3(46, 32, 1))
+	_static_box(Vector3(0, 15, -48.0), Vector3(44, 32, 1.2))   # kafesin kendisi katı: parmaklık aralarından canavarın karanlığına geçilmez
 	# kafes: kalın parmaklıklar + yatay kirişler
 	for x in range(-20, 21, 3):
 		if absf(x) < 2:
@@ -59,7 +71,7 @@ func _ready() -> void:
 	# su yüzeyi
 	var w = MeshInstance3D.new()
 	var pm = PlaneMesh.new()
-	pm.size = Vector2(44, 130)
+	pm.size = Vector2(44, 114)
 	w.mesh = pm
 	var wm = StandardMaterial3D.new()
 	wm.albedo_color = Color(0.08, 0.18, 0.18, 0.75)
@@ -67,7 +79,7 @@ func _ready() -> void:
 	wm.metallic = 0.4
 	wm.roughness = 0.05
 	w.material_override = wm
-	w.position = Vector3(0, 0.05, 0)
+	w.position = Vector3(0, 0.05, 9)
 	add_child(w)
 	# kafesin ardında canavar (karanlıkta, sadece gözler ve hatlar)
 	rig = BeastModels.build(beast_id, 42.0 if beast_id != "raiju" else 14.0)
@@ -75,6 +87,7 @@ func _ready() -> void:
 	rig.position = Vector3(0, -10, -78)
 	rig.rotation.y = PI   # kafese (oyuncuya) dönük; gövdenin çoğu karanlıkta, baş ve gözler parmaklıkların ardında
 	rig.remove_colliders()
+	_fit_rig()
 	# soluk ışıklar + çıkış ışığı
 	for z in [30.0, 0.0, -30.0]:
 		var l = OmniLight3D.new()
@@ -96,6 +109,69 @@ func _ready() -> void:
 	ex.omni_range = 12.0
 	ex.position = Vector3(0, 3, 58)
 	add_child(ex)
+
+
+## Canavar kafesin ARDINDA kalsın (2026-11-29: Kurama'nın kafası parmaklıkların önüne taşıyordu): modelin gerçek sınırı
+## ölçülür; karanlık hücreye (genişlik 140, tavan 60) sığmıyorsa küçülür, en ön noktası kafesten (z=-48) 3 m geride, tepesi tavanın altında.
+func _fit_rig() -> void:
+	var ab := _rig_aabb()
+	if ab.size == Vector3.ZERO:
+		return
+	var k := minf(1.0, minf(136.0 / maxf(ab.size.x, 0.01), 56.0 / maxf(ab.size.y, 0.01)))
+	if k < 1.0:
+		rig.scale *= k
+		ab = _rig_aabb()
+	var front := ab.end.z   # kafese (+Z) en yakın nokta
+	rig.position.z += (-51.0) - front
+	var top := ab.end.y
+	if top > 57.0:
+		rig.position.y -= top - 57.0
+	rig.position.x -= ab.get_center().x
+
+
+## Canavar modelinin bu sahnenin uzayındaki sınır kutusu (bütün görünen ağlar)
+func _rig_aabb() -> AABB:
+	var out := AABB()
+	var first := true
+	var inv := global_transform.affine_inverse() if is_inside_tree() else Transform3D.IDENTITY
+	for mi in rig.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not mi.visible:
+			continue
+		var xf: Transform3D = (inv * mi.global_transform) if is_inside_tree() else _local_xf(mi)
+		var b: AABB = xf * mi.get_aabb()
+		if first:
+			out = b
+			first = false
+		else:
+			out = out.merge(b)
+	return out
+
+
+func _local_xf(n: Node3D) -> Transform3D:
+	var xf := n.transform
+	var p := n.get_parent()
+	while p != null and p != self:
+		if p is Node3D:
+			xf = (p as Node3D).transform * xf
+		p = p.get_parent()
+	return xf
+
+
+## Zihin dünyasının kendi ortamı (kanon: göksüz, karanlık, su basmış kanalizasyon; koyu yeşil sis, loş ışık). Kamera bunu kullanır.
+static func env() -> Environment:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.008, 0.016, 0.014)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.25, 0.42, 0.38)
+	e.ambient_light_energy = 0.75
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.05, 0.12, 0.1)
+	e.fog_density = 0.009
+	e.glow_enabled = true
+	e.glow_intensity = 0.6
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	return e
 
 
 func _static_box(pos: Vector3, size: Vector3) -> void:

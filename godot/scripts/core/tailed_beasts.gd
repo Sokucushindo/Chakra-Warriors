@@ -388,6 +388,7 @@ func _process(dt: float) -> void:
 	if tick > 0.0:
 		return
 	tick = 0.5
+	_mind_guard()
 	if not Missions.quiet():
 		host_t -= 0.5
 	if host_t <= 0.0:
@@ -620,6 +621,34 @@ func _finish_seal(b, how: String) -> void:
 
 
 # ------------------------------------------------------------------ zihin dünyası (kafes, kanalizasyon)
+## Güvenlik ağı: zihin dünyası açıkken oyuncu koridorun dışına / altına düştüyse girişe geri konur; dünyaya kadar düşmüşse
+## (eski kayıt / ışınlanma) zihin dünyası kapanır ve güçler geri gelir (Discord 2026-11-29: "platformdan düştüm, güç kullanamıyorum")
+func _mind_guard() -> void:
+	if mind == null:
+		return
+	if not is_instance_valid(mind):
+		mind = null
+		return
+	if not mind.has_meta("arrived"):
+		return
+	var pp: Vector3 = Game.player.global_position
+	var mp: Vector3 = mind.global_position
+	if pp.y < mp.y - 200.0:
+		Interact.items.erase(mind.talk_item)
+		Interact.items.erase(mind.exit_item)
+		_rain(true)
+		if Game.player.cam:
+			Game.player.cam.environment = null
+		mind.queue_free()
+		mind = null
+		if pp.y > mind_return.y + 60.0:
+			Game.player.respawn(mind_return)   # hâlâ havada düşüyorsa (7000 m) zihne girdiği yere geri konur: dakikalarca düşüş / kilit yok
+		return
+	var lp: Vector3 = pp - mp
+	if lp.y < -6.0 or absf(lp.x) > 24.0 or lp.z > 68.0 or lp.z < -66.0:
+		Game.player.respawn(mind.spawn_point())
+
+
 func enter_mindscape() -> void:
 	var id = player_jinchuriki()
 	if id == "" or mind != null:
@@ -634,6 +663,9 @@ func enter_mindscape() -> void:
 	Interact.add(mind.exit_item)
 	_fade(func():
 		pl.respawn(mind.spawn_point())
+		mind.set_meta("arrived", true)   # güvenlik ağı ancak oyuncu vardıktan sonra (kararma süresince oyuncu hâlâ yerde)
+		if pl.cam:
+			pl.cam.environment = LazyFx.g("Mindscape").env()   # göksüz karanlık kanalizasyon (kanon)
 		_rain(false))
 	Hud.banner("ZİHİN DÜNYASI", "Kafese yaklaş ve [F] ile konuş. Çıkmak için arkadaki ışığa git.", Color(0.6, 0.8, 0.9))
 
@@ -646,6 +678,8 @@ func exit_mindscape() -> void:
 	Interact.items.erase(mind.exit_item)
 	_fade(func():
 		pl.respawn(mind_return)
+		if pl.cam:
+			pl.cam.environment = null
 		_rain(true)
 		if mind:
 			mind.queue_free()

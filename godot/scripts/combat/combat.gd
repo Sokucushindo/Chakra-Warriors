@@ -699,7 +699,7 @@ func _rogue_strike(attacker: Node3D, center: Vector3, radius: float, info: Dicti
 		return
 	# kaçakken köylüye inen her gerçek vuruş saldırıdır (konuşmadaki "saldır" seçeneğine gerek yok); kimse görmezse alarm çalmaz
 	for v in get_tree().get_nodes_in_group("talkers"):
-		if not is_instance_valid(v) or not v is Villager or not v.visible or v.is_queued_for_deletion():
+		if not is_instance_valid(v) or not v is Villager or not v.visible or v.is_queued_for_deletion() or v.has_meta("friend_id"):   # dostuna yanlışlıkla değen vuruş saldırı değil (bilerek: konuşmadaki "Saldır!")
 			continue
 		var d: Vector3 = v.global_position + Vector3.UP * 0.9 - center
 		if d.length() < radius + 0.5:

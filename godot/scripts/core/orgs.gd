@@ -833,6 +833,10 @@ static func _spared(v: Node) -> bool:
 	if id == "":
 		return false
 	var f = LazyFx.g("Friends").all().get(id)
+	# kendisi de kaçak olan dost (bağışladığın Bingo hedefi, kampındaki eski çete) seni avlamaz: konuşunca "Kaçak!" deyip düşman
+	# kopyası doğuyor, öldürünce bütün dostlardan itibar düşüyordu (2026-11-29 Discord)
+	if f is Dictionary and (bool(f.get("rogue", false)) or String(f.get("status", "")) == "kaçak"):
+		return true
 	return f is Dictionary and int(f.get("bond", 0)) >= 30
 
 

@@ -8396,6 +8396,8 @@ func _attach(bone: String, model_xf: Transform3D) -> BoneAttachment3D:
 	var bi = skel.find_bone(bone)
 	var rest = _grest(bi)
 	holder.transform = rest.affine_inverse() * model_xf
+	if bone.ends_with("Hand"):   # el kemiği PoseOverlay.HAND_K kadar küçük: tutulan eşya (silah) eski boyunda ve aynı tutuş noktasında kalır
+		holder.transform = Transform3D(Basis.from_scale(Vector3.ONE / PoseOverlay.HAND_K), Vector3.ZERO) * holder.transform
 	return ba
 
 

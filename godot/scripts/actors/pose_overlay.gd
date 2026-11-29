@@ -74,6 +74,7 @@ func hit_react(dir_model: Vector3, amp: float, head := false, up := 0.0, heavy :
 	if heavy > 0.5:
 		hit_kind = 1
 const FINGERS := ["Index", "Middle", "Ring", "Little"]
+const HAND_K := 0.9   # el boyu (bileğe göre); silah tutuşu ters ölçekle korunur
 const FINGER_SEG := ["Proximal", "Intermediate", "Distal"]
 const THUMB_SEG := ["Metacarpal", "Proximal", "Distal"]
 static var STANCE := {
@@ -532,6 +533,19 @@ func _process_modification() -> void:
 			var hi2 = _fb(sk, hand_b)
 			if hi2 >= 0 and hand_b != String(bb):
 				sk.set_bone_pose_scale(hi2, Vector3(1.0 / sv, 1.0, 1.0 / sv))   # el kaslı kolla şişmez
+	# el bilekten daha doğal geçsin (2026-11-29, kullanıcı: "el koldan bilekte çok kalın"): el %10 küçük; vücut tipi / kas şişmesi
+	# eli şişirmez (eskiden yalnız şekilli bedende). Silah tutuşu bunu CharacterModel._attach'ta ters ölçekle geri alır (silah boyu aynı).
+	for hn in ["LeftHand", "RightHand"]:
+		var hix = _fb(sk, hn)
+		if hix < 0 or hide.has(hn) or grow.has(hn):
+			continue
+		var hs := Vector3.ONE * HAND_K
+		if b_arm != 1.0:
+			hs *= Vector3(1.0 / b_arm, 1.0, 1.0 / b_arm)
+		var ubn: String = String(hn).replace("Hand", "UpperArm")
+		if bulk.has(ubn) and absf(float(bulk[ubn]) - 1.0) > 0.001:
+			hs *= Vector3(1.0 / float(bulk[ubn]), 1.0, 1.0 / float(bulk[ubn]))
+		sk.set_bone_pose_scale(hix, hs)
 	for hb in hide.keys():
 		var hi3 = _fb(sk, String(hb))
 		if hi3 >= 0:

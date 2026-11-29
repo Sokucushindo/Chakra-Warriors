@@ -170,7 +170,7 @@ static func _arm_center(l: Dictionary, V: PackedVector3Array, nb: int, cnt: Arra
 		off.append(last)
 	var wts := []
 	for i in nb:
-		wts.append(smoothstep(kn - 0.2, kn - 0.05, (float(i) + 0.5) / nb))
+		wts.append(smoothstep(0.12, kn + 0.04, (float(i) + 0.5) / nb))   # omuzdan dirseğe yavaş: dirsekte ani yan kayma kolu lastik gibi büküyordu
 	var ds := []
 	for i in nb:
 		ds.append([])
@@ -203,10 +203,16 @@ static func _arm_center(l: Dictionary, V: PackedVector3Array, nb: int, cnt: Arra
 			off[i] = (off[i] as Vector3) * (w if dl.size() >= 6 else 0.0)
 			continue
 		dl.sort()
-		var r90: float = float(dl[int(dl.size() * 0.9)]) * 1.03
+		var r90: float = float(dl[int(dl.size() * 0.75)])   # kesitin %75'i: kolluk kola sıkı oturur (altındaki ten çizilmez; %90 kolu Temel Reis gibi şişiriyordu)
 		rad[i] = lerpf(float(rad[i]), minf(float(rad[i]), r90), w)
 		off[i] = (off[i] as Vector3) * w
-	l["off"] = off
+	# komşu dilimlerle yumuşat: merkez çizgisi düz kalsın (dilimden dilime sıçrama kolu yamultuyordu)
+	var sm := []
+	for i in nb:
+		var a0: Vector3 = off[maxi(0, i - 1)]
+		var a2: Vector3 = off[mini(nb - 1, i + 1)]
+		sm.append(((off[i] as Vector3) * 2.0 + a0 + a2) * 0.25)
+	l["off"] = sm
 
 
 ## Tüp ekseninden derinin kesit merkezine kayma (yalnız kollar; _arm_center yazar)
@@ -236,7 +242,8 @@ static func _lr(l: Dictionary, s: float) -> float:
 static func _lskin(l: Dictionary, s: float) -> Array:
 	var bo: Array = l["bo"]
 	var kn: float = l["kn"]
-	var w: float = smoothstep(kn - 0.07, kn + 0.07, s)
+	var bw: float = 0.13 if OS.get_environment("ELBW") == "" else float(OS.get_environment("ELBW"))
+	var w: float = smoothstep(kn - bw, kn + bw, s)   # dirsek / diz geçişi geniş
 	if w > 0.0:
 		return [[bo[0], 1.0 - w], [bo[1], w]]
 	if not l["leg"]:
