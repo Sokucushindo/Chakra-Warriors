@@ -772,13 +772,13 @@ func on_player_died() -> void:
 		Interiors.inst.abort()   # içeride (mağara/in) öldün: oda kapanır, kapıya atılmazsın; düşman inde seni bekler
 	# Ironman: ölüm kalıcı. Yolu devralacak çocuğun varsa oyun onunla sürer; yoksa kayıt silinir, oyun biter.
 	if bool(pr.get("ironman", false)):
-		var heir_id = Legacy.heir()
+		var heir_id = LazyFx.g("Legacy").heir()
 		var old_name = String(pr.get("name", ""))
 		if heir_id != "":
 			var pass_on = func():
 				var pos2 = _hospital_pos()
 				_calm_after_death(pos2)
-				Legacy.fallen(heir_id)
+				LazyFx.g("Legacy").fallen(heir_id)
 				Game.player.respawn(pos2)
 				Hud.banner("YENİ NESİL", "%s — %s'in yolu sende yaşıyor" % [String(p()["name"]), old_name.split(" ")[-1]], Color(1.0, 0.85, 0.45))
 			DeathScene.start(pass_on, func(): Hud.banner("ÖLDÜN", "%s savaşta düştü. Alın koruyucusu çocuğuna kalıyor..." % old_name, Color(0.9, 0.3, 0.3)))

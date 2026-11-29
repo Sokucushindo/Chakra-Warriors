@@ -683,7 +683,7 @@ static func _ball(lump: float, sd: int) -> ArrayMesh:
 
 static func _tube(pts: Array, rads: Array, col, seg := 10, sub := 3, cap_a := true, cap_b := true) -> ArrayMesh:
 	var mb = MB.new()
-	Loft.tube(mb, pts, rads, col, seg, sub, cap_a, cap_b)
+	LazyFx.g("Loft").tube(mb, pts, rads, col, seg, sub, cap_a, cap_b)
 	return mb.build(null)
 
 
@@ -929,9 +929,9 @@ static func _claw_hand() -> Node3D:
 		var L = 0.95 if thumb else 1.25 - absf(k - 1.5) * 0.08
 		var r0 = 0.27
 		var mb = MB.new()
-		Loft.tube(mb, [Vector3.ZERO, Vector3(0, 0.12, -L * 0.45), Vector3(0, -0.05, -L * 0.85), Vector3(0, -0.4, -L * 1.1)],
+		LazyFx.g("Loft").tube(mb, [Vector3.ZERO, Vector3(0, 0.12, -L * 0.45), Vector3(0, -0.05, -L * 0.85), Vector3(0, -0.4, -L * 1.1)],
 			[r0, r0 * 0.9, r0 * 0.75, r0 * 0.5], [SM, SM, SL, SM], 10, 3, true, false)
-		Loft.tube(mb, [Vector3(0, -0.4, -L * 1.1), Vector3(0, -0.65, -L * 1.2), Vector3(0, -0.95, -L * 1.15)],
+		LazyFx.g("Loft").tube(mb, [Vector3(0, -0.4, -L * 1.1), Vector3(0, -0.65, -L * 1.2), Vector3(0, -0.95, -L * 1.15)],
 			[r0 * 0.5, r0 * 0.3, 0.015], [NAIL, NAIL, NAIL], 8, 3, true, true)
 		var fm = sand(mb.build(null), o)
 		piv.add_child(fm)
@@ -1016,7 +1016,7 @@ static func _sand_arms(c: Node3D) -> Array:
 		var s = clampf(float(m.age_scale), 0.6, 1.0)
 		# üst kol (omuz-dirsek): kalın kum manşon, geriye yatık dikenler
 		var mu = MB.new()
-		Loft.tube(mu, [p_sh - (p_el - p_sh) * 0.1, p_sh.lerp(p_el, 0.5) + up * 0.03, p_el], [0.13 * s, 0.17 * s, 0.2 * s], SM, 12, 3, true, true)
+		LazyFx.g("Loft").tube(mu, [p_sh - (p_el - p_sh) * 0.1, p_sh.lerp(p_el, 0.5) + up * 0.03, p_el], [0.13 * s, 0.17 * s, 0.2 * s], SM, 12, 3, true, true)
 		for k in 3:
 			var q = p_sh.lerp(p_el, 0.25 + k * 0.3)
 			BeastRig.claw(mu, q + up * 0.15 * s, (up * 0.7 - dir * 0.7).normalized(), 0.22 * s, 0.05 * s, SD)
@@ -1033,8 +1033,8 @@ static func _sand_arms(c: Node3D) -> Array:
 		var palm0 = wr2 + dir * 0.15 * s
 		var palm1 = wr2 + dir * L * 0.55
 		var ml = MB.new()
-		Loft.tube(ml, [p_el - dir * 0.05, p_el.lerp(wr2, 0.5) + up * 0.04 * s, wr2, palm0], [0.2 * s, 0.26 * s, 0.32 * s, 0.36 * s], SM, 14, 3, true, false)
-		Loft.tube(ml, [palm0, palm0.lerp(palm1, 0.5), palm1], [Vector2(0.2, 0.36) * s, Vector2(0.2, 0.5) * s, Vector2(0.17, 0.46) * s], SM, 12, 3, false, true)
+		LazyFx.g("Loft").tube(ml, [p_el - dir * 0.05, p_el.lerp(wr2, 0.5) + up * 0.04 * s, wr2, palm0], [0.2 * s, 0.26 * s, 0.32 * s, 0.36 * s], SM, 14, 3, true, false)
+		LazyFx.g("Loft").tube(ml, [palm0, palm0.lerp(palm1, 0.5), palm1], [Vector2(0.2, 0.36) * s, Vector2(0.2, 0.5) * s, Vector2(0.17, 0.46) * s], SM, 12, 3, false, true)
 		var edge = PackedVector3Array()
 		for f in 5:
 			var a = deg_to_rad(-48.0 + f * 24.0)
@@ -1042,7 +1042,7 @@ static func _sand_arms(c: Node3D) -> Array:
 			var f0 = palm1 + up * sin(a) * 0.28 * s
 			var f1 = f0 + fdir * 0.42 * s
 			var f2 = f1 + (fdir + fw * 0.35).normalized() * 0.32 * s
-			Loft.tube(ml, [f0, f1, f2], [0.1 * s, 0.085 * s, 0.065 * s], SM, 8, 2, true, false)
+			LazyFx.g("Loft").tube(ml, [f0, f1, f2], [0.1 * s, 0.085 * s, 0.065 * s], SM, 8, 2, true, false)
 			BeastRig.claw(ml, f2, (fdir + fw * 0.6).normalized(), 0.3 * s, 0.065 * s, NAIL)
 			edge.append(f2)
 		for k in 6:
@@ -1060,7 +1060,7 @@ static func _sand_arms(c: Node3D) -> Array:
 				var q = p_el.lerp(palm1, tq)
 				var rr = lerpf(0.22, 0.4, tq) * s * 1.01
 				vp.append(q + off * rr + dir.cross(off) * sin(tq * 9.0 + vk) * 0.04 * s)
-			Loft.tube(ml, vp, [0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s], VEIN, 5, 1, false, false)
+			LazyFx.g("Loft").tube(ml, vp, [0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s, 0.018 * s], VEIN, 5, 1, false, false)
 		var al = m._attach(side + "LowerArm", Transform3D.IDENTITY)
 		var ml_i = sand(ml.build(null), o)
 		var pl = Node3D.new()
@@ -1155,15 +1155,15 @@ static func suna_no_yoroi(pj: ClanJutsu, c: Node3D, _t: Node3D) -> void:
 		"g": Vector3(0, -1.0, 0), "radial": -2.5})
 	var old = c.get_meta("sand_coat") if c.has_meta("sand_coat") else {}
 	if not old.is_empty():
-		SandCoat.remove(old, 0.1)
-	var coat = SandCoat.apply(c, 1.35, 0.35, 0.012, 1.6)
+		LazyFx.g("SandCoat").remove(old, 0.1)
+	var coat = LazyFx.g("SandCoat").apply(c, 1.35, 0.35, 0.012, 1.6)
 	if c is Player:
 		Buffs.add("suna_no_yoroi", 20.0, {"armor": 0.75})
 	elif c.has_method("add_buff"):
 		c.add_buff("suna_no_yoroi", 20.0, {"armor": 0.75})   # AI eşitliği
 	pj.after(20.0, func():
 		if is_instance_valid(c):
-			SandCoat.remove(coat, 0.6)
+			LazyFx.g("SandCoat").remove(coat, 0.6)
 			grains(pj, c.global_position + Vector3.UP * 0.9, {"box": Vector3(0.3, 0.8, 0.3), "n": 60, "life": 0.9, "dir": Vector3.DOWN, "spread": 30.0,
 				"v0": 0.2, "v1": 1.0, "g": Vector3(0, -9.0, 0)}))
 	pj.every(20.0, 0.6, func(_i, _k):
@@ -1412,7 +1412,7 @@ static func gokusa_maiso(pj: ClanJutsu, c: Node3D, t: Node3D) -> void:
 		var tw = tt.model.create_tween()
 		tw.tween_property(tt.model, "position:y", -1.2, 2.4)
 		tw.tween_property(tt.model, "position:y", 0.0, 0.3).set_delay(0.6)
-	var coat = SandCoat.apply(tt, 0.62, 2.3, 0.03, 0.7)
+	var coat = LazyFx.g("SandCoat").apply(tt, 0.62, 2.3, 0.03, 0.7)
 	grains(pj, p + Vector3.UP * 0.1, {"stream": true, "dur": 2.5, "ring": 3.0 * s, "ring_in": 1.6 * s, "n": 70, "life": 0.9, "dir": Vector3.UP, "spread": 20.0,
 		"v0": 0.3, "v1": 1.2, "g": Vector3(0, -1.0, 0), "radial": -3.0})
 	var tick = func(i, _k):
@@ -1424,7 +1424,7 @@ static func gokusa_maiso(pj: ClanJutsu, c: Node3D, t: Node3D) -> void:
 		if pj.live(tt):
 			pj.hit(c, tt.global_position + Vector3.UP, 1.6, pj.inf(c, "gokusa_maiso", 2.0, {"knock": 2.0, "kind": "heavy", "hitstop": 0.12}))
 		pj.shake(0.7)
-		_later(pj, 0.35, func(): SandCoat.remove(coat, 0.5))
+		_later(pj, 0.35, func(): LazyFx.g("SandCoat").remove(coat, 0.5))
 		crumble(pj, lip, 0.2, 0.5)
 	pj.every(2.6, 0.2, tick, fin)
 	Sfx.play("earth", p, 0.7)
@@ -1547,7 +1547,7 @@ static func suna_bunshin(pj: ClanJutsu, c: Node3D, _t: Node3D) -> void:
 		_later(pj, 0.03, func():
 			var x = w.get_ref()
 			if x != null and is_instance_valid(x) and x.get("model") != null:
-				SandCoat.apply(x, 1.35, 0.5, 0.012, 1.3))
+				LazyFx.g("SandCoat").apply(x, 1.35, 0.5, 0.012, 1.3))
 	grains(pj, c.global_position + Vector3.UP * 0.2, {"r": 0.5, "n": 24, "life": 0.5, "dir": Vector3.UP, "spread": 50.0, "v0": 1.0, "v1": 3.0})
 
 
@@ -1578,8 +1578,8 @@ static func _wrap_enemy(pj: ClanJutsu, e: Node3D, from: Vector3) -> void:
 		var x = we.get_ref()
 		if x == null or not is_instance_valid(x) or not x.is_inside_tree():
 			return
-		var coat = SandCoat.apply(x, 0.8, 0.22, 0.04, 1.0)
-		_later(pj, 2.5, func(): SandCoat.remove(coat, 0.4))
+		var coat = LazyFx.g("SandCoat").apply(x, 0.8, 0.22, 0.04, 1.0)
+		_later(pj, 2.5, func(): LazyFx.g("SandCoat").remove(coat, 0.4))
 		var bs = ClanJutsu.body_scale(x)
 		var col = sand(_ball(0.14, 35), {"near0": 1.0, "near1": 2.5, "tint": SM, "crack": 0.3})
 		x.add_child(col)
@@ -1924,7 +1924,7 @@ static func sabaku_sotaiso_fuin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	grains(pj, g + Vector3.UP * 0.2, {"ring": 1.2, "ring_in": 0.5, "n": 60, "life": 0.6, "dir": Vector3.UP, "spread": 20.0, "v0": 2.0, "v1": 4.0, "g": Vector3(0, -2.0, 0), "radial": -2.0})
 	pj.st(tt, "bind", 2.6)
 	Sfx.play("earth", tt.global_position, 1.3)
-	var coat = SandCoat.apply(tt, 0.78, 0.4, 0.03, 1.0)
+	var coat = LazyFx.g("SandCoat").apply(tt, 0.78, 0.4, 0.03, 1.0)
 	grains(pj, g + Vector3.UP * 0.2, {"ring": 4.0 * fit, "ring_in": 1.5 * fit, "n": 90, "life": 1.0, "dir": Vector3.UP, "spread": 35.0, "v0": 2.0, "v1": 6.0, "g": Vector3(0, -6.0, 0)})
 	var tiers = 4 if fit > 2.0 else 3
 	var w0 = 8.0 * fit
@@ -1964,7 +1964,7 @@ static func sabaku_sotaiso_fuin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.after(0.3 + rise, func():
 		if not pj.live(tt):
 			crumble(pj, root, 1.0, 0.6)
-			SandCoat.remove(coat, 0.4)
+			LazyFx.g("SandCoat").remove(coat, 0.4)
 			return
 		pj.st(tt, "bind", lock_t)
 		Combat.popup_text(g + Vector3.UP * hgt, "Mühürlendi!", Color(0.95, 0.85, 0.55))
@@ -1988,7 +1988,7 @@ static func sabaku_sotaiso_fuin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				var a = TAU * k / 4.0
 				haze(pj, g + Vector3(cos(a), 0, sin(a)) * w0 * 0.4 + Vector3.UP * 1.2, 3.0 * fit, 1.4, {"near0": 2.0, "near1": 5.0})
 			ground(pj, g, w0 * 0.7, 0, 4.0, {"grow_t": 0.5})
-			SandCoat.remove(coat, 0.6)
+			LazyFx.g("SandCoat").remove(coat, 0.6)
 			if is_instance_valid(root):
 				var cl = root.create_tween()
 				cl.tween_property(root, "scale", Vector3(1.08, 0.02, 1.08), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

@@ -485,5 +485,5 @@ const EN := {"Saldırı": "Attack", "Zıpla": "Jump", "Blok": "Block", "Atıl": 
 
 
 func _label(tr: String) -> String:
-	var english := Lang.t("Saldırı") != "Saldırı"
+	var english: bool = String(LazyFx.g("Lang").t("Saldırı")) != "Saldırı"
 	return String(EN.get(tr, tr)) if english else tr

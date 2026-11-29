@@ -149,7 +149,7 @@ static func _doll_mesh() -> Mesh:
 	b.add("box", Vector3(0, 0.02, -0.1), Vector3(0.2, 0.42, 0.05), black)
 	for s in [-1.0, 1.0]:
 		b.add("box", Vector3(s * 0.1, 0.08, -0.02), Vector3(0.04, 0.32, 0.08), black)
-	_meshes["doll"] = b.build(Props.toon())
+	_meshes["doll"] = b.build(LazyFx.g("Props").toon())
 	return _meshes["doll"]
 
 
@@ -249,7 +249,7 @@ static func _spike_mesh() -> Mesh:
 		b.add_xf("cone", Transform3D(bs, Vector3.ZERO), Color(0.86, 0.87, 0.85), 6)
 		var ring = Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP) * Basis.from_scale(Vector3(0.082, 0.05, 0.082))
 		b.add_xf("cyl", Transform3D(ring, Vector3(0, 0, 0.47)), Color(0.34, 0.35, 0.38), 6)
-		_meshes["spike"] = b.build(Props.toon())
+		_meshes["spike"] = b.build(LazyFx.g("Props").toon())
 	return _meshes["spike"]
 
 
@@ -285,7 +285,7 @@ static func jikki_uematsu(pj, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.5)
 	var tt = pj.tg(c, t, 26.0)
 	var at: Vector3 = pj.gp(tt.global_position if pj.live(tt) else c.global_position + pj.fwd(c, tt) * 10.0)
-	var d = JutsuEngine.base_dmg(c, Jutsu._jd("jikki_uematsu"))
+	var d = LazyFx.g("JutsuEngine").base_dmg(c, Jutsu._jd("jikki_uematsu"))
 	var units := []
 	for k in 10:
 		var a = TAU * k / 10.0
@@ -358,7 +358,7 @@ static func ribashiburu(pj, c: Node3D, t: Node3D) -> void:
 	var root = Node3D.new()
 	P._put(pj, root, at + Vector3.DOWN * 5.5)
 	root.rotation.y = randf() * TAU
-	var sn: Dictionary = SummonModels.toon_snake(root, 9.0, 5.0, 0.5, Color(0.86, 0.46, 0.72), Color(0.96, 0.72, 0.84), Color(0.72, 0.3, 0.58), false)
+	var sn: Dictionary = LazyFx.g("SummonModels").toon_snake(root, 9.0, 5.0, 0.5, Color(0.86, 0.46, 0.72), Color(0.96, 0.72, 0.84), Color(0.72, 0.3, 0.58), false)
 	var mouth: Vector3 = sn["mouth"]
 	var holder: Node3D = sn["node"]
 	holder.position = Vector3(-mouth.x, 0.0, -mouth.z)
@@ -427,7 +427,7 @@ static func _belly_mesh() -> Mesh:
 		for q in pts:
 			ps.append(Vector3(0, float(q[0]), 0))
 			rs.append(float(q[1]))
-		Loft.tube(b, ps, rs, Color(0.9, 0.5, 0.74), 22, 3)
+		LazyFx.g("Loft").tube(b, ps, rs, Color(0.9, 0.5, 0.74), 22, 3)
 		_meshes["belly"] = b.build()
 	return _meshes["belly"]
 
@@ -511,7 +511,7 @@ static func _tile_mesh() -> Mesh:
 		b.add("box", Vector3(0, 0.005, -0.245), Vector3(0.33, 0.03, 0.02), dk)
 		for s in [-1.0, 1.0]:
 			b.add("box", Vector3(s * 0.17, -0.01, 0.0), Vector3(0.018, 0.03, 0.48), dk)
-		_meshes["tile"] = b.build(Props.toon())
+		_meshes["tile"] = b.build(LazyFx.g("Props").toon())
 	return _meshes["tile"]
 
 

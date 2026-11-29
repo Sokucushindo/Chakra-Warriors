@@ -498,7 +498,7 @@ static func nadeshiko_shinku_enbu(pj, c: Node3D, t: Node3D) -> void:
 		for k in 3:
 			var pv = Node3D.new()
 			pv.rotation.z = (k - 1) * 0.42
-			var km = _mi(_kunai_mesh(), Props.toon())
+			var km = _mi(_kunai_mesh(), LazyFx.g("Props").toon())
 			km.material_override = null
 			km.rotation.x = -PI * 0.5
 			km.position = Vector3(0.0, 0.05, 0.0)
@@ -531,7 +531,7 @@ static func _kunai_mesh() -> Mesh:
 	if not _meshes.has("kunai"):
 		var b = MB.new()
 		CharacterModel._kunai_mesh(b)
-		_meshes["kunai"] = b.build(Props.toon())
+		_meshes["kunai"] = b.build(LazyFx.g("Props").toon())
 	return _meshes["kunai"]
 
 

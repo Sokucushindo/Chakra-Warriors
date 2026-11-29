@@ -1431,7 +1431,7 @@ func bone_attach(c: Node3D, bone: String) -> Node3D:
 func cached(key: String, build: Callable) -> ArrayMesh:
 	if not _mcache.has(key):
 		var b: MB = build.call()
-		_mcache[key] = b.build(Props.toon())
+		_mcache[key] = b.build(LazyFx.g("Props").toon())
 	return _mcache[key]
 
 
@@ -1533,7 +1533,7 @@ func make_snake(from: Vector3, col: Color, size: float, segs := 10) -> Node3D:
 	body.count = segs
 	body.spacing = 0.42 * size
 	body.radius = 0.32 * size
-	body.mat = Props.toon_color(col)
+	body.mat = LazyFx.g("Props").toon_color(col)
 	get_tree().current_scene.add_child(body)
 	return head
 
@@ -1589,8 +1589,8 @@ func summon_circle(pos: Vector3, r: float, col: Color, dur: float, smoke := true
 	var gpos = gp(pos)
 	var host_n: Node3D = Game.player if Game.player else get_tree().current_scene as Node3D
 	if host_n:
-		Contracts._slam(host_n, gpos, col, r)
-		Contracts._circle(host_n, gpos, maxf(1.6, r * 1.1), col)
+		LazyFx.g("Contracts")._slam(host_n, gpos, col, r)
+		LazyFx.g("Contracts")._circle(host_n, gpos, maxf(1.6, r * 1.1), col)
 	if smoke:
 		FX.smoke_puff(gpos + Vector3.UP * 0.6, r * 0.35, 14)
 	Sfx.play("poof", gpos, 0.8)
@@ -1911,7 +1911,7 @@ func _edo_coffin(k: int) -> Node3D:
 		b.add("box", Vector3(sd * 0.675, y, rng.randf_range(-0.35, 0.35)), Vector3(0.01, rng.randf_range(0.15, 0.5), 0.02), grain, Vector3(rng.randf_range(-20, 20), 0, 0))
 		b.add("box", Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.2, 2.5), 0.335), Vector3(0.02, rng.randf_range(0.15, 0.45), 0.01), grain, Vector3(0, 0, rng.randf_range(-15, 15)))
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
+	mi.mesh = b.build(LazyFx.g("Props").toon())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(mi)
 	# kapak: altta menteşe (öne devrilir)
@@ -1928,7 +1928,7 @@ func _edo_coffin(k: int) -> Node3D:
 	for q in 10:
 		lb.add("sphere", Vector3(rng.randf_range(-0.55, 0.55), rng.randf_range(0.2, 2.5), -0.045), Vector3(0.05, 0.05, 0.03), Color(0.4, 0.4, 0.42), Vector3.ZERO, 5)   # perçin/çizik
 	var lmi = MeshInstance3D.new()
-	lmi.mesh = lb.build(Props.toon())
+	lmi.mesh = lb.build(LazyFx.g("Props").toon())
 	lid.add_child(lmi)
 	var kj = Label3D.new()
 	kj.text = ["初", "二", "三", "四", "五", "六"][k % 6]
@@ -2524,9 +2524,9 @@ func _tiger_head(s: float) -> Node3D:
 	var airm = VFX.mat_wind(Color(0.92, 0.97, 1.0), 9.0, 7.0, Vector3(0, 0, 1), 1.0)   # opak-beyaz hava (kaplan biçimi okunsun)
 	var b = MB.new()
 	var wc = Color(1, 1, 1)
-	Loft.blob(b, Vector3(0, 0.2, 0.4) * s, Vector3(0, 0, -1), 3.2 * s, [0.9 * s, 1.55 * s, 1.7 * s, 1.5 * s, 1.0 * s], wc, 18)   # kafatası
-	Loft.blob(b, Vector3(0, -0.05, -1.6) * s, Vector3(0, -0.1, -1).normalized(), 2.0 * s, [1.0 * s, 1.05 * s, 0.85 * s, 0.4 * s], wc, 16)   # burun / üst çene
-	Loft.blob(b, Vector3(0, -1.05, -1.0) * s, Vector3(0, -0.45, -1).normalized(), 2.2 * s, [0.75 * s, 0.85 * s, 0.7 * s, 0.3 * s], wc, 14)   # açık alt çene
+	LazyFx.g("Loft").blob(b, Vector3(0, 0.2, 0.4) * s, Vector3(0, 0, -1), 3.2 * s, [0.9 * s, 1.55 * s, 1.7 * s, 1.5 * s, 1.0 * s], wc, 18)   # kafatası
+	LazyFx.g("Loft").blob(b, Vector3(0, -0.05, -1.6) * s, Vector3(0, -0.1, -1).normalized(), 2.0 * s, [1.0 * s, 1.05 * s, 0.85 * s, 0.4 * s], wc, 16)   # burun / üst çene
+	LazyFx.g("Loft").blob(b, Vector3(0, -1.05, -1.0) * s, Vector3(0, -0.45, -1).normalized(), 2.2 * s, [0.75 * s, 0.85 * s, 0.7 * s, 0.3 * s], wc, 14)   # açık alt çene
 	for sx in [-1.0, 1.0]:
 		b.add("cone", Vector3(0.9 * sx, 1.45, 0.6) * s, Vector3(0.9, 1.1, 0.6) * s, wc, Vector3(0, 0, -sx * 18.0), 8)   # kulak
 		b.add("sphere", Vector3(0.75 * sx, 0.75, -1.05) * s, Vector3(0.75, 0.35, 0.5) * s, wc, Vector3(0, 0, sx * 12.0), 10)   # kaş çıkıntısı
@@ -3245,7 +3245,7 @@ func impact_fx(el: String, col: Color, at: Vector3, s := 1.0) -> void:
 	var g = Game.jutsu_floor_at(at)
 	var near_ground = at.y - g.y < 2.5
 	if el in ["shakuton", "futton", "jinton", "ranton"]:   # her doğa kendi isabeti (başka elementin kılığı değil)
-		JutsuEngine.impact_for(el, at, col, s)
+		LazyFx.g("JutsuEngine").impact_for(el, at, col, s)
 		shake(0.2 + 0.2 * s)
 		return
 	if el not in ["fuuton", "raiton", "katon", "bakuton", "yoton", "suiton", "hyoton"]:
@@ -3272,12 +3272,12 @@ func impact_fx(el: String, col: Color, at: Vector3, s := 1.0) -> void:
 			VFX.puffs(at, {"amount": int(14 * s) + 4, "life": 0.9, "size": 0.6 * s, "radius": 0.5 * s, "vmin": 0.5, "vmax": 2.0, "dir": Vector3.UP, "spread": 120.0, "add": false,
 				"colors": [Color(0.95, 0.98, 1.0, 0.7), Color(0.85, 0.93, 1.0, 0)]})
 		"fuuton":
-			WindFX.blast(at, 4.0 * s, int(14 + 8 * s))
+			LazyFx.g("WindFX").blast(at, 4.0 * s, int(14 + 8 * s))
 		"raiton":
 			# halka yok: göz alan çakma + her yöne saçılan kıvılcım + dallı arklar
 			FX.light(at, col.lightened(0.3), 6.0 * s, 12.0 * s, 0.18)
 			if near_ground:
-				GroundFX.shock(g, null, 12.0 * s)   # ıslak zemine düşen şimşek alanı çarpar
+				LazyFx.g("GroundFX").shock(g, null, 12.0 * s)   # ıslak zemine düşen şimşek alanı çarpar
 			FX.burst(at, {"amount": int(30 * s), "life": 0.35, "tex": FX.tex_spark, "size": 1.2 * s, "vmin": 8.0 * s, "vmax": 18.0 * s, "spread": 180.0, "damp": 3.0,
 				"colors": [Color(1, 1, 1, 1), col.lightened(0.4), Color(col.r, col.g, col.b, 0)]})
 			for k in int(8 * s):
@@ -3370,10 +3370,10 @@ func stream_fx(from: Vector3, d: Vector3, length: float, radius: float, mat: Mat
 	if mat is ShaderMaterial and mat.shader != null and mat.shader.resource_path.ends_with("vfx_wind.gdshader"):
 		var tint: Color = mat.get_shader_parameter("tint")
 		var dusty = tint.b < tint.r - 0.1   # kumlu/toprak tonlu rüzgâr (Ressenpū, Mugen Sajin): bol toz
-		WindFX.gust(from, d.normalized(), length, radius * 2.0, {"n": int(clampf(8 + radius * 3.0, 10, 26)), "dust": Color(tint.r, tint.g, tint.b) if dusty else null,
+		LazyFx.g("WindFX").gust(from, d.normalized(), length, radius * 2.0, {"n": int(clampf(8 + radius * 3.0, 10, 26)), "dust": Color(tint.r, tint.g, tint.b) if dusty else null,
 			"speed": maxf(30.0, length / maxf(0.3, dur * 0.8))})
 		if dur > 0.5:
-			after(dur * 0.45, func(): WindFX.gust(from, d.normalized(), length, radius * 2.0, {"n": int(clampf(6 + radius * 2.0, 8, 18)), "leaves": false, "dust": false}))
+			after(dur * 0.45, func(): LazyFx.g("WindFX").gust(from, d.normalized(), length, radius * 2.0, {"n": int(clampf(6 + radius * 2.0, 8, 18)), "leaves": false, "dust": false}))
 		if end_fx.is_valid():
 			after(0.22, func(): end_fx.call(from + d * length))
 		return
@@ -3596,11 +3596,11 @@ func _funnel(at: Vector3, h: float, r0: float, r1: float) -> void:
 			var aa = a0 + u * TAU * 1.2
 			return at + Vector3(cos(aa) * r, y, sin(aa) * r)
 		if i < 5:
-			WindFX.sheet(pth, 0.45, 0.7 + 0.2 * i, Color(0.88, 0.9, 0.92), randf() * 0.05, 0.62)
+			LazyFx.g("WindFX").sheet(pth, 0.45, 0.7 + 0.2 * i, Color(0.88, 0.9, 0.92), randf() * 0.05, 0.62)
 		else:
-			WindFX.streak(pth, 0.4, 0.06, Color(1, 1, 1, 0.85), randf() * 0.05, 26)
-	WindFX.soft_dust(at + Vector3.UP * 0.2, {"amount": 4, "life": 0.8, "size": 0.7, "radius": r0 * 1.5, "vmin": 1.0, "vmax": 3.0,
-		"dir": Vector3.UP, "spread": 25.0, "tangent": 14.0}, WindFX.dust_col(at))
+			LazyFx.g("WindFX").streak(pth, 0.4, 0.06, Color(1, 1, 1, 0.85), randf() * 0.05, 26)
+	LazyFx.g("WindFX").soft_dust(at + Vector3.UP * 0.2, {"amount": 4, "life": 0.8, "size": 0.7, "radius": r0 * 1.5, "vmin": 1.0, "vmax": 3.0,
+		"dir": Vector3.UP, "spread": 25.0, "tangent": 14.0}, LazyFx.g("WindFX").dust_col(at))
 
 
 ## Canavar Yırtan Avuç: dönerek kendi etrafında rüzgâr hortumu (rüzgâr dokulu dönen huni) — içine giren savrulur
@@ -4024,7 +4024,7 @@ func _paper_butterfly(k: int) -> Node3D:
 	var bm = BoxMesh.new()
 	bm.size = Vector3(0.03, 0.03, 0.2)
 	body.mesh = bm
-	body.material_override = Props.toon_color(PAPER_V.darkened(0.3))
+	body.material_override = LazyFx.g("Props").toon_color(PAPER_V.darkened(0.3))
 	bf.add_child(body)
 	return bf
 
@@ -4921,10 +4921,10 @@ func _clay_fig(kind: String, s := 1.0) -> Node3D:
 	# pürüzsüz anime kil figürleri (ClayArt): kuş / örümcek / bebek
 	match kind:
 		"bird":
-			return ClayArt.bird(s)
+			return LazyFx.g("ClayArt").bird(s)
 		"spider":
-			return ClayArt.spider(s)
-	return ClayArt.doll(s)
+			return LazyFx.g("ClayArt").spider(s)
+	return LazyFx.g("ClayArt").doll(s)
 
 
 ## Fare Tüy Topu: ağızdan art arda mavi alevli, fare biçimli ateş topları
@@ -4980,7 +4980,7 @@ func p_raiton_kangekiha(c: Node3D, t: Node3D) -> void:
 ## Darui kara şimşek panteri (siyah-beyaz): yerde dörtnala koşan opak kara panter, beyaz çatırtılar, çarpınca siyah-beyaz şimşek patlaması
 func _black_panther_shot(c: Node3D, tt: Node3D, from: Vector3, dir: Vector3, id: String, mul: float, s := 2.4) -> Projectile:
 	var pan = Node3D.new()
-	var pa = RantonArt.panther(s)
+	var pa = LazyFx.g("RantonArt").panther(s)
 	pa.position.y = -0.9
 	pan.add_child(pa)
 	dir.y = 0.0
@@ -5477,12 +5477,12 @@ const GOLDDUST := Color(0.9, 0.75, 0.3)
 
 
 func _ice_mat() -> Material:
-	return IceArt.mat()
+	return LazyFx.g("IceArt").mat()
 
 
 ## Buz sivrisi (koni)
 func _ice_spike(h: float, r: float) -> MeshInstance3D:
-	var mi = IceArt.spike(h, r)
+	var mi = LazyFx.g("IceArt").spike(h, r)
 	mi.rotation.y = randf() * TAU
 	return mi
 
@@ -5644,13 +5644,13 @@ func _wood_branch(L: float, r: float) -> MeshInstance3D:
 			var t = i / 5.0
 			pts.append(Vector3.UP * (-L * 0.5 + L * t) + s1 * sin(t * PI) * L * 0.07 + s2 * sin(t * PI * 2.0) * L * 0.025)
 			rad.append(r * lerpf(1.0, 0.12, t))
-		Loft.tube(b, pts, rad, WOOD_C, 8, 3, true, true, _bark_fn(WOOD_C))
+		LazyFx.g("Loft").tube(b, pts, rad, WOOD_C, 8, 3, true, true, _bark_fn(WOOD_C))
 		for k in 2:
 			var t0 = 0.4 + k * 0.25
 			var o = (s2 if k == 0 else -s2) + s1 * 0.3
 			var bp = Vector3.UP * (-L * 0.5 + L * t0) + s1 * sin(t0 * PI) * L * 0.07
-			Loft.tube(b, [bp, bp + o * L * 0.1 + Vector3.UP * L * 0.06, bp + o * L * 0.17 + Vector3.UP * L * 0.14], [r * 0.4, r * 0.22, r * 0.05], WOOD_C.darkened(0.05), 6, 2, false, true)
-		VFX._cache[key] = b.build(Props.bark_toon())
+			LazyFx.g("Loft").tube(b, [bp, bp + o * L * 0.1 + Vector3.UP * L * 0.06, bp + o * L * 0.17 + Vector3.UP * L * 0.14], [r * 0.4, r * 0.22, r * 0.05], WOOD_C.darkened(0.05), 6, 2, false, true)
+		VFX._cache[key] = b.build(LazyFx.g("Props").bark_toon())
 	var mi = MeshInstance3D.new()
 	mi.mesh = VFX._cache[key]
 	return mi
@@ -5662,7 +5662,7 @@ func _wood_grow_tree(q: Vector3, h: float, delay: float, dur: float, kind := "")
 	var tree = MeshInstance3D.new()
 	if kind == "":
 		kind = ["broad", "oak", "forest", "slender"].pick_random()
-	tree.mesh = AnimeTree.mesh(kind, "forest", randi() % 4)
+	tree.mesh = LazyFx.g("AnimeTree").mesh(kind, "forest", randi() % 4)
 	var ab: AABB = tree.mesh.get_aabb()
 	var k = h / maxf(ab.size.y, 1.0)
 	scene_add(tree, gp(q))
@@ -5700,9 +5700,9 @@ func _creep_root(from: Vector3, dir: Vector3, L: float, r: float, delay: float, 
 		pts.append(p)
 		rad.append(r * lerpf(1.0, 0.18, t))
 	var b = MB.new()
-	Loft.tube(b, pts, rad, WOOD_C, 8, 3, true, true, _bark_fn(WOOD_C))
+	LazyFx.g("Loft").tube(b, pts, rad, WOOD_C, 8, 3, true, true, _bark_fn(WOOD_C))
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.bark_toon())
+	mi.mesh = b.build(LazyFx.g("Props").bark_toon())
 	root.add_child(mi)
 	root.scale = Vector3.ONE * 0.02
 	root.visible = false
@@ -5924,7 +5924,7 @@ func _iron_mat() -> Material:
 	# ref (Sandaime Kazekage): mat kara demir kumu, hafif gri parıltı (eskiden açık parlak: gümüş görünüyordu)
 	# su malzemesi beyaz köpük şeritleri çiziyordu (siyah-beyaz zebra) -> mat kara toon (ref: koyu, kumlu demir)
 	if not VFX._cache.has("iron_sand_mat"):
-		VFX._cache["iron_sand_mat"] = Props.toon_color(Color(0.09, 0.09, 0.11))
+		VFX._cache["iron_sand_mat"] = LazyFx.g("Props").toon_color(Color(0.09, 0.09, 0.11))
 	return VFX._cache["iron_sand_mat"]
 
 
@@ -6298,7 +6298,7 @@ const BARYON := Color(1.0, 0.3, 0.35)
 
 ## Siyah-mor kuyruklu canavar topu (çekirdek + mor hale)
 func _bijuball(s: float) -> Node3D:
-	return BijudamaFX.ball(s)   # anime Bijūdama görseli (tek kaynak)
+	return LazyFx.g("BijudamaFX").ball(s)   # anime Bijūdama görseli (tek kaynak)
 
 
 ## Kavurucu Ejder Kayası: ağızdan art arda erimiş, kor saçan kaya mermileri
@@ -6387,7 +6387,7 @@ func p_bijudama(c: Node3D, t: Node3D) -> void:
 	get_tree().current_scene.add_child(ball)
 	ball.global_position = from
 	ball.scale = Vector3.ONE * 0.05
-	BijudamaFX.gather(from, 2.5, 0.6)
+	LazyFx.g("BijudamaFX").gather(from, 2.5, 0.6)
 	var tw = ball.create_tween()
 	tw.tween_property(ball, "scale", Vector3.ONE, 0.6)
 	tw.tween_property(ball, "scale", Vector3.ONE * 0.5, 0.15)
@@ -6396,10 +6396,10 @@ func p_bijudama(c: Node3D, t: Node3D) -> void:
 		if not live(c):
 			return
 		var pr = shot(c, from, aim_at(c, tt, from), 34.0, _bijuball(1.3), inf(c, "bijudama", 3.5, {"knock": 30.0, "launch": 10.0, "kind": "heavy", "hitstop": 0.15}), null, false, 1.6, func(p, _h):
-			BijudamaFX.explode(p, 11.0)
+			LazyFx.g("BijudamaFX").explode(p, 11.0)
 			hit(c, p, 11.0, inf(c, "bijudama", 1.5, {"knock": 26.0, "launch": 10.0, "kind": "heavy"})))
 		pr.radius = 1.2
-		BijudamaFX.launch(from, aim_at(c, tt, from), 1.3, pr))
+		LazyFx.g("BijudamaFX").launch(from, aim_at(c, tt, from), 1.3, pr))
 	Sfx.play("roar", c.global_position, 0.6)
 
 
@@ -6491,7 +6491,7 @@ func _rinnegan_mark(s: Node3D, h: float) -> void:
 		mb.add("cyl", Vector3(x, h * 0.78 + (k % 3) * h * 0.03, z), Vector3(h * 0.025, h * 0.22, h * 0.025), Color(0.05, 0.04, 0.06), Vector3(randf_range(-25, 25), 0, randf_range(-25, 25)), 6)
 		mb.add("sphere", Vector3(x, h * 0.89 + (k % 3) * h * 0.03, z), Vector3.ONE * h * 0.04, Color(0.05, 0.04, 0.06), Vector3.ZERO, 6)
 	var mi = MeshInstance3D.new()
-	mi.mesh = mb.build(Props.toon())
+	mi.mesh = mb.build(LazyFx.g("Props").toon())
 	root.add_child(mi)
 	var eye = Node3D.new()
 	root.add_child(eye)
@@ -6759,11 +6759,11 @@ func _king_head() -> Dictionary:
 		b.add("box", pp, Vector3(1.15, 6.4 - absf(ang) * 0.7, 0.18), COL, Vector3(-14, yaw, 0))
 		b.add("box", pp - dirv * 0.12, Vector3(1.1, 6.2 - absf(ang) * 0.7, 0.08), COL_IN, Vector3(-14, yaw, 0))
 	# geniş maske yüz: alında dar, yanaklarda ve çenede geniş
-	Loft.blob(b, Vector3(0, 3.4, 0.1), Vector3(0, 1, 0), 4.4, [Vector2(0.9, 1.9), Vector2(1.05, 2.35), Vector2(1.1, 2.4), Vector2(1.0, 2.1), Vector2(0.8, 1.4)], SK, 20)   # yassı, geniş maske yüz (dikey eksende Vector2.x = derinlik)
+	LazyFx.g("Loft").blob(b, Vector3(0, 3.4, 0.1), Vector3(0, 1, 0), 4.4, [Vector2(0.9, 1.9), Vector2(1.05, 2.35), Vector2(1.1, 2.4), Vector2(1.0, 2.1), Vector2(0.8, 1.4)], SK, 20)   # yassı, geniş maske yüz (dikey eksende Vector2.x = derinlik)
 	# mor bölge: gözleri ve yanakları kaplayan maske lekesi (burun kemeri üstünde açık)
 	b.add("sphere", Vector3(0, 4.05, -0.72), Vector3(4.3, 3.0, 0.9), PUR, Vector3.ZERO, 18)
 	# basık, iri burun: alından iner, genişler, iki burun deliği
-	Loft.tube(b, [Vector3(0, 4.9, -1.12), Vector3(0, 4.2, -1.24), Vector3(0, 3.55, -1.4), Vector3(0, 3.3, -1.34)], [Vector2(0.22, 0.12), Vector2(0.3, 0.16), Vector2(0.46, 0.24), Vector2(0.5, 0.2)], SK.darkened(0.04), 10, 3)
+	LazyFx.g("Loft").tube(b, [Vector3(0, 4.9, -1.12), Vector3(0, 4.2, -1.24), Vector3(0, 3.55, -1.4), Vector3(0, 3.3, -1.34)], [Vector2(0.22, 0.12), Vector2(0.3, 0.16), Vector2(0.46, 0.24), Vector2(0.5, 0.2)], SK.darkened(0.04), 10, 3)
 	for sx in [-1.0, 1.0]:
 		b.add("sphere", Vector3(sx * 0.24, 3.3, -1.5), Vector3(0.15, 0.09, 0.06), LINE, Vector3.ZERO, 8)
 	# Rinnegan gözler: açık mor zemin, koyu halkalar, çatık kaş
@@ -6777,22 +6777,22 @@ func _king_head() -> Dictionary:
 	for sx in [-1.0, 1.0]:
 		for k in 3:
 			var x0 = sx * (1.55 + k * 0.22)
-			Loft.tube(b, [Vector3(x0, 5.6, -0.2 + k * 0.25), Vector3(x0 + sx * 0.35, 4.0, 0.1 + k * 0.2), Vector3(x0 + sx * 0.3, 2.2, 0.3 + k * 0.15), Vector3(x0 + sx * 0.15, 1.0, 0.4)],
+			LazyFx.g("Loft").tube(b, [Vector3(x0, 5.6, -0.2 + k * 0.25), Vector3(x0 + sx * 0.35, 4.0, 0.1 + k * 0.2), Vector3(x0 + sx * 0.3, 2.2, 0.3 + k * 0.15), Vector3(x0 + sx * 0.15, 1.0, 0.4)],
 				[Vector2(0.08, 0.32), Vector2(0.09, 0.38), Vector2(0.08, 0.32), Vector2(0.03, 0.1)], HAIR.darkened(k * 0.06), 6, 3, true, true, Callable(), Vector3(0, 0, 1))
 	# şapka (taç): sivri tepeli siyah orta parça + şakaklardan dışa açılan siyah kanatlar (beyaz kenarlı)
 	b.add("box", Vector3(0, 6.2, -0.1), Vector3(1.5, 1.6, 1.3), BLK, Vector3(-6, 0, 0))
 	b.add("cone", Vector3(0, 7.35, -0.3), Vector3(1.0, 0.8, 0.9), BLK, Vector3.ZERO, 4)
-	Loft.tube(b, [Vector3(0, 6.05, -0.85), Vector3(0, 6.6, -0.83)], [Vector2(0.62, 0.06), Vector2(0.4, 0.06)], Color(0.95, 0.95, 0.93), 4, 2)   # beyaz alın şeridi
+	LazyFx.g("Loft").tube(b, [Vector3(0, 6.05, -0.85), Vector3(0, 6.6, -0.83)], [Vector2(0.62, 0.06), Vector2(0.4, 0.06)], Color(0.95, 0.95, 0.93), 4, 2)   # beyaz alın şeridi
 	b.add("box", Vector3(0, 5.65, -0.95), Vector3(1.4, 1.3, 0.1), BLK, Vector3(-6, 0, 0))   # 王 plakası
 	for sx in [-1.0, 1.0]:
 		var w0 = Vector3(sx * 0.6, 5.9, -0.7)
 		var pts = [w0, w0 + Vector3(sx * 0.9, 0.6, 0.1), w0 + Vector3(sx * 1.6, 0.2, 0.25), w0 + Vector3(sx * 1.7, -0.9, 0.2), w0 + Vector3(sx * 1.3, -1.8, 0.0)]
-		Loft.tube(b, pts, [Vector2(0.08, 0.95), Vector2(0.08, 1.15), Vector2(0.08, 1.0), Vector2(0.07, 0.7), Vector2(0.04, 0.15)], BLK, 6, 3, true, true, Callable(), Vector3(0, 0, -1))
-		Loft.tube(b, [p0_offset(pts[1], -0.08), p0_offset(pts[2], -0.08), p0_offset(pts[3], -0.08)], [Vector2(0.05, 0.25), Vector2(0.05, 0.3), Vector2(0.04, 0.2)], Color(0.92, 0.92, 0.9), 6, 3, true, true, Callable(), Vector3(0, 0, -1))
+		LazyFx.g("Loft").tube(b, pts, [Vector2(0.08, 0.95), Vector2(0.08, 1.15), Vector2(0.08, 1.0), Vector2(0.07, 0.7), Vector2(0.04, 0.15)], BLK, 6, 3, true, true, Callable(), Vector3(0, 0, -1))
+		LazyFx.g("Loft").tube(b, [p0_offset(pts[1], -0.08), p0_offset(pts[2], -0.08), p0_offset(pts[3], -0.08)], [Vector2(0.05, 0.25), Vector2(0.05, 0.3), Vector2(0.04, 0.2)], Color(0.92, 0.92, 0.9), 6, 3, true, true, Callable(), Vector3(0, 0, -1))
 	# tüyler: şapka tepesinden yukarı kalkıp dışa ve aşağı kıvrılan kalın beyaz tüy, iki yanında ince saçaklar
 	for sx in [-1.0, 1.0]:
 		var fp = [Vector3(sx * 0.45, 6.9, -0.2), Vector3(sx * 1.0, 9.2, 0.1), Vector3(sx * 2.0, 10.6, 0.5), Vector3(sx * 3.2, 10.4, 0.8), Vector3(sx * 3.9, 8.8, 0.9)]
-		Loft.tube(b, fp, [0.12, 0.11, 0.1, 0.08, 0.03], Color(0.96, 0.96, 0.94), 6, 4)
+		LazyFx.g("Loft").tube(b, fp, [0.12, 0.11, 0.1, 0.08, 0.03], Color(0.96, 0.96, 0.94), 6, 4)
 		for q in 60:
 			var u = q / 59.0
 			var i0 = mini(3, int(u * 4.0))
@@ -6800,14 +6800,14 @@ func _king_head() -> Dictionary:
 			var nx: Vector3 = ((fp[mini(4, i0 + 1)] as Vector3) - (fp[i0] as Vector3)).normalized()
 			var side = nx.cross(Vector3(0, 0, 1)).normalized()
 			for sd in [-1.0, 1.0]:
-				Loft.tube(b, [pp, pp + side * sd * 0.22 - nx * 0.14], [0.025, 0.006], Color(0.9, 0.9, 0.88), 3, 1)
+				LazyFx.g("Loft").tube(b, [pp, pp + side * sd * 0.22 - nx * 0.14], [0.025, 0.006], Color(0.9, 0.9, 0.88), 3, 1)
 	# ağız içi (örtü kalkınca): kara gırtlak, üstte iri kare dişler
 	b.add("sphere", Vector3(0, 1.9, -0.85), Vector3(2.6, 2.0, 1.0), Color(0.05, 0.02, 0.04), Vector3.ZERO, 14)
 	for k in 9:
 		var x = lerpf(-1.1, 1.1, k / 8.0)
 		b.add("box", Vector3(x, 2.85, -1.22 + absf(x) * 0.3), Vector3(0.24, 0.38, 0.14), Color(0.97, 0.96, 0.93))
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
+	mi.mesh = b.build(LazyFx.g("Props").toon())
 	root.add_child(mi)
 	var kanji = Label3D.new()
 	kanji.text = "王"
@@ -6826,14 +6826,14 @@ func _king_head() -> Dictionary:
 	for k in 17:
 		var x = lerpf(-1.7, 1.7, k / 16.0)
 		var zc = absf(x) * absf(x) * 0.16
-		Loft.tube(fb, [Vector3(x, 0.05, zc), Vector3(x * 1.03, -1.2, zc - 0.05), Vector3(x * 0.95, -2.4, zc + 0.05)], [Vector2(0.17, 0.07), Vector2(0.17, 0.07), Vector2(0.16, 0.06)], Color(0.96, 0.96, 0.94) if k % 2 == 0 else Color(0.86, 0.86, 0.84), 5, 2)
+		LazyFx.g("Loft").tube(fb, [Vector3(x, 0.05, zc), Vector3(x * 1.03, -1.2, zc - 0.05), Vector3(x * 0.95, -2.4, zc + 0.05)], [Vector2(0.17, 0.07), Vector2(0.17, 0.07), Vector2(0.16, 0.06)], Color(0.96, 0.96, 0.94) if k % 2 == 0 else Color(0.86, 0.86, 0.84), 5, 2)
 	for row in 5:   # dikiş izleri: pililerin üstünde yatay kısa çizgiler
 		var y = -0.3 - row * 0.45
 		for k in 12:
 			var x = lerpf(-1.4, 1.4, k / 11.0)
 			fb.add("box", Vector3(x, y, absf(x) * absf(x) * 0.18 - 0.1), Vector3(0.12, 0.025, 0.02), LINE)
 	var fmi = MeshInstance3D.new()
-	fmi.mesh = fb.build(Props.toon())
+	fmi.mesh = fb.build(LazyFx.g("Props").toon())
 	flap.add_child(fmi)
 	return {"root": root, "flap": flap, "mouth": Vector3(0, 2.0, -1.3)}
 
@@ -6847,15 +6847,15 @@ func _hand_tongue(parent: Node3D, a: Vector3, b: Vector3) -> MeshInstance3D:
 	var mb = MB.new()
 	var PINK = Color(0.82, 0.38, 0.62)
 	var mid = a.lerp(b, 0.5) + Vector3.UP * a.distance_to(b) * 0.12
-	Loft.tube(mb, [a, a.lerp(mid, 0.5), mid, mid.lerp(b, 0.5), b], [0.32, 0.28, 0.24, 0.2, 0.18], PINK, 10, 3)
+	LazyFx.g("Loft").tube(mb, [a, a.lerp(mid, 0.5), mid, mid.lerp(b, 0.5), b], [0.32, 0.28, 0.24, 0.2, 0.18], PINK, 10, 3)
 	var dv = (b - mid).normalized()
-	Loft.blob(mb, b + dv * 0.2, dv, 0.6, [Vector2(0.15, 0.1), Vector2(0.3, 0.14), Vector2(0.28, 0.12)], PINK.darkened(0.08), 8)
+	LazyFx.g("Loft").blob(mb, b + dv * 0.2, dv, 0.6, [Vector2(0.15, 0.1), Vector2(0.3, 0.14), Vector2(0.28, 0.12)], PINK.darkened(0.08), 8)
 	var sd = dv.cross(Vector3.UP).normalized()
 	for f in 4:
 		var fp = b + dv * 0.45 + sd * lerpf(-0.2, 0.2, f / 3.0)
-		Loft.tube(mb, [fp, fp + dv * 0.25 - Vector3.UP * 0.08, fp + dv * 0.38 - Vector3.UP * 0.22], [0.06, 0.05, 0.04], PINK.darkened(0.08), 5, 2)
+		LazyFx.g("Loft").tube(mb, [fp, fp + dv * 0.25 - Vector3.UP * 0.08, fp + dv * 0.38 - Vector3.UP * 0.22], [0.06, 0.05, 0.04], PINK.darkened(0.08), 5, 2)
 	var mi = MeshInstance3D.new()
-	mi.mesh = mb.build(Props.toon())
+	mi.mesh = mb.build(LazyFx.g("Props").toon())
 	parent.add_child(mi)
 	return mi
 
@@ -6897,7 +6897,7 @@ const KAMUI := Color(0.2, 0.15, 0.3)
 ## Kamui girdabı: ortak uzay bükülmesi (MsArts.kamui_vortex; geometrik koni kabuk yok). parent verilirse onu izler.
 func _kamui_swirl(at: Vector3, r: float, dur: float, parent: Node3D = null) -> MeshInstance3D:
 	var pos = parent.to_global(at) if parent else at
-	var v = MsArts.kamui_vortex(pos, r, dur)
+	var v = LazyFx.g("MsArts").kamui_vortex(pos, r, dur)
 	if parent:
 		var o = {"v": v, "p": parent}
 		v.create_tween().tween_method(func(_x: float):
@@ -6948,7 +6948,7 @@ func _asura_hand(c: Node3D, hidden: bool) -> void:
 func _asura_fist() -> MeshInstance3D:
 	var b = MB.new()
 	var sk = Color(0.92, 0.76, 0.64)
-	Loft.blob(b, Vector3(0, 0, -0.06), Vector3(0, 0, -1), 0.26, [Vector2(0.07, 0.06), Vector2(0.09, 0.075), Vector2(0.085, 0.07), Vector2(0.06, 0.05)], sk, 10)
+	LazyFx.g("Loft").blob(b, Vector3(0, 0, -0.06), Vector3(0, 0, -1), 0.26, [Vector2(0.07, 0.06), Vector2(0.09, 0.075), Vector2(0.085, 0.07), Vector2(0.06, 0.05)], sk, 10)
 	for k in 4:
 		b.add("sphere", Vector3(lerpf(-0.06, 0.06, k / 3.0), 0.03, -0.17), Vector3(0.045, 0.05, 0.05), sk, Vector3.ZERO, 6)
 	b.add("cyl", Vector3(0, 0, 0.06), Vector3(0.14, 0.04, 0.14), Color(0.35, 0.35, 0.4), Vector3(90, 0, 0), 10)   # bilek yarığı
@@ -7094,8 +7094,8 @@ func _phantom_dragon(c: Node3D, g: Node3D, tt: Node3D) -> void:
 	var S = 4.6
 	var hb = MB.new()
 	# üst baş: uzun kurt/ejder burnu; alt çene aralık (açık ağız), iki sıra zikzak diş; kısık göz yarıkları
-	Loft.tube(hb, [Vector3(0, 0.05, 0.6), Vector3(0, 0.14, 0.0), Vector3(0, 0.1, -0.8), Vector3(0, 0.03, -1.45)], [Vector2(0.42, 0.3), Vector2(0.44, 0.32), Vector2(0.25, 0.15), Vector2(0.07, 0.05)], col, 12, 3)
-	Loft.tube(hb, [Vector3(0, -0.12, 0.35), Vector3(0, -0.3, -0.45), Vector3(0, -0.42, -1.1)], [Vector2(0.32, 0.1), Vector2(0.22, 0.08), Vector2(0.06, 0.04)], col.darkened(0.06), 10, 3)
+	LazyFx.g("Loft").tube(hb, [Vector3(0, 0.05, 0.6), Vector3(0, 0.14, 0.0), Vector3(0, 0.1, -0.8), Vector3(0, 0.03, -1.45)], [Vector2(0.42, 0.3), Vector2(0.44, 0.32), Vector2(0.25, 0.15), Vector2(0.07, 0.05)], col, 12, 3)
+	LazyFx.g("Loft").tube(hb, [Vector3(0, -0.12, 0.35), Vector3(0, -0.3, -0.45), Vector3(0, -0.42, -1.1)], [Vector2(0.32, 0.1), Vector2(0.22, 0.08), Vector2(0.06, 0.04)], col.darkened(0.06), 10, 3)
 	for sx in [-1.0, 1.0]:
 		hb.add("box", Vector3(sx * 0.27, 0.27, -0.3), Vector3(0.2, 0.025, 0.04), Color(0.2, 0.32, 0.7), Vector3(0, sx * 15, sx * -14))
 		for q in 7:
@@ -7103,7 +7103,7 @@ func _phantom_dragon(c: Node3D, g: Node3D, tt: Node3D) -> void:
 			hb.add("cone", Vector3(sx * (0.22 - q * 0.025), -0.05, zz), Vector3(0.05, 0.13, 0.04), Color(0.97, 0.98, 1.0), Vector3(180, 0, 0), 4)
 			hb.add("cone", Vector3(sx * (0.17 - q * 0.018), -0.26 - q * 0.02, zz - 0.07), Vector3(0.045, 0.11, 0.04), Color(0.97, 0.98, 1.0), Vector3.ZERO, 4)
 	for q in 4:   # yele: geriye savrulan tutamlar
-		Loft.tube(hb, [Vector3(0, 0.3, 0.2 + q * 0.12), Vector3((q % 2 - 0.5) * 0.4, 0.5, 0.6 + q * 0.2), Vector3((q % 2 - 0.5) * 0.7, 0.45, 1.1 + q * 0.2)], [0.08, 0.06, 0.01], col.lightened(0.2), 5, 2)
+		LazyFx.g("Loft").tube(hb, [Vector3(0, 0.3, 0.2 + q * 0.12), Vector3((q % 2 - 0.5) * 0.4, 0.5, 0.6 + q * 0.2), Vector3((q % 2 - 0.5) * 0.7, 0.45, 1.1 + q * 0.2)], [0.08, 0.06, 0.01], col.lightened(0.2), 5, 2)
 	var head = MeshInstance3D.new()
 	head.mesh = hb.build(null)
 	head.material_override = _dragon_mat
@@ -7128,7 +7128,7 @@ func _phantom_dragon(c: Node3D, g: Node3D, tt: Node3D) -> void:
 			rr.append(Vector2(w, w * 0.6))
 			cols.append(Color(col.r, col.g, col.b, 0.85 - u * 0.55))
 		var mb = MB.new()
-		Loft.tube(mb, pts, rr, cols, 8, 2, false, true)
+		LazyFx.g("Loft").tube(mb, pts, rr, cols, 8, 2, false, true)
 		body.mesh = mb.build(null)
 	var hist: Array = []
 	var from: Vector3 = g.mouth_pos() if is_instance_valid(g) else c.global_position + Vector3.UP * 20.0
@@ -7221,10 +7221,10 @@ func _soul_ghost() -> Node3D:
 	b.add("sphere", Vector3(-0.07, 1.66, -0.16), Vector3(0.06, 0.08, 0.03), Color(0.25, 0.3, 0.5), Vector3.ZERO, 6)
 	b.add("sphere", Vector3(0.07, 1.66, -0.16), Vector3(0.06, 0.08, 0.03), Color(0.25, 0.3, 0.5), Vector3.ZERO, 6)
 	b.add("sphere", Vector3(0, 1.5, -0.16), Vector3(0.07, 0.1, 0.03), Color(0.25, 0.3, 0.5), Vector3.ZERO, 6)
-	Loft.tube(b, [Vector3(0, 1.4, 0), Vector3(0, 1.0, 0.03), Vector3(0, 0.75, 0)], [Vector2(0.2, 0.13), Vector2(0.17, 0.12), Vector2(0.15, 0.11)], W, 8, 2)
+	LazyFx.g("Loft").tube(b, [Vector3(0, 1.4, 0), Vector3(0, 1.0, 0.03), Vector3(0, 0.75, 0)], [Vector2(0.2, 0.13), Vector2(0.17, 0.12), Vector2(0.15, 0.11)], W, 8, 2)
 	for sx in [-1.0, 1.0]:
-		Loft.tube(b, [Vector3(sx * 0.2, 1.35, 0), Vector3(sx * 0.45, 1.05, -0.1), Vector3(sx * 0.6, 1.25, -0.3)], [0.06, 0.05, 0.035], W, 6, 2)
-		Loft.tube(b, [Vector3(sx * 0.1, 0.75, 0), Vector3(sx * 0.2, 0.4, 0.1), Vector3(sx * 0.15, 0.0, 0.25)], [0.08, 0.06, 0.04], W, 6, 2)
+		LazyFx.g("Loft").tube(b, [Vector3(sx * 0.2, 1.35, 0), Vector3(sx * 0.45, 1.05, -0.1), Vector3(sx * 0.6, 1.25, -0.3)], [0.06, 0.05, 0.035], W, 6, 2)
+		LazyFx.g("Loft").tube(b, [Vector3(sx * 0.1, 0.75, 0), Vector3(sx * 0.2, 0.4, 0.1), Vector3(sx * 0.15, 0.0, 0.25)], [0.08, 0.06, 0.04], W, 6, 2)
 	var mi = MeshInstance3D.new()
 	mi.mesh = b.build(null)
 	var m = StandardMaterial3D.new()
@@ -7317,7 +7317,7 @@ func _mazo_chain(parent: Node3D, a: Vector3, b: Vector3, sc: float, mat: Materia
 	# ejder başı (uç; Madara'nın heykel zincirleri): yassı, uzun burunlu, zikzak çeneli, pembe göz
 	var hb = MB.new()
 	var W = Color(0.9, 0.88, 0.98)
-	Loft.tube(hb, [Vector3(0, 0, 0.5), Vector3(0, 0.06, 0.0), Vector3(0, 0.03, -0.75), Vector3(0, -0.04, -1.2)], [Vector2(0.32, 0.22), Vector2(0.34, 0.24), Vector2(0.2, 0.12), Vector2(0.05, 0.04)], W, 10, 3)
+	LazyFx.g("Loft").tube(hb, [Vector3(0, 0, 0.5), Vector3(0, 0.06, 0.0), Vector3(0, 0.03, -0.75), Vector3(0, -0.04, -1.2)], [Vector2(0.32, 0.22), Vector2(0.34, 0.24), Vector2(0.2, 0.12), Vector2(0.05, 0.04)], W, 10, 3)
 	for sx in [-1.0, 1.0]:
 		hb.add("box", Vector3(sx * 0.22, 0.15, -0.35), Vector3(0.16, 0.03, 0.04), Color(0.95, 0.5, 0.8), Vector3(0, sx * 15, 0))
 		for q in 5:
@@ -7418,7 +7418,7 @@ func _rsh_big(s: float, tint := Color(0.78, 0.9, 1.0)) -> Node3D:
 	var body = Jutsu.rasenshuriken_body(s * 2.6, tint)
 	body.rotation.x = 0.5
 	core.add_child(body)
-	WindFX.bullet(core, s * 1.6)
+	LazyFx.g("WindFX").bullet(core, s * 1.6)
 	return core
 
 
@@ -7467,8 +7467,8 @@ func _wood_hand(s: float) -> Node3D:
 	var b = MB.new()
 	var wc = WOOD_C
 	var bark = _bark_fn(wc)
-	Loft.tube(b, [Vector3(0, -1.2 * s, -0.25 * s), Vector3(0, 0.9 * s, -0.12 * s), Vector3(0, 2.5 * s, 0)], [0.58 * s, 0.5 * s, 0.44 * s], wc.darkened(0.06), 12, 3, false, false, bark)
-	Loft.tube(b, [Vector3(0, 2.35 * s, 0), Vector3(0, 3.0 * s, 0.06 * s), Vector3(0, 3.65 * s, 0.08 * s)], [Vector2(0.48 * s, 0.3 * s), Vector2(0.62 * s, 0.3 * s), Vector2(0.6 * s, 0.24 * s)], wc, 14, 3, true, true, bark, Vector3(0, 0, 1))
+	LazyFx.g("Loft").tube(b, [Vector3(0, -1.2 * s, -0.25 * s), Vector3(0, 0.9 * s, -0.12 * s), Vector3(0, 2.5 * s, 0)], [0.58 * s, 0.5 * s, 0.44 * s], wc.darkened(0.06), 12, 3, false, false, bark)
+	LazyFx.g("Loft").tube(b, [Vector3(0, 2.35 * s, 0), Vector3(0, 3.0 * s, 0.06 * s), Vector3(0, 3.65 * s, 0.08 * s)], [Vector2(0.48 * s, 0.3 * s), Vector2(0.62 * s, 0.3 * s), Vector2(0.6 * s, 0.24 * s)], wc, 14, 3, true, true, bark, Vector3(0, 0, 1))
 	var FL = [0.95, 1.1, 1.05, 0.82]
 	for f in 4:
 		var fx = (-0.43 + f * 0.287) * s
@@ -7477,10 +7477,10 @@ func _wood_hand(s: float) -> Node3D:
 		var p1 = p0 + Vector3(fx * 0.06, L * 0.45, L * 0.1)
 		var p2 = p1 + Vector3(fx * 0.04, L * 0.35, L * 0.28)
 		var p3 = p2 + Vector3(0, L * 0.12, L * 0.34)
-		Loft.tube(b, [p0, p1, p2, p3], [0.16 * s, 0.15 * s, 0.13 * s, 0.1 * s], wc.lightened(0.03 * f), 9, 3, false, true, bark)
-	Loft.tube(b, [Vector3(0.5 * s, 2.7 * s, 0.12 * s), Vector3(0.92 * s, 3.2 * s, 0.42 * s), Vector3(0.88 * s, 3.65 * s, 0.75 * s)], [0.19 * s, 0.16 * s, 0.11 * s], wc, 9, 3, false, true, bark)
+		LazyFx.g("Loft").tube(b, [p0, p1, p2, p3], [0.16 * s, 0.15 * s, 0.13 * s, 0.1 * s], wc.lightened(0.03 * f), 9, 3, false, true, bark)
+	LazyFx.g("Loft").tube(b, [Vector3(0.5 * s, 2.7 * s, 0.12 * s), Vector3(0.92 * s, 3.2 * s, 0.42 * s), Vector3(0.88 * s, 3.65 * s, 0.75 * s)], [0.19 * s, 0.16 * s, 0.11 * s], wc, 9, 3, false, true, bark)
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.bark_toon())
+	mi.mesh = b.build(LazyFx.g("Props").bark_toon())
 	var root = Node3D.new()
 	root.add_child(mi)
 	return root
@@ -8014,7 +8014,7 @@ static func ura_shisho_trigger(c: Node3D) -> void:
 				else:
 					for hx in [-1.0, 1.0]:
 						gb.add("box", Vector3(g.x + hx * 0.021, 0.05 + y, 0.14), Vector3(0.028, 0.012, 0.006), Color(0.02, 0.02, 0.02))
-		ch.add_child(pi.mesh_of(gb, Props.toon()))
+		ch.add_child(pi.mesh_of(gb, LazyFx.g("Props").toon()))
 		pi.after(1.8, func():
 			if is_instance_valid(ch):
 				ch.queue_free())
@@ -8027,7 +8027,7 @@ static func ura_shisho_trigger(c: Node3D) -> void:
 			var a = a0 + dirn * u * TAU * 0.9
 			var e = e0 + sin(u * PI) * 0.6
 			return at + Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)) * R * lerpf(1.25, 0.95, u)
-		WindFX.streak(pth, 1.1, 0.7, Color.WHITE, 0.7 + k * 0.04, 24, WindFX.sheet_mat(Color(0.42, 0.45, 0.45), 0.9))
+		LazyFx.g("WindFX").streak(pth, 1.1, 0.7, Color.WHITE, 0.7 + k * 0.04, 24, LazyFx.g("WindFX").sheet_mat(Color(0.42, 0.45, 0.45), 0.9))
 	var sp = MeshInstance3D.new()
 	var sm = SphereMesh.new()
 	sm.radius = 1.0
@@ -8453,7 +8453,7 @@ func _aki_ball(c: Node3D, r: float, spiked := false) -> MeshInstance3D:
 		for q in 7:
 			var v = lerpf(-1.2, 1.2, q / 6.0)
 			pts.append(Vector3(cos(a) * cos(v), sin(v), sin(a) * cos(v)) * r * 1.005)
-		Loft.tube(b, pts, [r * 0.012, r * 0.02, r * 0.02, r * 0.02, r * 0.02, r * 0.02, r * 0.012], col.darkened(0.45), 4, 2)
+		LazyFx.g("Loft").tube(b, pts, [r * 0.012, r * 0.02, r * 0.02, r * 0.02, r * 0.02, r * 0.02, r * 0.012], col.darkened(0.45), 4, 2)
 	var hair = Color(0.12, 0.08, 0.06)
 	for k in 26:   # saç tutamı: topun bir yüzünden taşan koyu sivri tutamlar
 		var a = randf_range(-0.9, 0.9)
@@ -8597,7 +8597,7 @@ func p_cho_garoga(c: Node3D, t: Node3D) -> void:
 ## Gatenga (kanon, ortak teknik): kullanıcı ve ninkeni testere gibi döne döne yuvarlanıp temas edince çok sayıda
 ## vahşi darbe indirir (kısa menzil). Ninken yakında olmalı.
 func p_gatenga(c: Node3D, t: Node3D) -> void:
-	var partner: Node3D = ClanMech.dog() if c is Player else null
+	var partner: Node3D = LazyFx.g("ClanMech").dog() if c is Player else null
 	if c is Player and (partner == null or partner.global_position.distance_to(c.global_position) > 20.0):
 		Hud.msg("Gatenga ninkenle birlikte yapılır — ninkenin yakında olmalı.", Color(0.9, 0.9, 0.95))
 		return
@@ -9043,7 +9043,7 @@ func p_sabaku_soso(c: Node3D, t: Node3D) -> void:
 	after(wrap_t + 0.15, func():
 		if not live(tt):
 			return
-		SandCoat.squeeze(st, 0.35)
+		LazyFx.g("SandCoat").squeeze(st, 0.35)
 		after(0.32, func():
 			if not live(tt):
 				return
@@ -9065,7 +9065,7 @@ func p_sabaku_soso(c: Node3D, t: Node3D) -> void:
 			tt.take_hit(inf(c, "sabaku_soso", 2.6, {"knock": 0.0, "launch": 0.0, "kind": "crush", "hitstop": 0.15}))
 			shake(0.9)
 			Sfx.play("earth", at, 0.5)
-			SandCoat.remove(st, 0.5)))
+			LazyFx.g("SandCoat").remove(st, 0.5)))
 
 
 ## Kum hedefin ayaklarından yükselip bedenine boyna kadar sarılır (baş dışarıda), hedef bağlanır
@@ -9075,7 +9075,7 @@ func _sand_wrap(c: Node3D, tt: Node3D, rise: float) -> Dictionary:
 		"colors": [Color(0.9, 0.78, 0.55, 1), Color(0.8, 0.66, 0.44, 0)]})
 	st(tt, "bind", 2.6)
 	Sfx.play("earth", tt.global_position, 1.3)
-	return SandCoat.apply(tt, 0.78, rise, 0.03, 1.0)
+	return LazyFx.g("SandCoat").apply(tt, 0.78, rise, 0.03, 1.0)
 
 
 ## Kukla Tekniği: parmaklardan mavi chakra iplikleri kuklaya bağlanır
@@ -9652,7 +9652,7 @@ func p_sabaku_kyu(c: Node3D, t: Node3D) -> void:
 	tt.take_hit(inf(c, "sabaku_kyu", 0.4, {"knock": 0.0, "launch": 0.0, "kind": "crush"}))
 	after(3.2, func():
 		if is_instance_valid(tt) and tt.has_meta("sand_coat") and tt.get_meta("sand_coat") == stc:
-			SandCoat.remove(stc, 0.5))
+			LazyFx.g("SandCoat").remove(stc, 0.5))
 
 
 ## Patlayıcı Kil: avuçtaki ağız kili çiğner, beyaz kil parçacıkları
@@ -9662,7 +9662,7 @@ func p_kibaku_nendo(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Yardımcı/gizlenme/algılama/dönüşüm: genel mekanik korunur + her birine özgü efekt
 func _gen(c: Node3D, id: String, t: Node3D) -> void:
-	JutsuEngine.cast(c, id, t)
+	LazyFx.g("JutsuEngine").cast(c, id, t)
 
 
 ## Algı dalgası: zeminde genişleyen renkli halkalar + düşmanlara uzanan ince çizgiler
@@ -9681,7 +9681,7 @@ func _sense_pulse(c: Node3D, col: Color, r: float, rings := 3) -> void:
 func _burrow(c: Node3D, col := EARTH) -> void:
 	_earth_burst(c.global_position, 0.8)
 	VFX.debris(c.global_position, col, 14, 6.0, 0.4)
-	WindFX.soft_dust(gp(c.global_position), {"amount": 8, "life": 1.0, "size": 1.0, "radius": 0.8, "vmin": 2.0, "vmax": 5.0, "dir": Vector3.UP, "spread": 70.0}, WindFX.dust_col(c.global_position))
+	LazyFx.g("WindFX").soft_dust(gp(c.global_position), {"amount": 8, "life": 1.0, "size": 1.0, "radius": 0.8, "vmin": 2.0, "vmax": 5.0, "dir": Vector3.UP, "spread": 70.0}, LazyFx.g("WindFX").dust_col(c.global_position))
 
 
 ## Shuradō (kanon): beden mekanik silahlarla güçlenir — sırttan dört ek kol, belde katlanmış testere bıçaklı kuşak,
@@ -9758,7 +9758,7 @@ func p_gake_nobori_no_gyo(c: Node3D, t: Node3D) -> void:
 		Combat.popup_text(c.global_position + Vector3.UP * 2.2, "Önünde tırmanılacak kaya yok", Color(0.8, 0.8, 0.8))
 		return
 	n = n.normalized()
-	var m = (Mastery.get_v(Game.profile, "dayaniklilik") + Mastery.get_v(Game.profile, "taijutsu")) * 0.5
+	var m = (LazyFx.g("Mastery").get_v(Game.profile, "dayaniklilik") + LazyFx.g("Mastery").get_v(Game.profile, "taijutsu")) * 0.5
 	var reach = clampf(0.15 + m / 100.0, 0.15, 1.0) * 40.0
 	var gh = Game.ground_height(c.global_position.x, c.global_position.z)
 	c.set_meta("train_top", gh + reach)
@@ -9806,7 +9806,7 @@ func p_ki_nobori_no_shugyo(c: Node3D, t: Node3D) -> void:
 	var base: Vector3 = sb.global_position
 	var out = Vector3(c.global_position.x - base.x, 0, c.global_position.z - base.z)
 	out = out.normalized() if out.length() > 0.1 else Vector3.BACK
-	var m = Mastery.get_v(Game.profile, "chakra")
+	var m = LazyFx.g("Mastery").get_v(Game.profile, "chakra")
 	var reach = clampf(0.15 + m / 100.0, 0.15, 1.0) * h
 	if c.chakra < c.max_chakra * 0.15:
 		reach *= 0.4   # chakra yetmedi: ayak hemen kayar
@@ -9839,7 +9839,7 @@ static func climb_mark(c: Node3D, n: Vector3) -> void:
 	b.add("cyl", Vector3(0, 0, 0.32), Vector3(0.03, 0.14, 0.03), Color(0.15, 0.12, 0.1), Vector3(90, 0, 0), 6)
 	b.add("box", Vector3(0, -0.02, -0.01), Vector3(0.28, 0.02, 0.02), Color(0.3, 0.22, 0.15))
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
+	mi.mesh = b.build(LazyFx.g("Props").toon())
 	c.get_tree().current_scene.add_child(mi)
 	var at = c.global_position + Vector3.UP * 1.0 - n * float(c.get("radius") if c.get("radius") != null else 0.4)
 	mi.global_transform = Transform3D(Basis.looking_at(n, Vector3.UP), at)
@@ -9851,7 +9851,7 @@ static func climb_mark(c: Node3D, n: Vector3) -> void:
 	var rec: Dictionary = Game.profile.get("climb_rec", {})
 	var prev = float(rec.get(tid, 0.0))
 	var gain_key = "chakra" if kind == "ki" else "dayaniklilik"
-	Mastery.gain(Game.profile, gain_key, (0.15 + height * 0.04 + maxf(0.0, height - prev) * 0.15) * (3.0 if gain_key == "dayaniklilik" else 1.0))   # kaya tırmanışı: dayanıklılık x3 (2026-11-22)
+	LazyFx.g("Mastery").gain(Game.profile, gain_key, (0.15 + height * 0.04 + maxf(0.0, height - prev) * 0.15) * (3.0 if gain_key == "dayaniklilik" else 1.0))   # kaya tırmanışı: dayanıklılık x3 (2026-11-22)
 	if height > prev:
 		rec[tid] = height
 		Game.profile["climb_rec"] = rec
@@ -9869,7 +9869,7 @@ static func climb_mark(c: Node3D, n: Vector3) -> void:
 ## desenli örtüsü) ve usta ninja onu seçer. Byakugan görür, Sharingan örtüyü göremez, Inuzuka koklar (Combat.hidden_from).
 ## Oyuncu ve düşman aynı.
 func p_kakuremino_no_jutsu(c: Node3D, t: Node3D) -> void:
-	var mv = Mastery.get_v(Game.profile, "ninjutsu") if c is Player else float(c.get("skill") if c.get("skill") != null else 0.5) * 80.0
+	var mv = LazyFx.g("Mastery").get_v(Game.profile, "ninjutsu") if c is Player else float(c.get("skill") if c.get("skill") != null else 0.5) * 80.0
 	var q = clampf(0.25 + mv / 80.0, 0.25, 0.95)   # örtü kalitesi: ustalık 0 -> 0.25, 56 -> 0.95
 	# arkadaki yüzey: duvar varsa duvar tonu, yoksa zemin biyomu
 	var col = Color(0.36, 0.5, 0.24)
@@ -10067,7 +10067,7 @@ func p_iso_susanoo(c: Node3D, _t: Node3D) -> void:
 		return
 	if not modes.eyes.susanoo:
 		modes.eyes._start_susanoo()
-	BeastSus.sync(c)
+	LazyFx.g("BeastSus").sync(c)
 
 
 ## Kagura Shingan (Karin): çok geniş menzilde chakra algısı; rakiplerin chakrası gücüne göre alev aurası (güçlüsü büyük, kızıl).
@@ -10266,7 +10266,7 @@ func _water_whip(c: Node3D, tt: Node3D, dur: float) -> void:
 			pts.append(a + d * u + Vector3.UP * arc + sd * (sin(u * PI) * 0.8 * (1.0 - reach * 0.5) + wave))
 			rad.append(Vector2(0.06, 0.06) * (1.0 - u * 0.4))
 		var mb = MB.new()
-		Loft.tube(mb, pts, rad, Color.WHITE, 8, 2, true, true)
+		LazyFx.g("Loft").tube(mb, pts, rad, Color.WHITE, 8, 2, true, true)
 		mi.mesh = mb.build(null), func():
 		mi.queue_free())
 
@@ -10333,7 +10333,7 @@ func p_sarutobi_karyu_endan(c: Node3D, t: Node3D) -> void:
 		if not live(c):
 			return
 		fire_stream(_mouth_pos(c) + d, d, 18.0, 3.6, 14)
-		JutsuEngine.spawn_projectile(c, Jutsu._jd("sarutobi_karyu_endan"), _mouth_pos(c) + d, d, "dragon", 2.4, 22.0, inf(c, "sarutobi_karyu_endan", 1.6, {"knock": 14.0, "kind": "heavy", "element": "katon", "burn": 4.0}))
+		LazyFx.g("JutsuEngine").spawn_projectile(c, Jutsu._jd("sarutobi_karyu_endan"), _mouth_pos(c) + d, d, "dragon", 2.4, 22.0, inf(c, "sarutobi_karyu_endan", 1.6, {"knock": 14.0, "kind": "heavy", "element": "katon", "burn": 4.0}))
 		Combat.hit_zone(c, c.global_position, d, 18.0, 24.0, 3.0, inf(c, "sarutobi_karyu_endan", 1.2, {"knock": 8.0, "kind": "heavy", "element": "katon", "burn": 3.0})))
 	Sfx.play("fire", c.global_position, 0.7)
 
@@ -10798,7 +10798,7 @@ func p_hijutsu_mushimayu(c: Node3D, t: Node3D) -> void:
 func _inuzuka_form(c: Node3D, heads: int) -> void:
 	var key = "sototoro" if heads == 2 else "santoro"
 	if c is Player:
-		var dg = ClanMech.dog()
+		var dg = LazyFx.g("ClanMech").dog()
 		if dg == null or dg.global_position.distance_to(c.global_position) > 25.0:
 			Hud.msg("Birleşik dönüşüm için ninkenin yanında olmalı.", Color(0.9, 0.9, 0.95))
 			return
@@ -10825,7 +10825,7 @@ func _inuzuka_form(c: Node3D, heads: int) -> void:
 	VFX.shockwave(at + Vector3.UP * 0.2, Color(0.9, 0.9, 0.92), 10.0, 0.5)
 	var wolf = Node3D.new()
 	get_tree().current_scene.add_child(wolf)
-	var parts: Dictionary = InuzukaModels.twin_wolf(heads, 4.4 if heads == 2 else 5.0, InuzukaModels.player_coat() if c is Player else 0)   # referans: Double-Headed Wolf karesi
+	var parts: Dictionary = LazyFx.g("InuzukaModels").twin_wolf(heads, 4.4 if heads == 2 else 5.0, LazyFx.g("InuzukaModels").player_coat() if c is Player else 0)   # referans: Double-Headed Wolf karesi
 	var mdl: Node3D = parts["root"]
 	wolf.add_child(mdl)
 	var gait = [0.0, Vector3.ZERO]   # yürüyüş evresi, önceki konum
@@ -10865,7 +10865,7 @@ func _inuzuka_form(c: Node3D, heads: int) -> void:
 			if c.get("model"):
 				c.model.visible = true
 		if c is Player:
-			var dg2 = ClanMech.dog()
+			var dg2 = LazyFx.g("ClanMech").dog()
 			if dg2:
 				dg2.visible = true
 				dg2.set_physics_process(true)
@@ -10955,7 +10955,7 @@ const PDARK := Color(0.08, 0.08, 0.1)
 ## C2 Ejderhası Uçuşu: dev C2 ejderhası yoğrulur, sırtına binilir — ağzından güdümlü kil kuşlar, altına gözlü mayınlar
 func p_shi_tsu_hiko(c: Node3D, t: Node3D) -> void:
 	busy(c, 0.8)
-	var dragon = ClayArt.c2_dragon(1.0)
+	var dragon = LazyFx.g("ClayArt").c2_dragon(1.0)
 	var holder: Node3D = c.model if "model" in c and c.model else c
 	holder.add_child(dragon)
 	# ayaklar ejderin omuzlarının üstünde (başın hemen ardı); model +Z'ye bakar
@@ -10987,7 +10987,7 @@ func p_shi_tsu_hiko(c: Node3D, t: Node3D) -> void:
 			pr.homing_turn = 3.0
 		# her 2 sn: altına gözlü kil mayın düşer, yerde patlar
 		if st0["k"] % 10 == 5 and c.global_position.y - gp(c.global_position).y > 4.0:
-			var mine = ClayArt.mine(0.8)
+			var mine = LazyFx.g("ClayArt").mine(0.8)
 			get_tree().current_scene.add_child(mine)
 			var p0 = c.global_position - Vector3.UP * 1.2
 			mine.global_position = p0
@@ -11080,7 +11080,7 @@ func _mask_beast(c: Node3D, side: float, mask_col: Color) -> Node3D:
 		kind = "raiton"
 	elif mask_col.b > 0.9 and mask_col.r < 0.5:
 		kind = "suiton"
-	var bst = KakuzuArt.beast(kind, 1.0)
+	var bst = LazyFx.g("KakuzuArt").beast(kind, 1.0)
 	var fd = c.face_dir()
 	var sd = fd.cross(Vector3.UP).normalized()
 	var spot = gp(c.global_position + sd * side * 2.4 - fd * 0.6)
@@ -11190,7 +11190,7 @@ func p_kakuzu_kalp_calma(c: Node3D, t: Node3D) -> void:
 			# anime: kalp ancak sökülebilecek kadar yıpranmış (ya da ölmüş) güçlü birinden alınır; sahibinin doğası kalple gelir
 			var weak = tt.get("dead") == true or (tt.get("hp") != null and tt.get("max_hp") != null and float(tt.hp) <= float(tt.max_hp) * 0.3)
 			if weak:
-				ClanMech.steal_heart(tt)
+				LazyFx.g("ClanMech").steal_heart(tt)
 			else:
 				Combat.popup_text(tt.global_position + Vector3.UP * 2.4, "Kalp sökülemedi — önce yıprat (%30)", Color(0.9, 0.6, 0.6))
 			heal(c, c.max_hp * 0.1))
@@ -11509,7 +11509,7 @@ func p_hachibi_ahtapot_kollari(c: Node3D, t: Node3D) -> void:
 			if not live(c):
 				return
 			var aim = (tt.global_position if tt and live(tt) else c.global_position + c.face_dir() * 9.0) + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
-			BijuuArts._tako_ude(c, {"s": 0.6, "dmg": dmg, "aim": aim, "tgt": tt, "base_h": 1.7 + k * 0.15}))
+			LazyFx.g("BijuuArts")._tako_ude(c, {"s": 0.6, "dmg": dmg, "aim": aim, "tgt": tt, "base_h": 1.7 + k * 0.15}))
 	shake(0.4)
 	Sfx.play("earth", c.global_position, 0.7)
 
@@ -12504,17 +12504,17 @@ func _yh_vine(at: Vector3, h: float, dur: float) -> void:
 		var r = 0.45 * (1.0 - u * 0.4)
 		pts.append(Vector3(cos(a) * r, u * h, sin(a) * r))
 		rr.append(0.07 * (1.0 - u * 0.75) + 0.015)
-	Loft.tube(b, pts, rr, G, 6, 3)
+	LazyFx.g("Loft").tube(b, pts, rr, G, 6, 3)
 	for k in range(2, 15, 2):
 		var p: Vector3 = pts[k]
 		var out = Vector3(p.x, 0, p.z).normalized()
 		b.add("sphere", p + out * 0.18, Vector3(0.26, 0.04, 0.2), Color(0.32, 0.62, 0.25), Vector3(0, -rad_to_deg(atan2(out.z, out.x)), 25), 8)
 		if k % 4 == 0:   # sarkan fasulye kabuğu
-			Loft.tube(b, [p + out * 0.1, p + out * 0.18 - Vector3.UP * 0.25, p + out * 0.14 - Vector3.UP * 0.5], [0.04, 0.05, 0.02], Color(0.45, 0.7, 0.3), 6, 2)
+			LazyFx.g("Loft").tube(b, [p + out * 0.1, p + out * 0.18 - Vector3.UP * 0.25, p + out * 0.14 - Vector3.UP * 0.5], [0.04, 0.05, 0.02], Color(0.45, 0.7, 0.3), 6, 2)
 	var tip: Vector3 = pts[15]
-	Loft.tube(b, [tip, tip + Vector3(0.15, 0.15, 0), tip + Vector3(0.05, 0.25, 0.08), tip + Vector3(-0.05, 0.2, 0.0)], [0.02, 0.015, 0.012, 0.008], G, 5, 2)   # kıvrık filiz
+	LazyFx.g("Loft").tube(b, [tip, tip + Vector3(0.15, 0.15, 0), tip + Vector3(0.05, 0.25, 0.08), tip + Vector3(-0.05, 0.2, 0.0)], [0.02, 0.015, 0.012, 0.008], G, 5, 2)   # kıvrık filiz
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
+	mi.mesh = b.build(LazyFx.g("Props").toon())
 	root.add_child(mi)
 	root.scale = Vector3(1, 0.05, 1)
 	var tw = root.create_tween()
@@ -12532,7 +12532,7 @@ func _yh_flower(at: Vector3, s: float, dur: float) -> Node3D:
 		var a = k * TAU / 6.0
 		var p = MeshInstance3D.new()
 		p.mesh = SphereMesh.new()
-		p.material_override = Props.toon_color(YUHI if k % 2 == 0 else YUHI.lightened(0.2))
+		p.material_override = LazyFx.g("Props").toon_color(YUHI if k % 2 == 0 else YUHI.lightened(0.2))
 		root.add_child(p)
 		p.position = Vector3(cos(a), 0.15, sin(a)) * 0.55
 		p.rotation = Vector3(0, -a, 0.35)
@@ -12862,9 +12862,9 @@ func _wind_net(c: Node3D, at: Vector3, r: float, hold: float, id: String, from_s
 		var a = TAU * i / 14.0
 		var p0 = g + Vector3(cos(a), 0, sin(a)) * r + Vector3.UP * (12.0 if from_sky else 1.5)
 		var p1 = g + Vector3(cos(a + PI * 0.8), 0, sin(a + PI * 0.8)) * r * 0.9 + Vector3.UP * 0.6
-		WindFX.streak(func(q: float) -> Vector3: return p0.lerp(p1, q) + Vector3.UP * sin(q * PI) * 1.2, 0.35, 0.06, Color(0.92, 1.0, 0.96, 0.9), i * 0.015, 16)
+		LazyFx.g("WindFX").streak(func(q: float) -> Vector3: return p0.lerp(p1, q) + Vector3.UP * sin(q * PI) * 1.2, 0.35, 0.06, Color(0.92, 1.0, 0.96, 0.9), i * 0.015, 16)
 	after(0.3, func():
-		WindFX.swirl(g, r * 0.8, 1.6, hold, 8, WindFX.LINE, false)
+		LazyFx.g("WindFX").swirl(g, r * 0.8, 1.6, hold, 8, LazyFx.g("WindFX").LINE, false)
 		for e in enemies_near(c, g, r):
 			if live(e) and e.has_method("apply_status"):
 				e.apply_status("bind", hold)
@@ -12983,7 +12983,7 @@ func _big_rsh(c: Node3D, t: Node3D, id: String, s: float, tails: Array, mul: flo
 			core.add_child(h)
 			h.position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * s * 1.6
 			var tr = VFX.trail(h, 0.5 * s, Color.WHITE, Color.WHITE, Color.WHITE, 14, 0.0)
-			tr.material_override = WindFX.sheet_mat(tc, 0.75)
+			tr.material_override = LazyFx.g("WindFX").sheet_mat(tc, 0.75)
 		var pr = shot(c, over, aim_at(c, tt, over), 20.0, core, inf(c, id, mul, {"knock": 8.0, "kind": "heavy", "element": "fuuton"}), tt, false, 3.0, func(p, _h):
 			Jutsu._rasen_burst(c, p, 1.0, blast_r * 0.6, false, 1.8)
 			FX.burst(p, {"amount": 140, "life": 1.3, "tex": FX.tex_spark, "size": 3.2, "vmin": 8.0, "vmax": 20.0, "spread": 180.0, "radius": blast_r * 0.4, "tangent": 36.0, "explosive": 0.25,
@@ -13044,7 +13044,7 @@ func _sky_bolt(c: Node3D, at: Vector3, col: Color, id: String, mul: float, r := 
 	FX.light(g + Vector3.UP * 2.0, col.lightened(0.3), 10.0, 18.0, 0.25)
 	FX.burst(g + Vector3.UP * 0.5, {"amount": 40, "life": 0.4, "tex": FX.tex_spark, "size": 1.6, "vmin": 8.0, "vmax": 18.0, "spread": 180.0, "damp": 3.0,
 		"colors": [Color(1, 1, 1, 1), col.lightened(0.4), Color(col.r, col.g, col.b, 0)]})
-	WindFX.soft_dust(g, {"amount": 6, "life": 0.9, "size": 1.0, "radius": 1.0, "vmin": 2.0, "vmax": 6.0, "dir": Vector3.UP, "spread": 80.0}, WindFX.dust_col(g))
+	LazyFx.g("WindFX").soft_dust(g, {"amount": 6, "life": 0.9, "size": 1.0, "radius": 1.0, "vmin": 2.0, "vmax": 6.0, "dir": Vector3.UP, "spread": 80.0}, LazyFx.g("WindFX").dust_col(g))
 	VFX.cracks(g, r, Color(0.1, 0.12, 0.2, 0.8), 4.0)
 	hit(c, g + Vector3.UP, r, inf(c, id, mul, {"knock": 6.0, "launch": 3.0, "kind": "heavy", "element": "raiton", "stun": 0.8}))
 
@@ -13469,7 +13469,7 @@ func p_ame_kakure(c: Node3D, t: Node3D) -> void:
 func _rock3(size: Vector3, col := EARTH) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
 	mi.mesh = VFX._sphere(0.5, 7, 5)
-	mi.material_override = Props.earth_color(col)
+	mi.material_override = LazyFx.g("Props").earth_color(col)
 	mi.scale = size
 	mi.rotation = Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.3, 0.3))
 	return mi
@@ -13489,7 +13489,7 @@ func _rise_rock(at: Vector3, size: Vector3, dur: float, col := EARTH, delay := 0
 	tw.tween_callback(r.queue_free)
 	after(delay, func():
 		VFX.debris(gp(at), EARTH, 4, 6.0, 0.3)
-		WindFX.soft_dust(gp(at), {"amount": 3, "life": 0.8, "size": 0.9, "radius": size.x * 0.4, "vmin": 1.0, "vmax": 3.0, "dir": Vector3.UP, "spread": 60.0}, WindFX.dust_col(at)))
+		LazyFx.g("WindFX").soft_dust(gp(at), {"amount": 3, "life": 0.8, "size": 0.9, "radius": size.x * 0.4, "vmin": 1.0, "vmax": 3.0, "dir": Vector3.UP, "spread": 60.0}, LazyFx.g("WindFX").dust_col(at)))
 	return r
 
 
@@ -13501,7 +13501,7 @@ func _wall_block(c: Node3D, at: Vector3, d: Vector3, w: float, h: float, dur: fl
 	var bm = BoxMesh.new()
 	bm.size = Vector3(w, h, 1.2)
 	mi.mesh = bm
-	mi.material_override = Props.earth_color(EARTH.darkened(0.05))
+	mi.material_override = LazyFx.g("Props").earth_color(EARTH.darkened(0.05))
 	mi.position = Vector3.UP * h * 0.5
 	root.add_child(mi)
 	var sb = StaticBody3D.new()
@@ -13665,7 +13665,7 @@ func p_doton_nentsuchi_otoshi(c: Node3D, t: Node3D) -> void:
 			tw.tween_callback(b.queue_free)
 			after(0.35, func():
 				hit(c, q + Vector3.UP, 1.4, inf(c, "doton_nentsuchi_otoshi", 0.25, {"knock": 1.0, "kind": "light", "element": "doton"}))))
-	after(0.6, func(): GroundFX.add(at, "mud", 4.0, 5.0, c))
+	after(0.6, func(): LazyFx.g("GroundFX").add(at, "mud", 4.0, 5.0, c))
 	Sfx.play("earth", at, 1.0)
 
 
@@ -13679,7 +13679,7 @@ func p_retsudo_tenshin(c: Node3D, t: Node3D) -> void:
 		var cm = CylinderMesh.new()
 		cm.top_radius = 0.0; cm.bottom_radius = 0.18; cm.height = 1.0; cm.radial_segments = 5
 		sp.mesh = cm
-		sp.material_override = Props.earth_color(Color(0.42, 0.32, 0.22))
+		sp.material_override = LazyFx.g("Props").earth_color(Color(0.42, 0.32, 0.22))
 		scene_add(sp, q)
 		sp.rotation = Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
 		sp.scale = Vector3(1, 0.05, 1)
@@ -13809,19 +13809,19 @@ func _fire_bird(s: float) -> Node3D:
 	fm.set_shader_parameter("fres_k", 0.6)
 	var root = Node3D.new()
 	var b = MB.new()
-	Loft.tube(b, ClayArt._sc([Vector3(0, 0.05, 1.25), Vector3(0, 0.1, 1.05), Vector3(0, 0.18, 0.85), Vector3(0, 0.12, 0.6), Vector3(0, 0.0, 0.25), Vector3(0, -0.02, -0.2), Vector3(0, 0.02, -0.6)], s),
-		ClayArt._sc([Vector2(0.02, 0.02), Vector2(0.09, 0.07), Vector2(0.2, 0.2), Vector2(0.2, 0.2), Vector2(0.36, 0.34), Vector2(0.3, 0.26), Vector2(0.12, 0.1)], s), Color.WHITE, 16, 3)
+	LazyFx.g("Loft").tube(b, LazyFx.g("ClayArt")._sc([Vector3(0, 0.05, 1.25), Vector3(0, 0.1, 1.05), Vector3(0, 0.18, 0.85), Vector3(0, 0.12, 0.6), Vector3(0, 0.0, 0.25), Vector3(0, -0.02, -0.2), Vector3(0, 0.02, -0.6)], s),
+		LazyFx.g("ClayArt")._sc([Vector2(0.02, 0.02), Vector2(0.09, 0.07), Vector2(0.2, 0.2), Vector2(0.2, 0.2), Vector2(0.36, 0.34), Vector2(0.3, 0.26), Vector2(0.12, 0.1)], s), Color.WHITE, 16, 3)
 	# taç tüyleri (başın üstünden geriye alev dilleri)
 	for q in 3:
 		var r0 = Vector3((q - 1) * 0.06, 0.32, 0.8)
-		Loft.tube(b, ClayArt._sc([r0, r0 + Vector3((q - 1) * 0.08, 0.25, -0.25), r0 + Vector3((q - 1) * 0.12, 0.35, -0.6)], s), ClayArt._sc([Vector2(0.06, 0.03), Vector2(0.05, 0.025), Vector2(0.01, 0.01)], s), Color.WHITE, 8, 3)
+		LazyFx.g("Loft").tube(b, LazyFx.g("ClayArt")._sc([r0, r0 + Vector3((q - 1) * 0.08, 0.25, -0.25), r0 + Vector3((q - 1) * 0.12, 0.35, -0.6)], s), LazyFx.g("ClayArt")._sc([Vector2(0.06, 0.03), Vector2(0.05, 0.025), Vector2(0.01, 0.01)], s), Color.WHITE, 8, 3)
 	# kuyruk: uzun, uçları kıvrık alev tüyleri (yelpaze)
 	for q in 5:
 		var a = (q - 2) * 0.28
 		var r0 = Vector3(0, 0.02, -0.55)
 		var tip = r0 + Vector3(sin(a) * 0.9, 0.15 + absf(q - 2) * 0.05, -cos(a) * 1.9)
-		Loft.tube(b, ClayArt._sc([r0, r0.lerp(tip, 0.4) + Vector3(0, 0.12, 0), r0.lerp(tip, 0.75) - Vector3(0, 0.05, 0), tip], s),
-			ClayArt._sc([Vector2(0.12, 0.04), Vector2(0.16, 0.04), Vector2(0.1, 0.03), Vector2(0.01, 0.01)], s), Color.WHITE, 10, 3)
+		LazyFx.g("Loft").tube(b, LazyFx.g("ClayArt")._sc([r0, r0.lerp(tip, 0.4) + Vector3(0, 0.12, 0), r0.lerp(tip, 0.75) - Vector3(0, 0.05, 0), tip], s),
+			LazyFx.g("ClayArt")._sc([Vector2(0.12, 0.04), Vector2(0.16, 0.04), Vector2(0.1, 0.03), Vector2(0.01, 0.01)], s), Color.WHITE, 10, 3)
 	var body = MeshInstance3D.new()
 	body.mesh = b.build(fm)
 	body.material_override = fm
@@ -13834,14 +13834,14 @@ func _fire_bird(s: float) -> Node3D:
 		var S = []
 		for v in spar:
 			S.append(v * m * s)
-		Loft.tube(wb, S, ClayArt._sc([Vector2(0.22, 0.08), Vector2(0.2, 0.07), Vector2(0.14, 0.05), Vector2(0.03, 0.02)], s), Color.WHITE, 10, 3)
+		LazyFx.g("Loft").tube(wb, S, LazyFx.g("ClayArt")._sc([Vector2(0.22, 0.08), Vector2(0.2, 0.07), Vector2(0.14, 0.05), Vector2(0.03, 0.02)], s), Color.WHITE, 10, 3)
 		# kanat tüyleri: arka kenardan geriye uzanan sivri alev tüyleri
 		for q in 8:
 			var t0 = 0.08 + q * 0.12
-			var r0 = ClayArt._along(spar, t0) * m
+			var r0 = LazyFx.g("ClayArt")._along(spar, t0) * m
 			var L = 0.9 + q * 0.12
 			var tip = r0 + Vector3(sx * (0.1 + q * 0.06), -0.05, -L)
-			Loft.tube(wb, [r0 * s, r0.lerp(tip, 0.5) * s, tip * s], [Vector2(0.15, 0.04) * s, Vector2(0.14, 0.035) * s, Vector2(0.01, 0.01) * s], Color.WHITE, 8, 3)
+			LazyFx.g("Loft").tube(wb, [r0 * s, r0.lerp(tip, 0.5) * s, tip * s], [Vector2(0.15, 0.04) * s, Vector2(0.14, 0.035) * s, Vector2(0.01, 0.01) * s], Color.WHITE, 8, 3)
 		var piv = Node3D.new()
 		piv.position = Vector3(sx * 0.25, 0.12, 0.3) * s
 		var wmi = MeshInstance3D.new()
@@ -13850,8 +13850,8 @@ func _fire_bird(s: float) -> Node3D:
 		wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piv.add_child(wmi)
 		root.add_child(piv)
-		ClayArt._glide(piv, sx)
-	return ClayArt._fwd(root)
+		LazyFx.g("ClayArt")._glide(piv, sx)
+	return LazyFx.g("ClayArt")._fwd(root)
 
 func p_katon_karura(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KatonFXB").katon_karura(self, c, t)
@@ -13915,13 +13915,13 @@ func p_futon_gamayu_endan(c: Node3D, t: Node3D) -> void:
 ## Ağır darbe: çakma + kavisli rüzgâr + toz + (yerdeyse) yarık
 func _tai_impact(c: Node3D, at: Vector3, s := 1.0, crack := true) -> void:
 	VFX.star(at, Color(1, 0.95, 0.8), 2.2 * s, 0.12)
-	WindFX.blast(at, 2.5 * s, int(8 + 4 * s), WindFX.LINE, false)
+	LazyFx.g("WindFX").blast(at, 2.5 * s, int(8 + 4 * s), LazyFx.g("WindFX").LINE, false)
 	FX.burst(at, {"amount": int(14 * s), "life": 0.3, "tex": FX.tex_spark, "size": 1.2 * s, "vmin": 8.0, "vmax": 16.0 * s, "spread": 180.0, "damp": 3.0,
 		"colors": [Color(1, 1, 1, 1), Color(1, 0.9, 0.6, 0.8), Color(1, 0.8, 0.5, 0)]})
 	var g = gp(at)
 	if crack and at.y - g.y < 2.5:
 		VFX.cracks(g, 2.2 * s)
-		WindFX.soft_dust(g, {"amount": int(4 + 3 * s), "life": 0.8, "size": 0.9 * s, "radius": 0.8, "vmin": 2.0, "vmax": 5.0 * s, "dir": Vector3.UP, "spread": 75.0}, WindFX.dust_col(g))
+		LazyFx.g("WindFX").soft_dust(g, {"amount": int(4 + 3 * s), "life": 0.8, "size": 0.9 * s, "radius": 0.8, "vmin": 2.0, "vmax": 5.0 * s, "dir": Vector3.UP, "spread": 75.0}, LazyFx.g("WindFX").dust_col(g))
 	if c is Player:
 		VFX.screen_lines(0.2, 0.5 * s)
 	shake(0.25 * s)
@@ -13936,7 +13936,7 @@ func _bone_blade2(c: Node3D, bone: String, length: float, dir := Vector3.UP, dur
 	var cm = CylinderMesh.new()
 	cm.top_radius = 0.0; cm.bottom_radius = 0.05; cm.height = length; cm.radial_segments = 6
 	mi.mesh = cm
-	mi.material_override = Props.toon_color(Color(0.93, 0.9, 0.82))
+	mi.material_override = LazyFx.g("Props").toon_color(Color(0.93, 0.9, 0.82))
 	mi.position = dir * length * 0.5
 	mi.look_at_from_position(mi.position, mi.position + dir, Vector3.FORWARD if absf(dir.y) > 0.9 else Vector3.UP)
 	mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
@@ -14074,7 +14074,7 @@ func p_biju_hachimaki(c: Node3D, t: Node3D) -> void:
 		body.count = 12
 		body.spacing = 0.6
 		body.radius = 0.45
-		body.mat = Props.toon_color(tent)
+		body.mat = LazyFx.g("Props").toon_color(tent)
 		get_tree().current_scene.add_child(body)
 		var tw = head.create_tween()
 		tw.tween_method(func(q: float):
@@ -14165,12 +14165,12 @@ func _wood_tube_mesh(d: Vector3, r: float, bend := 0.5, roots := 3) -> Mesh:
 		var off = (s1 * cos(ph + t * 2.4) + s2 * sin(ph + t * 2.4)) * sin(t * PI) * bend * L * 0.14
 		pts.append(d * t + off)
 		rad.append(r * lerpf(1.3, 0.55, t))
-	Loft.tube(b, pts, rad, WOOD_C, 12, 4, false, true, _bark_fn(WOOD_C))
+	LazyFx.g("Loft").tube(b, pts, rad, WOOD_C, 12, 4, false, true, _bark_fn(WOOD_C))
 	for k in roots:
 		var a = ph + TAU * k / roots + randf() * 0.5
 		var o = s1 * cos(a) + s2 * sin(a)
-		Loft.tube(b, [up * r * 1.3 + o * r * 0.5, o * r * 1.7 + up * r * 0.25, o * r * 2.8 - up * r * 0.35], [r * 0.5, r * 0.32, r * 0.08], WOOD_C.darkened(0.08), 8, 3, false, true)
-	return b.build(Props.bark_toon())
+		LazyFx.g("Loft").tube(b, [up * r * 1.3 + o * r * 0.5, o * r * 1.7 + up * r * 0.25, o * r * 2.8 - up * r * 0.35], [r * 0.5, r * 0.32, r * 0.08], WOOD_C.darkened(0.08), 8, 3, false, true)
+	return b.build(LazyFx.g("Props").bark_toon())
 
 
 func _wood_house(at: Vector3, yaw: float, dur: float, big := false) -> Node3D:
@@ -14286,9 +14286,9 @@ func _lotus(s: float) -> MeshInstance3D:
 			var p0 = o * 0.2 * s
 			var p1 = o * (0.55 + 0.35 * op) * s + Vector3.UP * 0.45 * s
 			var p2 = o * (0.7 + 0.55 * op) * s + Vector3.UP * (1.2 - 0.35 * op) * s
-			Loft.tube(b, [p0, p1, p2], [Vector2(0.16 * s, 0.05 * s), Vector2(0.34 * s, 0.07 * s), Vector2(0.03 * s, 0.02 * s)], [deep, pink, tip], 8, 3, true, true, Callable(), o)
+			LazyFx.g("Loft").tube(b, [p0, p1, p2], [Vector2(0.16 * s, 0.05 * s), Vector2(0.34 * s, 0.07 * s), Vector2(0.03 * s, 0.02 * s)], [deep, pink, tip], 8, 3, true, true, Callable(), o)
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
+	mi.mesh = b.build(LazyFx.g("Props").toon())
 	return mi
 
 
@@ -14309,7 +14309,7 @@ func p_mokuton_kui(c: Node3D, t: Node3D) -> void:
 			var cm = CylinderMesh.new()
 			cm.top_radius = 0.0; cm.bottom_radius = 0.12; cm.height = 1.2; cm.radial_segments = 6
 			mi.mesh = cm
-			mi.material_override = Props.toon_color(WOOD_C)
+			mi.material_override = LazyFx.g("Props").toon_color(WOOD_C)
 			mi.rotation.x = -PI * 0.5
 			b.add_child(mi)
 			shot(c, from, aim_at(c, tt, from).rotated(Vector3.UP, (k - 1.5) * 0.05), 40.0, b, inf(c, "mokuton_kui", 0.45, {"knock": 3.0, "kind": "heavy", "element": "mokuton", "bleed": 2.0, "stun": 0.3}), null, false, 1.0, func(p, h):
@@ -14324,7 +14324,7 @@ func p_mokuton_kawarimi(c: Node3D, t: Node3D) -> void:
 	var at = c.global_position
 	var dummy = MeshInstance3D.new()
 	dummy.mesh = VFX._sphere(0.5, 8, 6)
-	dummy.material_override = Props.toon_color(WOOD_C)
+	dummy.material_override = LazyFx.g("Props").toon_color(WOOD_C)
 	dummy.scale = Vector3(0.6, 1.8, 0.6)
 	scene_add(dummy, at + Vector3.UP * 0.9)
 	fade_free(dummy, 2.5, 0.3)
@@ -14395,8 +14395,8 @@ func _wood_wrap(at: Vector3, h: float, rr: float, dur: float) -> void:
 			pts.append(Vector3(cos(a) * r, q * hk - 0.25, sin(a) * r))
 			rad.append(lerpf(0.4, 0.17, q) * th)
 		var wc = WOOD_C.darkened(0.06 * (k % 3))
-		Loft.tube(b, pts, rad, wc, 10, 3, false, true, _bark_fn(wc))
-	var root = mesh_of(b, Props.bark_toon())
+		LazyFx.g("Loft").tube(b, pts, rad, wc, 10, 3, false, true, _bark_fn(wc))
+	var root = mesh_of(b, LazyFx.g("Props").bark_toon())
 	scene_add(root, at)
 	root.scale = Vector3(1, 0.02, 1)
 	var tw = root.create_tween()
@@ -14434,7 +14434,7 @@ func p_mokuton_toge_wa(c: Node3D, t: Node3D) -> void:
 			var cm = CylinderMesh.new()
 			cm.top_radius = 0.0; cm.bottom_radius = 0.25; cm.height = 1.0; cm.radial_segments = 6
 			sp.mesh = cm
-			sp.material_override = Props.toon_color(WOOD_C.darkened(ring * 0.05))
+			sp.material_override = LazyFx.g("Props").toon_color(WOOD_C.darkened(ring * 0.05))
 			scene_add(sp, q)
 			sp.rotation = Vector3(cos(a) * 0.4, 0, -sin(a) * 0.4)
 			sp.scale = Vector3(1, 0.05, 1)
@@ -14461,7 +14461,7 @@ func p_mokuton_shishi_gashira(c: Node3D, t: Node3D) -> void:
 			var side = c.face_dir().cross(Vector3.UP).normalized() * (k - 1) * 2.2
 			var from = gp(c.global_position + c.face_dir() * 2.0 + side) + Vector3.UP * 0.5
 			var head = Node3D.new()
-			var dh = VfxSerpent.dragon_head(Props.toon_color(WOOD_C), 1.8, Color(1, 0.85, 0.3))
+			var dh = VfxSerpent.dragon_head(LazyFx.g("Props").toon_color(WOOD_C), 1.8, Color(1, 0.85, 0.3))
 			head.add_child(dh)
 			var pr = shot(c, from, (aim_at(c, tt, from) + Vector3.UP * 0.2).normalized(), 16.0, head, inf(c, "mokuton_shishi_gashira", 1.0, {"knock": 10.0, "kind": "heavy", "element": "mokuton", "bleed": 2.0}), tt, false, 2.4, func(p, _h):
 				VFX.debris(p, WOOD_C, 10, 8.0, 0.35))
@@ -14474,8 +14474,8 @@ func p_mokuton_shishi_gashira(c: Node3D, t: Node3D) -> void:
 			body.count = 10
 			body.spacing = 0.8
 			body.radius = 0.9
-			body.mat = Props.toon_color(WOOD_C)
-			body.ring_mat = Props.toon_color(WOOD_C.darkened(0.3))
+			body.mat = LazyFx.g("Props").toon_color(WOOD_C)
+			body.ring_mat = LazyFx.g("Props").toon_color(WOOD_C.darkened(0.3))
 			get_tree().current_scene.add_child(body))
 	Sfx.play("earth", c.global_position, 0.8)
 
@@ -14485,7 +14485,7 @@ func p_mokuton_shishi_gashira(c: Node3D, t: Node3D) -> void:
 
 ## Kılıç tutulmuyorsa (kuşanılı kılıç yoksa) geçici katana belirir
 func _ensure_blade(c: Node3D, dur: float) -> void:
-	if c is Player and not Gear.held_ids(Game.profile).is_empty():
+	if c is Player and not LazyFx.g("Gear").held_ids(Game.profile).is_empty():
 		return
 	jutsu_weapon(c, "katana", dur)
 
@@ -14496,7 +14496,7 @@ func _blade_cut(c: Node3D, at: Vector3, d: Vector3, a0: float, a1: float, r: flo
 	var side = d.cross(Vector3.UP).normalized()
 	for i in 3:
 		var off = (i - 1) * 0.12
-		WindFX.streak(func(q: float) -> Vector3: return at + d.rotated(Vector3.UP, deg_to_rad(lerpf(a0, a1, q))) * r + Vector3.UP * off, 0.12, 0.05, Color(1, 1, 1, 0.9), i * 0.01, 10)
+		LazyFx.g("WindFX").streak(func(q: float) -> Vector3: return at + d.rotated(Vector3.UP, deg_to_rad(lerpf(a0, a1, q))) * r + Vector3.UP * off, 0.12, 0.05, Color(1, 1, 1, 0.9), i * 0.01, 10)
 	var info = {"knock": 6.0, "kind": "heavy", "bleed": 3.0}
 	info.merge(extra, true)
 	return mhit(c, at + d * r * 0.6, r * 0.9, inf(c, id, mul, info))
@@ -14512,7 +14512,7 @@ func p_akuro_basa_batto(c: Node3D, t: Node3D) -> void:
 			var kat = MeshInstance3D.new()
 			var b = MB.new()
 			b.add("box", Vector3(0, 0.45, 0), Vector3(0.04, 0.8, 0.01), Color(0.85, 0.88, 0.92))
-			kat.mesh = b.build(Props.toon())
+			kat.mesh = b.build(LazyFx.g("Props").toon())
 			ba.add_child(kat)
 			kat.rotation = Vector3(randf_range(-1.2, 1.2), randf_range(-1.2, 1.2), randf_range(-1.2, 1.2))
 			free_after(1.2, ba)
@@ -14958,14 +14958,14 @@ func _puppet_at(c: Node3D, at: Vector3, d: Vector3, dur: float, s := 1.0, dark :
 
 ## Kukla savaşçısı (Üçüncü Kazekage / insan kuklası): yanında savaşır, dağılırsa iplikler yeniden toplar
 func _puppet_fighter(c: Node3D, at: Vector3, nm: String, dur: float, pow_k: float) -> Node3D:
-	var w = EdoWarrior.new()
+	var w = LazyFx.g("EdoWarrior").new()
 	w.team = c.team
 	w.owner_f = c
-	var lk = EdoWarrior.edo_look(nm.length())
+	var lk = LazyFx.g("EdoWarrior").edo_look(nm.length())
 	lk.merge({"skin": Color(0.72, 0.58, 0.42), "eye": Color(0.1, 0.08, 0.06), "top": Color(0.16, 0.14, 0.15), "band_style": ""}, true)
 	w.look = lk
 	w.life = dur
-	w.power = (Stats.jutsu_mult(Game.profile) if c is Player else 1.0) * pow_k
+	w.power = (LazyFx.g("Stats").jutsu_mult(Game.profile) if c is Player else 1.0) * pow_k
 	get_tree().current_scene.add_child(w)
 	w.global_position = gp(at)
 	FX.smoke_puff(w.global_position + Vector3.UP, 1.0, 12)
@@ -14983,7 +14983,7 @@ func _hiruko_mesh() -> Node3D:
 	var skin = Color(0.62, 0.5, 0.4)
 	var root = Node3D.new()
 	# kambur pelerin: geniş tabandan öne eğik omuza
-	Loft.tube(b, [Vector3(0, 0.05, -0.1), Vector3(0, 0.6, -0.15), Vector3(0, 1.2, -0.05), Vector3(0, 1.55, 0.15)],
+	LazyFx.g("Loft").tube(b, [Vector3(0, 0.05, -0.1), Vector3(0, 0.6, -0.15), Vector3(0, 1.2, -0.05), Vector3(0, 1.55, 0.15)],
 		[Vector2(0.95, 0.9), Vector2(0.9, 0.85), Vector2(0.7, 0.65), Vector2(0.35, 0.32)], cloak, 20, 4, false, true,
 		func(_t: float, a: float, _d: Vector3) -> Color: return cloak_l if fposmod(a * 5.0 + _t * 2.0, 1.0) < 0.12 else cloak)
 	for k in 20:   # yerde saçaklı etek
@@ -15158,7 +15158,7 @@ func p_hakuja_shintai(c: Node3D, t: Node3D) -> void:
 	body.count = 16
 	body.spacing = 1.1
 	body.radius = 0.9
-	body.mat = Props.toon_color(white)
+	body.mat = LazyFx.g("Props").toon_color(white)
 	get_tree().current_scene.add_child(body)
 	if c is Player:
 		Buffs.add("hakuja_shintai", 12.0, {"melee": 1.4, "armor": 0.75, "_name": "Gerçek Form", "_desc": "binlerce yılandan dev beyaz yılan"})
@@ -15315,13 +15315,13 @@ func p_konbi_henge(c: Node3D, t: Node3D) -> void:
 # ================================================================== VİDEO KLON / SHURIKENJUTSU eksikleri
 ## Klon gövdesi: oyuncunun görünümünde kısa ömürlü klon (Ninken/EdoWarrior yerine hafif kukla) — tek darbede dağılır
 func _quick_clone(c: Node3D, at: Vector3, dur: float, col := Color(1, 1, 1, 1)) -> Node3D:
-	var w = EdoWarrior.new()
+	var w = LazyFx.g("EdoWarrior").new()
 	w.team = c.team
 	w.owner_f = c
-	var lk = (c.model.look.duplicate() if c.get("model") and c.model.get("look") is Dictionary else EdoWarrior.edo_look(0))
+	var lk = (c.model.look.duplicate() if c.get("model") and c.model.get("look") is Dictionary else LazyFx.g("EdoWarrior").edo_look(0))
 	w.look = lk
 	w.life = dur
-	w.power = (Stats.jutsu_mult(Game.profile) if c is Player else 1.0) * 0.8
+	w.power = (LazyFx.g("Stats").jutsu_mult(Game.profile) if c is Player else 1.0) * 0.8
 	get_tree().current_scene.add_child(w)
 	w.global_position = gp(at)
 	w.max_hp = 1.0
@@ -15509,7 +15509,7 @@ func _extra_limbs(c: Node3D, bone: String, leg: bool, dur: float) -> void:
 		var b = MB.new()
 		var L = 0.62 if not leg else 0.8
 		# kemik +Y boyunca (dirsekten bileğe): kol gövdesi + yumruk / bacak + ayak
-		Loft.tube(b, [Vector3(0, 0.05, 0), Vector3(0, L * 0.55, 0), Vector3(0, L, 0)], [Vector2(0.055, 0.055), Vector2(0.05, 0.05), Vector2(0.045, 0.045)], SKIN_S4, 8, 2, false, false)
+		LazyFx.g("Loft").tube(b, [Vector3(0, 0.05, 0), Vector3(0, L * 0.55, 0), Vector3(0, L, 0)], [Vector2(0.055, 0.055), Vector2(0.05, 0.05), Vector2(0.045, 0.045)], SKIN_S4, 8, 2, false, false)
 		if leg:
 			b.add("box", Vector3(0, L + 0.06, 0.06), Vector3(0.11, 0.1, 0.24), Color(0.22, 0.2, 0.24), Vector3.ZERO, 1)
 		else:
@@ -15592,12 +15592,12 @@ func p_biju_rasengan(c: Node3D, t: Node3D) -> void:
 	var tt = tg(c, t, 14.0)
 	busy(c, 1.2)
 	anim(c, "cast", 0.9)
-	var ball = BijudamaFX.ball(0.9)
+	var ball = LazyFx.g("BijudamaFX").ball(0.9)
 	scene_add(ball, hand_pos(c, true) + c.face_dir() * 0.5)
 	every(0.6, 1.0 / 30.0, func(_i, _k):
 		if live(c) and is_instance_valid(ball):
 			ball.global_position = hand_pos(c, true) + c.face_dir() * 0.55, Callable())
-	BijudamaFX.gather(hand_pos(c, true), 0.9, 0.5)
+	LazyFx.g("BijudamaFX").gather(hand_pos(c, true), 0.9, 0.5)
 	Sfx.play("rasengan", c.global_position, 0.7)
 	after(0.6, func():
 		if not live(c):
@@ -15617,7 +15617,7 @@ func p_biju_rasengan(c: Node3D, t: Node3D) -> void:
 			var p = ball.global_position if is_instance_valid(ball) else c.global_position + c.face_dir() * 1.5
 			if is_instance_valid(ball):
 				ball.queue_free()
-			BijudamaFX.explode(p, 7.0)
+			LazyFx.g("BijudamaFX").explode(p, 7.0)
 			for h in hit(c, p, 6.0, inf(c, "biju_rasengan", 2.4, {"knock": 22.0, "launch": 7.0, "kind": "heavy", "pierce_guard": true, "hitstop": 0.12})):
 				pass
 			shake(1.0)))
@@ -16034,7 +16034,7 @@ func p_shoten_no_jutsu(c: Node3D, t: Node3D) -> void:
 		a["no_clan"] = true
 		a["respawn"] = false
 		var lv = int(Game.profile.get("level", 1)) if c is Player else int(c.level)
-		Stats.npc_ninja(a, lv)
+		LazyFx.g("Stats").npc_ninja(a, lv)
 		a["look"] = (c.model.look as Dictionary).duplicate(true) if c.get("model") else a["look"]
 		a["element"] = String(Game.profile.get("element", "")) if c is Player else String(c.element)
 		a["name"] = "%s (Shōten)" % (String(Game.profile.get("name", "Sen")) if c is Player else String(c.display_name))
@@ -16137,7 +16137,7 @@ const KOKU := Color(0.07, 0.07, 0.1)
 
 
 func _ice_source(c: Node3D, r := 3.2, dur := 2.4) -> void:
-	var fr = IceArt.frost(r)
+	var fr = LazyFx.g("IceArt").frost(r)
 	scene_add(fr, gp(c.global_position) + Vector3.UP * 0.04)
 	free_after(dur, fr)
 	FX.burst(gp(c.global_position) + Vector3.UP * 0.2, {"amount": 14, "life": 0.7, "tex": FX.tex_spark, "add": true, "size": 0.18, "radius": r * 0.6, "vmin": 0.5, "vmax": 2.5, "dir": Vector3.UP, "spread": 50.0,
@@ -16155,7 +16155,7 @@ func _snow_burst(at: Vector3, s := 1.0, black := false, n := 26) -> void:
 ## Kara kar ejderi: hazır ejder başı + gövde (VfxSerpent "snow"), ilerlerken kendi ekseni çevresinde sarmal çizer
 func _koku_head(size: float) -> Node3D:
 	var head = Node3D.new()
-	head.add_child(VfxSerpent.dragon_head(IceArt.toon("koku", KOKU), size, Color(1.0, 0.1, 0.08)))
+	head.add_child(VfxSerpent.dragon_head(LazyFx.g("IceArt").toon("koku", KOKU), size, Color(1.0, 0.1, 0.08)))
 	return head
 
 
@@ -16168,7 +16168,7 @@ func _koku_body(head: Node3D, seed: String, n: int, r: float) -> VfxSerpent:
 	body.count = n
 	body.spacing = 0.95
 	body.radius = r
-	body.mat = IceArt.toon("koku", KOKU)
+	body.mat = LazyFx.g("IceArt").toon("koku", KOKU)
 	get_tree().current_scene.add_child(body)
 	return body
 
@@ -16208,7 +16208,7 @@ func p_hyoton_jisarenhyo(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Jiton — Narutopedia (Toroi, Rasa, Shinki, Sandaime Kazekage kuklası)
 func _gold_mat() -> Material:
-	return IceArt.toon("golddust", Color(0.93, 0.74, 0.22))
+	return LazyFx.g("IceArt").toon("golddust", Color(0.93, 0.74, 0.22))
 
 
 func _grain_burst(at: Vector3, s := 1.0, n := 30, gold := false) -> void:
@@ -16284,7 +16284,7 @@ func _mag_shuriken(s := 1.0) -> Node3D:
 	b.add("cone", Vector3(-0.3, 0, 0) * s, Vector3(0.05, 0.62, 0.2) * s, col, Vector3(0, 0, 90), 4)
 	b.add("sphere", Vector3.ZERO, Vector3(0.2, 0.06, 0.2) * s, col.darkened(0.3))
 	var h = Node3D.new()
-	h.add_child(mesh_of(b, IceArt.toon("steel", col)))
+	h.add_child(mesh_of(b, LazyFx.g("IceArt").toon("steel", col)))
 	return h
 
 
@@ -16327,21 +16327,21 @@ func _iron_hand(s: float, sx: float) -> Node3D:
 	var root = Node3D.new()
 	var m = _iron_mat()
 	var b = MB.new()
-	IceArt._tube(b, [Vector3(0, 0, -0.35), Vector3(0, 0, 0.0), Vector3(0, 0, 0.55), Vector3(0, 0, 1.02)], [Vector2(0.3, 0.2), Vector2(0.42, 0.24), Vector2(0.56, 0.24), Vector2(0.52, 0.2)], s)
-	root.add_child(IceArt._part(b, m))
+	LazyFx.g("IceArt")._tube(b, [Vector3(0, 0, -0.35), Vector3(0, 0, 0.0), Vector3(0, 0, 0.55), Vector3(0, 0, 1.02)], [Vector2(0.3, 0.2), Vector2(0.42, 0.24), Vector2(0.56, 0.24), Vector2(0.52, 0.2)], s)
+	root.add_child(LazyFx.g("IceArt")._part(b, m))
 	var joints = []
 	for k in 4:
 		var kn = Node3D.new()
 		kn.position = Vector3((k - 1.5) * 0.25, 0, 1.0) * s
 		var f1 = MB.new()
 		var ln = 0.5 if k in [1, 2] else 0.42
-		IceArt._tube(f1, [Vector3.ZERO, Vector3(0, 0, ln)], [0.125, 0.115], s)
-		kn.add_child(IceArt._part(f1, m))
+		LazyFx.g("IceArt")._tube(f1, [Vector3.ZERO, Vector3(0, 0, ln)], [0.125, 0.115], s)
+		kn.add_child(LazyFx.g("IceArt")._part(f1, m))
 		var mid = Node3D.new()
 		mid.position = Vector3(0, 0, ln) * s
 		var f2 = MB.new()
-		IceArt._tube(f2, [Vector3.ZERO, Vector3(0, 0, ln * 0.85), Vector3(0, 0, ln * 0.95)], [0.115, 0.095, 0.04], s)
-		mid.add_child(IceArt._part(f2, m))
+		LazyFx.g("IceArt")._tube(f2, [Vector3.ZERO, Vector3(0, 0, ln * 0.85), Vector3(0, 0, ln * 0.95)], [0.115, 0.095, 0.04], s)
+		mid.add_child(LazyFx.g("IceArt")._part(f2, m))
 		kn.add_child(mid)
 		root.add_child(kn)
 		joints.append([kn, mid])
@@ -16349,8 +16349,8 @@ func _iron_hand(s: float, sx: float) -> Node3D:
 	th.position = Vector3(sx * 0.5, 0, 0.25) * s
 	th.rotation.y = sx * 0.95
 	var tb = MB.new()
-	IceArt._tube(tb, [Vector3.ZERO, Vector3(0, 0, 0.4), Vector3(0, 0, 0.72), Vector3(0, 0, 0.8)], [0.15, 0.13, 0.1, 0.04], s)
-	th.add_child(IceArt._part(tb, m))
+	LazyFx.g("IceArt")._tube(tb, [Vector3.ZERO, Vector3(0, 0, 0.4), Vector3(0, 0, 0.72), Vector3(0, 0, 0.8)], [0.15, 0.13, 0.1, 0.04], s)
+	th.add_child(LazyFx.g("IceArt")._part(tb, m))
 	root.add_child(th)
 	root.set_meta("joints", joints)
 	root.set_meta("thumb", th)
@@ -16390,7 +16390,7 @@ func _bone_chips(pos: Vector3, n := 10, speed := 8.0) -> void:
 
 
 func _bone_mat2() -> Material:
-	return IceArt.toon("bone", Color(0.95, 0.94, 0.87))
+	return LazyFx.g("IceArt").toon("bone", Color(0.95, 0.94, 0.87))
 
 
 ## Ön koldan uzanan kemik kılıç (kemiğin +Y'si ön kol doğrultusu)
@@ -17125,13 +17125,13 @@ func p_suiton_suika_bakuso_no_jutsu(c: Node3D, t: Node3D) -> void:
 func _shark_shot(c: Node3D, id: String, from: Vector3, dir: Vector3, s: float, speed: float, mul: float, homing: Node3D = null, extra := {}, on_hit := Callable()) -> Projectile:
 	var info = {"knock": 6.0 * s, "kind": "heavy", "element": "suiton", "bleed": 1.5}
 	info.merge(extra, true)
-	var pr = shot(c, from, dir, speed, SharkArt.shark(s), inf(c, id, mul, info), homing, false, 3.0, func(p, h):
-		WaterArt.splash(p, s * 0.9)
+	var pr = shot(c, from, dir, speed, LazyFx.g("SharkArt").shark(s), inf(c, id, mul, info), homing, false, 3.0, func(p, h):
+		LazyFx.g("WaterArt").splash(p, s * 0.9)
 		if on_hit.is_valid():
 			on_hit.call(p, h))
 	if pr:
 		pr.radius = maxf(0.45, s * 0.55)
-		WaterArt.ptrail(pr, [Color(0.8, 0.95, 1), Color(0.3, 0.6, 1.0), Color(0.2, 0.4, 0.9, 0)], 0.5 * s, 20, 0.35)
+		LazyFx.g("WaterArt").ptrail(pr, [Color(0.8, 0.95, 1), Color(0.3, 0.6, 1.0), Color(0.2, 0.4, 0.9, 0)], 0.5 * s, 20, 0.35)
 	return pr
 
 
@@ -17150,7 +17150,7 @@ func p_suiton_suikosandan_no_jutsu(c: Node3D, t: Node3D) -> void:
 func _water_spike(at: Vector3, h: float, r: float, tilt := Vector3.ZERO, hold := 0.55) -> void:
 	var mesh = cached("wspike", func() -> MB:
 		var b = MB.new()
-		Loft.tube(b, [Vector3.ZERO, Vector3.UP * 0.3, Vector3.UP * 0.7, Vector3.UP * 1.0], [1.0, 0.6, 0.24, 0.015], Color.WHITE, 12, 3, false, true)
+		LazyFx.g("Loft").tube(b, [Vector3.ZERO, Vector3.UP * 0.3, Vector3.UP * 0.7, Vector3.UP * 1.0], [1.0, 0.6, 0.24, 0.015], Color.WHITE, 12, 3, false, true)
 		return b)
 	var m: ShaderMaterial = VFX.mat_water(Color(0.3, 0.62, 0.86), Color(0.52, 0.8, 0.95), Color(0.85, 0.96, 1.0), Vector3.UP, 0.9, 1.0, 0.04).duplicate()
 	var mi = mi_of(mesh, m)
@@ -17163,7 +17163,7 @@ func _water_spike(at: Vector3, h: float, r: float, tilt := Vector3.ZERO, hold :=
 	tw.tween_property(mi, "scale", Vector3(r * 1.5, h * 0.1, r * 1.5), 0.3).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_method(func(a: float): m.set_shader_parameter("alpha", a), 0.9, 0.0, 0.3)
 	tw.tween_callback(mi.queue_free)
-	WaterArt.spray(at + Vector3.UP * 0.2, r * 1.6, Vector3.UP, 45.0, 1.0)
+	LazyFx.g("WaterArt").spray(at + Vector3.UP * 0.2, r * 1.6, Vector3.UP, 45.0, 1.0)
 
 
 ## Suiton: Mizutoge no Jutsu (ref: Shizuma Hoshigaki / Chōjūrō — yerden fışkıran iri su dikenleri hedefi delip geçer; uzaktan da kurulabilir)
@@ -17315,12 +17315,12 @@ func _jugo_jets(c: Node3D, dur: float, n := 4) -> void:
 		var o = Vector3(sx * 0.15, 0.06 - absf(sx) * 0.07, -0.08)
 		var e = o + Vector3(sx * 0.22, 0.26 - absf(sx) * 0.06, -0.66)
 		var b = MB.new()
-		IceArt._tube(b, [o, o.lerp(e, 0.5) + Vector3(0, 0.07, 0), e], [0.065, 0.095, 0.135], 1.0)
-		root.add_child(IceArt._part(b, skin))
+		LazyFx.g("IceArt")._tube(b, [o, o.lerp(e, 0.5) + Vector3(0, 0.07, 0), e], [0.065, 0.095, 0.135], 1.0)
+		root.add_child(LazyFx.g("IceArt")._part(b, skin))
 		var nb = MB.new()
 		var ax = (e - o).normalized()
-		IceArt._tube(nb, [e - ax * 0.05, e + ax * 0.015], [0.105, 0.1], 1.0)
-		root.add_child(IceArt._part(nb, dark))
+		LazyFx.g("IceArt")._tube(nb, [e - ax * 0.05, e + ax * 0.015], [0.105, 0.1], 1.0)
+		root.add_child(LazyFx.g("IceArt")._part(nb, dark))
 		tips.append(e)
 	var cw = weakref(c)
 	var rw = weakref(root)
@@ -17578,7 +17578,7 @@ func p_hachi_no_yoroi(c: Node3D, _t: Node3D) -> void:
 
 ## Kiraz yaprağı akıntısı: path boyunca uçuşan pembe yapraklar (ince şerit + yaprak tanecikleri)
 func _petal_stream(path: Callable, dur: float, n := 5, col := SAKURA) -> void:
-	WindFX.streak(path, dur, 0.06, Color(col.r, col.g, col.b, 0.85), 0.0, 12)
+	LazyFx.g("WindFX").streak(path, dur, 0.06, Color(col.r, col.g, col.b, 0.85), 0.0, 12)
 	for k in n:
 		var u = (k + 0.5) / n
 		after(dur * u * 0.8, func():
@@ -17595,7 +17595,7 @@ func _bud_petal(h: float, w: float) -> MeshInstance3D:
 		var t = i / 6.0
 		pts.append(Vector3(0, h * t, -sin(t * PI) * h * 0.2 + t * t * h * 0.16))
 		rad.append(Vector2(maxf(0.02, sin(pow(t, 0.75) * PI) * w), 0.035))
-	Loft.tube(b, pts, rad, Color(1.0, 0.62, 0.76), 8, 2, true, true, func(t2: float, _a: float, _d: Vector3) -> Color: return Color(0.98, 0.8, 0.86).lerp(Color(0.93, 0.32, 0.52), t2))
+	LazyFx.g("Loft").tube(b, pts, rad, Color(1.0, 0.62, 0.76), 8, 2, true, true, func(t2: float, _a: float, _d: Vector3) -> Color: return Color(0.98, 0.8, 0.86).lerp(Color(0.93, 0.32, 0.52), t2))
 	return mesh_of(b)
 
 
@@ -17824,7 +17824,7 @@ func _kubi_trail(c: Node3D, a0: float, a1: float, h0: float, h1: float, r := 2.6
 	var f: Vector3 = c.face_dir()
 	var sd = f.cross(Vector3.UP).normalized()
 	var o: Vector3 = c.global_position
-	WindFX.streak(func(t: float) -> Vector3:
+	LazyFx.g("WindFX").streak(func(t: float) -> Vector3:
 		var a = lerpf(a0, a1, t)
 		return o + Vector3.UP * lerpf(h0, h1, t) + (f * cos(a) - sd * sin(a)) * r, 0.2, 0.1, Color(0.85, 0.9, 1.0, 0.8), 0.0, 16)
 
@@ -17914,7 +17914,7 @@ func _rasen_impact(at: Vector3, s: float, dir := Vector3.ZERO) -> void:
 	tw.tween_callback(r.queue_free)
 	for k in 10:
 		var a0 = TAU * k / 10.0
-		WindFX.streak(func(u: float) -> Vector3:
+		LazyFx.g("WindFX").streak(func(u: float) -> Vector3:
 			var a = a0 + u * 3.0
 			return at + Vector3(cos(a), sin(a * 0.5) * 0.3, sin(a)) * (0.6 + u * 2.2 * s), 0.28, 0.06, Color(0.75, 0.9, 1.0, 0.85), 0.0, 12)
 	if dir != Vector3.ZERO:
@@ -18021,15 +18021,15 @@ func _coral(h: float) -> MeshInstance3D:
 			var t = i / 5.0
 			pts.append(Vector3(sin(ph + t * 2.0) * h * 0.06, h * t, cos(ph + t * 1.6) * h * 0.05))
 			rad.append(h * lerpf(0.085, 0.012, t))
-		Loft.tube(b, pts, rad, CORAL_C, 8, 3, true, true, col_fn)
+		LazyFx.g("Loft").tube(b, pts, rad, CORAL_C, 8, 3, true, true, col_fn)
 		for k in 4:   # yan dallar: gövdeden çıkıp yukarı kıvrılır
 			var t0 = 0.3 + k * 0.15
 			var a = ph + k * 2.2
 			var o = Vector3(cos(a), 0, sin(a))
 			var bp = Vector3(sin(ph + t0 * 2.0) * h * 0.06, h * t0, cos(ph + t0 * 1.6) * h * 0.05)
 			var L = h * (0.42 - k * 0.06)
-			Loft.tube(b, [bp, bp + o * L * 0.45 + Vector3.UP * L * 0.25, bp + o * L * 0.6 + Vector3.UP * L * 0.85], [h * 0.045, h * 0.028, h * 0.006], CORAL_C, 6, 2, false, true, col_fn)
-		VFX._cache[key] = b.build(Props.toon())
+			LazyFx.g("Loft").tube(b, [bp, bp + o * L * 0.45 + Vector3.UP * L * 0.25, bp + o * L * 0.6 + Vector3.UP * L * 0.85], [h * 0.045, h * 0.028, h * 0.006], CORAL_C, 6, 2, false, true, col_fn)
+		VFX._cache[key] = b.build(LazyFx.g("Props").toon())
 	var mi = MeshInstance3D.new()
 	mi.mesh = VFX._cache[key]
 	return mi
@@ -18442,7 +18442,7 @@ func _typhoon_wall(cen: Vector3, r: float, h: float, i: int, grow: float) -> voi
 		var y0 = randf() * 0.7
 		var span = randf_range(0.18, 0.35)
 		var rr0 = r * randf_range(0.65, 1.15) * g
-		WindFX.streak(func(u: float) -> Vector3:
+		LazyFx.g("WindFX").streak(func(u: float) -> Vector3:
 			var t = y0 + u * span
 			var a = a0 + u * 2.2
 			var rr = rr0 * (0.8 + t * 0.45)
@@ -18710,7 +18710,7 @@ func _taifu_funnel(cen: Vector3, r: float, h: float, i: int) -> void:
 		for q in 2:
 			var a0 = i * 0.5 + q * PI + randf() * 0.6
 			var y0 = randf_range(0.0, 0.45)
-			WindFX.sheet(func(u: float) -> Vector3:
+			LazyFx.g("WindFX").sheet(func(u: float) -> Vector3:
 				var uu = y0 + u * 0.55
 				var a = a0 + u * 3.2
 				var rr = r * (0.3 + uu * 0.85)
@@ -18718,7 +18718,7 @@ func _taifu_funnel(cen: Vector3, r: float, h: float, i: int) -> void:
 	for q in 2:
 		var y0 = randf_range(0.0, 0.7)
 		var a0 = i * 0.55 + q * PI + randf() * 1.5
-		WindFX.streak(func(u: float) -> Vector3:
+		LazyFx.g("WindFX").streak(func(u: float) -> Vector3:
 			var uu = y0 + u * 0.3
 			var a = a0 + u * 2.6
 			var rr = r * (0.3 + uu * 0.85) * 1.05
@@ -18801,7 +18801,7 @@ func _mei_store(c: Node3D, amt: float) -> void:
 func _mei_flow(from: Vector3, to: Vector3, n := 2) -> void:
 	for q in n:
 		var o = Vector3(randf_range(-0.4, 0.4), randf_range(0.2, 0.7), randf_range(-0.4, 0.4))
-		WindFX.streak(func(u: float) -> Vector3: return from.lerp(to, u) + o * sin(u * PI), 0.3, 0.07, Color(0.5, 0.25, 0.75, 0.9), 0.0, 10, _mei_mat(0.85))
+		LazyFx.g("WindFX").streak(func(u: float) -> Vector3: return from.lerp(to, u) + o * sin(u * PI), 0.3, 0.07, Color(0.5, 0.25, 0.75, 0.9), 0.0, 10, _mei_mat(0.85))
 
 
 ## Meiton: Kyūin Shō* — rakibe atılıp avucundaki işareti göğsüne bastırırsın: onu yerinde tutar, chakrasını ve canını
@@ -18880,7 +18880,7 @@ func p_meiton_ankoku_kaiho(c: Node3D, _t: Node3D) -> void:
 func _blur_line(a: Vector3, b: Vector3, alpha := 0.75) -> void:
 	for q in 3:
 		var o = Vector3.UP * (0.4 + q * 0.45)
-		WindFX.streak(func(u: float) -> Vector3: return a.lerp(b, u) + o, 0.16, 0.05, Color(0.95, 0.97, 1.0, alpha), 0.0, 6)
+		LazyFx.g("WindFX").streak(func(u: float) -> Vector3: return a.lerp(b, u) + o, 0.16, 0.05, Color(0.95, 0.97, 1.0, alpha), 0.0, 6)
 
 
 ## Ses duvarı halkası: hareket yönüne dik, beyaz basınç halkası (kopuk parçalar)
@@ -18891,7 +18891,7 @@ func _sonic_ring(at: Vector3, d: Vector3, r: float) -> void:
 	var up = sd.cross(d).normalized() * -1.0
 	for q in 10:
 		var a0 = q * TAU / 10.0
-		WindFX.streak(func(u: float) -> Vector3:
+		LazyFx.g("WindFX").streak(func(u: float) -> Vector3:
 			var a = a0 + u * 0.45
 			return at + (sd * cos(a) + up * sin(a)) * r * (0.6 + u * 0.6) - d * u * 0.6, 0.2, 0.07, Color(1, 1, 1, 0.9), 0.0, 5)
 
@@ -19480,7 +19480,7 @@ func _moon_arc(from: Vector3, d: Vector3, r: float, travel: float, dur: float, t
 	sd = sd.rotated(d, tilt)
 	for q in 3:
 		var w = 0.12 - q * 0.03
-		WindFX.streak(func(u: float) -> Vector3:
+		LazyFx.g("WindFX").streak(func(u: float) -> Vector3:
 			var a = lerpf(-1.25, 1.25, u)
 			return from + d * (travel * u + cos(a) * r * 0.35) + sd * sin(a) * r + up * q * 0.03, dur, w, Color(GEKKO_C.r, GEKKO_C.g, GEKKO_C.b, 0.95 - q * 0.2), 0.0, 12)
 
@@ -19647,7 +19647,7 @@ func _senbon_node() -> Node3D:
 func _senbon_shot(c: Node3D, from: Vector3, dir: Vector3, info: Dictionary, homing: Node3D = null, on_hit := Callable(), speed := 60.0) -> Projectile:
 	var pr = shot(c, from, dir, speed, _senbon_node(), info, homing, false, 1.0, on_hit)
 	pr.radius = 0.25
-	WindFX.streak(func(u: float) -> Vector3: return from + dir * u * 3.0, 0.1, 0.02, Color(0.9, 0.93, 1.0, 0.6), 0.0, 4)
+	LazyFx.g("WindFX").streak(func(u: float) -> Vector3: return from + dir * u * 3.0, 0.1, 0.02, Color(0.9, 0.93, 1.0, 0.6), 0.0, 4)
 	return pr
 
 
