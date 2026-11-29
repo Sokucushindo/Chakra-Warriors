@@ -1382,7 +1382,7 @@ func _seat_rider() -> void:
 # ------------------------------------------------------------------ prosedürel animasyon
 func _animate(dt: float) -> void:
 	# ağırlık (2026-11-29): dev çağrının temposu boyunun kareköküyle yavaşlar (20 m kurbağa ~0.4x); 3 m altı eski hızında
-	var ts := clampf(sqrt(3.0 / maxf(height, 0.5)), 0.4, 1.0)
+	var ts := 1.0   # 2026-11-29 kullanıcı: eski hız geri
 	anim_t += dt * ts
 	var root: Node3D = parts["root"]
 	root.rotation.y = facing

@@ -463,7 +463,7 @@ var _tail_lag := 0.0
 func _process(dt: float) -> void:
 	# ağırlık / ölçek (2026-11-29): dev canavarın temposu boyunun kareköküyle yavaşlar (40 m Kurama ~0.45x), tepkiler ağırlaşır;
 	# 8 m altı canavar eski hızında. Saldırı süreleri (action_t) aynen kalır — yalnız salınım, adım, nefes, kuyruk, dönüş.
-	var ts := clampf(sqrt(8.0 / maxf(height_m, 1.0)), 0.42, 1.0) if OS.get_environment("BEAST_TS1") == "" else 1.0
+	var ts := 1.0   # 2026-11-29 kullanıcı: eski hız geri (boyla yavaşlama kaldırıldı; adım çöküşü + kuyruk ataleti kaldı)
 	var dtw := dt * (0.5 + 0.5 * ts)
 	t += dt * ts
 	LazyFx.g("GiantSteps").track(self, height_m, global_rotation.y, height_m * 0.16, "paw")   # dev adımı: sarsıntı, güm, pençe izi, yıkım
