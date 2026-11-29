@@ -86,11 +86,11 @@ static func world_tick() -> void:
 		if String(d["by"]) != "":
 			var old = WorldPeople.get_p(String(d["by"]))
 			if not (d["mazo"] as Array).is_empty():
-				WorldNews.headline("%s artık Gedō Mazō'yu tutamıyor; heykele mühürlü %d canavar zincirlerinden kurtulup inlerine döndü." % [String(old.get("name", "Heykelin sahibi")), (d["mazo"] as Array).size()], Color(0.8, 0.9, 1.0))
+				LazyFx.g("WorldNews").headline("%s artık Gedō Mazō'yu tutamıyor; heykele mühürlü %d canavar zincirlerinden kurtulup inlerine döndü." % [String(old.get("name", "Heykelin sahibi")), (d["mazo"] as Array).size()], Color(0.8, 0.9, 1.0))
 			_release()
 			d["by"] = ""
 			d["stage"] = ""
-		var cs = WorldAmbition.people().filter(func(q): return not q.get("missing", false) and String(q.get("kage", "")) == "" and int((q.get("eye", [0, 0]) as Array)[0]) == 6)
+		var cs = LazyFx.g("WorldAmbition").people().filter(func(q): return not q.get("missing", false) and String(q.get("kage", "")) == "" and int((q.get("eye", [0, 0]) as Array)[0]) == 6)
 		if WorldAkatsuki.exists():   # örgüt varken heykel örgütün liderinindir
 			cs = cs.filter(func(q): return String(q["id"]) == String(WorldAkatsuki.D()["leader"]))
 		if cs.is_empty():
@@ -98,14 +98,14 @@ static func world_tick() -> void:
 		cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
 		p = cs[0]
 		d["by"] = String(p["id"])
-	var own: Array = WorldAmbition.ctrl_of(p).duplicate()
-	var hb = WorldAmbition.beast_of(p)
+	var own: Array = LazyFx.g("WorldAmbition").ctrl_of(p).duplicate()
+	var hb = LazyFx.g("WorldAmbition").beast_of(p)
 	if hb != "":
 		own.append(hb)
 	if not own.is_empty():
 		_into_mazo(p, String(own[0]))
 	elif randf() < 0.5 and not WorldAkatsuki.is_member(p):   # örgüt lideri ava kendi çıkmaz, takımları çıkar
-		WorldAmbition._beast(p)
+		LazyFx.g("WorldAmbition")._beast(p)
 	if (d["mazo"] as Array).size() >= NINE.size():
 		_announce_revive(p)
 
@@ -127,12 +127,12 @@ static func _into_mazo(p: Dictionary, id: String) -> void:
 	d["stage"] = "gather"
 	var n = (d["mazo"] as Array).size()
 	var bn = TailedBeasts._bname(id)
-	WorldAmbition._crime(p, "%s'yi Gedō Mazō'ya mühürledi (%d/9)" % [bn, n])
+	LazyFx.g("WorldAmbition")._crime(p, "%s'yi Gedō Mazō'ya mühürledi (%d/9)" % [bn, n])
 	var text = "%s, %s'yi Gedō Mazō'ya mühürledi. Heykelin dokuz gözünden %d'i açıldı." % [String(p["name"]), bn, n]
-	WorldNews.headline(text, Color(0.85, 0.5, 0.9))
+	LazyFx.g("WorldNews").headline(text, Color(0.85, 0.5, 0.9))
 	if n == 1 or n >= 6:
 		Hud.banner("GEDŌ MAZŌ", text, Color(0.8, 0.45, 0.9))
-		Journal.add(text, "milestone")
+		LazyFx.g("Journal").add(text, "milestone")
 
 
 static func _announce_revive(p: Dictionary) -> void:
@@ -144,9 +144,9 @@ static func _announce_revive(p: Dictionary) -> void:
 	d["stage"] = "revive"
 	d["at"] = Aging.clock() + REVIVE_LEAD
 	var text = "Dokuz canavarın dokuzu da %s'nin elinde. Gedō Mazō'nun bütün gözleri açıldı; On Kuyruk dirilmek üzere." % String(p["name"])
-	WorldNews.headline(text, Color(1.0, 0.35, 0.35))
+	LazyFx.g("WorldNews").headline(text, Color(1.0, 0.35, 0.35))
 	Hud.banner("DOKUZ CANAVAR TOPLANDI", text, Color(1.0, 0.3, 0.3))
-	Journal.add(text, "milestone")
+	LazyFx.g("Journal").add(text, "milestone")
 	_mark("Olay: On Kuyruk'un dirilişi")
 
 
@@ -242,7 +242,7 @@ static func _revive() -> void:
 	var d = D()
 	var p = collector()
 	if p.is_empty():
-		WorldNews.headline("Gedō Mazō'nun sahibi diriliş tamamlanmadan öldü; dokuz canavar zincirlerinden kurtulup inlerine döndü.", Color(0.8, 0.9, 1.0))
+		LazyFx.g("WorldNews").headline("Gedō Mazō'nun sahibi diriliş tamamlanmadan öldü; dokuz canavar zincirlerinden kurtulup inlerine döndü.", Color(0.8, 0.9, 1.0))
 		_release()
 		_unmark()
 		d["stage"] = ""
@@ -254,11 +254,11 @@ static func _revive() -> void:
 	d["strikes"] = 0
 	d["hit"] = []
 	d["at"] = Aging.clock() + STRIKE_GAP * 0.5
-	WorldAmbition._crime(p, "On Kuyruk'u diriltti")
+	LazyFx.g("WorldAmbition")._crime(p, "On Kuyruk'u diriltti")
 	var text = "On Kuyruk dirildi. %s onu köylerin üstüne sürüyor; durdurulmazsa Tanrı Ağacı'na dönüşecek." % String(p["name"])
-	WorldNews.headline(text, Color(1.0, 0.3, 0.3))
+	LazyFx.g("WorldNews").headline(text, Color(1.0, 0.3, 0.3))
 	Hud.banner("ON KUYRUK DİRİLDİ", text, Color(1.0, 0.25, 0.25))
-	Journal.add(text, "milestone")
+	LazyFx.g("Journal").add(text, "milestone")
 	_mark("Olay: On Kuyruk")
 	if Game.world and Game.world.env:
 		Game.world.env.add_shake(1.0)
@@ -315,7 +315,7 @@ static func _sync_actor(mine: bool) -> void:
 static func _alliance_p() -> float:
 	var tot = 0.0
 	for vid in WorldPeople.MAJOR:
-		tot += WorldAssault._kage_lv(vid)
+		tot += LazyFx.g("WorldAssault")._kage_lv(vid)
 	return clampf(tot / 9000.0, 0.04, 0.2)
 
 
@@ -342,7 +342,7 @@ static func _strike() -> void:
 	var v = Game.village(vid)
 	var c = Vector2(v["x"], v["y"])
 	var vr = float(v["r"])
-	var dir = WorldAssault._gate_dir(vid)
+	var dir = LazyFx.g("WorldAssault")._gate_dir(vid)
 	var pos = Game.from_map(c + dir * vr * 1.4)
 	d["x"] = pos.x
 	d["z"] = pos.z
@@ -367,16 +367,16 @@ static func _strike() -> void:
 	var text = "On Kuyruk %s'i vurdu: köyün yarısı yıkıntı, %d ninja öldü%s. %s" % [vn, fallen, ", Kage de aralarında" if kage_dead else "",
 		"Durdurulmazsa %d köy sonra Tanrı Ağacı'na dönüşecek." % left if left > 0 else "Artık kök salmaya hazırlanıyor."]
 	var finish = func() -> void:
-		WorldAssault._add_ruin(vid, ruin_at, minf(vr * 0.5, 190.0), "On Kuyruk")
-		WorldAssault._announce(vid, "ON KUYRUK %s'DE" % vn.to_upper(), text)
+		LazyFx.g("WorldAssault")._add_ruin(vid, ruin_at, minf(vr * 0.5, 190.0), "On Kuyruk")
+		LazyFx.g("WorldAssault")._announce(vid, "ON KUYRUK %s'DE" % vn.to_upper(), text)
 		_mark("Olay: On Kuyruk")
-		if WorldAssault._player_in(vid, 1.6) and Game.world and Game.world.env:
+		if LazyFx.g("WorldAssault")._player_in(vid, 1.6) and Game.world and Game.world.env:
 			Game.world.env.add_shake(2.0)
 			Game.world.env.screen_flash(0.8)
 			Sfx.play("boom", null, 1.0, 0.4)
 	# oyuncu köyde ya da yakınındaysa vuruş canlı oynanır: On Kuyruk kapının dışında belirir, ağzında dev Bijūdama toplar,
 	# köyün o mahallesine atar; top düşünce yıkıntı oluşur. Uzaktaysa sonuç hemen işlenir (haber gelir).
-	if not (WorldAssault._player_in(vid, 2.6) and Game.world and Game.world.env and Game.player):
+	if not (LazyFx.g("WorldAssault")._player_in(vid, 2.6) and Game.world and Game.world.env and Game.player):
 		finish.call()
 		return
 	actor = _spawn_jubi(pos)
@@ -395,7 +395,7 @@ static func _strike() -> void:
 			finish.call()
 			return
 		var from: Vector3 = beast.rig.mouth_pos()
-		BijuuArts.use(beast, "jubi", "jubi_bijudama", {"s": clampf(beast.height / 14.0, 2.0, 3.5), "dmg": beast._dmg(30.0), "from": from, "aim": ruin_at + Vector3.UP * 3.0,
+		LazyFx.g("BijuuArts").use(beast, "jubi", "jubi_bijudama", {"s": clampf(beast.height / 14.0, 2.0, 3.5), "dmg": beast._dmg(30.0), "from": from, "aim": ruin_at + Vector3.UP * 3.0,
 			"fixed": true, "speed": speed, "col": beast.info["chakra"]})
 		Combat.popup_text(from + Vector3.UP * 6.0, "Jūbi Bijūdama", Color(0.85, 0.75, 1.0))
 		tree.create_timer(1.8 + from.distance_to(ruin_at) / speed).timeout.connect(finish))
@@ -412,9 +412,9 @@ static func _stopped(how: String, text: String) -> void:
 		if not be.is_empty():
 			be["status"] = "dead"
 	text += " Dokuz canavar zincirlerinden kurtulup inlerine döndü."
-	WorldNews.headline(text, Color(0.75, 0.95, 0.8))
+	LazyFx.g("WorldNews").headline(text, Color(0.75, 0.95, 0.8))
 	Hud.banner("ON KUYRUK DURDURULDU", text, Color(0.7, 0.95, 0.75))
-	Journal.add(text, "milestone")
+	LazyFx.g("Journal").add(text, "milestone")
 	if how == "player":
 		Progress.add_xp(30000)
 		Missions._rep(Progress.home(), 120)
@@ -460,9 +460,9 @@ static func _plant() -> void:
 		actor.sealed_away(null)
 	actor = null
 	var text = "On Kuyruk kök saldı: Tanrı Ağacı göğe yükseliyor ve ay kızarmaya başladı. Ağaç kesilmezse Mugen Tsukuyomi bütün dünyayı sonsuz rüyaya hapsedecek."
-	WorldNews.headline(text, Color(1.0, 0.3, 0.3))
+	LazyFx.g("WorldNews").headline(text, Color(1.0, 0.3, 0.3))
 	Hud.banner("TANRI AĞACI", text, Color(1.0, 0.25, 0.3))
-	Journal.add(text, "milestone")
+	LazyFx.g("Journal").add(text, "milestone")
 	_mark("Olay: On Kuyruk — Tanrı Ağacı")
 	if Game.world and Game.world.env:
 		Game.world.env.add_shake(1.6)
@@ -499,7 +499,7 @@ static func _sync_tree() -> void:
 			d["guard"] = "beast"   # başka yerde öldü: ağacı On Kuyruk'un kendisi bekler
 		elif guard == null and dist < GUARD_R and not Missions.quiet():
 			var a = WorldPeople.arch_of(p)
-			Stats.npc_ninja(a, int(p["level"]) + 60)
+			LazyFx.g("Stats").npc_ninja(a, int(p["level"]) + 60)
 			a["name"] = "%s — On Kuyruk Jinchūriki" % String(p["name"])
 			a["respawn"] = false
 			var js: Array = (a.get("jutsu", []) as Array).duplicate()
@@ -540,7 +540,7 @@ static func _moon() -> void:
 		if rem <= float(i[0]) and w < int(i[1]):
 			d["warn"] = int(i[1])
 			Hud.banner("MUGEN TSUKUYOMI YAKLAŞIYOR", String(i[2]), Color(1.0, 0.25, 0.25))
-			WorldNews.headline(String(i[2]), Color(1.0, 0.35, 0.35))
+			LazyFx.g("WorldNews").headline(String(i[2]), Color(1.0, 0.35, 0.35))
 			break
 	if rem <= 0.0:
 		d["stage"] = "dream"
@@ -598,7 +598,7 @@ static func _wake() -> int:
 		if v.is_empty() or vid in d["hit"]:
 			continue
 		var c = Vector2(v["x"], v["y"])
-		WorldAssault._add_ruin(vid, Game.from_map(c + WorldAssault._gate_dir(vid) * float(v["r"]) * 0.4), minf(float(v["r"]) * 0.35, 130.0), "Tanrı Ağacı'nın kökleri")
+		LazyFx.g("WorldAssault")._add_ruin(vid, Game.from_map(c + LazyFx.g("WorldAssault")._gate_dir(vid) * float(v["r"]) * 0.4), minf(float(v["r"]) * 0.35, 130.0), "Tanrı Ağacı'nın kökleri")
 	d["stage"] = ""
 	d["by"] = ""
 	d["strikes"] = 0
@@ -611,8 +611,8 @@ static func _wake() -> int:
 	pl.chakra = pl.max_chakra
 	pl.rebuild_model()   # geçen yıllar yüzünde
 	var text = "Mugen Tsukuyomi %d yıl sürdü. Tanrı Ağacı kurudu, dokuz canavar inlerine döndü; köyler köklerin altından yeniden kuruluyor." % int(yrs)
-	WorldNews.headline(text, Color(0.85, 0.85, 1.0))
-	Journal.add("Ay kızardı ve %d yılımı bir rüyanın içinde geçirdim. Uyandığımda dünya yaşlanmıştı." % int(yrs), "milestone")
+	LazyFx.g("WorldNews").headline(text, Color(0.85, 0.85, 1.0))
+	LazyFx.g("Journal").add("Ay kızardı ve %d yılımı bir rüyanın içinde geçirdim. Uyandığımda dünya yaşlanmıştı." % int(yrs), "milestone")
 	Game.save_game()
 	return int(yrs)
 
@@ -666,8 +666,8 @@ static func player_revive(it: Dictionary) -> void:
 	Sfx.play("roar", at, 1.0, 0.45)
 	var text = "Gedō Mazō'nun dokuz gözü açıldı ve heykel On Kuyruk'a dönüştü. Rikudō Jūbi Kyūin ile onu bedenine çekebilirsin."
 	Hud.banner("ON KUYRUK DİRİLDİ", text, Color(0.85, 0.75, 1.0))
-	Journal.add("Dokuz canavarı Gedō Mazō'da birleştirip On Kuyruk'u dirilttim.", "milestone")
-	WorldNews.headline("%s On Kuyruk'u diriltti. Beş köy alarmda." % String(Game.profile.get("name", "Bir ninja")), Color(1.0, 0.4, 0.4))
+	LazyFx.g("Journal").add("Dokuz canavarı Gedō Mazō'da birleştirip On Kuyruk'u dirilttim.", "milestone")
+	LazyFx.g("WorldNews").headline("%s On Kuyruk'u diriltti. Beş köy alarmda." % String(Game.profile.get("name", "Bir ninja")), Color(1.0, 0.4, 0.4))
 	Game.save_game()
 
 
@@ -704,7 +704,7 @@ static func absorbed() -> void:
 			pr["learned"].append(j)
 			got.append(String(Data.jutsu[j]["name"]))
 	if not (pr["gear"] as Array).any(func(g): return String(g.get("id", "")) == "nunoboko"):
-		Gear.grant(pr, "nunoboko")
+		LazyFx.g("Gear").grant(pr, "nunoboko")
 		got.append("Nunoboko no Ken")
 	var was_boss = String(d["stage"]) in ["boss", "tree"]
 	d["stage"] = "host"
@@ -718,7 +718,7 @@ static func absorbed() -> void:
 		tree = null
 		_tint(0.0)
 		Hud.doom("")
-		WorldNews.headline("On Kuyruk durduruldu: %s onu kendi bedenine çekti." % String(pr.get("name", "Bir ninja")), Color(0.85, 0.8, 1.0))
+		LazyFx.g("WorldNews").headline("On Kuyruk durduruldu: %s onu kendi bedenine çekti." % String(pr.get("name", "Bir ninja")), Color(0.85, 0.8, 1.0))
 	Hud.banner("ON KUYRUK JINCHŪRIKI", "Altı Yol'un gücü bedenine aktı. Beden artık yaşlanmıyor.%s" % ("  Öğrenildi: " + ", ".join(got) if not got.is_empty() else ""), Color(0.85, 0.8, 1.0))
-	Journal.add("On Kuyruk'u kendi bedenime çektim. Artık onun jinchūrikisiyim.", "milestone")
+	LazyFx.g("Journal").add("On Kuyruk'u kendi bedenime çektim. Artık onun jinchūrikisiyim.", "milestone")
 	Game.save_game()
