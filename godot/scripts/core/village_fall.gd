@@ -309,6 +309,8 @@ static func rebuild(vid: String) -> void:
 	r["kills"] = 0
 	r["founder"] = String(Game.profile.get("name", ""))
 	r["clans"] = new_clan_names(4)
+	r["done_at"] = Aging.clock() + REBUILD
+	_found_home(vid)
 	var fl = _flag.get(vid)
 	if fl != null and fl.get_ref() != null:
 		fl.get_ref().queue_free()
@@ -317,6 +319,64 @@ static func rebuild(vid: String) -> void:
 	LazyFx.g("Journal").add("%s'i yeniden kurdum. Köyün yeni aileleri: %s." % [vn, ", ".join(PackedStringArray(r["clans"]))], "milestone")
 	TailedBeasts._news("HABER", "%s yeniden kuruluyor. Kurucusu: %s." % [vn, String(r["founder"])])
 	Game.save_game()
+
+
+## Kurucu (2026-11-29, kullanıcı: "köyü kurdum ama hâlâ kaçak görünüyorum, Kage olmam gerekirken"): sancağa parayı verdiğin an
+## kaçaklığın biter (ödül, av, köy alarmı kalkar), kurduğun köy senin köyün olur; köy tamamlanınca orada Kage yemin töreni (tick).
+static func _found_home(vid: String) -> void:
+	var O = Orgs
+	var f: Dictionary = O.flags()
+	var was_rogue := bool(f.get("rogue", false))
+	f["rogue"] = false
+	f.erase("hideout")
+	f.erase("rogue_from")
+	O.state()["bounty"] = 0
+	O._blood = {}
+	O._end_raid()
+	if Progress.HOME_VILLAGES.has(vid):
+		Game.profile["village"] = vid
+	if not Game.profile.has("rep"):
+		Game.profile["rep"] = {}
+	Game.profile["rep"][vid] = maxi(0, int(Game.profile["rep"].get(vid, 0)))
+	var lk: Dictionary = Game.profile.get("look", {})
+	if String(lk.get("band_style", "")) == "slashed":
+		lk["band_style"] = "head"   # yeni köyün bandı: çizik yok
+	LazyFx.g("Gear").apply_look(Game.profile)
+	if Game.player:
+		Game.player.rebuild_model()
+	if was_rogue:
+		O.player_pardoned.emit()
+	Hud.msg("Artık kaçak değilsin: %s'in kurucusu olarak anılıyorsun. Köy tamamlanınca yemin edeceksin." % String(rec(vid).get("old_name", Game.village(vid).get("name", vid))), Color(1.0, 0.85, 0.45), 8.0)
+
+
+## Köy tamamlandı: kurucu köydeyse Kage yemin töreni (oyunun Kage töreni); değilse haber + yol işareti
+static func _crown_tick() -> void:
+	for vid in D():
+		var r: Dictionary = D()[vid]
+		if not bool(r.get("rebuilt", false)) or bool(r.get("crowned", false)) or String(r.get("founder", "")) != String(Game.profile.get("name", "")):
+			continue
+		if not r.has("done_at"):   # bu düzenden önce kurulmuş köy (eski kayıt): bitiş zamanı yıkıntı sayacından, kaçaklık bir kez kalkar
+			var done := Aging.clock()
+			for z in WorldAssault.D()["ruins"]:
+				if int(z.get("id", 0)) == int(r.get("zone", -1)) and z.has("dur"):
+					done = float(z["t"]) + float(z["dur"])
+			r["done_at"] = done
+			_found_home(vid)
+		if Aging.clock() < float(r.get("done_at", 0.0)):
+			continue
+		if not Progress.HOME_VILLAGES.has(vid):
+			r["crowned"] = true   # küçük köy: Kage makamı yok; kurucu olarak kalırsın
+			continue
+		if vid_at(Game.player.global_position, 1.0) == vid and Ceremony.calm() and not Kage.is_kage():
+			r["crowned"] = true
+			Game.profile["village"] = vid
+			Kage.inaugurate()
+		elif not bool(r.get("crown_hint", false)):
+			r["crown_hint"] = true
+			var c: Vector3 = center(vid)
+			Game.profile["waypoint"] = [c.x, c.y, c.z, "Yemin töreni"]
+			Game.profile["track"] = "waypoint"
+			Hud.banner("KÖY TAMAMLANDI", "%s yeniden ayağa kalktı. Yemin edip Kage olmak için köye dön." % String(r.get("old_name", Game.village(vid).get("name", vid))), Color(1.0, 0.85, 0.45))
 
 
 ## Yeniden kurulan köyde tanışılan ninjanın soyadı: köyün yeni ailelerinden
@@ -335,6 +395,7 @@ static func tick(dt: float) -> void:
 	_t = 1.0
 	if Game.player == null or Game.profile.is_empty():
 		return
+	_crown_tick()
 	# yıkıntıda kimse gezmez (2026-11-28: "hâlâ patrol falan geziyor"): yok olmuş köyün içine giren / orada doğan her köylü,
 	# devriye ve köy takımı kalkar; yanında gezdirdiğin yoldaşların ve sana saldıran düşmanlar hariç
 	if any_down():
