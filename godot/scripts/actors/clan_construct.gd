@@ -90,18 +90,15 @@ func _ready() -> void:
 	mi.mesh = _mesh_cache[mkey]
 	vis.add_child(mi)
 	if kind == "puppet":
-		for k in 3:
-			var th = MeshInstance3D.new()
-			var cm = CylinderMesh.new()
-			cm.top_radius = 0.012
-			cm.bottom_radius = 0.012
-			cm.height = 1.0
-			cm.radial_segments = 4
-			th.mesh = cm
-			th.material_override = LazyFx.g("JutsuEngine").glow_mat(Color(0.45, 0.85, 1.0), 0.85)
-			th.top_level = true
-			add_child(th)
-			threads.append(th)
+		# chakra iplikleri: kuklacının parmak uçlarından kuklanın eklemlerine ince, parlak, hafif sarkan iplikler (tek ağ, her kare çizilir)
+		var th = MeshInstance3D.new()
+		th.mesh = ImmediateMesh.new()
+		th.material_override = _string_mat()
+		th.top_level = true
+		th.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		th.extra_cull_margin = 16384.0
+		add_child(th)
+		threads.append(th)
 
 
 func _build_mesh() -> ArrayMesh:
@@ -433,6 +430,8 @@ func vanish() -> void:
 	if dead:
 		return
 	dead = true
+	if kind == "puppet":
+		_drive_puppeteer(false)
 	var p = global_position + Vector3.UP * height * 0.5
 	match kind:
 		"ink":   # mürekkep birikintisine dağılır
@@ -479,10 +478,12 @@ func _physics_process(dt: float) -> void:
 			for th in threads:
 				if is_instance_valid(th):
 					th.visible = false
+			_drive_puppeteer(false)
 			return
 		for th in threads:
 			if is_instance_valid(th):
 				th.visible = true
+		_drive_puppeteer(true)
 	if tgt == null or not is_instance_valid(tgt) or tgt.is_dead():
 		tgt = Combat.nearest_enemy(self, 32.0)
 	var wish = Vector3.ZERO
@@ -574,6 +575,10 @@ func _attack(dir: Vector3) -> void:
 			# kukla: bıçaklı kollarla çift kesik, arada zehirli senbon yaylımı
 			cd = 0.8
 			lunge_t = 0.15
+			pluck = 1.0   # kuklacı parmaklarını sertçe çeker: ipler gerilip titrer
+			var ovp = _owner_overlay()
+			if ovp != null:
+				ovp.pup_pull = 1.0
 			var got = Combat.hit_sphere(self, pt, 1.2, {"dmg": dmg, "knock": 4.0, "kind": "light", "burn": 1.5})
 			FX.hit_spark(pt, Color(0.75, 0.95, 0.85), 0.7)
 			if not got.is_empty():
@@ -593,22 +598,169 @@ func _attack(dir: Vector3) -> void:
 					pr.look_at(pr.global_position + dd, Vector3.UP)
 
 
-## Kukla: sahibinin parmaklarından kuklanın sırtına parlayan chakra iplikleri
+## Kuklacının poz katmanı (oyuncu ve yapay zekâ aynı model sistemi)
+func _owner_overlay():
+	if owner_f == null or not is_instance_valid(owner_f):
+		return null
+	var md = owner_f.get("model")
+	if md == null or not is_instance_valid(md):
+		return null
+	return md.get("overlay")
+
+
+## Kukla yönetilirken kuklacı kollarını öne kaldırır, parmakları iplerle oynar; son kukla düşünce / ipler kopunca eller iner
+func _drive_puppeteer(on: bool) -> void:
+	var ov = _owner_overlay()
+	if ov == null:
+		return
+	if on:
+		ov.set_pose("puppeteer", 1.0)
+		return
+	for cc in get_tree().get_nodes_in_group("clan_construct"):
+		if cc != self and cc is ClanConstruct and cc.kind == "puppet" and cc.owner_f == owner_f and not cc.dead and cc.limp_t <= 0.0:
+			return
+	ov.set_pose("puppeteer", 0.0)
+
+
+## Kukla iplerinin kendi gölgelendiricisi: ortası parlak ince çekirdek, kenara doğru sönen mavi ışıma, ip boyunca akan titrek parıltı
+static var _smat: ShaderMaterial = null
+static func _string_mat() -> ShaderMaterial:
+	if _smat != null:
+		return _smat
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 core_col = vec3(0.86, 0.97, 1.0);
+uniform vec3 glow_col = vec3(0.28, 0.62, 1.0);
+void fragment() {
+	float x = abs(UV.x * 2.0 - 1.0);
+	float core = pow(clamp(1.0 - x * 2.6, 0.0, 1.0), 1.5);
+	float glow = pow(1.0 - x, 3.0) * 0.55;
+	float run = 0.72 + 0.28 * sin(UV.y * 34.0 - TIME * 9.0 + COLOR.r * 20.0);
+	float fade = smoothstep(0.0, 0.04, UV.y) * smoothstep(1.0, 0.96, UV.y);
+	ALBEDO = (core_col * core + glow_col * glow) * run;
+	ALPHA = clamp((core + glow) * run * fade * COLOR.a, 0.0, 1.0);
+}
+"""
+	_smat = ShaderMaterial.new()
+	_smat.shader = sh
+	return _smat
+
+
+## Kuklanın ip bağlantı noktaları (model uzayı, yüz -Z): baş tepesi, iki ön el, iki omuz, ikinci sıra eller, sırt
+const PUP_ATT := [Vector3(0, 1.93, -0.1), Vector3(-0.66, 1.2, -0.67), Vector3(0.66, 1.2, -0.67), Vector3(-0.3, 1.36, -0.1), Vector3(0.3, 1.36, -0.1),
+	Vector3(-0.63, 0.89, -0.7), Vector3(0.63, 0.89, -0.7), Vector3(0, 1.42, 0.12)]
+const FING := ["Thumb", "Index", "Middle", "Ring", "Little"]
+var pluck := 0.0      # saldırı emri: ipler gerilip titrer
+var _tense := 0.0
+
+
+## Kuklacının parmak uçları (dünya): sağ el 0-4, sol el 5-9 (başparmak..serçe). Modelsizse elin yaklaşık yeri.
+static func fingertips(o: Node3D) -> Array:
+	var out := []
+	var md = o.get("model")
+	var sk: Skeleton3D = md.skel if md != null and is_instance_valid(md) and md.get("skel") != null else null
+	for sd in ["Right", "Left"]:
+		for f in FING:
+			var p := Vector3.INF
+			if sk != null:
+				var bi := sk.find_bone(sd + f + "Distal")
+				if bi >= 0:
+					var gp := sk.global_transform * sk.get_bone_global_pose(bi)
+					p = gp.origin + gp.basis.y.normalized() * 0.022 * md.scale.y
+			if p == Vector3.INF:
+				var sx := -1.0 if sd == "Right" else 1.0
+				p = o.global_position + Vector3.UP * 1.25 + o.global_transform.basis.x * 0.3 * sx * -1.0 - o.global_transform.basis.z * 0.4
+			out.append(p)
+	return out
+
+
+## Bu kuklanın ipleri hangi parmaklardan çıkar (kanon: tek kukla iki elden beş ip; iki kukla el başına bir kukla;
+## daha çoğu on parmağa paylaştırılır — Chikamatsu'nun on kuklası parmak başına bir kukla)
+func _my_fingers() -> Array:
+	var mine := []
+	for cc in get_tree().get_nodes_in_group("clan_construct"):
+		if cc is ClanConstruct and cc.kind == "puppet" and cc.owner_f == owner_f and not cc.dead:
+			mine.append(cc)
+	mine.sort_custom(func(a, b): return a.slot < b.slot)
+	var n := mine.size()
+	var idx := mine.find(self)
+	if n <= 1:
+		return [1, 2, 3, 6, 7]   # sağ işaret/orta/yüzük + sol işaret/orta
+	if n == 2:
+		return [0, 1, 2, 3, 4] if idx == 0 else [5, 6, 7, 8, 9]
+	var per := maxi(1, 10 / n)
+	var out := []
+	for k in per:
+		out.append((idx * per + k) % 10)
+	return out
+
+
+## Kukla: sahibinin parmak uçlarından kuklanın eklemlerine chakra iplikleri. Kamera yüzlü ince şerit; yük altında hafif
+## sarkar, saldırı emrinde gerilir ve titreşir (pluck), uzadıkça incelir.
 func _update_threads() -> void:
 	if threads.is_empty():
 		return
-	var hand: Vector3 = owner_f.global_position + Vector3.UP * 1.3 + owner_f.global_transform.basis.x * 0.3 - owner_f.global_transform.basis.z * 0.3
-	for i in threads.size():
-		var th: MeshInstance3D = threads[i]
-		var a = hand + Vector3(0, 0, 0.06 * (i - 1))
-		var b = global_position + Vector3.UP * (1.4 - i * 0.25) + Vector3(0.1 * (i - 1), 0, 0)
-		var dvec = b - a
-		var L = dvec.length()
+	var th: MeshInstance3D = threads[0]
+	var im: ImmediateMesh = th.mesh
+	im.clear_surfaces()
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not is_instance_valid(owner_f):
+		return
+	var dt := get_physics_process_delta_time()
+	pluck = maxf(0.0, pluck - dt * 2.2)
+	_tense = lerpf(_tense, 1.0 if (lunge_t > 0.0 or pluck > 0.3) else 0.0, minf(1.0, dt * 10.0))
+	var tips := fingertips(owner_f)
+	var fl := _my_fingers()
+	var xf: Transform3D = vis.global_transform
+	var tm := Time.get_ticks_msec() * 0.001
+	var cp := cam.global_position
+	var vb := []   # [konum, uv, renk]
+	for k in fl.size():
+		var a: Vector3 = tips[int(fl[k]) % tips.size()]
+		var b: Vector3 = xf * (PUP_ATT[k % PUP_ATT.size()] as Vector3)
+		var L := a.distance_to(b)
 		if L < 0.05 or L > 60.0:
-			th.visible = false
 			continue
-		th.visible = true
-		var y = dvec / L
-		var x = y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
-		var z = x.cross(y)
-		th.global_transform = Transform3D(Basis(x, y * L, z), (a + b) * 0.5)
+		var sag := clampf(L * 0.035, 0.02, 0.6) * (1.0 - 0.85 * _tense)
+		var dirv := (b - a) / L
+		var side0 := dirv.cross(Vector3.UP)
+		if side0.length() < 0.01:
+			side0 = Vector3.RIGHT
+		side0 = side0.normalized()
+		var amp := 0.06 * pluck * pluck * clampf(L / 6.0, 0.4, 1.5)
+		var ph := float(k) * 1.7 + float(slot) * 2.3
+		var segs := 16
+		var w0 := clampf(0.006 + L * 0.0006, 0.006, 0.02)   # uzakta görünür kalsın
+		var prev := Vector3.ZERO
+		var pts := []
+		for j in segs + 1:
+			var t := float(j) / segs
+			var p := a.lerp(b, t)
+			var bow := 4.0 * t * (1.0 - t)
+			p += Vector3.DOWN * sag * bow
+			p += side0 * (amp * sin(t * PI * 3.0) * sin(tm * 38.0 + ph) + 0.004 * sin(tm * 5.0 + ph + t * 9.0) * bow)
+			pts.append(p)
+		for j in segs:
+			var p0: Vector3 = pts[j]
+			var p1: Vector3 = pts[j + 1]
+			var sd := (p1 - p0).cross(cp - (p0 + p1) * 0.5)
+			if sd.length() < 1e-6:
+				continue
+			sd = sd.normalized()
+			var wa := w0 * maxf(1.0, p0.distance_to(cp) * 0.06)
+			var wb := w0 * maxf(1.0, p1.distance_to(cp) * 0.06)
+			var v0 := float(j) / segs
+			var v1 := float(j + 1) / segs
+			var col := Color(fposmod(ph * 0.13, 1.0), 0, 0, 0.9)
+			for q in [[p0 - sd * wa, 0.0, v0], [p0 + sd * wa, 1.0, v0], [p1 + sd * wb, 1.0, v1], [p0 - sd * wa, 0.0, v0], [p1 + sd * wb, 1.0, v1], [p1 - sd * wb, 0.0, v1]]:
+				vb.append([q[0], Vector2(q[1], q[2]), col])
+	if vb.is_empty():
+		return
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for e in vb:
+		im.surface_set_color(e[2])
+		im.surface_set_uv(e[1])
+		im.surface_add_vertex(e[0])
+	im.surface_end()
+	th.global_transform = Transform3D.IDENTITY

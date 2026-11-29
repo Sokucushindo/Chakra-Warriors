@@ -2635,7 +2635,8 @@ func reunite(kid: Node3D, parent: Node3D, lines: Array = []) -> void:
 	if dir.length() < 0.1:
 		dir = _fd(parent)
 	_look_at(parent, kid.global_position)
-	_say(kid, String(lines[0]) if lines.size() > 0 else "Baba!", 1.6)
+	var par_f = parent.get("look") is Dictionary and String(parent.look.get("gender", "m")) == "f"
+	_say(kid, String(lines[0]) if lines.size() > 0 else ("Anne!" if par_f else "Baba!"), 1.6)
 	await _go_w(kid, parent.global_position + dir.normalized() * 0.42, 5.0, true, 0.08)
 	_look_at(kid, parent.global_position)
 	_look_at(parent, kid.global_position)

@@ -8963,6 +8963,8 @@ const CSTRING := Color(0.45, 0.75, 1.0)
 ## Parmaklardan kuklaya uzanan mavi chakra iplikleri (her birim için 2 iplik)
 func _chakra_strings(c: Node3D, units: Array, dur: float) -> void:
 	for u in units:
+		if u is ClanConstruct and not (u as ClanConstruct).threads.is_empty():
+			continue   # savaş kuklası kendi iplerini parmak uçlarından çizer (ikinci düz ip çizilmesin)
 		for k in 2:
 			var side = k == 0
 			tether(func(): return hand_pos(c, side) if is_instance_valid(c) else Vector3.ZERO,

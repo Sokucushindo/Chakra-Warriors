@@ -83,6 +83,10 @@ func _process(dt: float) -> void:
 	if tg and is_instance_valid(tg):
 		var lv = holder.global_transform.affine_inverse() * tg.global_position
 		hy = clampf(atan2(-lv.x, -lv.z), -0.7, 0.7)
+		# baş hedefin göğsüne eğilir (dev yılan yerdeki rakibi ısırırken havaya atılıyordu); ısırık atılışı başı ayrıca 0.55 indirir
+		var hz := Vector2(lv.x - mouth_local.x, lv.z - mouth_local.z).length()
+		var tgt_y: float = lv.y + 0.9 / maxf(0.01, holder.global_transform.basis.get_scale().y)
+		hx = clampf(atan2(tgt_y - mouth_local.y, maxf(0.5, hz)) + 0.5, -1.1, 0.5)   # atılış başı ~0.5 indirir: tepesinde ağız göğse iner
 	head = head.lerp(Vector2(hx, hy), minf(1.0, dt * 4.0))
 	var to_b = Projection(holder.global_transform.affine_inverse())
 	var from_b = Projection(holder.global_transform)

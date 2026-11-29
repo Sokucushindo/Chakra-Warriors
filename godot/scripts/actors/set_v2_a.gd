@@ -126,6 +126,7 @@ static func _begin(m) -> Dictionary:
 	var W := []
 	var per = 0
 	var srcs := []
+	var nbody := -1
 	if m.body_mesh != null and m.body_mesh.mesh is ArrayMesh:
 		srcs.append(m.body_mesh.mesh)
 	for ch in m.skel.get_children():
@@ -142,6 +143,8 @@ static func _begin(m) -> Dictionary:
 		N.append_array(s["n"])
 		B.append_array(s["b"])
 		W.append_array(s["w"])
+		if nbody < 0:
+			nbody = V.size()   # ilk kaynak beden: kol merkezi yalnız ondan ölçülür (alttaki eski giysi parçaları kolu şişirmesin)
 	if V.is_empty():
 		m._sk = {}
 		return {}
@@ -164,7 +167,7 @@ static func _begin(m) -> Dictionary:
 		if not cols.has(x):
 			cols[x] = []
 		cols[x].append(i)
-	return {"m": m, "V": V, "Nn": N, "cell": cell, "rows": rows, "cols": cols, "dg": [],
+	return {"m": m, "V": V, "nbody": nbody if nbody > 0 else V.size(), "Nn": N, "cell": cell, "rows": rows, "cols": cols, "dg": [],
 		"N": m._bp("Neck").y, "C": m._bp("UpperChest").y, "H": m._bp("Hips").y, "Kn": m._bp("LeftLowerLeg").y, "A": m._bp("LeftFoot").y,
 		"UA": absf(m._bp("LeftUpperArm").x), "EL": absf(m._bp("LeftLowerArm").x), "HA": absf(m._bp("LeftHand").x), "LX": absf(m._bp("LeftLowerLeg").x)}
 

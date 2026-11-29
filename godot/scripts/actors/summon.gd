@@ -129,6 +129,7 @@ func _ready() -> void:
 	add_child(parts["root"])
 	parts["root"].scale = Vector3.ONE * 0.05
 	parts["root"].create_tween().tween_property(parts["root"], "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK)
+	get_tree().create_timer(0.45).timeout.connect(_make_solid)   # büyüme bitince: gövde katı olur (içinden geçilmez)
 	if def.get("role", "") == "staff" and owner_f is Player:
 		_become_staff()
 	# ortak jutsu: sahibi element jutsusu atınca katıl
@@ -272,9 +273,65 @@ func _physics_process(dt: float) -> void:
 	else:
 		_ai(dt)
 	_animate(dt)
+	_follow_solids()
 	if mounted:
 		_seat_rider()
 	_mount_check()
+
+
+# ------------------------------------------------------------------ katı gövde
+## Büyük çağrı (Manda yılanı, kurbağa, sümüklü böcek...) içinden geçilmez: modelin büyük parçaları dünya katmanında, parçanın
+## KENDİ üçgenlerinden katı yüzey olur (kural: çarpışma görselin şeklinden, görünmez duvar yok); gövde ölçeksizdir, ölçek üçgenlere
+## işlenir ve her fizik karesinde parçayı izler (kuyruklu canavarlardaki BeastRig çarpıştırıcılarıyla aynı izleme). Oyuncu üstüne
+## çıkabilir, duvar koşusu yapabilir; çağrının kendi gövdesi bunlara takılmaz.
+var _solids: Array = []   # [parça, gövde]
+func _make_solid() -> void:
+	if dead or not is_inside_tree() or height < 2.0 or not visible or parts.is_empty():
+		return
+	var list := []
+	for mi in (parts["root"] as Node).find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var sz: Vector3 = mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale()
+		if sz.length() < 1.4:
+			continue
+		list.append([mi, sz])
+	list.sort_custom(func(a, b): return (a[1] as Vector3).length() > (b[1] as Vector3).length())
+	for e in list.slice(0, 14):
+		var mi: MeshInstance3D = e[0]
+		var sc: Vector3 = mi.global_transform.basis.get_scale()
+		var faces: PackedVector3Array = mi.mesh.get_faces()
+		if faces.is_empty():
+			continue
+		for i in faces.size():
+			faces[i] = faces[i] * sc
+		var sh := ConcavePolygonShape3D.new()
+		sh.set_faces(faces)
+		sh.backface_collision = true
+		var b := AnimatableBody3D.new()
+		b.collision_layer = 1
+		b.collision_mask = 0
+		b.top_level = true
+		b.sync_to_physics = false
+		var cs := CollisionShape3D.new()
+		cs.shape = sh
+		b.add_child(cs)
+		add_child(b)
+		add_collision_exception_with(b)
+		_solids.append([mi, b])
+	_follow_solids()
+
+
+func _follow_solids() -> void:
+	for e in _solids:
+		var mi = e[0]
+		var b = e[1]
+		if not is_instance_valid(mi) or not is_instance_valid(b):
+			continue
+		var gt: Transform3D = mi.global_transform
+		var want := Transform3D(gt.basis.orthonormalized(), gt.origin)
+		if want.origin.distance_squared_to(b.global_position) > 0.0004 or want.basis.z.dot(b.global_transform.basis.z) < 0.9999:
+			b.global_transform = want
 
 
 # ------------------------------------------------------------------ yapay zekâ

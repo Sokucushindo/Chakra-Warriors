@@ -8,8 +8,8 @@ func _w(t: float) -> void:
 func _ready() -> void:
 	await get_tree().process_frame
 	var styles = Array(OS.get_environment("STYLES").split(",", false)) if OS.get_environment("STYLES") != "" else ["juken", "akimichi", "inuzuka", "kaguya", "uchiha", "hozuki", "aburame", "jugo"]
-	var clan_of = {"juken": "hyuga", "akimichi": "akimichi", "inuzuka": "inuzuka", "kaguya": "kaguya", "uchiha": "uchiha", "hozuki": "hozuki", "aburame": "aburame", "jugo": "jugo", "yuki": "yuki", "sabaku": "sabaku", "uzumaki": "uzumaki", "yotsuki": "yotsuki", "kamizuru": "kamizuru", "iburi": "iburi", "kurosuki": "kurosuki", "senju": "senju", "sarutobi": "sarutobi", "hatake": "hatake", "nara": "nara"}
-	main.creator_state = {"slot": 3, "name": "Test", "gender": "m", "clan": clan_of.get(styles[0], "none"), "element": "katon", "hair_style": "diken",
+	var clan_of = {"juken": "hyuga", "akimichi": "akimichi", "inuzuka": "inuzuka", "kaguya": "kaguya", "uchiha": "uchiha", "hozuki": "hozuki", "aburame": "aburame", "jugo": "jugo", "yuki": "yuki", "sabaku": "sabaku", "uzumaki": "uzumaki", "yotsuki": "yotsuki", "kamizuru": "kamizuru", "iburi": "iburi", "kurosuki": "kurosuki", "senju": "senju", "sarutobi": "sarutobi", "hatake": "hatake", "nara": "nara", "sakin": "sabaku", "satetsu": "sabaku"}
+	main.creator_state = {"slot": 96, "name": "Test", "gender": "m", "clan": clan_of.get(styles[0], "none"), "element": "katon", "hair_style": "diken",
 		"hair": Color(0.25, 0.2, 0.15), "top": Color(0.85, 0.85, 0.8), "pants": Color(0.2, 0.2, 0.25), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.2, 0.2)}
 	main._start_new_game()
 	var pl: Player = main.player
@@ -27,6 +27,8 @@ func _ready() -> void:
 	Game.profile["level"] = maxi(int(Game.profile.get("level", 1)), FightingStyles.WAKE_POWER)   # klan / kan soyu tarzı Güç 10'da uyanır
 	for st in styles:
 		Game.profile["clan"] = clan_of.get(st, "none")
+		if st in ["sabaku", "sakin", "satetsu"]:   # Kazekage ailesi: soy
+			Game.profile["sand_line"] = {"sabaku": "suna", "sakin": "sakin", "satetsu": "satetsu"}[st]
 		if st.begins_with("jin_"):   # jinchūriki tarzı
 			Game.profile["jinchuriki"] = st.substr(4)
 		elif String(FightingStyles.STYLES.get(st, {}).get("src", "")).begins_with("kg:"):   # kan soyu tarzı: doğa bedende uyanmış
@@ -47,6 +49,7 @@ func _ready() -> void:
 		Gear.apply_look(Game.profile)
 		pl.rebuild_model()
 		await _w(0.6)
+		print("STY dbg clan=%s line=%s has=%s lv=%s" % [Game.profile.get("clan"), Game.profile.get("sand_line"), FightingStyles._has_src(Game.profile, "sand:suna"), Game.profile.get("level")])
 		print("STY %s key=%s avail=%s" % [st, FightingStyles.player_key(Game.profile), str(FightingStyles.available(Game.profile))])
 		var b0 = base + Vector3(40.0 * n, 0, 0)
 		n += 1
@@ -89,6 +92,16 @@ func _ready() -> void:
 		pl.cam.current = true
 		await _w(0.8)
 		print("STY %s toplam hasar=%.0f" % [st, 1e9 - e.hp])
+		if st == "sabaku":   # Suna no Tate: rakibin darbesi kumla durur; bekleme süresi içinde ikinci darbe geçer; Chidori deler
+			var h0 = pl.hp
+			pl.take_hit({"dmg": 40.0, "attacker": e, "melee": true, "kind": "light"})
+			var h1 = pl.hp
+			pl.take_hit({"dmg": 40.0, "attacker": e, "melee": true, "kind": "light"})
+			var h2 = pl.hp
+			pl.set_meta("tate_cd", 0.0)
+			pl.take_hit({"dmg": 40.0, "attacker": e, "melee": true, "kind": "light", "jid": "raiton_chidori"})
+			print("STY tate ilk=%.0f ikinci=%.0f chidori=%.0f" % [h0 - h1, h1 - h2, h2 - pl.hp])
+			await main.shot("sty_tate")
 		e.queue_free()
 		await _w(1.6)
 	get_tree().quit()

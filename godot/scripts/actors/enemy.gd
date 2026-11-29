@@ -1277,7 +1277,7 @@ func _keyed_id0() -> String:
 	if (wid == null or String(wid) == "") and model != null and arch is Dictionary:
 		if int(arch.get("level", 99)) < LazyFx.g("FightingStyles").WAKE_POWER:
 			return ""   # oyuncuyla aynı kural: klan / kan soyu tarzı Güç 10'da uyanır (zayıf genin temel taijutsu dövüşür)
-		var ck = LazyFx.g("FightingStyles").npc_key(String(arch.get("clan", "")))   # silahsız klanlı düşman: klanın dövüş tarzı (oyuncuyla aynı kombo)
+		var ck = LazyFx.g("FightingStyles").npc_key(String(arch.get("clan", "")), arch.get("jutsu", []) if arch.get("jutsu") is Array else [])   # silahsız klanlı düşman: klanın dövüş tarzı (oyuncuyla aynı kombo)
 		if ck == "":   # klansız kekkei genkai (Ranton/Yōton/Bakuton/Shakuton/Shōton/Jinton/Mokuton): oyuncu soyuyla aynı tarz
 			ck = LazyFx.g("FightingStyles").npc_kg_key(String(element), arch.get("jutsu", []) if arch.get("jutsu") is Array else [])
 		return ck
@@ -1641,6 +1641,8 @@ func take_hit(info: Dictionary) -> void:
 				Combat.popup_text(global_position + Vector3.UP * 2.2, "Okundu!", Color(1, 0.4, 0.4))
 				sub_inv = 0.3
 				return
+	if not dead and load("res://scripts/combat/style_gaara.gd").sand_shield(self, info):   # Gaara tarzı kum kalkanı (oyuncuyla aynı)
+		return
 	if not dead and NunoFX.block(self, info):   # oyuncuyla aynı
 		return
 	if not dead and KusariFundoFX.parry(self, info):   # oyuncuyla aynı

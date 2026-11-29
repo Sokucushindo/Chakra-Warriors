@@ -117,6 +117,7 @@ func _ready() -> void:
 		"plant": {"_Plant": 1},
 		"cast": {"_Cast": 1},
 		"fstance": {},
+		"puppeteer": {},   # kukla yönetimi (ClanConstruct sürer): kollar önde, parmaklar iplerle oynar
 		# silah duruşları (bekleme/koşu): ters tutuş kunai, iki elle kılıç, omuzda ağır silah, çift bıçak alçak, yelpaze yanda
 		"w_blade": {}, "w_raijin": {}, "w_gunbai": {}, "w_sword": {}, "w_shoulder": {}, "w_kubi": {}, "w_nanato": {}, "w_kokuto": {}, "w_shakujo": {}, "w_samehada": {}, "w_dual": {}, "w_fan": {}, "w_tirpan": {}, "w_shibuki": {}, "w_kabuto": {}, "w_ruzgar": {}, "w_kusa": {}, "w_kgama": {}, "w_yumi": {}, "w_arbalet": {},
 	}
@@ -446,6 +447,11 @@ func _process_modification() -> void:
 		_fstance_pose(sk, FSTANCE[fstance_id], w_fs)
 	elif not _fs_fist.is_empty():
 		_fs_fist.clear()
+	var w_pup: float = weights.get("puppeteer", 0.0)
+	if w_pup > 0.0:
+		_puppeteer_pose(sk, w_pup, dt)
+	else:
+		pup_pull = 0.0
 	if w_seal > 0.0:
 		# eller göğüs önünde birleşir
 		_rot_model(sk, "LeftUpperArm", Vector3(0.45, -0.75, 0.48), w_seal)
@@ -707,6 +713,39 @@ func _guard_pose(sk: Skeleton3D, w: float, dt: float) -> void:
 	_rot_model(sk, "LeftLowerArm", Vector3(-0.52, 0.8, 0.3 - 0.35 * j), w)
 	_rot_model(sk, "RightUpperArm", Vector3(-0.34, -0.5 + 0.12 * j, 0.8 - 0.2 * j), w)
 	_rot_model(sk, "RightLowerArm", Vector3(0.5, 0.84, 0.2 - 0.35 * j), w)
+
+
+## Kuklacı (kanon: Kankurō / Sasori): kollar göğüs hizasında öne uzanır, avuçlar aşağı, parmaklar açık ve ayrık; her parmak
+## kendi ritminde kıvrılıp açılır (iplikleri oynatır), bilekler kuklayı yönlendirir gibi hafifçe salınır. pup_pull (kukla
+## saldırı emri): eller sertçe geri-yukarı çekilir, parmaklar kapanır, sonra yavaşça yerine döner.
+var pup_pull := 0.0
+func _puppeteer_pose(sk: Skeleton3D, w: float, dt: float) -> void:
+	pup_pull = move_toward(pup_pull, 0.0, dt * 3.2)
+	var j := pup_pull * pup_pull * (3.0 - 2.0 * pup_pull)
+	var br := sin(_t * 1.7) * 0.03
+	_add_local(sk, "Chest", Vector3(deg_to_rad(-4.0 - 6.0 * j), 0, 0), w)
+	for sd in ["Right", "Left"]:
+		var sx := -1.0 if sd == "Right" else 1.0
+		var ph := 0.0 if sd == "Right" else 1.3
+		var sway := sin(_t * 1.3 + ph) * 0.07
+		_rot_model(sk, sd + "UpperArm", Vector3(0.3 * sx, -0.08 + 0.3 * j + br, 0.95 - 0.35 * j), w)
+		_rot_model(sk, sd + "LowerArm", Vector3((0.06 + sway) * sx, 0.12 + 0.6 * j, 1.0 - 0.35 * j), w)
+		var hd := Vector3((0.05 + sway * 0.5) * sx, -0.38 + 0.55 * j, 0.92).normalized()   # avuç aşağı
+		_rot_model(sk, sd + "Hand", hd, w)
+		for fi in FINGERS.size():
+			var spread := (float(fi) - 1.5) * 0.13 * sx   # yelpaze gibi açık (işaret parmağı başparmak yanında)
+			var curl := deg_to_rad(14.0 + 26.0 * (0.5 + 0.5 * sin(_t * (4.6 + fi * 1.35) + fi * 1.9 + ph))) + j * deg_to_rad(40.0)
+			var d0: Vector3 = Basis(Vector3.UP, spread) * hd
+			var c := 0.0
+			for seg in FINGER_SEG:
+				c += curl * 0.5
+				_rot_model(sk, sd + FINGERS[fi] + seg, Basis(Vector3.RIGHT, c) * d0, w)
+		var tc := deg_to_rad(10.0 + 12.0 * (0.5 + 0.5 * sin(_t * 3.7 + ph))) + j * deg_to_rad(25.0)
+		var td: Vector3 = (Basis(Vector3.UP, 0.55 * -sx) * hd + Vector3(0, -0.15, 0)).normalized()
+		var tcum := 0.0
+		for seg in THUMB_SEG:
+			tcum += tc * 0.5
+			_rot_model(sk, sd + "Thumb" + seg, Basis(Vector3.RIGHT, tcum) * td, w)
 
 
 ## El ve parmaklar verilen yönde dümdüz (yumruk değil, açık avuç)

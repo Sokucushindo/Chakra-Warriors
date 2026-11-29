@@ -239,33 +239,37 @@ static func _tab_summons(main: Node, body: Control) -> void:
 		card.add_child(cv)
 		var top = LazyFx.g("UI").hbox(16)
 		cv.add_child(top)
-		var t = LazyFx.g("UI").label("%s%s" % [d["name"], "   — AKTİF" if id == act else ""], 20, d["color"], HORIZONTAL_ALIGNMENT_LEFT, true)
+		var t = LazyFx.g("UI").label("%s%s" % [LazyFx.g("Lang").t(String(d["name"])), ("   — " + LazyFx.g("Lang").t("AKTİF")) if id == act else ""], 20, d["color"], HORIZONTAL_ALIGNMENT_LEFT, true)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(t)
-		top.add_child(LazyFx.g("UI").label("Ustalık %d" % int(LazyFx.g("Contracts").mastery(id)), 15, LazyFx.g("UI").MUTED))
+		top.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Ustalık %d") % int(LazyFx.g("Contracts").mastery(id)), 15, LazyFx.g("UI").MUTED))
 		if id != act:
 			top.add_child(LazyFx.g("UI").button("Aktif yap", func():
 				pr["summon"] = id
 				Game.save_game()
 				ninja_menu(main, "summons"), 180, "check"))
+		# çağrılacak boy: ◀ ▶ seçici (eskiden düğme sırası; "● " eki yazıyı çeviriden kaçırıyor, İngilizcede Türkçe kalıyordu)
 		var pref = int(cs[id].get("tier_pref", -1))
-		var row = LazyFx.g("UI").hbox(10)
-		cv.add_child(row)
-		row.add_child(LazyFx.g("UI").button(("● " if pref < 0 else "") + "Otomatik (en büyüğü)", func():
-			cs[id]["tier_pref"] = -1
-			ninja_menu(main, "summons"), 220))
+		var L = LazyFx.g("Lang")
 		var tiers: Dictionary = d["tiers"]
+		var opts := [-1]
+		var labels := [L.t("Otomatik (en büyüğü)")]
+		var locked := []
 		for tk in [0, 1, 2]:
 			if not tiers.has(tk):
 				continue
 			var td: Dictionary = tiers[tk]
 			var ok = int(pr["level"]) >= LazyFx.g("Contracts").TIER_LEVEL[tk] and LazyFx.g("Contracts").mastery(id) >= LazyFx.g("Contracts").TIER_MASTERY[tk]
-			var lbl = ("● " if pref == tk else "") + String(td["name"]) + ("" if ok else "  (Güç %d, ustalık %d)" % [LazyFx.g("Contracts").TIER_LEVEL[tk], int(LazyFx.g("Contracts").TIER_MASTERY[tk])])
-			var b = LazyFx.g("UI").button(lbl, func():
-				cs[id]["tier_pref"] = tk
-				ninja_menu(main, "summons"), 260)
-			b.disabled = not ok
-			row.add_child(b)
+			if ok:
+				opts.append(tk)
+				labels.append(L.t(String(td["name"])))
+			else:
+				locked.append("%s  (%s)" % [L.t(String(td["name"])), L.t("Güç %d, ustalık %d") % [LazyFx.g("Contracts").TIER_LEVEL[tk], int(LazyFx.g("Contracts").TIER_MASTERY[tk])]])
+		var cid = id
+		cv.add_child(_arrow_row("Çağrılacak", labels, maxi(0, opts.find(pref)), func(i: int):
+			cs[cid]["tier_pref"] = int(opts[i])))
+		if not locked.is_empty():
+			cv.add_child(LazyFx.g("UI").label(L.t("Kilitli: %s") % ", ".join(locked), 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 
 static var _eyes_paths := false
