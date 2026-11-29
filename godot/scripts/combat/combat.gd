@@ -688,7 +688,11 @@ func faction_hostile(fa: String, fb: String) -> bool:
 func _rogue_strike(attacker: Node3D, center: Vector3, radius: float, info: Dictionary) -> void:
 	if not attacker is Player or float(info.get("dmg", 0.0)) <= 0.0 or info.get("heal", false):
 		return
-	# köylüye inen her gerçek vuruş saldırıdır (konuşmadaki "saldır" seçeneğine gerek yok); kimse görmezse alarm çalmaz
+	# köyüne bağlıyken vuruş köylünün içinden geçer: antrenmanda / dövüşte yanlışlıkla değen vuruş suç ve kalıcı düşmanlık
+	# doğurmuyordu (2026-11-29 kullanıcı: "köylüye yanlışlıkla vursan hemen kaçak oluyorsun"). Bağlıyken saldırı yalnız konuşmadan.
+	if not Orgs.is_rogue():
+		return
+	# kaçakken köylüye inen her gerçek vuruş saldırıdır (konuşmadaki "saldır" seçeneğine gerek yok); kimse görmezse alarm çalmaz
 	for v in get_tree().get_nodes_in_group("talkers"):
 		if not is_instance_valid(v) or not v is Villager or not v.visible or v.is_queued_for_deletion():
 			continue
