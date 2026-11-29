@@ -186,7 +186,7 @@ static func _glove(k, sd: String, ar: Dictionary, col: Color) -> void:
 	var skin_h := [[sd + "Hand", 1.0]]
 	var hs := [-0.014, 0.004, 0.02, 0.034, 0.046, 0.052]
 	var nb := 16
-	var V: PackedVector3Array = k.c["V"]
+	var V: PackedVector3Array = (k.c["V"] as PackedVector3Array).slice(0, int(k.c.get("nbody", (k.c["V"] as PackedVector3Array).size())))   # yalnız beden (alttaki eski giysi ölçüyü şişiriyordu)
 	var rad := []
 	for h in hs:
 		var ro := []
@@ -214,7 +214,7 @@ static func _glove(k, sd: String, ar: Dictionary, col: Color) -> void:
 		for i in nb:
 			var a := TAU * i / nb - PI
 			var best: float = maxf(float(src[i]), maxf(float(src[(i + 1) % nb]), float(src[(i + nb - 1) % nb])) * 0.96)
-			var e_max: float = 1.0 / sqrt(pow(cos(a) / 0.05, 2.0) + pow(sin(a) / 0.03, 2.0))
+			var e_max: float = 1.0 / sqrt(pow(cos(a) / 0.042, 2.0) + pow(sin(a) / 0.026, 2.0))   # gerçek avuç
 			var e_min: float = 1.0 / sqrt(pow(cos(a) / 0.036, 2.0) + pow(sin(a) / 0.02, 2.0))
 			best = clampf(best, e_min, e_max)
 			var rr: float = best + (0.0035 if j < hs.size() - 1 else -0.002)

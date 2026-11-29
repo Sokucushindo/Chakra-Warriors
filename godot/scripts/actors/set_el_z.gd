@@ -160,7 +160,7 @@ static func _glove_full(k, sd: String, col: Color) -> void:
 	var w := (Vector3.BACK - d * d.dot(Vector3.BACK)).normalized()
 	var t := d.cross(w).normalized()
 	var skin_h := [[sd + "Hand", 1.0]]
-	var V0: PackedVector3Array = k.c["V"]
+	var V0: PackedVector3Array = (k.c["V"] as PackedVector3Array).slice(0, int(k.c.get("nbody", (k.c["V"] as PackedVector3Array).size())))   # yalnız beden
 	var near := PackedVector3Array()
 	for q: Vector3 in V0:
 		if q.distance_to(hd) < 0.2:
@@ -195,7 +195,7 @@ static func _glove_full(k, sd: String, col: Color) -> void:
 		for i in nb:
 			var a := TAU * i / nb - PI
 			var best: float = maxf(float(src[i]), maxf(float(src[(i + 1) % nb]), float(src[(i + nb - 1) % nb])) * 0.96)
-			var e_max: float = 1.0 / sqrt(pow(cos(a) / 0.05, 2.0) + pow(sin(a) / 0.032, 2.0))
+			var e_max: float = 1.0 / sqrt(pow(cos(a) / 0.042, 2.0) + pow(sin(a) / 0.026, 2.0))   # gerçek avuç (başparmak dışarı taşıyıp eldiveni kutuya çeviriyordu)
 			var e_min: float = 1.0 / sqrt(pow(cos(a) / 0.03, 2.0) + pow(sin(a) / 0.018, 2.0))
 			best = clampf(best, e_min, e_max)
 			var rr: float = best + 0.0028

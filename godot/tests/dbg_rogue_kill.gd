@@ -41,6 +41,10 @@ func _ready() -> void:
 	var r = await _strike(pl, v)
 	print("ROGK bağlıyken vuruş: düşmana döndü mü=", r[1] != null, " (beklenen false) aranma=", Crime.heat())
 	Orgs.flags()["rogue"] = true
+	var vr = _near(pl)
+	if vr:
+		var r2 = await _strike(pl, vr)
+		print("ROGK kaçakken doğrudan vuruş: ", r2[0], " savaşçıya döndü mü=", r2[1] != null)
 	# gerçek yumruk: kaçakken başka bir köylünün yanında düz saldırı tuşu
 	v = _near(pl)
 	if v:

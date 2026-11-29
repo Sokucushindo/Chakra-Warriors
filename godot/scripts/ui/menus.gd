@@ -2350,7 +2350,13 @@ const TABS := [["inv", "bag", "Envanter"], ["wardrobe", "armor", "Ekipman"], ["e
 	["beasts", "flame", "Canavarlar"], ["summons", "seal", "Kuchiyose"], ["relations", "heart", "İlişkiler"], ["missions", "mission", "Görevler"], ["paths", "book", "Yollar"], ["map", "map", "Harita"]]
 const TAB_TITLES := {"beasts": "KUYRUKLU CANAVARLAR", "summons": "KUCHİYOSE SÖZLEŞMELERİ", "inv": "ENVANTER", "wardrobe": "EKİPMAN", "jutsu": "JUTSULAR", "skills": "USTALIK (YAPTIKÇA GELİŞME)", "missions": "GÖREVLER", "relations": "İLİŞKİLER", "eyes": "GÖZLER (DŌJUTSU)", "paths": "EFSANE YOLLARI"}
 const SWATCHES := [Color(0.15, 0.2, 0.33), Color(0.12, 0.12, 0.14), Color(0.45, 0.15, 0.15), Color(0.95, 0.5, 0.12), Color(0.2, 0.38, 0.22),
-	Color(0.35, 0.25, 0.45), Color(0.85, 0.82, 0.75), Color(0.15, 0.4, 0.45), Color(0.55, 0.42, 0.3), Color(0.75, 0.2, 0.25)]
+	Color(0.35, 0.25, 0.45), Color(0.85, 0.82, 0.75), Color(0.15, 0.4, 0.45), Color(0.55, 0.42, 0.3), Color(0.75, 0.2, 0.25),
+	# genişletilmiş renkler: açık / koyu tonlar, ninja kıyafetinin sık renkleri (çivit, haki, bordo, kül, mor, altın)
+	Color(0.96, 0.96, 0.94), Color(0.55, 0.56, 0.58), Color(0.32, 0.33, 0.36), Color(0.05, 0.05, 0.06), Color(0.1, 0.12, 0.22),
+	Color(0.24, 0.36, 0.62), Color(0.45, 0.65, 0.85), Color(0.3, 0.75, 0.75), Color(0.12, 0.26, 0.15), Color(0.42, 0.46, 0.26),
+	Color(0.55, 0.75, 0.3), Color(0.82, 0.72, 0.45), Color(0.95, 0.82, 0.25), Color(0.8, 0.55, 0.2), Color(0.45, 0.28, 0.16),
+	Color(0.3, 0.06, 0.08), Color(0.9, 0.3, 0.22), Color(0.95, 0.6, 0.65), Color(0.85, 0.35, 0.6), Color(0.55, 0.15, 0.4),
+	Color(0.45, 0.3, 0.75), Color(0.72, 0.62, 0.9)]
 
 
 static var _last_tab := ""
@@ -2865,6 +2871,13 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 					cur["dyed_" + key] = true   # elle yapılmış set: yalnız gerçekten boyanan renk kıyafete uygulanır
 					refresh.call()))
 			dv.add_child(fl)
+			if cur.get("dyed_" + key, false):   # boyanmışsa: kıyafetin kendi (kanon) rengine dön
+				var it0: Dictionary = LazyFx.g("Gear").item(cur["id"])
+				var orig: String = LazyFx.g("Gear")._hex(it0.get("c1", Color.WHITE) if key == "c1" else it0.get("c2", it0.get("c1", Color.WHITE)))
+				dv.add_child(LazyFx.g("UI").button("Orijinal Renge Dön", func():
+					cur[key] = orig
+					cur["dyed_" + key] = false
+					refresh.call(), 220))
 
 
 ## Özel Mangekyō deseni: canlı önizleme + stil (oklu seçici)/kanat/kıvrım/kalınlık/halka/renk

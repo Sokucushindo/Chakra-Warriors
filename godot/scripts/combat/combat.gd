@@ -191,7 +191,7 @@ func cc_dur(n: Node, kind: String, d: float) -> float:
 			n.set_meta("_ccp_pop", Time.get_ticks_msec() / 1000.0 + 3.0)
 			_cc_pop(n, "Kırdı!")
 	# kanon teknikler ortak sınırdan muaf (kullanıcı kuralı: anime neyse o) — ör. Kagemane chakra yettikçe tutar
-	if kind == "bind" and (n.has_meta("kagemane_hold") or n.has_meta("chibaku_hold") or n.has_meta("gaki_hold")):
+	if kind == "bind" and (n.has_meta("kagemane_hold") or n.has_meta("chibaku_hold") or n.has_meta("gaki_hold") or n.has_meta("mugen_hold")):
 		return d
 	var now = Time.get_ticks_msec() / 1000.0
 	if now < float(n.get_meta("cc_imm", 0.0)):

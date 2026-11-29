@@ -500,7 +500,18 @@ func _train(dt: float) -> void:
 			Hud.banner("TAŞA DÖNÜŞÜYORSUN!", "Fazla doğa enerjisi emdin", Color(0.6, 0.6, 0.58))
 			Sfx.play("earth", p.global_position, 0.6)
 	elif Input.is_action_just_released("charge") and train_energy > 0.05:
-		var cs: Dictionary = Game.profile["contracts"].get(train_contract, {})
+		# sayaç kalıcı olmalı: şelaledeki bilge, sözleşmesi imzalanmamış oyuncuyu da eğitir — eskiden kaydı olmayan
+		# sözleşmenin geçici boş sözlüğüne yazılıyor, sayaç hep 1/3'te kalıyordu (Discord, 2026-11-29)
+		var cons: Dictionary = Game.profile.get("contracts", {})
+		var cs: Dictionary
+		if cons.has(train_contract):
+			cs = cons[train_contract]
+		else:
+			if not Game.profile.has("sage_free"):
+				Game.profile["sage_free"] = {}
+			if not Game.profile["sage_free"].has(train_contract):
+				Game.profile["sage_free"][train_contract] = {"sage_trials": 0}
+			cs = Game.profile["sage_free"][train_contract]
 		if train_energy >= 0.85:
 			cs["sage_trials"] = int(cs.get("sage_trials", 0)) + 1
 			Hud.msg("Denge sağlandı! (%d/3)" % cs["sage_trials"], Color(0.6, 1, 0.6))

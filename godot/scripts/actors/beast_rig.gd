@@ -456,8 +456,16 @@ func _ap(k: float) -> Dictionary:
 	return o
 
 
+var _yaw_prev := 0.0
+var _tail_lag := 0.0
+
+
 func _process(dt: float) -> void:
-	t += dt
+	# ağırlık / ölçek (2026-11-29): dev canavarın temposu boyunun kareköküyle yavaşlar (40 m Kurama ~0.45x), tepkiler ağırlaşır;
+	# 8 m altı canavar eski hızında. Saldırı süreleri (action_t) aynen kalır — yalnız salınım, adım, nefes, kuyruk, dönüş.
+	var ts := clampf(sqrt(8.0 / maxf(height_m, 1.0)), 0.42, 1.0) if OS.get_environment("BEAST_TS1") == "" else 1.0
+	var dtw := dt * (0.5 + 0.5 * ts)
+	t += dt * ts
 	LazyFx.g("GiantSteps").track(self, height_m, global_rotation.y, height_m * 0.16, "paw")   # dev adımı: sarsıntı, güm, pençe izi, yıkım
 	if action != "":
 		action_t += dt
@@ -478,7 +486,7 @@ func _process(dt: float) -> void:
 	var heavy = 0.8 if id in ["isobu", "son_goku", "gyuki", "shukaku"] else 1.0
 	var freq = (1.7 + 1.6 * run) * heavy * (1.25 if quadruped else 1.0)
 	if walk > 0.02 and air < 0.5:
-		gp += dt * freq * (0.6 + 0.4 * walk) * TAU * 0.5
+		gp += dt * ts * freq * (0.6 + 0.4 * walk) * TAU * 0.5
 	var wt = gp
 	var gallop = run if quadruped else 0.0
 	# --- bekleme: ağırlık aktarma + nefes + ara hareketler (kazık gibi durmasın)
@@ -515,7 +523,9 @@ func _process(dt: float) -> void:
 		chest.scale = Vector3(br, br, br)
 	# --- gövde
 	if hips:
-		var y = abs(sin(wt)) * (0.15 * walk + 0.35 * run) * heavy
+		# adım ağırlığı: ayak yere bastığı an (sin ~ 0) kalça çöker, adım ortasında hafif yükselir (eskiden yalnız zıplıyordu)
+		var contact := pow(1.0 - absf(sin(wt)), 4.0)
+		var y = abs(sin(wt)) * (0.06 * walk + 0.2 * run) * heavy - contact * (0.22 * walk + 0.32 * run) * heavy
 		var pitch = 0.0
 		var roll = idle * sway * (0.02 if quadruped else 0.035)
 		y += idle * breath * 0.05
@@ -575,13 +585,13 @@ func _process(dt: float) -> void:
 			hips.rotation.y = sin(k * TAU) * 1.2
 		if action != "tail":
 			var yaw_t = idle * sin(t * 0.37) * 0.04 + sin(wt) * 0.07 * walk * (1.0 - gallop)   # adımda kalça döner
-			hips.rotation.y = lerp_angle(hips.rotation.y, yaw_t, minf(1.0, dt * 4.0))
-		hips.position.x = lerpf(hips.position.x, idle * sway * 0.14, minf(1.0, dt * 4.0))
+			hips.rotation.y = lerp_angle(hips.rotation.y, yaw_t, minf(1.0, dtw * 4.0))
+		hips.position.x = lerpf(hips.position.x, idle * sway * 0.14, minf(1.0, dtw * 4.0))
 		if hips_base < -1e8:
 			hips_base = hips.position.y
-		hips.position.y = lerpf(hips.position.y, hips_base + y, minf(1.0, dt * 14.0))
-		hips.rotation.x = lerp_angle(hips.rotation.x, -pitch, minf(1.0, dt * 6.0))   # pitch > 0 = öne eğil
-		hips.rotation.z = lerp_angle(hips.rotation.z, roll, minf(1.0, dt * 6.0))
+		hips.position.y = lerpf(hips.position.y, hips_base + y, minf(1.0, dtw * 14.0))
+		hips.rotation.x = lerp_angle(hips.rotation.x, -pitch, minf(1.0, dtw * 6.0))   # pitch > 0 = öne eğil
+		hips.rotation.z = lerp_angle(hips.rotation.z, roll, minf(1.0, dtw * 6.0))
 	# --- göğüs: kalçaya karşı döner (yürüyüş), nefesle kabarır, dörtnalda omurga esner
 	if chest:
 		var cx = idle * breath * 0.02 - spine * 0.16
@@ -593,9 +603,9 @@ func _process(dt: float) -> void:
 			cx += fs * 0.06
 		elif fid == "look":
 			cy += fid_side * 0.12 * fs
-		chest.rotation.x = lerp_angle(chest.rotation.x, -cx, minf(1.0, dt * 6.0))
-		chest.rotation.y = lerp_angle(chest.rotation.y, cy, minf(1.0, dt * 5.0))
-		chest.rotation.z = lerp_angle(chest.rotation.z, cz, minf(1.0, dt * 5.0))
+		chest.rotation.x = lerp_angle(chest.rotation.x, -cx, minf(1.0, dtw * 6.0))
+		chest.rotation.y = lerp_angle(chest.rotation.y, cy, minf(1.0, dtw * 5.0))
+		chest.rotation.z = lerp_angle(chest.rotation.z, cz, minf(1.0, dtw * 5.0))
 	# --- baş: hedefe bakar, kükreme, top şarjı, ısırık
 	if head:
 		var hx = sin(t * 0.4) * 0.05 - stance * 0.1
@@ -616,7 +626,7 @@ func _process(dt: float) -> void:
 			hx += 0.14 * fs
 		elif fid == "stretch":
 			hx -= 0.32 * fs
-		head.rotation.z = lerp_angle(head.rotation.z, hz, minf(1.0, dt * 10.0))
+		head.rotation.z = lerp_angle(head.rotation.z, hz, minf(1.0, dtw * 10.0))
 		if action == "roar":
 			hx = -0.55 * s
 		elif action == "ball":
@@ -630,14 +640,14 @@ func _process(dt: float) -> void:
 		if ap["head"]:
 			hx = float(ap["hx"])
 			hy = float(ap["hy"])
-		head.rotation.x = lerp_angle(head.rotation.x, -hx, minf(1.0, dt * 6.0))   # hx < 0 = baş yukarı
-		head.rotation.y = lerp_angle(head.rotation.y, hy, minf(1.0, dt * (9.0 if ap["head"] else 3.0)))
+		head.rotation.x = lerp_angle(head.rotation.x, -hx, minf(1.0, dtw * 6.0))   # hx < 0 = baş yukarı
+		head.rotation.y = lerp_angle(head.rotation.y, hy, minf(1.0, dtw * (9.0 if ap["head"] else 3.0)))
 		if action == "bite" and head.has_meta("rest_z") == false:
 			head.set_meta("rest_z", head.position.z)
 		if head.has_meta("rest_z"):
 			var rz0: float = head.get_meta("rest_z")
 			var lunge = (-1.2 * sin(clampf((k - 0.3) / 0.4, 0.0, 1.0) * PI)) if action == "bite" else 0.0
-			head.position.z = lerpf(head.position.z, rz0 + lunge, minf(1.0, dt * 14.0))
+			head.position.z = lerpf(head.position.z, rz0 + lunge, minf(1.0, dtw * 14.0))
 	if jaw:
 		var open = maxf(0.0, 0.06 + sin(t * 1.3) * 0.03 - jaw_close) + stance * 0.06
 		if fid == "growl":
@@ -654,13 +664,13 @@ func _process(dt: float) -> void:
 			open = 0.7 if k < 0.45 else 0.05
 		if float(ap["jaw"]) >= 0.0:
 			open = float(ap["jaw"])
-		jaw.rotation.x = lerp_angle(jaw.rotation.x, open, minf(1.0, dt * 12.0))
+		jaw.rotation.x = lerp_angle(jaw.rotation.x, open, minf(1.0, dtw * 12.0))
 	# --- kollar (dört ayaklılarda ön bacak): yürüyüş/dörtnal + pençe + yere çakma
 	for a in arms:
 		var sh: Node3D = a["sh"]
 		var side: float = a["side"]
 		var ph = (0.0 if side > 0 else PI) * (1.0 - gallop)   # dörtnalda iki ön ayak birlikte
-		var amp = (0.35 + 0.45 * run) * (1.3 if quadruped else 1.0)
+		var amp = (0.35 + 0.45 * run) * (1.3 if quadruped else 1.0) * (1.0 + (1.0 - ts) * 0.6)
 		var rx = sin(wt + ph) * amp * walk
 		var rz = 0.0
 		rx += stance * (0.25 if not quadruped else 0.0)   # dik canavar savaşta kollarını öne kaldırır
@@ -708,24 +718,24 @@ func _process(dt: float) -> void:
 		if ap["arm"] and (float(ap["arm_side"]) == 0.0 or float(ap["arm_side"]) == side):
 			rx = float(ap["arm_rx"])
 			rz = float(ap["arm_rz"]) * side
-		sh.rotation.x = lerp_angle(sh.rotation.x, rx, minf(1.0, dt * (22.0 if action in ["swipe_l", "swipe_r", "slam"] else 10.0)))
-		sh.rotation.z = lerp_angle(sh.rotation.z, rz, minf(1.0, dt * 10.0))
+		sh.rotation.x = lerp_angle(sh.rotation.x, rx, minf(1.0, dtw * (22.0 if action in ["swipe_l", "swipe_r", "slam"] else 10.0)))
+		sh.rotation.z = lerp_angle(sh.rotation.z, rz, minf(1.0, dtw * 10.0))
 		if a.has("el"):
 			var el: Node3D = a["el"]
 			var ex = -0.25 * walk - (0.6 if action == "kneel" else 0.0) - stance * 0.35 - maxf(0.0, -sin(wt + ph)) * 0.5 * run + fex - idle * (0.5 + 0.5 * breath) * 0.05
-			el.rotation.x = lerp_angle(el.rotation.x, ex, minf(1.0, dt * 8.0))
+			el.rotation.x = lerp_angle(el.rotation.x, ex, minf(1.0, dtw * 8.0))
 	# --- bacaklar: yürüyüş / dörtnal (ön ve arka çift birlikte) / sıçrayış toplama
 	for l in legs:
 		var hp: Node3D = l["hip"]
 		var front = l.get("front", false)
 		var phase = lerpf((0.0 if l["side"] > 0 else PI) + (PI if front else 0.0), (0.0 if front else PI * 0.85), gallop)
-		var lamp = 0.45 + 0.5 * run
+		var lamp = (0.45 + 0.5 * run) * (1.0 + (1.0 - ts) * 0.6)   # yavaş adım = uzun adım (ayak kaymasın)
 		var rx2 = sin(wt + phase) * lamp * walk
 		if l.has("slide"):   # öne uzanmış kısa bacak (Shukaku): döndürünce karna gömülür; bunun yerine ayak kayarak adım atar
 			if not l.has("p0"):
 				l["p0"] = hp.position
 			var stp_v = Vector3(0, maxf(0.0, cos(wt + phase)) * 0.4 * walk, -rx2 * 1.5 * float(l["slide"]))
-			hp.position = hp.position.lerp((l["p0"] as Vector3) + stp_v, minf(1.0, dt * 10.0))
+			hp.position = hp.position.lerp((l["p0"] as Vector3) + stp_v, minf(1.0, dtw * 10.0))
 			rx2 = 0.0
 		rx2 -= stance * (0.15 if not front else -0.1)   # savaş duruşu: dizler kırık, ağırlık önde
 		var fkn = idle * maxf(0.0, sway * float(l["side"])) * 0.07   # yük binen bacak hafif kırılır
@@ -741,7 +751,7 @@ func _process(dt: float) -> void:
 		if not l.has("rz0"):
 			l["rz0"] = hp.rotation.z
 		var par_roll = hips.rotation.z + (chest.rotation.z if (front and chest and quadruped) else 0.0) if hips else 0.0
-		hp.rotation.z = lerp_angle(hp.rotation.z, float(l["rz0"]) - par_roll * idle + float(ap["spread"]) * float(l["side"]), minf(1.0, dt * 8.0))
+		hp.rotation.z = lerp_angle(hp.rotation.z, float(l["rz0"]) - par_roll * idle + float(ap["spread"]) * float(l["side"]), minf(1.0, dtw * 8.0))
 		if action == "stomp" and l["side"] > 0 and not front:
 			rx2 = -1.0 * sin(minf(1.0, k * 1.7) * PI)
 		elif action == "kneel":
@@ -752,7 +762,7 @@ func _process(dt: float) -> void:
 			rx2 += float(ap["front_rx"])
 			if quadruped and action == "cast" and float(l["side"]) > 0.0:
 				rx2 -= 0.7 * sin(clampf(k / 0.42, 0.0, 1.0) * PI) - 0.25 * smoothstep(0.42, 0.55, k) * (1.0 - smoothstep(0.7, 1.0, k))
-		hp.rotation.x = lerp_angle(hp.rotation.x, rx2, minf(1.0, dt * 10.0))
+		hp.rotation.x = lerp_angle(hp.rotation.x, rx2, minf(1.0, dtw * 10.0))
 		if l.has("kn"):
 			var kn: Node3D = l["kn"]
 			var kx = maxf(0.0, -sin(wt + phase)) * (0.6 + 0.5 * run) * walk + (0.9 if action == "kneel" else 0.0) + stance * 0.3 + air * 0.6 + fkn
@@ -762,8 +772,13 @@ func _process(dt: float) -> void:
 				kx += float(ap["hind_kn"])
 			if l.has("slide"):
 				kx *= 0.25
-			kn.rotation.x = lerp_angle(kn.rotation.x, kx, minf(1.0, dt * 10.0))
+			kn.rotation.x = lerp_angle(kn.rotation.x, kx, minf(1.0, dtw * 10.0))
 	# --- kuyruklar: dalga; savaşta kamçılar, koşuda arkaya akar, sıçrayışta havada savrulur
+	# dönüş ataleti: gövde dönerken kuyruklar geride kalıp savrulur (yay)
+	var yaw_now := global_rotation.y
+	var yaw_v := wrapf(yaw_now - _yaw_prev, -PI, PI) / maxf(dt, 0.0001)
+	_yaw_prev = yaw_now
+	_tail_lag = lerpf(_tail_lag, clampf(-yaw_v * 0.35, -0.9, 0.9), minf(1.0, dtw * 3.0))
 	for i in tails.size():
 		var cfg: Dictionary = tail_cfg[i]
 		var segs: Array = tails[i]
@@ -781,6 +796,7 @@ func _process(dt: float) -> void:
 			sg.rotation.y = sin(t * 1.4 * spd - j * 0.55 + cfg["phase"]) * amp + sweep * 0.25
 			sg.rotation.x = sin(t * 1.1 * spd - j * 0.45 + cfg["phase"] * 1.3) * amp * 0.7 + tail_curl + sin(wt * 2.0 - j * 0.6) * 0.05 * walk * (1.0 + run)
 			sg.rotation.x += float(ap["tail_curl"])
+			sg.rotation.y += _tail_lag * (0.35 + 0.65 * float(j) / maxf(1.0, segs.size() - 1.0)) * 2.2 / maxf(1.0, segs.size() - 1.0)
 			if cfg.has("s_amp"):   # akan kuyruk: dipte yukarı kalkar, uca doğru aşağı döner (S kavisi) + yana açılma
 				sg.rotation.x -= float(cfg["s_amp"]) * cos(PI * float(j) / maxf(1.0, segs.size() - 1.0))
 				sg.rotation.y += float(cfg.get("s_yaw", 0.0)) * sin(PI * float(j) / maxf(1.0, segs.size() - 1.0))

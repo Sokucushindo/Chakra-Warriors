@@ -189,14 +189,30 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 		if cells_on:
 			var boxes: Array = []
 			for tmi in root.find_children("K?_*", "MeshInstance3D", true, false):
-				if not tmi.visible or tmi.mesh == null or not (String(tmi.name).begins_with("K1_") or String(tmi.name).begins_with("K2_")):
+				var tn := String(tmi.name)
+				# K3/K4/K5: yuvarlak yapıların (Suna kubbeleri, yuvarlak evler, Kazekage binası) yakın / orta / uzak kopyaları;
+				# eskiden hiç inmiyordu (2026-11-29: Suna yok olunca Kazekage kubbesi ve yuvarlak evler ayakta kalıyordu)
+				var rnd := tn.begins_with("K3_") or tn.begins_with("K4_") or tn.begins_with("K5_")
+				var small := tn.begins_with("K0_")   # binaların küçük ayrıntıları (levha, pencere, direk): bina inince havada kalıyordu
+				var sab0: AABB = tmi.global_transform * tmi.get_aabb()
+				var sc0 = sab0.get_center()
+				# yerden yüksekte asılı kalan alçak parça (köprü tahtası, çatı ayrıntısı): binası inince havada kalıyordu
+				var aloft: bool = sab0.size.y < 155.0 and sab0.position.y - Game.ground_height(sc0.x, sc0.z) > 3.0
+				if small or (aloft and sab0.size.y < (4.0 if rnd else 12.0)):
+					if tmi.visible and tmi.mesh != null and (sab0.size.y >= 4.0 or aloft) and Vector2(sc0.x - c.x, sc0.z - c.y).length() < R * 0.97:
+						tmi.visible = false
+						story.append(weakref(tmi))
+					continue
+				if not tmi.visible or tmi.mesh == null or not (tn.begins_with("K1_") or tn.begins_with("K2_") or rnd):
 					continue
 				var tab: AABB = tmi.global_transform * tmi.get_aabb()
 				var tc = tab.get_center()
-				if tab.size.y < 12.0 or tab.size.y > 155.0 or Vector2(tc.x - c.x, tc.z - c.y).length() > R:
+				if tab.size.y < (4.0 if rnd else 12.0) or tab.size.y > 155.0 or Vector2(tc.x - c.x, tc.z - c.y).length() > (R * 0.97 if rnd else R):
 					continue
 				tmi.visible = false
 				story.append(weakref(tmi))
+				if rnd and not tn.begins_with("K3_"):
+					continue   # aynı yapının orta / uzak kopyası: moloz ve çarpışma bir kez (K3)
 				boxes.append(tab)
 				var tg = {"pos": Vector3(tc.x, Game.ground_height(tc.x, tc.z), tc.z), "w": tab.size.x, "d": tab.size.z, "wall": Color(0.8, 0.76, 0.7), "roof": Color(0.5, 0.42, 0.4), "basis": Basis.IDENTITY}
 				_rubble(tg, host, false)
@@ -236,6 +252,12 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 							ccs.set_deferred("disabled", true)
 							story_cs.append(weakref(ccs))
 							break
+		# binaların üstündeki yazılar (Kage binasının kanjisi, tabelalar): binası inince havada kalıyordu
+		for lb in root.find_children("*", "Label3D", true, false):
+			var lp: Vector3 = lb.global_position
+			if lb.visible and Vector2(lp.x - c.x, lp.z - c.y).length() < R * 0.97:
+				lb.visible = false
+				story.append(weakref(lb))
 		# uzak görünüm panoları (yüksek yapıların düz resimleri): köyün içindekiler de kalkar, çevredeki dağ panoları kalır
 		var flat: Array = []
 		for fmi in root.find_children("*", "MultiMeshInstance3D", true, false):

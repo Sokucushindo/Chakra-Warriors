@@ -24,7 +24,7 @@ const MOON := 1800.0             # ağaç dikildikten Mugen Tsukuyomi'ye: 4 yıl
 const SHOW_R := 2600.0           # On Kuyruk bu mesafeden sahnede (dev: uzaktan görünür)
 const TREE_R := 3800.0
 const GUARD_R := 520.0
-const GIFTS := ["tenpenchii", "gudodama", "rikudo_sennin_modo", "rikudo_senjutsu", "rikudo_no_yo_no_chikara", "rikudo_no_in_no_chikara"]
+const GIFTS := ["tenpenchii", "mugen_tsukuyomi", "gudodama", "rikudo_sennin_modo", "rikudo_senjutsu", "rikudo_no_yo_no_chikara", "rikudo_no_in_no_chikara"]
 
 static var actor: TailedBeast = null
 static var tree: ShinjuTree = null
@@ -176,6 +176,11 @@ static func _release() -> void:
 
 # ------------------------------------------------------------------ her kare
 static func tick(dt: float) -> void:
+	# eski kayıt: On Kuyruk jinchūrikisi sonradan eklenen hediyeleri de bilir (Mugen Tsukuyomi)
+	if not Game.profile.is_empty() and bool(Game.profile.get("jubi_jinchuriki", false)) and Game.profile.has("learned"):
+		for j in GIFTS:
+			if Data.jutsu.has(j) and not j in Game.profile["learned"]:
+				Game.profile["learned"].append(j)
 	if Game.profile.is_empty() or Game.player == null or not Game.profile.has("jubi"):
 		return
 	_t -= dt
@@ -271,10 +276,30 @@ static func _spawn_jubi(at: Vector3) -> TailedBeast:
 
 
 ## On Kuyruk gerçek yerinde durur; oyuncu görüş mesafesine girince sahneye konur
+## Emrindeki (Gedō Mazō ile diriltilmiş) On Kuyruk senin mi
+static func is_mine() -> bool:
+	return String(D().get("stage", "")) == "mine"
+
+
 static func _sync_actor(mine: bool) -> void:
+	if mine and Game.player != null and is_instance_valid(Game.player):
+		var pc = Game.player.get("combat")
+		var cl = pc.modes.cloak if pc != null and pc.get("modes") != null and pc.modes.get("cloak") != null else null
+		if cl != null and String(cl.ride_id) == "jubi":
+			# sırtındasın: On Kuyruk binişte senin gövdende; yeri seninle gider, ikincisi doğmaz
+			actor = null
+			D()["x"] = Game.player.global_position.x
+			D()["z"] = Game.player.global_position.z
+			return
 	var dist = _dist()
 	if actor != null and (not is_instance_valid(actor) or actor.dead):
 		actor = null
+	if actor != null and mine:
+		# emrindeki On Kuyruk seninle yürür: kayıtlı yeri onun yeri (eskiden diriliş noktası kalıyordu; peşinden gelince
+		# "gözden çıktı" sayılıp silinip oraya geri konuyordu — sırtındaysan düşürüyordu)
+		D()["x"] = actor.global_position.x
+		D()["z"] = actor.global_position.z
+		return
 	if actor != null:
 		if dist > SHOW_R * 1.3 and not actor.subdued and (mine or not actor.aggro):
 			actor.queue_free()
@@ -593,20 +618,38 @@ static func _wake() -> int:
 
 
 # ------------------------------------------------------------------ oyuncunun yolu
+## Oyuncunun topladığı canavarlar: mühür kabındakiler + Mangekyō ile kuchiyose olarak boyun eğdirdikleri (kullanıcı 2026-11-29:
+## "içine mühürlememesine rağmen kuyrukluları kuchiyose olarak toplasa bile Gedō Mazō ile On Kuyruk çağırabilsin")
+static func gathered() -> Array:
+	var out: Array = []
+	for id in (TailedBeasts.jarred() + (Game.profile.get("beast_ms", []) as Array)):
+		var sid := String(id)
+		if sid in NINE and not sid in out and String(TailedBeasts.beasts().get(sid, {}).get("state", "")) != "dead":
+			out.append(sid)
+	return out
+
+
 static func can_revive() -> bool:
-	return Progress.has_eye("rinnegan") and TailedBeasts.jarred().size() >= NINE.size() and stage() in ["", "gather"]
+	return Progress.has_eye("rinnegan") and gathered().size() >= NINE.size() and stage() in ["", "gather"]
 
 
 ## Gedō Mazō dokuz gözü açıkken: heykel On Kuyruk'a dönüşür (oyuncunun emrinde)
 static func player_revive(it: Dictionary) -> void:
 	if not can_revive():
-		Hud.msg("Diriliş için Rinnegan ve mühür kabında dokuz canavar gerekli.", Color(1.0, 0.6, 0.5))
+		Hud.msg("Diriliş için Rinnegan ve dokuz canavar gerekli (mühür kabında ya da Mangekyō ile boyun eğdirilmiş).", Color(1.0, 0.6, 0.5))
 		return
 	var d = D()
 	var statue = it.get("statue")
 	var at: Vector3 = it["pos"]
-	for id in TailedBeasts.jarred():
+	if Game.profile.has("learned") and not "jubi_keitai_henka" in Game.profile["learned"]:
+		Game.profile["learned"].append("jubi_keitai_henka")   # emrindeki On Kuyruk'un formunu büyütme
+	for id in gathered():
 		TailedBeasts.beasts()[id]["state"] = "jubi_mine"
+		var sp = TailedBeasts.spawned.get(id)
+		if sp != null and is_instance_valid(sp):
+			sp.queue_free()   # kuchiyose ile bağlı canavar heykele çekilir
+			TailedBeasts.spawned.erase(id)
+	(Game.profile.get("beast_ms", []) as Array).clear()
 	Interact.items.erase(it)
 	if statue != null and is_instance_valid(statue):
 		statue.set_meta("end", true)
@@ -626,6 +669,18 @@ static func player_revive(it: Dictionary) -> void:
 	Journal.add("Dokuz canavarı Gedō Mazō'da birleştirip On Kuyruk'u dirilttim.", "milestone")
 	WorldNews.headline("%s On Kuyruk'u diriltti. Beş köy alarmda." % String(Game.profile.get("name", "Bir ninja")), Color(1.0, 0.4, 0.4))
 	Game.save_game()
+
+
+## Jūbi: Keitai Henka — emrindeki On Kuyruk bir form büyür (kanon: Obito savaşta ikinci forma geçirdi). Büyük form sahibinin
+## chakrasını emer (TailedBeast._physics_process), biterse eksik forma döner.
+static func form_up(c: Node3D) -> void:
+	if actor == null or not is_instance_valid(actor) or actor.ally_owner != c:
+		Hud.msg("Emrinde On Kuyruk yok (Gedō Mazō ile diriltilmiş kendi On Kuyruk'un gerekli).", Color(1.0, 0.6, 0.5))
+		return
+	if int(actor.phase) >= 3:
+		Hud.msg("On Kuyruk zaten son formunda.", Color(1.0, 0.8, 0.5))
+		return
+	actor.set_form(int(actor.phase) + 1)
 
 
 ## Rikudō Jūbi Kyūin'in On Kuyruk üzerinde işleyip işlemeyeceği (boyun eğmiş ya da kullananın kendi On Kuyruk'u)

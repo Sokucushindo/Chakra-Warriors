@@ -192,6 +192,12 @@ static func is_ninja(v: Node) -> bool:
 	if v is ClanResident:
 		return String(v.look.get("age", "adult")) != "child"
 	# tanıştığın köy ninjası (ad etiketli) yine ninjadır: eskiden ad verilince ninja sayılmıyordu (kaçağa saldırmıyordu)
+	# üniformalı ninja (sokakta yürüyen / sohbet eden genin, chūnin, jōnin) da ninjadır: kan alarmında köylü gibi kaçıyordu (2026-11-29)
+	if not v.interior and String(v.get("oarch")) in ["genin", "chunin", "jonin", "guard", "anbu"]:
+		return true
+	# dünyanın gerçek ninjası (WorldPeople) ya da alın bandı takan: ninjadır (sokakta yürüyen jōnin / chūnin sivil sayılıp kaçıyordu)
+	if not v.interior and (String(v.get_meta("world_person", "")) != "" or (v.look is Dictionary and v.look.get("band") != null and String(v.look.get("band_style", "head")) != "none" and String(v.look.get("age", "adult")) != "child")):
+		return true
 	return v.role in NINJA_ROLES and not v.interior and (v.display_override == "" or v.has_meta("friend_id"))
 
 

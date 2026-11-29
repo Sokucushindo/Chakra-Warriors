@@ -308,7 +308,7 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 	osum.resize(nb)
 	osum.fill(Vector3.ZERO)
 	var cap := 0.13 if leg else 0.095
-	var V: PackedVector3Array = k.c["V"]
+	var V: PackedVector3Array = (k.c["V"] as PackedVector3Array).slice(0, int(k.c.get("nbody", (k.c["V"] as PackedVector3Array).size())))   # yalnız beden
 	var sx: float = l["sg"]
 	for q: Vector3 in V:
 		if q.x * sx < 0.01:
@@ -336,7 +336,7 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 			fall = float(sum[i]) / cnt[i] * 1.1
 		rad.append(fall)
 	if not leg:
-		_arm_center(l, V.slice(0, int(k.c.get("nbody", V.size()))), nb, cnt, osum, rad)
+		pass   # kol merkezi kaydırma KAPALI (2026-11-29: kolu muz gibi büküyor, eli manşetin yanından çıkarıyordu); yarıçap yalnız bedenden
 	l["rad"] = rad
 	return l
 
@@ -351,6 +351,8 @@ static func _lp(l: Dictionary, s: float) -> Vector3:
 ## (kolluk / manşet çıplak koldan 1,5 kat kalın, el içinde kayboluyordu — 2026-11-29). Dirsekten bileğe tüp derinin kendi
 ## kesit merkezine oturur, yarıçap o merkezden (kesitin %90'ını saran uzaklık). Omuz / üst kol eskisi gibi.
 static func _arm_center(l: Dictionary, V: PackedVector3Array, nb: int, cnt: Array, osum: Array, rad: Array) -> void:
+	if OS.get_environment("NOARMC") != "":
+		return
 	var kn: float = l["kn"]
 	var off := []
 	var last := Vector3.ZERO

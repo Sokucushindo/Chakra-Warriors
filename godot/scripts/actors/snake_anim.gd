@@ -60,7 +60,7 @@ func bite() -> void:
 func _process(dt: float) -> void:
 	if not is_instance_valid(holder) or not holder.is_inside_tree():
 		return
-	t += dt
+	t += dt * clampf(sqrt(3.0 / maxf(dims.x * holder.global_transform.basis.get_scale().y, 0.5)), 0.45, 1.0)   # dev yılan ağır kıvrılır
 	var sm = holder.get_parent()
 	while sm and not sm is Summon and sm != get_tree().root:
 		sm = sm.get_parent()

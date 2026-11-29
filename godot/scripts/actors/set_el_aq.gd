@@ -211,7 +211,7 @@ static func _shikamaru(k) -> void:
 		K._lt_in(k, ar, func(s, a): return float(sf.call(float(s), float(a))) - 0.004, ye.darkened(0.3), s1 - 0.1, s1, 5, 24)
 		X._roll(k, ar, s1 - 0.065, s1 + 0.004, sf, 0.0055, ye.lightened(0.02), sv)
 		Z._glove_full(k, sd, br)
-		P._lt(k, ar, func(s, a): return 0.006 + 0.007 * smoothstep(0.9, 0.84, float(s)) + 0.0018 * sin(float(a) * 3.0 + float(s) * 60.0 + sv),
+		P._lt(k, ar, func(s, a): return 0.004 + 0.003 * smoothstep(0.9, 0.84, float(s)) + 0.0012 * sin(float(a) * 3.0 + float(s) * 60.0 + sv),
 			func(s, a, ins): return br.darkened(0.3) if ins else br.darkened(0.14 * maxf(0.0, sin(float(a) * 3.0 + float(s) * 60.0 + sv))), 0.84, 0.975, 10, 18)
 
 

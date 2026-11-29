@@ -1381,7 +1381,9 @@ func _seat_rider() -> void:
 
 # ------------------------------------------------------------------ prosedürel animasyon
 func _animate(dt: float) -> void:
-	anim_t += dt
+	# ağırlık (2026-11-29): dev çağrının temposu boyunun kareköküyle yavaşlar (20 m kurbağa ~0.4x); 3 m altı eski hızında
+	var ts := clampf(sqrt(3.0 / maxf(height, 0.5)), 0.4, 1.0)
+	anim_t += dt * ts
 	var root: Node3D = parts["root"]
 	root.rotation.y = facing
 	var moving = Vector2(velocity.x, velocity.z).length() > 0.5
@@ -1395,6 +1397,8 @@ func _animate(dt: float) -> void:
 	match parts["anim"]:
 		"model":  # hazır modelin kendi animasyonları
 			var ap: AnimationPlayer = parts.get("player")
+			if ap:
+				ap.speed_scale = clampf(ts * 1.15, 0.55, 1.0)   # hazır modelin kendi yürüyüşü de ağır
 			if ap and attack_anim_t <= 0.0:
 				var want = parts["anims"]["move"] if moving else parts["anims"]["idle"]
 				if ap.current_animation != want and ap.has_animation(want):

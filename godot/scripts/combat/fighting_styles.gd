@@ -69,6 +69,8 @@ const STYLES := {
 		"desc": "Yedi Kuyruk'un jinchūriki'si: sırttan açılan şeffaf böcek kanatlarıyla rüzgâr bıçakları, chakra emen böcek sürüsü, kör eden pul tozu parlaması, kanatla sıçrayıp havadan dalış tekmesi; bitiriş pul tozu ve rüzgâr fırtınası."},
 	"jin_gyuki": {"name": "Gyūki — Canavar Örtüsü", "key": "style_jin_gyuki", "src": "jin:gyuki", "range": "yakın-orta", "stop": 3.0,
 		"desc": "Sekiz Kuyruk'un jinchūriki'si (yol tarzından ayrı, canavarın kendi chakrası): mor örtüden uzanan chakra kolları, kavrayıp çarpan dokunaçlar, mürekkep bulutuyla Tako Bunshin kaçışı, çevreyi süpüren dokunaçlar; bitiriş küçük Bijūdama."},
+	"jubi": {"name": "Jūbi no Jinchūriki — On Kuyruk", "key": "style_jubi", "src": "jubi:host", "range": "orta", "stop": 5.0,
+		"desc": "On Kuyruk jinchūrikisi: sırtındaki dokuz kara Gudōdama küresi savaşır — fırlayan küreler, elde şakujō asasına uzayan küre, önde kalkana yayılıp iten küre, yerden fışkıran asa; bitiriş dokuz kürenin rakibin çevresinde içe çökmesi. Kanon: küreler ninjutsuyu siler, isabet alan rakip kısa süre jutsu kullanamaz."},
 	"jin_kurama": {"name": "Kurama — Tilki Örtüsü", "key": "style_jin_kurama", "src": "jin:kurama", "range": "yakın-orta", "stop": 2.4,
 		"desc": "Dokuz Kuyruk'un jinchūriki'si: turuncu chakra örtüsünde tilki ateşi pençeleri, örtüden uzanıp kavrayan ve yere çarpan chakra kolu, Bijū Hōkō kükreme dalgası, iki chakra kolu birden; bitiriş Bijūdama Rasengan."},
 	"rinnegan": {"name": "Rikudō — Rinnegan", "key": "style_rinnegan", "src": "eye:rinnegan", "range": "yakın-orta", "stop": 3.0,
@@ -155,6 +157,8 @@ static func _has_src(p: Dictionary, src: String) -> bool:
 	if src.begins_with("path:"):   # yolda olmak (LegendPaths durum 4 = JOINED)
 		var pd = (p.get("paths", {}) as Dictionary).get(src.substr(5), {}) if p.get("paths") is Dictionary else {}
 		return pd is Dictionary and int(pd.get("s", 0)) >= 4
+	if src == "jubi:host":   # On Kuyruk'u bedenine çekmiş olmak
+		return bool(p.get("jubi_jinchuriki", false))
 	if src.begins_with("jin:"):
 		return TailedBeasts.player_jinchuriki() == src.substr(4)
 	if src.begins_with("eye:"):   # göz tarzı: o göze sahip olmak (Rinnegan — tek göz de yeter)

@@ -719,7 +719,9 @@ func _physics_process(dt: float) -> void:
 	# kan alarmı: köyde kan döküldü — siviller (çocuklar dahil) senden kaçar, selam / sohbet yok; ninjalar zaten saldırır
 	# kaçaksan da öyle: seni gören sivil selam vermez, kaçar
 	var blood = Orgs.blood_on()
-	if (blood or Orgs.is_rogue()) and dist < (48.0 if blood else 22.0) and not has_meta("struck") and not interior:
+	# kaçak (kan dökülmemiş): sivil yalnız yanına gelince tedirgin geri çekilir (yürür); eskiden 22 m'den koşarak kaçıyordu, kaçak hiç
+	# vuramıyordu (2026-11-29). Kan alarmında panik: 48 m'den koşar.
+	if (blood or Orgs.is_rogue()) and dist < (48.0 if blood else 6.0) and not has_meta("struck") and not interior:
 		if _civ < 0:
 			_civ = 0 if LazyFx.g("Friends").is_ninja(self) else 1
 		if _civ == 1 and not Orgs._spared(self):
@@ -733,8 +735,9 @@ func _physics_process(dt: float) -> void:
 			away.y = 0.0
 			if away.length() < 0.1:
 				away = Vector3(1, 0, 0)
-			step_move(LazyFx.g("NpcNav").steer(self, away.normalized(), dt) * 6.8 + _sep() * 1.8, dt)
-			model.play("run", 0.15)
+			var flee_v := 6.8 if blood else 1.6
+			step_move(LazyFx.g("NpcNav").steer(self, away.normalized(), dt) * flee_v + _sep() * 1.8, dt)
+			model.play("run" if blood else "walk", 0.15)
 			return
 	_social(dt, dist)
 	if _seat_on and Engine.get_physics_frames() - _seat_frame > 2:
