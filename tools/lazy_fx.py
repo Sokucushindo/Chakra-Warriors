@@ -108,6 +108,13 @@ for x in sorted(blk, key=lambda x: -nfunc(files[x]))[:30]:
 if 'yaz' in sys.argv:
     paths = {c: cls[c] for c in lazy}
     old = files['res://scripts/core/lazy_fx.gd']
+    # LazyFx.g("X") ile hâlâ çağrılan her ad listede kalır (blok sınıfı da olsa; sınıf adı olmayan betik de eski yolundan):
+    # eskiden listeden düşüyordu, telefonda o çağrılar "PATHS[X] yok" hatasıyla bozuluyordu (ClanPolitics, WorldJubi, PathJutsu...)
+    oldp = dict(re.findall(r'"(\w+)": "(res://[^"]+)"', old))
+    for fx, sx in files.items():
+        for u in re.findall(r'LazyFx\.g\("(\w+)"\)', sx):
+            if u not in paths and (u in cls or u in oldp):
+                paths[u] = cls.get(u, oldp.get(u))
     body = '\r\n'.join('\t"%s": "%s",' % (c, paths[c]) for c in sorted(paths))
     new = re.sub(r'const PATHS := \{.*?\r?\n\}', lambda m: 'const PATHS := {\r\n' + body + '\r\n}', old, flags=re.S)
     open(os.path.join(S, 'core', 'lazy_fx.gd'), 'w', encoding='utf-8', newline='').write(new)
