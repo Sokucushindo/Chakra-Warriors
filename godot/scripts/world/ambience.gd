@@ -208,6 +208,8 @@ func _process(dt: float) -> void:
 		return
 	var p = cam.global_position if pl == null else pl.global_position
 	var biome = Game.biome_at(p.x, p.z)
+	if Interiors.inst != null and Interiors.inst.inside != "":
+		biome = -1   # iç mekân: kar / kum / yaprak savrulması odaya girmez
 	var tod: float = Game.world.env.time_of_day if Game.world else 0.4
 	var night = tod < 0.23 or tod > 0.79
 	# 2 orman, 4 yağmur, 7 çimen, 10 bataklık, 11 köy

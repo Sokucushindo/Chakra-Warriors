@@ -916,6 +916,7 @@ func diplomacy(vid: String, action: String) -> String:
 				return "%s ile zaten savaştasın." % vn
 			if relation(vid) > -40:
 				return "Savaş ilanı için ilişki −40'ın altında olmalı (konsey onaylamaz)."
+			LazyFx.g("WorldRelations").break_treaty(Progress.home(), vid)   # antlaşma varken savaş: söz çiğnenir
 			LazyFx.g("WorldRelations").declare_war(Progress.home(), vid)
 			add_log("Savaş ilan edildi: %s." % vn)
 			return "Savaş ilan edildi!"
@@ -1034,7 +1035,8 @@ func _personal_defense(ev: Dictionary) -> void:
 
 # ================================================================== Beş Kage Zirvesi
 func summit_ready() -> bool:
-	return is_kage() and String(st().get("summit", "none")) == "none" and int(st()["day"]) >= 3
+	# kanon Beş Kage Zirvesi (Demir): yalnız kriz — Akatsuki kuyruklu canavarları toplamaya başlamışsa
+	return is_kage() and String(st().get("summit", "none")) == "none" and Orgs.is_hunting() and Orgs.captured().size() >= 2
 
 
 func start_summit() -> void:
@@ -1189,6 +1191,8 @@ func _process(dt: float) -> void:
 		return
 	_reign_tick(dt)
 	LazyFx.g("ClanPolitics").tick(dt)   # klan bağlılığı, darbe (dünyanın tüm büyük köyleri)
+	LazyFx.g("ClanFolk").tick(dt)       # klan nüfusu: evlilik, doğum, terfi, yaşlılık
+	LazyFx.g("KageSummit").tick(dt)     # dönen Kage Zirvesi (köyler sırayla ev sahibi)
 	_raid_tick(dt)
 	_assist_tick(dt)
 	if not is_kage():

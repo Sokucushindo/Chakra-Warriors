@@ -96,12 +96,18 @@ static func clan_extinct(c: String, vid: String) -> bool:
 
 
 static func clan_alive(c: String, vid: String) -> int:
-	return all().values().filter(func(p): return String(p["clan"]) == c and String(p["village"]) == vid and alive(p) and not is_rogue(p)).size()
+	# isimli ninjalar + klanın kayıtlı nüfusu (ClanFolk: gerçek klan üyeleri)
+	return all().values().filter(func(p): return String(p["clan"]) == c and String(p["village"]) == vid and alive(p) and not is_rogue(p)).size() 		+ LazyFx.g("ClanFolk").members(vid, c).size()
 
 
 ## Köyde klan üyesi olarak yaşayan toplam ninja
 static func clans_left(vid: String) -> int:
-	return all().values().filter(func(p): return String(p["clan"]) != "" and String(p["village"]) == vid and alive(p) and not is_rogue(p)).size()
+	var CF = LazyFx.g("ClanFolk")   # teslim olup dağılan klanlar sayılmaz
+	var n: int = all().values().filter(func(p): return String(p["clan"]) != "" and String(p["village"]) == vid and alive(p) and not is_rogue(p) and not CF.dispersed(vid, String(p["clan"]))).size()
+	for c in CF.POP.get(vid, {}):
+		if not CF.dispersed(vid, c):
+			n += CF.ninjas(vid, c).size()   # klanların savaşabilen ninjaları (siviller kuşatmada kaçar)
+	return n
 
 
 static func _clan_check(p: Dictionary) -> void:
@@ -130,7 +136,7 @@ static func clan_floor() -> void:
 				continue
 			if clan_extinct(String(c), vid) or LazyFx.g("VillageFall").siege(vid):
 				continue
-			var n = clan_alive(String(c), vid)
+			var n = clan_alive(String(c), vid) - LazyFx.g("ClanFolk").members(vid, String(c)).size()   # yalnız isimli ninjalar (Sharingan zinciri bunlara dayanır)
 			var slain = all().values().filter(func(p): return String(p["clan"]) == c and String(p["village"]) == vid and p.get("slain_by_player", false)).size()
 			for i in maxi(0, CLAN_MIN - slain - n):
 				var r = randf()

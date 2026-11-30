@@ -131,6 +131,15 @@ func attack(v: Node, alarm := false) -> void:
 		if not real.is_empty():
 			civ = false
 		var a = real if not real.is_empty() else Enemy.archetype("bandit" if civ else "genin_rival", 0)
+		var cfm = v.get_meta("clan_folk") if v.has_meta("clan_folk") else null
+		if real.is_empty() and cfm != null:
+			# gerçek klan üyesi: kendi rütbesinin gücü ve klan teknikleriyle savaşır; ölürse nüfus kaydından düşer
+			var CFk = LazyFx.g("ClanFolk")
+			var fp: Dictionary = CFk.rec(String(cfm[0]), String(cfm[1])).get("m", {}).get(String(cfm[2]), {})
+			if not fp.is_empty() and int(fp["r"]) > 0:
+				real = ClanWorld.make_enemy(String(cfm[1]), CFk.level_of(fp), {"female": bool(fp["f"]), "village": String(cfm[0])})
+				a = real
+				civ = false
 		a["name"] = String(v.display)
 		a["respawn"] = false
 		if real.is_empty():
@@ -153,6 +162,8 @@ func attack(v: Node, alarm := false) -> void:
 		e = Enemy.new()
 		e.setup(a)
 		e.adopt_model(v)   # köylünün modeli düşmana geçer (yeniden kurulmaz)
+		if cfm != null:
+			e.set_meta("clan_folk", cfm)
 		get_tree().current_scene.add_child(e)
 		at.y = Game.ground_height(at.x, at.z)
 		e.global_position = at

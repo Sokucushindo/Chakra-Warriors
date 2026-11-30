@@ -344,7 +344,9 @@ func _spawn_npc(req: Dictionary) -> void:
 		vg.display_override = req["display"]
 	vg.lines_override = req["lines"]
 	for k in req["extra"]:
-		if k != "kage_vid":
+		if k in ["council_clan", "council_elder", "summit_kage"]:
+			vg.set_meta(k, req["extra"][k])   # konsey: toplantı sahnesi bu kişileri bulur
+		elif k != "kage_vid":
 			vg.set(k, req["extra"][k])
 		else:
 			vg.set_meta("kage_vid", req["extra"][k])
@@ -655,6 +657,8 @@ func _build(kind: String, seed: int) -> void:
 	match kind:
 		"academy": _academy(String(door.get("vid", "konoha")))
 		"hokage", "kage": _kage_office(String(door.get("vid", "konoha")))
+		"konsey": _council(String(door.get("vid", "konoha")))
+		"zirve": _summit_hall(String(door.get("vid", "konoha")))
 		"weapon_shop": _weapon_shop()
 		"pharmacy": _pharmacy()
 		"tailor": _tailor()
@@ -855,24 +859,26 @@ func _kage_office(vid: String) -> void:
 		_kj(kj, Vector3(sx * 7.6, 3.3, D - 0.17), 0.8, Color(0.98, 0.95, 0.88))
 		_kj("影", Vector3(sx * 7.6, 2.2, D - 0.17), 0.65, Color(0.98, 0.95, 0.88))
 	# --- masa: geniş, köy renginde ön panel; kâğıt yığınları, mühür, mürekkep, fırça, lamba
-	var dd = D - 3.6
-	bx(0, 0.52, dd, 4.4, 1.04, 1.6, wood, true)
-	bx(0, 1.07, dd, 4.6, 0.07, 1.75, wood.lightened(0.18))
-	bx(0, 0.55, dd - 0.81, 3.6, 0.7, 0.02, acc)
-	cy(0, 0.55, dd - 0.83, 0.5, 0.02, gold, 16, Vector3(90, 0, 0))
+	# masa oturan Kage'ye göre (2026-11-30: 1,1 m yükseklikte ayaktaki Kage yere gömülmüş gibi görünüyordu)
+	var dd = D - 3.0
+	var mh = 0.78
+	bx(0, mh * 0.5 - 0.02, dd, 4.4, mh - 0.04, 1.6, wood, true)
+	bx(0, mh - 0.03, dd, 4.6, 0.07, 1.75, wood.lightened(0.18))
+	bx(0, mh * 0.5, dd - 0.81, 3.6, mh - 0.3, 0.02, acc)
+	cy(0, mh * 0.5, dd - 0.83, 0.5, 0.02, gold, 16, Vector3(90, 0, 0))
 	for k in 7:
 		var h = rng.randf_range(0.06, 0.22)
-		bx(-1.9 + k * 0.28 + rng.randf_range(-0.04, 0.04), 1.1 + h * 0.5, dd + rng.randf_range(-0.35, 0.3), 0.26, h, 0.34, Color(0.97, 0.95, 0.9).darkened(rng.randf_range(0.0, 0.08)))
-	cy(1.3, 1.16, dd - 0.2, 0.14, 0.14, Color(0.8, 0.14, 0.12))
-	bx(1.75, 1.12, dd - 0.1, 0.4, 0.04, 0.3, Color(0.12, 0.12, 0.14))
-	cy(1.95, 1.22, dd + 0.25, 0.1, 0.22, Color(0.3, 0.22, 0.15), 8)
+		bx(-1.9 + k * 0.28 + rng.randf_range(-0.04, 0.04), mh + h * 0.5, dd + rng.randf_range(-0.35, 0.3), 0.26, h, 0.34, Color(0.97, 0.95, 0.9).darkened(rng.randf_range(0.0, 0.08)))
+	cy(1.3, mh + 0.06, dd - 0.2, 0.14, 0.14, Color(0.8, 0.14, 0.12))
+	bx(1.75, mh + 0.02, dd - 0.1, 0.4, 0.04, 0.3, Color(0.12, 0.12, 0.14))
+	cy(1.95, mh + 0.12, dd + 0.25, 0.1, 0.22, Color(0.3, 0.22, 0.15), 8)
 	for k in 3:
-		cy(1.92 + k * 0.03, 1.4, dd + 0.25, 0.015, 0.25, Color(0.2, 0.15, 0.1), 4)
-	cy(-1.9, 1.32, dd + 0.4, 0.06, 0.5, Color(0.2, 0.2, 0.2), 6)
-	gl("sphere", -1.9, 1.62, dd + 0.4, Vector3(0.3, 0.26, 0.3), Color(1.0, 0.9, 0.7))
-	lamp(-1.9, 1.7, dd + 0.2, Color(1.0, 0.86, 0.6), 0.8, 4.0)
-	# yüksek arkalıklı koltuk
-	bx(0, 0.5, D - 1.6, 1.1, 0.12, 0.9, acc.darkened(0.2))
+		cy(1.92 + k * 0.03, mh + 0.3, dd + 0.25, 0.015, 0.25, Color(0.2, 0.15, 0.1), 4)
+	cy(-1.9, mh + 0.22, dd + 0.4, 0.06, 0.5, Color(0.2, 0.2, 0.2), 6)
+	gl("sphere", -1.9, mh + 0.52, dd + 0.4, Vector3(0.3, 0.26, 0.3), Color(1.0, 0.9, 0.7))
+	lamp(-1.9, mh + 0.6, dd + 0.2, Color(1.0, 0.86, 0.6), 0.8, 4.0)
+	# yüksek arkalıklı koltuk (oturak çarpışmalı: Kage oturur)
+	bx(0, 0.5, D - 1.6, 1.1, 0.12, 0.9, acc.darkened(0.2), true)
 	bx(0, 1.35, D - 1.15, 1.1, 1.7, 0.14, acc.darkened(0.2))
 	bx(0, 2.25, D - 1.15, 1.25, 0.12, 0.2, gold)
 	for sx in [-1.0, 1.0]:
@@ -922,55 +928,230 @@ func _kage_office(vid: String) -> void:
 	var kn = kage_name(vid)
 	if player_is_kage:
 		person("keeper", 2.4, D - 2.2, -30.0, "Kıdemli Danışman", ["Masan seni bekliyor, %s-sama." % title, "Konsey raporları masanın sağında.", "Bugün üç diplomatik mektup geldi."])
+		act(2.4, D - 2.2, 2.2, "clan_report", "[F] Danışmandan klanların durumunu dinle", {"vid": vid})
+		person("guard", 4.2, D - 3.4, -60.0, "Diplomasi Elçisi", ["Mektuplar mühürlü, yol azığı hazır."], {"look_extra": {"vest": Color(0.38, 0.48, 0.28), "top": Color(0.18, 0.22, 0.3), "pants": Color(0.18, 0.22, 0.3), "top_style": "uzun", "pants_style": "ninja", "band": Color(0.15, 0.22, 0.55), "satchel": true}})
+		act(4.2, D - 3.4, 1.6, "envoy", "[F] Elçi gönder", {"vid": vid})
+		act(-W * 0.5 + 1.2, 6.0, 1.8, "council_door", "[F] Konsey salonuna geç", {"vid": vid})
+		bx(-W * 0.5 + 0.06, 1.25, 6.0, 0.08, 2.5, 1.6, Color(0.34, 0.22, 0.13))   # konsey salonunun kapısı (yan duvar)
+		bx(-W * 0.5 + 0.1, 1.25, 6.0, 0.04, 2.3, 1.4, OFFICE.get(vid, OFFICE["konoha"])[2])
+		# klan sözcüleri: derdi olan klanların temsilcileri masanın önünde sıra bekler (kayıttaki gerçek kişiler)
+		var ws: Array = LazyFx.g("ClanIssues").waiting(vid).slice(0, 6)
+		for wi in ws.size():
+			var wv: Dictionary = ws[wi]
+			var wx: float = (float(wi) - (ws.size() - 1) * 0.5) * 1.7
+			person("guard", wx, D - 8.2, 180.0, "%s" % String(wv["who"]), [String(wv["title"])], {"look_extra": _whole(wv["look"])})   # ayakta bekler (eğilen hareketle yere gömülmüş gibi görünüyordu)
+			act(wx, D - 8.2, 1.4, "petition", "[F] %s ile görüş" % String(wv["who"]), {"vid": vid, "clan": wv["clan"], "iid": wv["iid"], "who": wv["who"]})
 	else:
-		person("keeper", 0, D - 2.15, 0.0, kn, KAGE_LINES.get(vid, KAGE_LINES["konoha"]), {"look_extra": LazyFx.g("KageAttire").look(vid), "kage_vid": vid})
+		person("sitter", 0, D - 1.6, 0.0, kn, KAGE_LINES.get(vid, KAGE_LINES["konoha"]), {"look_extra": LazyFx.g("KageAttire").look(vid), "kage_vid": vid})   # koltuğunda oturur
+		if Kage.is_kage() and Progress.home() != vid and vid in LazyFx.g("WorldRelations").GREAT:   # başka köyün Kage'si olarak ziyaret
+			act(1.9, D - 4.3, 1.3, "kage_audience", "[F] %s ile diplomatik görüşme" % kn, {"vid": vid})
 	var masks = ["anbu_kedi", "anbu_kurt", "anbu_kus", "anbu_ayi"]
 	for sx in [-1.0, 1.0]:
 		var mk = masks[(absi(hash(vid)) + int(sx + 1.0)) % masks.size()]
+		if player_is_kage:
+			act(sx * 4.6, D - 1.2, 2.0, "anbu_report", "[F] ANBU komutanıyla konuş", {"vid": vid})
 		person("guard", sx * 4.6, D - 1.2, sx * 25.0, "ANBU Muhafız", ["...", "%s-sama'nın güvenliği bizden sorulur." % title, "Masaya fazla yaklaşma."],
 			{"look_extra": {"face_style": mk, "facegear": Color(0.96, 0.96, 0.94), "vest": Color(0.62, 0.62, 0.64), "top": Color(0.12, 0.12, 0.15), "top2": Color(0.12, 0.12, 0.15),
 				"pants": Color(0.12, 0.12, 0.15), "top_style": "kolsuz", "band": null}})
 	var clerk = "Raporlar sıraya kondu, efendim." if player_is_kage else "%s seni bekliyor; görevleri bizzat dağıtır." % kn
 	person("keeper", 5.6, 4.3, 0.0, "Görev Kayıt Memuru", [clerk, "Raporunu teslim etmeyi unutma.", "Bugün D-rank çok, kediler yine kaçmış..."])
+	if LazyFx.g("KageSummit").here(vid):   # zirve bu köyde: kulenin zirve salonu açık
+		act(W * 0.5 - 1.2, 6.0, 1.8, "summit_door", "[F] Zirve salonuna geç", {"vid": vid})
+		bx(W * 0.5 - 0.06, 1.25, 6.0, 0.08, 2.5, 1.6, Color(0.34, 0.22, 0.13))
+		bx(W * 0.5 - 0.1, 1.25, 6.0, 0.04, 2.3, 1.4, Color(0.95, 0.94, 0.9))
 	var lbl = "[F] Kage masana geç" if player_is_kage else "[F] %s ile konuş (görevler)" % kn
 	act(0, D - 5.2, 2.8, "mission_board", lbl, {"giver": kn, "vid": vid, "kage_office": true})
+
+
+## Konsey salonu (Kage kulesi): uzun masa, iki yanda klan başlarının sandalyeleri, başta Kage koltuğu, iki köy büyüğü,
+## duvarlarda konsey klanlarının sancakları. Toplantı ClanCouncil.open_meeting (Kage koltuğuna oturunca).
+func _council(vid: String) -> void:
+	var th: Array = OFFICE.get(vid, OFFICE["konoha"])
+	var wall: Color = th[0]
+	var floor_c: Color = th[1]
+	var acc: Color = th[2]
+	var kj: String = th[3]
+	var W = 15.0; var D = 20.0; var H = 5.6
+	var wood = Color(0.33, 0.21, 0.12)
+	var gold = Color(0.85, 0.68, 0.3)
+	shell(W, D, H, wall, floor_c)
+	bx(0, 0.025, 10.5, 4.2, 0.02, 13.0, acc.darkened(0.15))   # masanın altında köy renginde halı
+	# uzun masa (çarpışmalı) + masa üstü: belgeler, mürekkep, çay
+	bx(0, 0.74, 10.5, 2.2, 0.08, 10.0, wood, true)
+	for sx in [-1.0, 1.0]:
+		for dd in [6.0, 15.0]:
+			bx(sx * 0.95, 0.37, dd, 0.12, 0.74, 0.12, wood.darkened(0.2), true)
+	for k in 7:
+		bx(randf_range(-0.6, 0.6), 0.79, 6.5 + k * 1.3, 0.45, 0.01, 0.32, Color(0.93, 0.9, 0.8), false, Vector3(0, randf_range(-12, 12), 0))
+	# sandalyeler: iki yanda üçer (6 klan), başta Kage koltuğu; oturak çarpışmalı (oturan kişi kalçasını oturağa yerleştirir)
+	var seats: Array = []
+	for i in 3:
+		for sx in [-1.0, 1.0]:
+			seats.append([sx * 1.75, 7.5 + i * 2.4, sx])
+	for st in seats:
+		var x: float = st[0]
+		var dd: float = st[1]
+		bx(x, 0.45, dd, 0.55, 0.06, 0.55, wood, true)
+		bx(x + float(st[2]) * 0.3, 0.95, dd, 0.06, 1.0, 0.55, wood.darkened(0.1))
+		for lx in [-0.22, 0.22]:
+			for lz in [-0.22, 0.22]:
+				bx(x + lx, 0.22, dd + lz, 0.05, 0.44, 0.05, wood.darkened(0.25))
+	var kd = 16.6
+	bx(0, 0.5, kd, 0.8, 0.08, 0.7, acc.darkened(0.2), true)
+	bx(0, 1.25, kd + 0.35, 0.8, 1.5, 0.08, acc.darkened(0.3))
+	bx(0, 2.05, kd + 0.36, 0.95, 0.1, 0.1, gold)
+	# arka duvar: köy amblemi, iki yanda sancak; yan duvarlarda konsey klanlarının sancakları
+	cy(0, 4.3, D - 0.08, 1.2, 0.06, acc, 20, Vector3(90, 0, 0))
+	_kj(kj, Vector3(0, 4.3, D - 0.13), 0.8, Color(0.98, 0.96, 0.9))
+	var CC = LazyFx.g("ClanCouncil")
+	var ms: Array = CC.members(vid) if Kage.is_kage() and Progress.home() == vid else []
+	for i in ms.size():
+		var sx2: float = -1.0 if i % 2 == 0 else 1.0
+		var bd: float = 7.5 + int(i / 2) * 2.4
+		bx(sx2 * (W * 0.5 - 0.06), 3.0, bd, 0.04, 2.2, 1.0, acc.lightened(0.1 * (i % 3)))
+	lamp(0, H - 0.6, 8.0, Color(1.0, 0.94, 0.85), 1.4, 12.0)
+	lamp(0, H - 0.6, 14.0, Color(1.0, 0.94, 0.85), 1.4, 12.0)
+	# insanlar: konsey klanlarının başları sandalyelerinde, iki köy büyüğü Kage koltuğunun iki yanında
+	for i in mini(ms.size(), seats.size()):
+		var st2: Array = seats[i]
+		var face: float = 90.0 if float(st2[2]) < 0.0 else -90.0   # masaya dönük (facing = 180 + yüz; solda +x'e bakar)
+		person("sitter", float(st2[0]), float(st2[1]), face, String(ms[i]["who"]), [], {"look_extra": _whole(ms[i]["look"]), "council_clan": ms[i]["clan"]})
+	for sx3 in [-1.0, 1.0]:
+		person("sitter", sx3 * 1.75, kd - 1.6, sx3 * 90.0 * -1.0, "Köy Büyüğü", ["Konsey köyün hafızasıdır.", "Acele karar, uzun pişmanlık."], {"council_elder": true})
+		bx(sx3 * 1.75, 0.45, kd - 1.6, 0.55, 0.06, 0.55, wood, true)
+	if Kage.is_kage() and Progress.home() == vid:
+		act(0, kd - 0.6, 1.6, "council_seat", "[F] Kage koltuğuna otur", {"vid": vid})
+
+
+## Zirve salonu (ev sahibi köyün Kage kulesi): köy renklerinde yuvarlak masa, beş Kage koltuğu, her koltuğun arkasında o köyün
+## sancağı, arka duvarda ev sahibinin amblemi. Zirve ayrıntısı KageSummit.
+func _summit_hall(host: String) -> void:
+	var th: Array = OFFICE.get(host, OFFICE["konoha"])
+	var wall: Color = th[0]
+	var floor_c: Color = th[1]
+	var acc: Color = th[2]
+	var W = 20.0; var D = 19.0; var H = 6.4
+	var wood = Color(0.33, 0.21, 0.12)
+	var gold = Color(0.85, 0.68, 0.3)
+	shell(W, D, H, wall, floor_c)
+	var c = D * 0.55
+	cy(0, 0.03, c, 13.0, 0.02, acc.darkened(0.15), 40)   # masanın altında köy renginde yuvarlak halı
+	cy(0, 0.76, c, 7.6, 0.08, wood, 40)                  # yuvarlak masa
+	cy(0, 0.38, c, 2.2, 0.74, wood.darkened(0.25), 16)
+	cy(0, 0.81, c, 1.8, 0.01, gold, 24)                  # ortada altın mühür
+	_kj(th[3], Vector3(0, 0.82, c), 0.8, acc.darkened(0.3))
+	var KJ := {"konoha": ["火", Color(0.85, 0.3, 0.15)], "kiri": ["水", Color(0.25, 0.55, 0.85)], "kumo": ["雷", Color(0.85, 0.8, 0.25)], "iwa": ["土", Color(0.55, 0.4, 0.25)], "suna": ["風", Color(0.4, 0.75, 0.55)]}
+	var order: Array = LazyFx.g("KageSummit").SEAT_ORDER
+	for i in 5:
+		var a = TAU * i / 5.0 + PI
+		var x = sin(a) * 4.9
+		var d = c + cos(a) * 4.9
+		bx(x, 0.5, d, 0.62, 0.06, 0.62, wood, true)   # oturak (çarpışmalı)
+		bx(x + sin(a) * 0.34, 1.05, d + cos(a) * 0.34, 0.66, 1.1, 0.07, wood.darkened(0.1), false, Vector3(0, -rad_to_deg(a), 0))
+		for lx in [-0.24, 0.24]:
+			for lz in [-0.24, 0.24]:
+				bx(x + lx, 0.24, d + lz, 0.05, 0.48, 0.05, wood.darkened(0.25))
+		var fx = sin(a) * 8.2
+		var fd = c + cos(a) * 8.2
+		var kv: Array = KJ.get(order[i], ["忍", acc])
+		cy(fx, 2.0, fd, 0.1, 4.0, Color(0.3, 0.22, 0.14))
+		bx(fx, 2.9, fd, 1.1, 2.0, 0.05, kv[1], false, Vector3(0, -rad_to_deg(a), 0))
+	_kj(th[3], Vector3(0, 4.4, D - 0.13), 1.6, acc)
+	for k in 3:
+		lamp(-5.0 + k * 5.0, H - 0.6, c, Color(1.0, 0.94, 0.85), 1.4, 12.0)
+	person("guard", -W * 0.5 + 1.6, 2.0, -40.0, "ANBU Muhafız", ["Zirve süresince salon mühürlüdür."], {"look_extra": {"face_style": "anbu_kedi", "facegear": Color(0.96, 0.96, 0.94), "vest": Color(0.62, 0.62, 0.64), "top": Color(0.12, 0.12, 0.15), "pants": Color(0.12, 0.12, 0.15), "top_style": "kolsuz", "band": null}})
+	person("guard", W * 0.5 - 1.6, 2.0, 40.0, "ANBU Muhafız", ["Kage'lerin güvenliği ev sahibi köyden sorulur."], {"look_extra": {"face_style": "anbu_kurt", "facegear": Color(0.96, 0.96, 0.94), "vest": Color(0.62, 0.62, 0.64), "top": Color(0.12, 0.12, 0.15), "pants": Color(0.12, 0.12, 0.15), "top_style": "kolsuz", "band": null}})
+	if LazyFx.g("KageSummit").here(host):
+		_summit_people(c, 4.9, 0.56)
+
+
+## Zirve masasındaki Kage'ler (SEAT_ORDER sırasıyla); oyuncunun koltuğunda [F] Otur
+const SUMMIT_IRON_ANG := [180.0, 112.0, 248.0, 52.0, 308.0]   # Demir: ön ortada biri, yanlarda ikişer (arka Mifune)
+func _summit_people(c: float, r: float, _seat_top: float, angs := [], guards := false) -> void:
+	var KS = LazyFx.g("KageSummit")
+	var order: Array = KS.SEAT_ORDER
+	for s in KS.seated():
+		var i: int = order.find(String(s["vid"]))
+		var a = deg_to_rad(float(angs[i])) if not angs.is_empty() else TAU * i / 5.0 + PI
+		if guards:   # her Kage'nin arkasında köyünden iki koruma (kanon: Kage zirveye iki korumayla gelir)
+			for gs in [-1.0, 1.0]:
+				var gx = sin(a) * (r + 1.3) + cos(a) * gs * 0.75
+				var gd = c + cos(a) * (r + 1.3) - sin(a) * gs * 0.75
+				var glk: Dictionary = ClanWorld.clan_look("", "jonin", String(s["vid"]), gs > 0.0, "adult")
+				person("guard", gx, gd, -rad_to_deg(a), Lang.t("%s Muhafız") % LazyFx.g("WorldRelations").vn(String(s["vid"])), ["..."], {"look_extra": _whole(glk)})
+		var x = sin(a) * r
+		var d = c + cos(a) * r
+		if s.get("player", false):
+			act(x, d, 1.5, "summit_seat", "[F] Koltuğuna otur ve zirveyi aç", {"vid": s["vid"]})
+			continue
+		person("sitter", x, d, -rad_to_deg(a), String(s["who"]), [], {"look_extra": _whole(s["look"]), "summit_kage": s["vid"], "kage_vid": s["vid"]})
+
+
+## Gerçek kişinin görünüşü olduğu gibi (rol kalıbı — nöbetçi pantolonu, yaşlı kıyafeti — üstüne sızmasın)
+func _whole(lk: Dictionary) -> Dictionary:
+	var o := lk.duplicate()
+	o["whole"] = true
+	return o
 
 
 ## İç mekân kanjisi (ön yüzü kapıya bakar)
 ## Demir Kalesi zirve salonu: yuvarlak taş masa, beş Kage koltuğu ve arkalarında köy kanjili sancaklar,
 ## samuray muhafızlar, generalin kürsüsü (görev masası)
 func _summit() -> void:
-	var W = 24.0; var D = 22.0; var H = 7.5
-	var stone = Color(0.72, 0.72, 0.74)
-	shell(W, D, H, Color(0.88, 0.88, 0.9), Color(0.5, 0.5, 0.53), false)
-	var c = D * 0.55
-	cy(0, 0.55, c, 8.4, 0.18, stone.darkened(0.1), 28)      # yuvarlak masa
-	cy(0, 0.3, c, 7.6, 0.5, stone.darkened(0.25), 28)
-	cy(0, 0.66, c, 2.0, 0.05, Color(0.85, 0.68, 0.3), 20)   # ortada altın mühür
-	var kage = [["火", Color(0.85, 0.3, 0.15)], ["水", Color(0.25, 0.55, 0.85)], ["雷", Color(0.85, 0.8, 0.25)], ["土", Color(0.55, 0.4, 0.25)], ["風", Color(0.4, 0.75, 0.55)]]
-	for i in 5:
-		var a = TAU * i / 5.0 + PI
-		var x = sin(a) * 5.4
-		var d = c + cos(a) * 5.4
-		bx(x, 0.5, d, 1.1, 0.12, 1.1, Color(0.35, 0.24, 0.15), true)    # koltuk
-		bx(x + sin(a) * 0.5, 1.2, d + cos(a) * 0.5, 1.1, 1.4, 0.12, Color(0.35, 0.24, 0.15), false, Vector3(0, rad_to_deg(a), 0))
-		# arkada köy sancağı
-		var fx = sin(a) * 8.2
-		var fd = c + cos(a) * 8.2
-		cy(fx, 2.2, fd, 0.12, 4.4, Color(0.3, 0.22, 0.14))
-		bx(fx, 3.2, fd, 1.2, 2.2, 0.05, kage[i][1], false, Vector3(0, rad_to_deg(a), 0))
-		_kj(kage[i][0], L(fx - sin(a) * 0.04, 3.3, fd - cos(a) * 0.04), 1.2, Color(0.97, 0.95, 0.9))
-	for k in 6:   # taş sütunlar
-		var x = -W * 0.5 + 2.0 + (k % 3) * (W - 4.0) * 0.5
-		var d = 4.0 if k < 3 else D - 3.0
-		cy(x, H * 0.5, d, 1.0, H, stone, 12)
-	_kj("侍", L(0, H - 1.6, D - 0.06), 2.6, Color(0.12, 0.12, 0.14))
-	for k in 4:
-		lamp(-6.0 + k * 4.0, H - 0.6, c, Color(1.0, 0.92, 0.8), 1.4, 12.0)
-	person("guard", -W * 0.5 + 2.0, D - 2.0, 120.0, "Samuray Muhafız", ["Bu salonda kılıçlar kınında kalır.", "Demir Ülkesi tarafsızdır."])
-	person("guard", W * 0.5 - 2.0, D - 2.0, -120.0, "Samuray Muhafız", ["Kage'ler buraya barış için gelir.", "Generalimiz zirveyi yönetir."])
-	person("keeper", 0, D - 2.2, 180.0, "Samuray Generali Takenouchi", ["Demir Ülkesi'ne hoş geldin ninja.", "Zirve zamanı gelince Kage'ler bu masada buluşur.", "Görev mi arıyorsun? Samuraylar da iş verir."])
-	act(0, D - 3.6, 2.6, "mission_board", "[F] Samuray Generali (görevler)")
+	# Demir Ülkesi Beş Kage Zirvesi salonu (ref: refs/kage_summit — anime 197. bölüm): loş, sisli taş salon; ortası boş halka
+	# biçiminde büyük ahşap masa, Kage'ler halkanın dışında yüksek arkalıklı koltuklarda, her Kage'nin arkasında iki koruma,
+	# arka tarafta halkanın içinde Mifune'nin ayrı kürsüsü; masanın ortasında yerde açık renkli ışık dairesi.
+	var W = 26.0; var D = 24.0; var H = 8.0
+	var stone = Color(0.3, 0.32, 0.35)
+	var wood = Color(0.52, 0.4, 0.28)
+	shell(W, D, H, stone.lightened(0.08), stone.darkened(0.15), false)
+	var c = D * 0.52
+	cy(0, 0.02, c, 6.4, 0.02, Color(0.86, 0.86, 0.82), 40)   # ortadaki ışık dairesi
+	# halka masa: 26 dilim; arkada (Mifune'nin önü) açıklık
+	var R = 4.6
+	var n = 26
+	for k in n:
+		var ang = TAU * (k + 0.5) / n
+		if absf(wrapf(ang, -PI, PI)) < 0.42:
+			continue
+		var x = sin(ang) * R
+		var d = c + cos(ang) * R
+		bx(x, 0.76, d, 1.25, 0.08, R * TAU / n + 0.06, wood, true, Vector3(0, -rad_to_deg(ang), 0))   # derinlik ekseni ters (L: -d): dönüş eksi
+		bx(x, 0.4, d, 1.05, 0.72, R * TAU / n + 0.04, wood.darkened(0.3), true, Vector3(0, -rad_to_deg(ang), 0))
+	# Mifune'nin kürsüsü: halkanın içinde, arkada kavisli küçük masa
+	bx(0, 0.86, c + 2.6, 2.6, 0.08, 0.9, wood)
+	bx(0, 0.43, c + 2.6, 2.4, 0.86, 0.7, wood.darkened(0.3), true)
+	bx(0, 0.5, c + 3.5, 0.62, 0.06, 0.62, wood.darkened(0.2), true)
+	bx(0, 1.25, c + 3.84, 0.66, 1.5, 0.07, wood.darkened(0.25))
+	# Kage koltukları: halkanın dışında, yüksek arkalık
+	for ad in SUMMIT_IRON_ANG:
+		var a = deg_to_rad(ad)
+		var x = sin(a) * (R + 1.1)
+		var d = c + cos(a) * (R + 1.1)
+		bx(x, 0.5, d, 0.66, 0.07, 0.66, wood.darkened(0.15), true)
+		bx(x + sin(a) * 0.36, 1.35, d + cos(a) * 0.36, 0.72, 1.75, 0.08, wood.darkened(0.25), false, Vector3(0, -rad_to_deg(a), 0))
+		for lx in [-0.26, 0.26]:
+			for lz in [-0.26, 0.26]:
+				bx(x + lx, 0.24, d + lz, 0.06, 0.48, 0.06, wood.darkened(0.35))
+	# duvarlar: kalın taş sütunlar ve kabartma halkalar (ref: arka duvardaki girdap kabartmaları)
+	for k in 8:
+		var x = -W * 0.5 + 1.6 + (k % 4) * (W - 3.2) / 3.0
+		var d = 2.0 if k < 4 else D - 1.0
+		cy(x, H * 0.5, d, 1.5, H, stone.darkened(0.1), 14)
+	for k in 3:
+		cy(-6.0 + k * 6.0, 4.6, D - 0.12, 3.2, 0.1, stone.lightened(0.05), 24, Vector3(90, 0, 0))
+		cy(-6.0 + k * 6.0, 4.6, D - 0.16, 2.0, 0.1, stone.darkened(0.12), 24, Vector3(90, 0, 0))
+	# loş ışık: yukarıdan masaya düşen soğuk ışık, köşeler karanlık
+	lamp(0, H - 1.0, c, Color(0.92, 0.95, 1.0), 2.2, 14.0)
+	lamp(0, 3.0, c + 4.0, Color(1.0, 0.92, 0.8), 0.6, 6.0)
+	person("guard", -W * 0.5 + 2.4, D - 2.6, 120.0, "Samuray Muhafız", ["Bu salonda kılıçlar kınında kalır.", "Demir Ülkesi tarafsızdır."])
+	person("guard", W * 0.5 - 2.4, D - 2.6, -120.0, "Samuray Muhafız", ["Kage'ler buraya barış için gelir.", "Generalimiz zirveyi yönetir."])
+	if LazyFx.g("KageSummit").here("tetsu"):   # savaş zamanı zirvesi tarafsız Demir'de
+		person("sitter", 0, c + 3.5, 180.0, "Samuray Generali Mifune", ["Zirveyi tarafsız Demir Ülkesi yönetir."])
+		_summit_people(c, R + 1.1, 0.57, SUMMIT_IRON_ANG, true)
+	else:
+		person("keeper", 0, c + 3.4, 180.0, "Samuray Generali Takenouchi", ["Demir Ülkesi'ne hoş geldin ninja.", "Zirve zamanı gelince Kage'ler bu masada buluşur.", "Görev mi arıyorsun? Samuraylar da iş verir."])
+		act(0, c + 1.6, 2.2, "mission_board", "[F] Samuray Generali (görevler)")
 
 
 func _kj(text: String, p: Vector3, size: float, col: Color) -> void:

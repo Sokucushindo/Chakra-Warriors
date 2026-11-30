@@ -1973,6 +1973,7 @@ func die(info: Dictionary) -> void:
 		WorldPeople.on_kamui_taken(self)
 	else:
 		WorldPeople.on_enemy_died(self, info)
+		LazyFx.g("ClanFolk").on_enemy_died(self, info)   # kayıtlı klan üyesi: kayıtta da ölür
 	if has_meta("village_guard") and not has_meta("kage_of") and info.get("attacker") == Game.player:
 		LazyFx.g("VillageFall").on_kill(String(get_meta("village_guard")))   # alarmda gelen köy ninjası da köyün kaybıdır
 		Orgs.blood_alarm(String(get_meta("village_guard")))

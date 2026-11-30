@@ -558,6 +558,9 @@ func _clans_of(vid: String) -> Array:
 	var out := []
 	if LazyFx.g("VillageFall").rebuilt(vid):
 		return out   # yeniden kurulan köye eski klanlar dönmez (yeni aileler: LazyFx.g("VillageFall").new_surname)
+	var CF = LazyFx.g("ClanFolk")
+	if CF.POP.has(vid):   # büyük köy: gerçek nüfus kaydındaki klanlar (dağılan / tükenen yok)
+		return CF.clans(vid).filter(func(c): return CF.members(vid, c).size() > 0 and not CF.dispersed(vid, c))
 	for c in Data.clans:
 		if c == "none" or c in Progress.UNPLAYABLE_CLANS:
 			continue   # Ōtsutsuki köylerde yaşamaz: yalnız Bingo Kitabı'nda
@@ -572,6 +575,11 @@ func _resident_spots(v: Dictionary, c: String, n: int) -> Array:
 	var out := []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(c + String(v["id"]))
+	var cds: Array = LazyFx.g("ClanFolk").clan_doors(String(v["id"]), c)
+	if not cds.is_empty():   # gerçek nüfus: klanın kendi evlerinin kapıları (mahallesi)
+		for i in n:
+			out.append(cds[int(float(i) * cds.size() / maxf(1.0, float(n))) % cds.size()])
+		return out
 	if v["id"] == "konoha" and KONOHA_DISTRICT.has(c):
 		var d: Array = KONOHA_DISTRICT[c]
 		for i in n:
@@ -613,7 +621,7 @@ func _groups_step(v: Dictionary) -> bool:
 	var st: Dictionary = _gb[vid]
 	if int(st["i"]) < (st["clans"] as Array).size():
 		var c: String = st["clans"][st["i"]]
-		var n: int = (6 if KONOHA_DISTRICT.has(c) and vid == "konoha" else 3)
+		var n: int = _resident_n(vid, c)
 		(st["out"] as Array).append({"clan": c, "vid": vid, "spots": _resident_spots(v, c, n), "nodes": []})
 		st["i"] = int(st["i"]) + 1
 		return false
@@ -628,10 +636,18 @@ func _groups_of(v: Dictionary) -> Array:
 		return _groups[vid]
 	var out := []
 	for c in _clans_of(vid):
-		var n: int = (6 if KONOHA_DISTRICT.has(c) and vid == "konoha" else 3)
+		var n: int = _resident_n(vid, c)
 		out.append({"clan": c, "vid": vid, "spots": _resident_spots(v, c, n), "nodes": []})
 	_groups[vid] = out
 	return out
+
+
+## Mahallede aynı anda görünen sakin sayısı: klanın gerçek nüfusuna göre (Uchiha 230 -> 10, 50'lik klan -> 3)
+func _resident_n(vid: String, c: String) -> int:
+	var CF = LazyFx.g("ClanFolk")
+	if CF.POP.has(vid):
+		return clampi(int(CF.members(vid, c).size() / (int(OS.get_environment("RESD")) if OS.get_environment("RESD") != "" else 12)), 3, int(OS.get_environment("RESN")) if OS.get_environment("RESN") != "" else 20)   # ölçüm: 19 sakinde FPS 58 (10 sakinde 59)
+	return 6 if KONOHA_DISTRICT.has(c) and vid == "konoha" else 3
 
 
 ## Sakinin kim olacağı önceden belirlenir: yüzü ve saçı arka planda hazırlanır, hazır olunca sahneye girer
@@ -643,6 +659,17 @@ func _resident_plan(g: Dictionary, i: int) -> Dictionary:
 	var arch: String = "chunin" if age in ["adult", "young"] and randf() < 0.5 else ("genin" if age == "teen" else "civ")
 	if age == "child":
 		arch = "kid"
+	# gerçek klan üyesi (ClanFolk): sahnede olmayan bir kişi — adı, cinsiyeti, yaşı, rütbesi kayıttan
+	var CF = LazyFx.g("ClanFolk")
+	var fp: Dictionary = CF.stage_pick(String(g["vid"]), c, i == 0)
+	if not fp.is_empty():
+		female = bool(fp["f"])
+		var y: float = CF.years(fp)
+		age = Aging.stage(y)
+		arch = "kid" if y < 12.0 else (["civ", "genin", "chunin", "jonin"][int(fp["r"])])
+		var lk2 := clan_look(c, arch, g["vid"], female, age)
+		lk2["years"] = y
+		return {"female": female, "age": age, "look": lk2, "folk": String(fp["id"])}
 	var lk := clan_look(c, arch, g["vid"], female, age)
 	var fid = LazyFx.g("Friends").at_site(LazyFx.g("Friends").site_key(g["spots"][i]))
 	if fid != "" and String(LazyFx.g("Friends").all()[fid].get("clan", "")) == c:
@@ -666,6 +693,15 @@ func _make_resident(g: Dictionary, i: int, plan := {}) -> void:
 	r.wander_r = 7.0
 	r.look_extra = plan["look"]
 	r.lines_override = LORE.get(c, ["%s klanındanım. Köyümüzü korumak görevimiz." % clan_name(c)])
+	if plan.has("folk"):   # gerçek klan üyesi: kendi adı ve kendi hayatı (ailesi, mesleği, rütbesi)
+		var CF = LazyFx.g("ClanFolk")
+		var fp: Dictionary = CF.rec(vid, c).get("m", {}).get(String(plan["folk"]), {})
+		if not fp.is_empty() and not fp.get("d", false):
+			r.given = CF.pname(fp, c)
+			r.display_override = r.given if age != "child" else "%s (çocuk)" % r.given
+			r.lines_override = CF.life_lines(vid, c, fp) + (r.lines_override as Array)
+			r.set_meta("clan_folk", [vid, c, String(fp["id"])])
+			CF.on_stage(String(fp["id"]), r)
 	# bu yuvada tanıştığın klan üyesi varsa o (adı, görünüşü, gözleri)
 	var skey = LazyFx.g("Friends").site_key(g["spots"][i])
 	r.set_meta("site_key", skey)
@@ -703,6 +739,17 @@ func _make_resident(g: Dictionary, i: int, plan := {}) -> void:
 		r.model = pm
 	get_tree().current_scene.add_child(r)
 	var at: Vector3 = g["spots"][i]
+	if r.has_meta("clan_folk"):   # kendi evinin önünde
+		var cf: Array = r.get_meta("clan_folk")
+		var CFh = LazyFx.g("ClanFolk")
+		var fph: Dictionary = CFh.rec(vid, c).get("m", {}).get(String(cf[2]), {})
+		var door = CFh.house_pos(vid, c, int(fph.get("h", 0))) if not fph.is_empty() else null
+		if door != null:
+			r.set_meta("home_door", door)
+			at = (door as Vector3) + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
+	var lf = get_tree().current_scene.find_child("VillageLife", true, false)
+	if lf != null and String(lf.get("phase")) in ["aksam", "gece"]:
+		r.set_meta("night_out", true)   # gece sokakta olan azınlık: hemen eve gönderilmez (doğ-kaybol döngüsü olmasın)
 	at.y = Game.ground_height(at.x, at.z)
 	r.global_position = at
 	r.home = at
@@ -721,8 +768,18 @@ func _free_group(g: Dictionary) -> void:
 func _tick_residents() -> void:
 	var p := Game.player.global_position
 	var here := _village_here(p)
+	var life = get_tree().current_scene.find_child("VillageLife", true, false)
+	var night: bool = life != null and String(life.get("phase")) in ["aksam", "gece"]
 	for vid in _groups:
 		for g in _groups[vid]:
+			g["nodes"] = (g["nodes"] as Array).filter(func(r): return is_instance_valid(r) and not r.is_queued_for_deletion())
+			if night:   # akşam: herkes kendi evine yürür, kapıda içeri girer
+				for r in g["nodes"]:
+					if r.has_meta("home_door") and not r.going_home and not r.get("talking") and not r.has_meta("night_out"):
+						r.role = "walker"
+						r.going_home = true
+						r.goal = r.get_meta("home_door")
+						r.wait = randf_range(0.0, 6.0)
 			if g["nodes"].is_empty():
 				continue
 			var spot: Vector3 = g["spots"][0]
@@ -738,7 +795,8 @@ func _tick_residents() -> void:
 			continue
 		var spot: Vector3 = g["spots"][0]
 		if Vector2(p.x - spot.x, p.z - spot.z).length() < 280.0:
-			for i in g["spots"].size():
+			# gece sokakta çok az kişi (nöbetten dönen, geç kalan); gündüz mahalle dolu
+			for i in (maxi(1, int(g["spots"].size() / 4)) if night else g["spots"].size()):
 				_queue.append([g, i])
 
 

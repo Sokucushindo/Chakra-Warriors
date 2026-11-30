@@ -891,6 +891,24 @@ func interact(it: Dictionary) -> void:
 			AkatsukiCave.tear(it)
 		"aka_leader":
 			WorldAkatsuki.leader_dialog()
+		"petition":
+			LazyFx.g("ClanIssues").audience(it)
+		"clan_report":
+			LazyFx.g("ClanPolitics").advisor_report(String(it.get("vid", home())))
+		"anbu_report":
+			LazyFx.g("ClanPolitics").anbu_talk(String(it.get("vid", home())))
+		"council_door":
+			LazyFx.g("ClanCouncil").enter_room(String(it.get("vid", home())))
+		"envoy":
+			LazyFx.g("KageSummit").envoy_menu()
+		"kage_audience":
+			LazyFx.g("KageSummit").audience(String(it.get("vid", "")))
+		"summit_door":
+			LazyFx.g("KageSummit").enter_room(String(it.get("vid", home())))
+		"summit_seat":
+			LazyFx.g("KageSummit").open_meeting(Interiors.inst.room)
+		"council_seat":
+			LazyFx.g("ClanCouncil").open_meeting(String(it.get("vid", home())), Interiors.inst.room)
 		"academy":
 			_academy()
 		"mission_board":

@@ -43,6 +43,7 @@ func talk() -> void:
 		opts.append({"label": "Klan büyüğünden ders iste", "cb": _lesson})
 	elif friend and grown:
 		opts.append({"label": "Klan dostu olarak antrenman iste", "cb": _lesson})
+	opts.append_array(LazyFx.g("ClanPolitics").head_options(self))   # Kage isen klan başıyla: ödenek, konsey daveti, klanın hali
 	opts.append_array(LazyFx.g("Friends").options_for(self))   # tanış / sohbet / hediye / takıma al
 	opts.append_array(LazyFx.g("Crime").attack_option(self))   # gerçek saldırı (suç)
 	var hello = LazyFx.g("Talk").clan_hello(clan, given, eye_kind)
