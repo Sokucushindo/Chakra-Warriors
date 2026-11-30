@@ -4810,6 +4810,12 @@ static func world_map(main: Node) -> void:
 		lb.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.3))
 		lb.position = to_px.call(l["x"], l["y"]) - Vector2(4, 8)
 		tr.add_child(lb)
+	# Akatsuki mağarası: yalnız üyeye / sınavdakine görünür (gizli sığınak)
+	if WorldAkatsuki.exists() and (WorldAkatsuki.player_in() or String((WorldAkatsuki.D()["me"] as Dictionary).get("test", "")) != ""):
+		var am: Vector2 = Game.to_map(WorldAkatsuki.cave_pos())
+		var al = LazyFx.g("UI").label("· " + LazyFx.g("Lang").t("Akatsuki Mağarası"), 12, Color(0.7, 0.1, 0.12), HORIZONTAL_ALIGNMENT_LEFT, true)
+		al.position = to_px.call(am.x, am.y) - Vector2(4, 8)
+		tr.add_child(al)
 	if Game.player:
 		var pm = Game.to_map(Game.player.global_position)
 		var me = Control.new()

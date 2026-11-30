@@ -81,6 +81,17 @@ put('17 · Tips & FAQ', 'Body is spent (forbidden power costs)', G['Body Is Spen
 put('04 · Jutsu & Chakra', 'Summons — giving orders (J / U) and riding', G['Summons — Giving Orders'])
 put('07 · Eyes (Dōjutsu)', 'Six Paths of Pain (Pein Rikudō)', G['Six Paths of Pain (Pein Rikudō)'])
 put('14 · Akatsuki & Rogues', 'Rogue ninja — how villages react', G['Rogue Ninja — How Villages React'])
+KG = dict(cards_of('kage_en.md'))
+put('13 · Villages, Kage & Wars', '', KG['Being Kage'], update_title='Being Kage')
+put('13 · Villages, Kage & Wars', 'Village investments', KG['Village investments'])
+put('13 · Villages, Kage & Wars', 'Clans — petitions, council and coups', KG['Clans — petitions, council and coups'])
+put('13 · Villages, Kage & Wars', 'Clan decisions play out in the world', KG['Clan decisions play out in the world'])
+put('13 · Villages, Kage & Wars', 'Kage Summits and diplomacy', KG['Kage Summits and diplomacy'])
+put('13 · Villages, Kage & Wars', 'Kage guards', KG['Kage guards'])
+put('14 · Akatsuki & Rogues', 'Your own organization', KG['Your own organization'])
+put('14 · Akatsuki & Rogues', 'Leading the Akatsuki', KG['Leading the Akatsuki'])
+put('15 · Life, Family & Legacy', 'Renown', KG['Renown'])
+put('08 · Tailed Beasts', 'Sealing a tailed beast into someone else', KG['Sealing a tailed beast into someone else'])
 for t, d in cards_of('paths_en.md'):
     put('09 · Special Paths', t, d)
 for t, d in cards_of('clans_en.md'):
