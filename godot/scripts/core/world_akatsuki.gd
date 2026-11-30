@@ -439,6 +439,7 @@ static func _spawn(p: Dictionary, at: Vector3, team: String, parent: Node = null
 	e.global_position = at
 	e.home = at
 	e.team = team
+	e.set_meta("akatsuki", String(p.get("name", "")))   # Akatsuki teması (Main._music_state)
 	return e
 
 
@@ -469,7 +470,8 @@ static func tick(dt: float) -> void:
 				fl["akatsuki_member"] = false
 	if player_in():   # üyeler üye oyuncuya saldırmaz
 		for f in Game.player.get_tree().get_nodes_in_group("fighters"):
-			if f is Enemy and f.team == "enemy" and int((f.arch as Dictionary).get("akatsuki", -1)) >= 0:
+			# liderliğe meydan okunan rakip hariç (2026-11-30: düello açılınca lider her karede tarafsıza dönüp geziniyordu)
+			if f is Enemy and f != duel and f.team == "enemy" and int((f.arch as Dictionary).get("akatsuki", -1)) >= 0:
 				f.team = "neutral"
 	_gate_tick()
 	if is_instance_valid(mate) and not mate.is_dead() and player_in() and _inside() == "":
@@ -593,7 +595,14 @@ static func old_hideout() -> void:
 static func gate(it: Dictionary) -> void:
 	var me: Dictionary = D()["me"]
 	var st = String(me.get("test", ""))
-	if player_in() or st == "pass" or AkatsukiCave.broken:
+	# yüzük takılmadan içeri girilmez (2026-11-30 kullanıcı: "Akatsuki'ye kabul edilmeden mağarasına girebiliyoruz"):
+	# sınavı geçen kaçak (dövüş ya da dört etiketi söküp bariyeri düşürmek) liderin gölgesiyle kayanın önünde konuşur, yüzüğü
+	# orada takar; ancak sonra girer. Köyüne bağlı ninja bariyeri kırarsa içeri baskına girer (av ekibi kanonu).
+	if not player_in() and (st == "pass" or (AkatsukiCave.broken and Orgs.is_rogue())):
+		me["test"] = "pass"
+		leader_dialog()
+		return
+	if player_in() or AkatsukiCave.broken:
 		if Interiors.inst:
 			Interiors.inst.enter({"pos": it["pos"], "out": (it["pos"] as Vector3) + Vector3(0, 0, 7.0), "room": "akatsuki_cave", "kind": "enter"})
 	elif st == "go" and is_instance_valid(recruiter):
@@ -710,7 +719,7 @@ static func leader_dialog() -> void:
 		return
 	var ln = String(l["name"])
 	if not player_in():
-		Hud.dialog("%s — Akatsuki'nin lideri" % ln, "Heykelin parmak ucundaki gölge sana dönüyor: \"Sınandın ve geçtin. Akatsuki'de herkes bir yüzük taşır, bir ortakla yürür. Yüzüğü takan geri çıkaramaz: ayrılan haindir ve peşine düşülür.\"", [
+		Hud.dialog("%s — Akatsuki'nin lideri" % ln, "Kayanın önünde liderin gölgesi beliriyor: \"Sınandın ve geçtin. Akatsuki'de herkes bir yüzük taşır, bir ortakla yürür. Yüzüğü takan geri çıkaramaz: ayrılan haindir ve peşine düşülür.\"", [
 			{"label": "Yüzüğü tak", "cb": _join},
 			{"label": "Vazgeç ve çık", "cb": func(): pass}])
 		return
@@ -845,6 +854,9 @@ static func _challenge() -> void:
 		return
 	var I = Interiors.inst
 	duel = _spawn(l, I.L(0.0, 0.1, AkatsukiCave.STATUE_D - 44.0), "enemy", I.room)
+	duel.remove_meta("akatsuki")
+	duel.set_meta("faction", "akatsuki_lead")
+	duel.target = Game.player
 	Hud.banner("AKATSUKI", "%s: \"Demek yüzüklerin sahibi olmak istiyorsun. Gel o zaman.\"" % String(l["name"]), Color(0.85, 0.15, 0.18))
 
 

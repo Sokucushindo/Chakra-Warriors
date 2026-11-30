@@ -42,7 +42,8 @@ static func members() -> Array:
 
 
 static func _player_kage() -> bool:
-	return Kage.is_kage() and Progress.home() in members()
+	# kaçak oyuncu köyünün Kage'si sayılmaz: zirveye çağrılmaz (2026-11-30 kullanıcı: "köyde kaçağım, Kage zirvesi geliyor")
+	return Kage.is_kage() and Progress.home() in members() and not Orgs.is_rogue()
 
 
 # ------------------------------------------------------------------ zamanlama
@@ -163,6 +164,8 @@ static func pitch(it: Dictionary, by := "") -> String:
 
 ## Maddeyi getiren: iki taraflıda barışa yatkın olan / ev sahibi
 static func proposer(it: Dictionary) -> String:
+	if String(it.get("by", "")) != "":
+		return String(it["by"])   # maddeyi oyuncu sundu
 	var a := String(it["a"])
 	var b := String(it.get("b", ""))
 	if b == "":
@@ -202,7 +205,13 @@ static func npc_vote(v: String, it: Dictionary) -> bool:
 		"akatsuki":
 			return lt.y > -0.5 or lt.x > 0.0
 		"sinav":
-			return WR().rel(v, a) >= -10
+			# ev sahibi ister; ötekiler ilişki + mizaçla: soğuk / gergin köy rakibinin evine geninlerini göndermez, atak Kage
+			# sınavı kendi köyüne ister (rakip teklif sahibi karşı çıkar)
+			if v == a:
+				return true
+			if WR().at_war(v, a) or String(it.get("rival", "")) == v:
+				return false
+			return float(WR().rel(v, a)) + lt.y * 25.0 - maxf(0.0, lt.x) * 15.0 >= 0.0
 	return false
 
 
@@ -244,6 +253,24 @@ static func _apply(host: String, it: Dictionary, votes: Dictionary) -> String:
 				WR().change(y, a, 2)
 				WR().change(y, b, 2)
 		return L().t("Kabul edildi: %s. (%d evet, %d hayır)") % [title(it), yes.size(), no.size()]
+	# Chūnin Sınavı çoğunluk (3/5) ister; reddedilirse de bir yerde yapılır: rakip teklif varsa orada, yoksa masada en sevilen köyde
+	if t == "sinav" and yes.size() < 3:
+		var fb := String(it.get("rival", ""))
+		if fb == "" or fb == a:
+			var best := -99999
+			for v in members():
+				if v == a or not v in ChuninExam.HOSTS:
+					continue
+				var sc := 0
+				for w in members():
+					if w != v:
+						sc += WR().rel(w, v)
+				if sc > best:
+					best = sc
+					fb = v
+		if fb != "" and fb != a:
+			ChuninExam.set_host(fb, "zirvede ev sahipliği teklifi reddedildi")
+		return L().t("Reddedildi: %s. (%d evet, %d hayır) Sınav bu yıl %s'de yapılacak.") % [title(it), yes.size(), no.size(), WR().vn(fb)]
 	# çok taraflı: destekleyenler katılır
 	if yes.size() < 2:
 		return L().t("Destek bulamadı: %s. (%d evet, %d hayır)") % [title(it), yes.size(), no.size()]
@@ -252,7 +279,8 @@ static func _apply(host: String, it: Dictionary, votes: Dictionary) -> String:
 			WR().change(String(yes[i]), String(yes[j]), 4 if t == "akatsuki" else 2)
 	if t == "akatsuki":   # gerçek etki: bir yıl boyunca katılan köylerin jinchūriki'si korunur (WorldAkatsuki av şansı yarıya iner)
 		WR().D()["akatsuki_front"] = {"until": Aging.clock() + WR().TREATY_LEN, "members": yes.duplicate()}
-	if t == "sinav":   # gerçek etki: ev sahibi köye bir yıl sınav geliri (oyuncunun köyüyse hazineye)
+	if t == "sinav":   # gerçek etki: bu yılın Chūnin Sınavı gerçekten ev sahibinde yapılır + ev sahibine sınav geliri
+		ChuninExam.set_host(a, "Kage Zirvesi kararı")
 		if Kage.is_kage() and a == Progress.home():
 			Kage.st()["funds"] = int(Kage.st()["funds"]) + 4000 * yes.size()
 	if t == "sinav":
@@ -269,6 +297,12 @@ static func _player_pact(a: String, b: String, what: String) -> void:
 ## Oyuncusuz zirve (oyuncu Kage değil ya da gelmedi): herkes mizacıyla oy verir
 static func _resolve(host: String, items: Array, fixed: Dictionary) -> Array:
 	var out := []
+	if randf() < raid_chance():   # AI eşitliği: oyuncusuz zirve de basılabilir; ilk maddeden sonra dağılır
+		items = items.slice(0, 1)
+		var who: String = _raider().get("name", L().t("kimliği bilinmeyen bir kaçak"))
+		WR()._news(L().t("Kage Zirvesi (%s) basıldı! Saldırgan: %s. Toplantı yarıda kaldı.") % [_hn(host), who], Color(1, 0.5, 0.4))
+		for v in members():
+			WR().change(v, host, -3)   # ev sahibi güvenliği sağlayamadı
 	for it in items:
 		var votes := {}
 		for v in members():
@@ -648,9 +682,20 @@ static func open_meeting(room: Node) -> void:
 	var chair = hn if hn != null else (nodes.values()[0] if not nodes.is_empty() else null)
 	_say(chair, L().t("Kage Zirvesi açıldı. Gündemde %d madde var.") % (c["items"] as Array).size() if host != home else "")
 	await room.get_tree().create_timer(2.2).timeout
+	await _player_motion(c, room)   # oyuncu da gündeme madde sunar (2026-11-30 kullanıcı: "biz niye hiçbir şey sunamıyoruz")
 	var results := []
-	for it in c["items"]:
-		results.append(await _item(it, room))
+	var raid_at: int = 0 if (c["items"] as Array).size() <= 1 else 1   # baskın ilk maddeden sonra (kanon: Sasuke toplantının ortasında)
+	var raided := false
+	for i in (c["items"] as Array).size():
+		if i == raid_at and not raided and randf() < raid_chance():
+			raided = true
+			var ok: bool = await _raid(room, host)
+			if not ok:   # baskın püskürtülemedi: zirve dağılır, kalan maddeler görüşülemez
+				WR()._news(L().t("Kage Zirvesi (%s) basıldı ve dağıldı. Kalan maddeler görüşülemedi.") % _hn(host), Color(1, 0.5, 0.4))
+				live = {}
+				_close()
+				return
+		results.append(await _item(c["items"][i], room))
 	_anim_all("yes")
 	_say(chair, L().t("Zirve sona erdi. Bir sonraki zirve yarım yıl sonra."))
 	WR()._news(L().t("Kage Zirvesi (%s) sona erdi: %s") % [_hn(host), " ".join(PackedStringArray(results))], Color(0.8, 0.95, 1.0))
@@ -681,7 +726,14 @@ static func _item(it: Dictionary, room: Node) -> String:
 		opts = [{"label": L().t("Destekliyorum"), "cb": func(): done[1] = true; done[0] = true},
 			{"label": L().t("Karşıyım"), "cb": func(): done[1] = false; done[0] = true}]
 	var txt: String = "[%s]\n%s" % [title(it), pitch(it, by)]
-	Hud.dialog(who, txt, opts)
+	if by == home:   # oyuncunun maddesi: konuşmayı kendisi yapar, oyu evet
+		done[0] = true
+		done[1] = true
+		Hud.dialog(String(Game.profile.get("name", "")), txt, [])
+		await room.get_tree().create_timer(4.0).timeout
+		Hud.close_dialog()
+	else:
+		Hud.dialog(who, txt, opts)
 	while not done[0]:
 		await room.get_tree().create_timer(0.2).timeout
 		if not Hud.dialog_open() and not done[0]:
@@ -708,6 +760,150 @@ static func _item(it: Dictionary, room: Node) -> String:
 	Hud.close_dialog()
 	_anim_all("sit")
 	return r
+
+
+# ------------------------------------------------------------------ zirve baskını
+## Zirve basılabilir (kanon: Sasuke'nin Demir Ülkesi'ndeki Beş Kage Zirvesi baskını; Zetsu'nun sızması). Olasılık dünyanın
+## durumundan: Akatsuki varsa ve canavar avlıyorsa, büyük köyler savaştaysa artar; Demir Ülkesi'nde samuraylar korur.
+static func raid_chance() -> float:
+	if OS.get_environment("SUMMIT_RAID") != "":   # test
+		return float(OS.get_environment("SUMMIT_RAID"))
+	if WorldAkatsuki.player_in():
+		return 0.0   # oyuncu Akatsuki'de: baskını kendi örgütü yapmaz (oyuncunun haberi olmadan)
+	var ch := 0.08
+	if WorldAkatsuki.exists():
+		ch += 0.12
+	if Orgs.is_hunting():
+		ch += 0.08
+	var G: Array = members()
+	for i in G.size():
+		for j in range(i + 1, G.size()):
+			if WR().at_war(String(G[i]), String(G[j])):
+				ch += 0.05
+	if host_of_cur() == "tetsu":
+		ch *= 0.6
+	return minf(ch, 0.4)
+
+
+static func host_of_cur() -> String:
+	return String(cur().get("host", ""))
+
+
+## Saldırgan: Akatsuki'nin gerçek bir üyesi (oyuncunun ortağı değil), yoksa dünyanın en güçlü kaçağı
+static func _raider() -> Dictionary:
+	var ps: Array = []
+	if WorldAkatsuki.exists():
+		ps = WorldAkatsuki.members().filter(func(p): return String(p.get("id", "")) != WorldAkatsuki.partner_of("player"))
+	if ps.is_empty():
+		ps = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and WorldPeople.is_rogue(q) and not q.get("missing", false) and not q.get("porg", false))
+	if ps.is_empty():   # dünyada henüz kaçak yok: köyüne küsmüş güçlü bir jōnin kaçak olur ve zirveyi basar (gerçek kişi)
+		var cs: Array = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and String(q.get("kage", "")) == "" and int(q.get("rank", 0)) >= 3 and not q.get("porg", false))
+		cs.sort_custom(func(a, b): return int(a.get("loyalty", 50)) < int(b.get("loyalty", 50)))
+		if not cs.is_empty():
+			WorldPeople.defect(cs[0], "Kage Zirvesi'ni basmak için köyünü terk etti")
+			return cs[0]
+	ps.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	return ps[0] if not ps.is_empty() else {}
+
+
+## Oyuncu salondayken baskın: saldırgan kapıdan girer; Kage'ler ayağa kalkar. Püskürtülürse true.
+static func _raid(room: Node, host: String) -> bool:
+	var p := _raider()
+	if p.is_empty() or Interiors.inst == null:
+		return true
+	Hud.close_dialog()
+	var II = Interiors.inst
+	var door: Vector3 = II.L(0, 0.1, 2.5)
+	var e: Enemy = WorldAkatsuki._spawn(p, door, "rogue")
+	if not WorldAkatsuki.is_member(p):
+		e.remove_meta("akatsuki")
+	e.set_meta("summit_raid", true)
+	_anim_all("idle")
+	var nm: String = String(p.get("name", ""))
+	Hud.banner(L().t("ZİRVE BASILDI"), L().t("%s salona daldı! Kage'leri koru.") % nm, Color(1, 0.35, 0.3))
+	for n in (live.get("nodes", {}) as Dictionary).values():
+		_say(n, [L().t("Muhafızlar!"), L().t("Bu saldırı kimin işi?!"), L().t("Geri çekilin!")].pick_random())
+	Game.player.input_locked = 0.0
+	var tw := 0.0
+	while is_instance_valid(e) and not e.dead and tw < 150.0 and is_instance_valid(room) and Interiors.inst != null and Interiors.inst.inside == "zirve" and not Game.player.is_dead():
+		await room.get_tree().create_timer(0.5).timeout
+		tw += 0.5
+	var won: bool = not is_instance_valid(e) or e.dead
+	if is_instance_valid(e) and not e.dead:
+		e.queue_free()
+	if won:
+		for v in members():
+			if v != Progress.home():
+				WR().change(Progress.home(), v, 5)   # Kage'leri koruyan köy itibar kazanır
+		Hud.banner(L().t("SALDIRI PÜSKÜRTÜLDÜ"), L().t("%s yenildi. Kage'ler sana minnettar; zirve sürüyor.") % nm, Color(0.6, 0.9, 0.6))
+		Kage.add_log(L().t("Kage Zirvesi'ni basan %s'yi püskürttün.") % nm)
+		if is_instance_valid(room):
+			await room.get_tree().create_timer(2.5).timeout
+		_anim_all("sit")
+		return true
+	for v in members():
+		WR().change(v, host, -3)
+	Kage.add_log(L().t("Kage Zirvesi %s tarafından basıldı; toplantı dağıldı.") % nm)
+	return false
+
+
+## Oyuncunun önergesi: en çok iki madde; seçenekler dünyanın gerçek durumundan (savaş -> ateşkes, ilişki -> ticaret / ittifak...)
+static func _player_motion(c: Dictionary, room: Node) -> void:
+	var home := Progress.home()
+	var added := 0
+	while added < 2 and is_instance_valid(room):
+		var ch := [""]
+		var opts := []
+		for m in motions(c):
+			var mm: Dictionary = m
+			opts.append({"label": title(mm), "cb": func(): ch[0] = JSON.stringify(mm)})
+		if opts.is_empty():
+			return
+		opts.append({"label": L().t("Sunacak maddem yok"), "cb": func(): ch[0] = "-"})
+		var q: String = L().t("Gündeme bir madde sunmak ister misin, %s-sama?") % Progress.kage_title(home) if added == 0 else L().t("Başka bir madde?")
+		Hud.dialog(L().t("Kage Zirvesi"), q, opts)
+		while ch[0] == "" and is_instance_valid(room):
+			await room.get_tree().create_timer(0.2).timeout
+			if not Hud.dialog_open() and ch[0] == "":
+				Hud.dialog(L().t("Kage Zirvesi"), q, opts)
+		if ch[0] == "-" or ch[0] == "":
+			return
+		var it: Dictionary = JSON.parse_string(ch[0])
+		var items: Array = c["items"]
+		if String(it["t"]) == "sinav":   # gündemdeki başka ev sahibinin teklifi rakip olur
+			for o in items.duplicate():
+				if String(o["t"]) == "sinav":
+					it["rival"] = String(o["a"])
+					items.erase(o)
+		items.append(it)
+		added += 1
+
+
+## Oyuncunun sunabileceği maddeler (gündemde olmayanlar)
+static func motions(c: Dictionary) -> Array:
+	var home := Progress.home()
+	var items: Array = c.get("items", [])
+	var has := func(t: String, o: String) -> bool:
+		return items.any(func(x): return String(x["t"]) == t and (o == "" or o in [String(x["a"]), String(x.get("b", ""))]) and (t != "sinav" or String(x["a"]) == home))
+	var out := []
+	if home in ChuninExam.HOSTS and not has.call("sinav", ""):
+		out.append({"t": "sinav", "a": home, "b": "", "by": home})
+	if Orgs.is_hunting() and not has.call("akatsuki", ""):
+		out.append({"t": "akatsuki", "a": home, "b": "", "by": home})
+	for v in members():
+		if v == home:
+			continue
+		if WR().at_war(home, v):
+			if not has.call("ateskes", v):
+				out.append({"t": "ateskes", "a": home, "b": v, "by": home})
+			continue
+		if WR().treaty(home, v) == "" and not has.call("saldirmazlik", v):
+			out.append({"t": "saldirmazlik", "a": home, "b": v, "by": home})
+		if WR().pact(home, v) == "" and not has.call("ticaret", v):
+			out.append({"t": "ticaret", "a": home, "b": v, "by": home})
+		elif WR().pact(home, v) == "ticaret" and not has.call("ittifak", v):
+			out.append({"t": "ittifak", "a": home, "b": v, "by": home})
+	return out
 
 
 static func _anim(n, a: String) -> void:
@@ -885,6 +1081,7 @@ static func _envoy_result(vid: String, kind: String) -> String:
 		"sinav":
 			if WR().rel(home, vid) >= -10:
 				WR().change(home, vid, 4)
+				ChuninExam.set_host(home, "ortak sınav daveti")
 				return L().t("%s davet ettiğimiz Chūnin Sınavı'na geninlerini gönderecek.") % WR().vn(vid)
 			return L().t("%s davetimizi geri çevirdi.") % WR().vn(vid)
 		"ticaret":

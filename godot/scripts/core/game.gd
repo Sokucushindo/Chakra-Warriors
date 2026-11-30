@@ -248,6 +248,9 @@ const ROAD_HALF := {"road": 5.0, "street": 6.0, "path": 2.0}
 
 func _load_world() -> void:
 	world_info = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/world.json"))
+	# "Kızıl Bulut Sığınağı" kaldırıldı (2026-11-30 kullanıcı: "iki mağara yapmışsın, ışınlanıyorsun"): Akatsuki'nin tek yeri
+	# mühürlü kayalı mağara (WorldAkatsuki.cave_pos, sınav orada); haritada, yer listesinde, dünyada ayrı taş kapı yok
+	world_info["landmarks"] = (world_info["landmarks"] as Array).filter(func(l): return String(l.get("id", "")) != "hideout")
 	var w: Dictionary = world_info["world"]
 	hw = int(w["w"]); hh = int(w["h"])
 	x0 = float(w["x0"]); y1 = float(w["y1"]); res = float(w["res"])

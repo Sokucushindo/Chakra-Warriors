@@ -510,7 +510,9 @@ func _pardon_active() -> bool:
 
 ## Sığınak: kamp + yeraltı simsarı (iş panosu). Kaçakken sahnede durur
 func _ensure_hideout() -> void:
-	if not is_rogue():
+	# kendi örgütün varsa sığınak kaçak olmasan da durur (2026-11-30 kullanıcı: "örgüt kurunca sığınak nerede?": yalnız kaçakken
+	# vardı; köylü olarak kurulan örgütün üyeleri hiçbir yerde görünmüyordu)
+	if not is_rogue() and not LazyFx.g("PlayerOrg").exists():
 		if is_instance_valid(_hideout_node):
 			_hideout_node.queue_free()
 			_hideout_node = null

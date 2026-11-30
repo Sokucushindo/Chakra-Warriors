@@ -899,7 +899,11 @@ func interact(it: Dictionary) -> void:
 		"aka_tag":
 			AkatsukiCave.tear(it)
 		"aka_leader":
-			WorldAkatsuki.leader_dialog()
+			# üye mağarada: F panoyu açar (2026-11-30 kullanıcı: "Lidere seslen F diyor, basınca panel açılsın"); liderle konuşma panoda
+			if WorldAkatsuki.player_in() and Interiors.inst != null and Interiors.inst.inside == "akatsuki_cave":
+				LazyFx.g("AkatsukiPanel").open("lider" if WorldAkatsuki.player_leads() else "genel")
+			else:
+				WorldAkatsuki.leader_dialog()
 		"petition":
 			LazyFx.g("ClanIssues").audience(it)
 		"clan_report":

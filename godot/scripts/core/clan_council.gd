@@ -32,7 +32,24 @@ static func D(vid: String) -> Dictionary:
 
 
 static func seated(vid: String) -> Array:
-	return CP().clans_of(vid).filter(func(c): return bool(CP().rec(vid, c).get("seat", false)))
+	var out: Array = CP().clans_of(vid).filter(func(c): return bool(CP().rec(vid, c).get("seat", false)))
+	if out.is_empty() and not bool(D(vid).get("seeded", false)):
+		out = _seed(vid)
+	return out
+
+
+## Başlangıç konseyi (2026-11-30 kullanıcı: "ANBU konsey salonunda klan başı bekliyor diyor ama kimse yok"): koltuklar eskiden
+## Kage masasındaki düğmeyle veriliyordu, masa defter olunca kimse koltuk alamıyordu. Konsey ilk gerektiğinde köyün en güçlü
+## dört klanı koltukla başlar (kanon: konsey büyük klanlardan kurulur); sonra klan başını mahallesinde ziyaret edip değiştirirsin.
+static func _seed(vid: String) -> Array:
+	var d := D(vid)
+	d["seeded"] = true
+	var cs: Array = CP().clans_of(vid)
+	cs.sort_custom(func(a, b): return CP().power(vid, a) > CP().power(vid, b))
+	var out: Array = cs.slice(0, mini(4, SEATS))
+	for c in out:
+		CP().rec(vid, c)["seat"] = true
+	return out
 
 
 ## Gündem: konsey klanlarının açık dertleri + konseyde oturmayan klanlardan en ağırı + bilinen darbe hazırlığı
@@ -67,7 +84,8 @@ static func tick(vid: String) -> void:
 	if CP().player_kage_of(vid):
 		d["called"] = true
 		var L = LazyFx.g("Lang")
-		CI().messenger(vid, "", L.t("Kage-sama, konsey toplandı. Klan başları salonda sizi bekliyor.") if not urgent else L.t("Kage-sama, konsey olağanüstü toplandı! Klan başları salonda sizi bekliyor."), true)
+		var who_wait: String = L.t("Klan başları") if not seated(vid).is_empty() else L.t("Köy büyükleri")
+		CI().messenger(vid, "", (L.t("Kage-sama, konsey toplandı. %s salonda sizi bekliyor.") if not urgent else L.t("Kage-sama, konsey olağanüstü toplandı! %s salonda sizi bekliyor.")) % who_wait, true)
 		Kage.add_log(L.t("Konsey toplandı."))
 	else:
 		_npc_meeting(vid)

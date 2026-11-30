@@ -91,6 +91,11 @@ static func _tab_genel(v: VBoxContainer) -> void:
 	g.add_child(UI.label(L().t("Dönem: %s") % (L().t("canavar avı") if String(d["phase"]) == "biju" else L().t("para (ödül avı)")), 16, UI.TEXT))
 	g.add_child(UI.label(L().t("Heykeldeki canavar: %d / 9    Üye: %d    Kasa: %s Ryō") % [WorldAkatsuki.sealed_n(), WorldAkatsuki.members().size() + 1, _num(int(d["funds"]))], 16, UI.TEXT))
 	g.add_child(UI.label(L().t("Senin yüzüğün: %s") % WorldAkatsuki.ring(WorldAkatsuki.slot_of("player")), 16, UI.ACCENT))
+	if not WorldAkatsuki.player_leads():   # liderin gölgesiyle konuşma: canavar teslimi, mühür töreni, meydan okuma
+		v.add_child(UI.primary(L().t("Liderle konuş (teslim, tören, meydan okuma)"), func():
+			Menus.clear()
+			ExamUI._resume()
+			WorldAkatsuki.leader_dialog(), 420, "person"))
 	v.add_child(UI.header(L().t("ORTAĞIN"), 20))
 	var pv = _box(v)
 	var pid: String = WorldAkatsuki.partner_of("player")

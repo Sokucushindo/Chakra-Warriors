@@ -876,6 +876,18 @@ func _process(dt: float) -> void:
 
 var _fight_t := 0.0
 ## Müzik durumu: boss > savaş (düşman yanından ayrılınca 6 sn daha sürer) > mağara / iç mekân > gece > köyün kendi parçası > doğa
+## Akatsuki üyesi mi (Akatsuki teması: mağara, üyeleriyle dövüş — 2026-11-30 kullanıcı: "Akatsuki temasını Akatsuki'lere,
+## mağaraya koy")
+func _is_aka(e) -> bool:
+	if e == null or not is_instance_valid(e):
+		return false
+	if e.has_meta("akatsuki") or String(e.get_meta("faction", "")) == "akatsuki":
+		return true
+	return e.has_meta("world_person") and WorldAkatsuki.is_member(WorldPeople.get_p(String(e.get_meta("world_person"))))
+
+
+## Müzik durumu (2026-11-30 kullanıcı kararları): dövüş / boss herkese normal; Akatsuki tema şarkısı YALNIZ Akatsuki mağarasının
+## içinde; kaçak ve Akatsuki üyesi dövüş dışında her yerde kaçak müzikleri (köy atmosferi veren parçalar çalmaz).
 func _music_state() -> String:
 	if Hud.boss and is_instance_valid(Hud.boss):
 		return "boss"
@@ -885,6 +897,10 @@ func _music_state() -> String:
 	if now - _fight_t < 6.0 and _fight_t > 0.0:
 		return "savas"
 	var it = Interiors.inst
+	if it and it.inside == "akatsuki_cave" and (Sfx.music_groups.has("akatsuki") or not Sfx._music_loaded):
+		return "akatsuki"
+	if (Orgs.is_rogue() or WorldAkatsuki.player_in()) and (Sfx.music_groups.has("kacak") or not Sfx._music_loaded):
+		return "kacak"
 	if it and it.inside != "":
 		if it.inside in ["rogue_hideout", "akatsuki_cave", "lair_cave", "lair_lab", "snake_lab"]:
 			return "magara"

@@ -131,6 +131,27 @@ static func add(vid: String, c0: String, kind: String, sub: String) -> void:
 		Hud.msg(L().t("%s haritada işaretlendi; klan seni bekliyor.") % tt, Color(1, 0.85, 0.55), 6.0)
 
 
+## Köy çapında karar (Kage masası: festival, afet yardımı, iptale tepki): köyün en kalabalık klanının gerçek insanları meydanda
+static func add_village(vid: String, kind: String, sub: String) -> void:
+	if not CP().player_kage_of(vid):
+		return
+	var cs: Array = CP().clans_of(vid)
+	if cs.is_empty():
+		return
+	cs.sort_custom(func(a, b): return CP().pop(vid, a) > CP().pop(vid, b))
+	var v: Dictionary = Game.village(vid)
+	var c := Game.from_map(Vector2(float(v["x"]), float(v["y"])))
+	var p: Vector3 = Missions.open_ground(c, 40.0)
+	var mp := Game.to_map(p)
+	var r := {"id": randi(), "vid": vid, "c": String(cs[0]), "kind": kind, "sub": sub, "mp": [mp.x, mp.y], "until": Aging.clock() + float(WAIT.get(kind, 90.0)) * 1.5, "done": false, "koy": true}
+	D().append(r)
+	if kind == "toren":
+		var tt: String = L().t("%s Bahar Festivali") % String(v.get("name", vid))
+		Game.profile["waypoint"] = [p.x, Game.ground_height(p.x, p.z), p.z, tt]
+		Game.profile["track"] = "waypoint"
+		Hud.msg(L().t("%s haritada işaretlendi; halk seni bekliyor.") % tt, Color(1, 0.85, 0.55), 6.0)
+
+
 static func pos_of(r: Dictionary) -> Vector3:
 	var p := Game.from_map(Vector2(float(r["mp"][0]), float(r["mp"][1])))
 	p.y = Game.ground_height(p.x, p.z)
@@ -145,7 +166,7 @@ static func tick(dt: float) -> void:
 	_t = 1.0
 	for r in D().duplicate():
 		if Aging.clock() > float(r["until"]) and not (cur != null and is_instance_valid(cur) and cur.rec == r):
-			if String(r["kind"]) == "toren" and not bool(r["done"]):
+			if String(r["kind"]) == "toren" and not bool(r["done"]) and not r.get("koy", false):
 				CP().change(String(r["vid"]), String(r["c"]), -4)
 				Kage.add_log(L().t("%s klanının törenine gitmedin; klan kırgın.") % CP().cn(String(r["c"])))
 			D().erase(r)

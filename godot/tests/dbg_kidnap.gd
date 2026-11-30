@@ -85,8 +85,10 @@ func _ready() -> void:
 	var nin = null
 	for v in get_tree().get_nodes_in_group("talkers"):
 		if v is Villager and v.visible and LazyFx.g("Friends").is_ninja(v) and not v.get("interior"):
-			nin = v
-			break
+			if nin == null or (v.get("buddy") != null and is_instance_valid(v.get("buddy"))):
+				nin = v
+	var want: String = String(nin.display) if nin != null else ""
+	print("KD hedef=", want, " yanında arkadaşı=", nin != null and nin.get("buddy") != null and is_instance_valid(nin.get("buddy")))
 	if nin != null:
 		pl.global_position = nin.global_position + Vector3(2, 0.3, 0)
 		await _w(0.5)
@@ -96,7 +98,7 @@ func _ready() -> void:
 		for f in get_tree().get_nodes_in_group("fighters"):
 			if f is Enemy and f.has_meta("kidnap"):
 				foe = f
-		print("KD ninja direniyor=", foe != null)
+		print("KD ninja direniyor=", foe != null, " işaretli kişi=", foe.display_name if foe else "-", " aynı kişi=", foe != null and String(foe.display_name) == want)
 		if foe:
 			foe.hp = 0.0
 			foe.die({"attacker": pl})

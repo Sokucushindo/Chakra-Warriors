@@ -100,9 +100,9 @@ static func on_struck(v: Node) -> void:
 
 ## Köylü / klan üyesi -> gerçek düşman savaşçı (aynı yerde, aynı görünüşle).
 ## alarm: kaçak köydeyken alarm çaldı, köyün ninjası kendiliğinden saldırıya katılıyor (suç kaydı / dostluk cezası yok)
-func attack(v: Node, alarm := false) -> void:
+func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin kendisi (Kidnap işaretler)
 	if not is_instance_valid(v):
-		return
+		return null
 	var at: Vector3 = v.global_position
 	var comps: Array = [] if alarm else _companions(v)   # birlikte gezenler (sohbet eşi, takım lideri / üyeleri) savaşa katılır
 	if not alarm and _village_at(at) != "":
@@ -117,7 +117,7 @@ func attack(v: Node, alarm := false) -> void:
 		e = ClanWorld.spawn_enemy(String(v.clan), [20, 40, 70, 90][rank] + randi_range(0, 8), at, {"outfit": "chunin", "village": String(v.vid), "name": String(v.given),
 			"female": v.look.get("gender", "m") == "f", "eye": int(v.eye_kind), "look": v.look, "adopt": v})
 		if e == null:
-			return
+			return null
 		if int(v.eye_kind) > 0:
 			Eyes.give_enemy_eyes(e, int(v.eye_kind), maxi(1, int(v.eye_lvl)))
 	else:
@@ -187,7 +187,7 @@ func attack(v: Node, alarm := false) -> void:
 			cmp.set_meta("struck", true)
 			attack(cmp, true)   # arkadaşını koruyor: suç kaydı yalnız ilk saldırı için
 	if alarm:
-		return
+		return null
 	if fid != "":
 		var f: Dictionary = LazyFx.g("Friends").all()[fid]
 		LazyFx.g("Friends").keep_peak(f)
@@ -200,6 +200,9 @@ func attack(v: Node, alarm := false) -> void:
 ## Saldırılan kişiyle birlikte gezenler: sohbet eşi, takım lideri, aynı lidere bağlı takım üyeleri (yakındakiler; çocuklar hariç)
 ## Ana menüye dönüş / oyun bitti: bu oturumun düşmanlığı sonraki oyuna taşınmaz (2026-11-28: Ironman'de ölüp yeni oyuna
 ## başlayınca önceki oyunda saldırılan köy yeni karaktere saldırıyordu)
+	return e
+
+
 func clear_session() -> void:
 	for vc in victims:
 		if vc is Dictionary and is_instance_valid(vc.get("node")):

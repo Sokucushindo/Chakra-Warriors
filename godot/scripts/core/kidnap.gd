@@ -53,12 +53,12 @@ static func start(v: Node) -> void:
 		var c = LazyFx.g("Crime").inst()
 		if c == null:
 			return
-		var before: Array = Game.get_tree().get_nodes_in_group("fighters").filter(func(f): return f is Enemy)
-		c.attack(v)
-		for f in Game.get_tree().get_nodes_in_group("fighters"):
-			if f is Enemy and not f in before:
-				f.set_meta("kidnap", rec)
-				break
+		# işaret doğrudan dövüşe dönen kişiye (eskiden "yeni dövüşenlerin ilki" alınıyordu: yanındaki arkadaşı da dövüşe girince
+		# işaret ona gidiyor, asıl kişi normal ölüyordu — 2026-11-30 kullanıcı: "kaçırdığım adam karşı koydu, öldü")
+		var e: Enemy = c.attack(v)
+		if e == null:
+			return
+		e.set_meta("kidnap", rec)
 		Hud.msg(L().t("%s direniyor! Öldürmeden yere sermelisin.") % rec["name"], Color(1, 0.7, 0.4), 5.0)
 		return
 	# sivil: bayılır

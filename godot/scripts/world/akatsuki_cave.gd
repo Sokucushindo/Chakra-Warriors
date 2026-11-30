@@ -58,7 +58,8 @@ static func drop() -> void:
 
 ## Kapının önü (dünya): torii'nin altı
 static func gate_pos() -> Vector3:
-	var p = ext_at + Vector3(0, 0, 20.0)
+	var base: Vector3 = ext_at if ext_at != Vector3.ZERO else WorldAkatsuki.cave_pos()   # dış kurulmadan (uzaktan ışınlanma) da doğru yer
+	var p = base + Vector3(0, 0, 20.0)
 	p.y = Game.ground_height(p.x, p.z)
 	return p
 
@@ -133,9 +134,19 @@ static func tear(it: Dictionary) -> void:
 		Hud.msg("Önce etiketten çıkan kopyanı yen.", Color(1, 0.7, 0.5))
 		return
 	Sfx.play("seal", Game.player.global_position, 0.7)
+	_mark_gate()   # ölüp uzakta doğarsan ok mühürlü kayayı gösterir (2026-11-30 kullanıcı: "öldüm, kayayı bulamıyorum")
 	var tag_at: Vector3 = it.get("pos", Game.player.global_position)
 	copies[k] = _spawn_copy(tag_at, k)
 	Hud.banner("GOFŪ KEKKAI", "Etikete dokundun: bariyer senin kopyanı yarattı. Onu yenmeden etiket sökülmez.", Color(0.9, 0.55, 0.4))
+
+
+## Hedef oku mühürlü kayaya (sınav / etiketler sürerken)
+static func _mark_gate() -> void:
+	var g: Vector3 = WorldAkatsuki.cave_pos()
+	if g == Vector3.ZERO:
+		return
+	Game.profile["waypoint"] = [g.x, Game.ground_height(g.x, g.z), g.z, LazyFx.g("Lang").t("Akatsuki: mühürlü kaya")]
+	Game.profile["track"] = "waypoint"
 
 
 static func _expire() -> void:
@@ -170,6 +181,11 @@ static func _spawn_copy(tag_at: Vector3, k: int) -> Enemy:
 	a["name"] = "%s (Kekkai kopyası)" % String(pr.get("name", ""))
 	a["element"] = String((pr.get("elements", ["katon"]) as Array)[0])
 	LazyFx.g("Stats").npc_ninja(a, lv)
+	# kopya SENİN gerçek hâlin (kanon): canı senin azami canın, vuruşu gerçek ustalığından gelen gücün. Eskiden kayıttaki Güç
+	# sayısıyla NPC eğrisinden kuruluyordu: Güç'ü yüksek ama ustalığı düşük oyuncuyu tek atıyordu (2026-11-30: "300 güçle tek yedim")
+	var real_lv: float = minf(float(lv), float(LazyFx.g("Mastery").power(pr)))
+	a["power"] = LazyFx.g("Stats").npc_power(real_lv)
+	a["hp"] = maxf(100.0, float(pl.max_hp))
 	a["xp"] = 0
 	a["ryo"] = 0
 	a["aggr"] = 1.0

@@ -4887,6 +4887,12 @@ static func world_map(main: Node) -> void:
 	for l in Game.world_info.get("landmarks", []):
 		var lx = float(l["x"]); var ly = float(l["y"]); var ln = String(l["name"])
 		sv.add_child(LazyFx.g("UI").button(ln, func(): main.travel_to_map(lx, ly, ln), side_w - 40, "map"))
+	# Akatsuki mağarası (tek yer: mühürlü kaya, sınav orada): üyeye / sınavdakine ışınlanma (eski "Kızıl Bulut Sığınağı" yerine)
+	if WorldAkatsuki.exists() and (WorldAkatsuki.player_in() or String((WorldAkatsuki.D()["me"] as Dictionary).get("test", "")) != ""):
+		sv.add_child(LazyFx.g("UI").button(LazyFx.g("Lang").t("Akatsuki Mağarası"), func():
+			main.resume()
+			var gp: Vector3 = AkatsukiCave.gate_pos()
+			Game.player.respawn(Missions.open_ground(gp, 8.0)), side_w - 40, "map"))
 	if Orgs.is_rogue():
 		sv.add_child(LazyFx.g("UI").button("Kaçak Sığınağı", func():
 			main.resume()

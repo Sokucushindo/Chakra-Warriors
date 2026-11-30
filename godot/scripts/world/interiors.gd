@@ -1012,9 +1012,11 @@ func _kage_office(vid: String) -> void:
 		act(2.4, D - 2.2, 2.2, "clan_report", "[F] Danışmandan klanların durumunu dinle", {"vid": vid})
 		person("guard", 4.2, D - 3.4, -60.0, "Diplomasi Elçisi", ["Mektuplar mühürlü, yol azığı hazır."], {"look_extra": envoy_look(vid)})
 		act(4.2, D - 3.4, 1.6, "envoy", "[F] Elçi gönder", {"vid": vid})
-		act(-W * 0.5 + 1.2, 6.0, 1.8, "council_door", "[F] Konsey salonuna geç", {"vid": vid})
-		bx(-W * 0.5 + 0.06, 1.25, 6.0, 0.08, 2.5, 1.6, Color(0.34, 0.22, 0.13))   # konsey salonunun kapısı (yan duvar)
-		bx(-W * 0.5 + 0.1, 1.25, 6.0, 0.04, 2.3, 1.4, OFFICE.get(vid, OFFICE["konoha"])[2])
+		# konsey salonunun kapısı: giriş duvarında, ana kapının solunda (2026-11-30 kullanıcı: yan duvarda rafın / portrelerin
+		# arkasında kalıyordu, önünde sorumlular duruyordu)
+		act(-4.5, 1.1, 1.5, "council_door", "[F] Konsey salonuna geç", {"vid": vid})
+		bx(-4.5, 1.25, 0.06, 1.6, 2.5, 0.08, Color(0.34, 0.22, 0.13))
+		bx(-4.5, 1.25, 0.1, 1.4, 2.3, 0.04, OFFICE.get(vid, OFFICE["konoha"])[2])
 		# klan sözcüleri: derdi olan klanların temsilcileri masanın önünde sıra bekler (kayıttaki gerçek kişiler)
 		# makamda aynı anda en çok 3 kişi bekler (sözcü + olay habercisi); kalanlar sırayla, biri çözülünce gelir
 		var ws: Array = LazyFx.g("ClanIssues").waiting(vid).slice(0, 3)
@@ -1060,11 +1062,14 @@ func _kage_office(vid: String) -> void:
 		person("guard", sx * 4.6, D - 1.2, sx * 25.0, "ANBU Muhafız", ["...", "%s-sama'nın güvenliği bizden sorulur." % title, "Masaya fazla yaklaşma."],
 			{"look_extra": anbu_look(mk, absi(hash(vid)) + int(sx + 1.0))})
 	var clerk = "Raporlar sıraya kondu, efendim." if player_is_kage else "%s seni bekliyor; görevleri bizzat dağıtır." % kn
-	person("keeper", 5.6, 4.3, 0.0, "Görev Kayıt Memuru", [clerk, "Raporunu teslim etmeyi unutma.", "Bugün D-rank çok, kediler yine kaçmış..."])
+	# görev masasında köyün üniformalı chūnin'i oturur (kanon: Iruka / Izumo / Kotetsu); 2026-11-30 kullanıcı: "neden köylü?"
+	person("keeper", 5.6, 4.3, 0.0, "Görev Kayıt Memuru", [clerk, "Raporunu teslim etmeyi unutma.", "Bugün D-rank çok, kediler yine kaçmış..."],
+		{"look_extra": _whole(LazyFx.g("Outfits").uniform("chunin", vid))})
 	if LazyFx.g("KageSummit").here(vid):   # zirve bu köyde: kulenin zirve salonu açık
-		act(W * 0.5 - 1.2, 6.0, 1.8, "summit_door", "[F] Zirve salonuna geç", {"vid": vid})
-		bx(W * 0.5 - 0.06, 1.25, 6.0, 0.08, 2.5, 1.6, Color(0.34, 0.22, 0.13))
-		bx(W * 0.5 - 0.1, 1.25, 6.0, 0.04, 2.3, 1.4, Color(0.95, 0.94, 0.9))
+		# zirve salonunun kapısı: giriş duvarında, ana kapının sağında
+		act(4.5, 1.1, 1.5, "summit_door", "[F] Zirve salonuna geç", {"vid": vid})
+		bx(4.5, 1.25, 0.06, 1.6, 2.5, 0.08, Color(0.34, 0.22, 0.13))
+		bx(4.5, 1.25, 0.1, 1.4, 2.3, 0.04, Color(0.95, 0.94, 0.9))
 	var lbl = "[F] Kage masana geç" if player_is_kage else "[F] %s ile konuş (görevler)" % kn
 	act(0, D - 5.2, 2.8, "mission_board", lbl, {"giver": kn, "vid": vid, "kage_office": true, "fixed": player_is_kage})   # masa yerinde kalır: önündeki sözcü sırasına yapışıp masa açılmaz oluyordu
 
@@ -1299,6 +1304,7 @@ static func envoy_look(vid: String) -> Dictionary:
 	var sid: String = {"konoha": "set_jonin", "suna": "set_suna_jonin", "kiri": "set_kiri_jonin", "kumo": "set_kumo_jonin", "iwa": "set_iwa_jonin"}.get(vid, "set_jonin")
 	var base: Dictionary = CharacterModel.default_look()
 	base["gender"] = "m" if absi(hash(vid + "elci")) % 3 else "f"
+	base["village"] = vid if vid in ["konoha", "suna", "kiri", "kumo", "iwa"] else "konoha"   # alın bandı simgesi (yoksa varsayılan Konoha: Kiri elçisinde Konoha bandı)
 	var lk: Dictionary = LazyFx.g("Outfits").wear_set(base, sid)
 	lk["whole"] = true
 	return lk

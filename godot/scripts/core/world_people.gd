@@ -249,6 +249,8 @@ static func look_of(p: Dictionary) -> Dictionary:
 			rng.seed = hash(String(p.get("id", "")) + "|uniforma")
 			if rng.randf() < 0.85:
 				LazyFx.g("Outfits").village_set(lk, String(p["village"]), int(p["rank"]) >= 2)
+	if p.get("porg", false):   # kendi örgütünün üyesi: örgütün forması
+		lk = LazyFx.g("PlayerOrg").dress(lk)
 	Aging.dress_person(lk, p)
 	return lk
 

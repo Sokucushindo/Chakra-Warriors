@@ -58,11 +58,24 @@ func _flags() -> Dictionary:
 	return Exams.flags()
 
 
-## Bu dönemin ev sahibi: ilk sınav Konoha'da, sonrakiler sırayla
+## Bu dönemin ev sahibi: Kage'lerin kararı (zirve / elçi / mektup: set_host) bir yıl geçerli; yoksa ilk sınav Konoha'da, sonrakiler sırayla
+## (2026-11-30 kullanıcı: "Chūnin sınavına karar verildi, gerçekten o şehirde yapılıyor mu?": yapılmıyordu, sıra sabitti)
 func current_host() -> String:
+	var dh: Dictionary = _flags().get("chunin_host", {})
+	if not dh.is_empty() and Aging.clock() < float(dh.get("until", 0.0)) and not Game.village(String(dh["vid"])).is_empty():
+		return String(dh["vid"])
 	var n = int(_flags().get("chunin_attempts", 0))
 	var h = HOSTS[n % HOSTS.size()]
 	return h if not Game.village(h).is_empty() else "konoha"
+
+
+## Kage'lerin kararıyla sınavın yeri: bir yıl boyunca bu köyde (sürmekte olan sınav değişmez)
+func set_host(vid: String, why: String) -> void:
+	if not vid in HOSTS:
+		return
+	_flags()["chunin_host"] = {"vid": vid, "until": Aging.clock() + Aging.YEAR, "why": why}
+	var L = LazyFx.g("Lang")
+	LazyFx.g("WorldRelations")._news(L.t("Chūnin Sınavı bu yıl %s'de yapılacak (%s).") % [String(Game.village(vid).get("name", vid)), L.t(why)], Color(1, 0.8, 0.45))
 
 
 ## Ev sahibinin stadyumu (Konoha'da gerçek stadyum; diğerlerinde köy içi arena noktası)

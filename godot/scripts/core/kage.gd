@@ -572,7 +572,8 @@ func p() -> Dictionary:
 
 
 func is_kage() -> bool:
-	return not Game.profile.is_empty() and int(p().get("rank", 0)) >= 6
+	# kaçak (köyünü terk eden) Kage değildir: zirve, dilekçe, konsey, olaylar gelmez (2026-11-30 kullanıcı: "köyde kaçağım, zirve geliyor")
+	return not Game.profile.is_empty() and int(p().get("rank", 0)) >= 6 and not Orgs.is_rogue()
 
 
 func st() -> Dictionary:
@@ -1060,6 +1061,9 @@ func resolve_event(ev_id: int, choice: String) -> String:
 			change_relation(String(ev["village"]), 15)
 			k["funds"] = int(k["funds"]) - 5000
 			out = "Teklif kabul edildi (+15 ilişki, −5.000 Ryō)."
+			if "Chūnin" in String(ev.get("text", "")):   # gerçek etki: sınav bu yıl teklif eden köyde
+				ChuninExam.set_host(String(ev["village"]), "ortak sınav anlaşması")
+				out += " " + LazyFx.g("Lang").t("Bu yılın Chūnin Sınavı orada yapılacak.")
 		["mektup", "ret"]:
 			change_relation(String(ev["village"]), -12)
 			out = "Teklif reddedildi (−12 ilişki)."
@@ -1069,16 +1073,20 @@ func resolve_event(ev_id: int, choice: String) -> String:
 			for sq in k["squads"]:
 				sq["morale"] = mini(100, int(sq["morale"]) + 15)
 			out = "Festival düzenlendi! Moral ve itibar arttı."
+			LazyFx.g("ClanScene").add_village(Progress.home(), "toren", "festival")   # meydanda gerçek festival (fener, tezgâh, davul, dans)
 		["festival", "ret"]:
 			Missions._rep(Progress.home(), -4)
 			out = "Festival iptal edildi. Halk biraz kırgın."
+			LazyFx.g("ClanScene").add_village(Progress.home(), "protesto", "")
 		["afet", "kabul"]:
 			k["funds"] = int(k["funds"]) - 15000
 			Missions._rep(Progress.home(), 10)
 			out = "Yardım ekipleri gönderildi; halk minnettar."
+			LazyFx.g("ClanScene").add_village(Progress.home(), "teslim", "pirinc")   # yardım ekibi erzak taşır (dünyada görülür)
 		["afet", "ret"]:
 			Missions._rep(Progress.home(), -15)
 			out = "Yardım gönderilmedi. Halk öfkeli (−15 itibar)."
+			LazyFx.g("ClanScene").add_village(Progress.home(), "protesto", "")
 		["baskin", "kabul"], ["istila", "kabul"]:
 			_personal_defense(ev)
 			out = "Bizzat savunmaya gidiyorsun!"

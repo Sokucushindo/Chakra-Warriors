@@ -33,7 +33,7 @@ static func open(t := "") -> void:
 	root.add_child(rail)
 	var tabs: Array = []
 	if PO().exists():
-		tabs = [["genel", "info", "Genel Bakış"], ["uye", "person", "Üyeler"], ["ara", "scroll", "Üye Ara"], ["gorev", "flame", "Görev"]]
+		tabs = [["genel", "info", "Genel Bakış"], ["uye", "person", "Üyeler"], ["ara", "scroll", "Üye Ara"], ["gorev", "flame", "Görev"], ["forma", "cloak", "Forma"]]
 	else:
 		tabs = [["kur", "star", "Örgüt Kur"]]
 		tab = "kur" if tab != "rehine" else tab
@@ -56,6 +56,7 @@ static func open(t := "") -> void:
 		"ara": _tab_ara(v)
 		"gorev": _tab_gorev(v)
 		"rehine": _tab_rehine(v)
+		"forma": _tab_forma(v)
 		_: _tab_genel(v)
 	Menus._close_button(bg, func(): ExamUI._resume())
 
@@ -86,7 +87,72 @@ static func _grid(v: Control, cols: int) -> GridContainer:
 
 
 static func _person_look(p: Dictionary) -> Dictionary:
-	return WorldPeople.arch_of(p).get("look", {})
+	var lk: Dictionary = WorldPeople.arch_of(p).get("look", {})
+	return PO().dress(lk) if p.get("porg", false) else lk
+
+
+# ------------------------------------------------------------------ forma
+static var _fs := -1
+static var _fc := [0, 0]
+
+static func _tab_forma(v: VBoxContainer) -> void:
+	var UI = LazyFx.g("UI")
+	var G = LazyFx.g("Gear")
+	var sets: Array = PO().uniform_sets()
+	var cols: Array = PO().UNI_COLORS
+	var u: Dictionary = PO().uniform()
+	if _fs < 0:   # ilk açılış: kayıtlı forma (yoksa ilk set)
+		_fs = maxi(0, sets.find(String(u.get("set", ""))))
+		for i in 2:
+			var hx := String(u.get("c%d" % (i + 1), ""))
+			_fc[i] = 0
+			for k in cols.size():
+				if cols[k][1] != null and hx != "" and (cols[k][1] as Color).to_html(false) == hx:
+					_fc[i] = k
+	AP()._title(v, "FORMA", "Örgütün tek kıyafeti: bütün üyeler bunu giyer, sen de giyebilirsin.")
+	var sid := String(sets[_fs])
+	var pick := {"set": sid, "c1": PO()._hex(cols[_fc[0]][1]), "c2": PO()._hex(cols[_fc[1]][1])}
+	var h = UI.hbox(30)
+	v.add_child(h)
+	var me: Dictionary = (Game.profile.get("look", {}) as Dictionary).duplicate(true)
+	h.add_child(AP()._portrait(PO().dress(me, pick), Vector2(380, 520)))
+	var ms: Array = PO().members()
+	if not ms.is_empty():
+		h.add_child(AP()._portrait(PO().dress(WorldPeople.arch_of(ms[0]).get("look", {}), pick), Vector2(380, 520)))
+	var cv = UI.vbox(16)
+	h.add_child(cv)
+	var rows := [["Kıyafet", L().t(String(G.item(sid).get("name", sid))), func(dd): _fs = (_fs + dd + sets.size()) % sets.size()],
+		["Üst rengi", L().t(String(cols[_fc[0]][0])), func(dd): _fc[0] = (_fc[0] + dd + cols.size()) % cols.size()],
+		["Alt rengi", L().t(String(cols[_fc[1]][0])), func(dd): _fc[1] = (_fc[1] + dd + cols.size()) % cols.size()]]
+	for r in rows:
+		cv.add_child(UI.label(L().t(String(r[0])), 16, UI.MUTED))
+		var row = UI.hbox(8)
+		cv.add_child(row)
+		var step: Callable = r[2]
+		row.add_child(UI.button("◀", func():
+			step.call(-1)
+			Menus.clear()
+			open("forma"), 48))
+		var lb = UI.label(String(r[1]), 20, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+		lb.custom_minimum_size = Vector2(320, 0)
+		row.add_child(lb)
+		row.add_child(UI.button("▶", func():
+			step.call(1)
+			Menus.clear()
+			open("forma"), 48))
+	cv.add_child(UI.label(L().t("%d / %d") % [_fs + 1, sets.size()], 14, UI.MUTED))
+	var same: bool = String(u.get("set", "")) == sid and String(u.get("c1", "")) == String(pick["c1"]) and String(u.get("c2", "")) == String(pick["c2"])
+	if not same:
+		cv.add_child(UI.primary(L().t("Örgütün forması bu olsun"), func():
+			PO().set_uniform(sid, cols[_fc[0]][1], cols[_fc[1]][1])
+			Menus.clear()
+			open("forma"), 320, "cloak"))
+	else:
+		cv.add_child(UI.label(L().t("Örgütün şu anki forması."), 16, Color(0.6, 0.85, 0.55)))
+		cv.add_child(UI.primary(L().t("Ben de giyeyim"), func():
+			PO().wear_uniform()
+			Menus.clear()
+			open("forma"), 320, "cloak"))
 
 
 # ------------------------------------------------------------------ kur

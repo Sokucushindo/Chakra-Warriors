@@ -40,6 +40,8 @@ const LANDMARKS := {
 	"trainer": ["Hoca", "Ö", Color(0.7, 1, 0.6)], "home_player": ["Evin", "⌂", Color(1, 1, 1)], "contract_keeper": ["Sözleşme Ustası", "Ç", Color(0.8, 0.6, 1)],
 	"chunin_exam": ["Chūnin Sınavı", "C", Color(1, 0.6, 0.2)], "shrine": ["Tapınak", "⛩", Color(1, 0.5, 0.4)],
 	"invest_site": ["Köy yatırımı", "◆", Color(1, 0.82, 0.35)],
+	"rogue_hideout": ["Sığınak", "⌂", Color(0.85, 0.45, 0.35)],
+	"aka_gate": ["Mühürlü kaya", "禁", Color(0.85, 0.15, 0.18)], "aka_tag": ["Mühür etiketi", "禁", Color(0.95, 0.55, 0.3)],
 }
 ## İngilizce oyunda harfler İngilizce adlardan (Ç / Ö gibi Türkçe harfler kalıyordu: Tea House "Ç", Training "Ö")
 const GLYPH_EN := {"weapon_shop": "W", "shop_weapons": "W", "pharmacy": "M", "shop_items": "M", "tailor": "O", "scrolls": "S",

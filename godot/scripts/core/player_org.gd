@@ -39,6 +39,71 @@ static func members() -> Array:
 	return out
 
 
+# ------------------------------------------------------------------ forma
+## Örgüt forması (2026-11-30 kullanıcı: "örgütü kurunca herkesin aynı giyeceği kıyafeti seçebilelim"). Kanonda örgütün tek
+## kıyafeti vardır (Akatsuki pelerini, Kara Ajan Ne'nin zırhı, Otogakure'nin mor kuşağı). Pano "Forma" sekmesinde set + üst / alt
+## rengi seçilir; üyeler (WorldPeople.look_of, porg) giyer, oyuncu "Ben de giyeyim" ile set yuvasına alır.
+## Boya oyunun set boyası (set_dye: SetEl üst / alt rengi çevirir): ayrı giydirme yolu yok.
+const UNI_COLORS := [["Setin kendi rengi", null], ["Gece siyahı", Color(0.07, 0.07, 0.09)], ["Lacivert", Color(0.1, 0.12, 0.26)],
+	["Kan kırmızısı", Color(0.55, 0.06, 0.08)], ["Kül grisi", Color(0.38, 0.38, 0.4)], ["Kemik beyazı", Color(0.88, 0.86, 0.8)],
+	["Orman yeşili", Color(0.13, 0.3, 0.16)], ["Gece moru", Color(0.28, 0.14, 0.38)], ["Toprak kahvesi", Color(0.32, 0.21, 0.12)],
+	["Çöl kumu", Color(0.72, 0.6, 0.4)], ["Deniz mavisi", Color(0.12, 0.35, 0.55)], ["Kızıl turuncu", Color(0.85, 0.35, 0.1)], ["Altın", Color(0.78, 0.6, 0.2)]]
+static var _sets: Array = []
+
+
+## Seçilebilen setler: dükkânda satılan, elle yapılmış, klana / cinsiyete bağlı olmayan setler
+static func uniform_sets() -> Array:
+	if _sets.is_empty():
+		var G = LazyFx.g("Gear")
+		for id in G.SHOP_SETS + G.STRIKER.SHOP:
+			if not id in _sets and CharacterModel.SetEl.has(id) and G.clan_req(id) == "" and String(G.item(id).get("sex", "")) == "" and not G.REMOVED_SETS.has(id):
+				_sets.append(id)
+	return _sets
+
+
+static func uniform() -> Dictionary:
+	return D().get("uni", {})
+
+
+static func _hex(c) -> String:
+	return "" if c == null else (c as Color).to_html(false)
+
+
+## Bir görünüşe örgüt formasını giydirir (saç / yüz / yaş kalır)
+static func dress(lk: Dictionary, u := {}) -> Dictionary:
+	if u.is_empty():
+		u = uniform()
+	var sid := String(u.get("set", ""))
+	if sid == "" or LazyFx.g("Gear").item(sid).is_empty():
+		return lk
+	var out: Dictionary = LazyFx.g("Outfits").wear_set(lk, sid)
+	out["set_dye"] = [String(u.get("c1", "")), String(u.get("c2", ""))]
+	out["keep_hair"] = true
+	return out
+
+
+static func set_uniform(sid: String, c1, c2) -> void:
+	D()["uni"] = {"set": sid, "c1": _hex(c1), "c2": _hex(c2)}
+	Hud.msg(L().t("Örgütün forması belirlendi: %s. Üyeler bundan sonra bunu giyer.") % L().t(String(LazyFx.g("Gear").item(sid).get("name", sid))), Color(0.95, 0.8, 0.5), 6.0)
+
+
+## Oyuncu formayı giyer: setin boyalı kopyası set yuvasına (eskiden verilen örgüt forması yenisiyle değişir)
+static func wear_uniform() -> void:
+	var u := uniform()
+	if u.is_empty():
+		return
+	var G = LazyFx.g("Gear")
+	var p: Dictionary = Game.profile
+	p["gear"] = (p.get("gear", []) as Array).filter(func(g): return not g.get("porg_uni", false))
+	var c1 = Color.html(String(u["c1"])) if String(u.get("c1", "")) != "" else null
+	var c2 = Color.html(String(u["c2"])) if String(u.get("c2", "")) != "" else null
+	G.grant(p, String(u["set"]), "set", c1, c2, {"dyed_c1": c1 != null, "dyed_c2": c2 != null, "porg_uni": true})
+	G.apply_look(p)
+	if Game.player:
+		Game.player.rebuild_model()
+	Hud.msg(L().t("Örgütün formasını giydin."), Color(0.95, 0.8, 0.5), 5.0)
+
+
 static func power() -> int:
 	var s := int(Game.profile.get("level", 1))
 	for p in members():
@@ -106,6 +171,11 @@ static func _create(goal: String, target: String) -> void:
 	Game.profile["porg"] = {"name": String(GOALS[goal]["name"]), "goal": goal, "target": target, "members": [], "funds": 0, "founded": Aging.clock()}
 	Journal.add(L().t("%s örgütünü kurdum.") % String(GOALS[goal]["name"]), "milestone")
 	Hud.banner(L().t("ÖRGÜT KURULDU"), L().t("%s. Masadan üye aramaya başla.") % String(GOALS[goal]["name"]), Color(0.9, 0.75, 0.4))
+	# örgütün sığınağı (Orgs.hideout_pos: köyün dışında harabe / kamp yeri): üyeler orada, masası orada; haritada işaretli
+	var hp: Vector3 = Orgs.hideout_pos()
+	Game.profile["waypoint"] = [hp.x, hp.y, hp.z, L().t("Örgütün sığınağı")]
+	Game.profile["track"] = "waypoint"
+	Hud.msg(L().t("Örgütünün sığınağı köyün dışında, haritada işaretlendi. Üyelerin orada toplanır."), Color(0.9, 0.75, 0.4), 7.0)
 	table()
 
 
