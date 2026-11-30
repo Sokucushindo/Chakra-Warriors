@@ -267,6 +267,11 @@ func element_block(jid: String) -> String:
 	var bl = String(j.get("blood", ""))
 	if bl != "" and String(p().get("clan", "")) != bl:
 		return "%s yalnız %s kanı taşıyanlara açılır." % [String(j.get("name", jid)).split(" (")[0], String(Data.clans.get(bl, {}).get("name", bl))]
+	# Kazekage ailesi: başka soyun tekniği ("Jiton gerekli" diyordu; asıl sebep soy farkı — Gaara'nın kumu Jiton taşımaz)
+	var cln0 := String(p().get("clan", ""))
+	if cln0 == "sabaku" and not ClanWorld.sand_ok(cln0, String(p().get("sand_line", "")), jid):
+		var Lg = LazyFx.g("Lang")
+		return Lg.t("%s %s soyunun tekniği; senin soyun %s. (Kazekage ailesinin soyu karakter oluştururken seçilir.)") % [String(j.get("name", jid)).split(" (")[0], Lg.t(String(ClanWorld.SAND_LINE_NAMES.get(ClanWorld.sand_line_of(jid), ""))), Lg.t(String(ClanWorld.SAND_LINE_NAMES.get(String(p().get("sand_line", "suna")) if String(p().get("sand_line", "")) != "" else "suna", "")))]
 	var els: Array = j.get("elements", [])
 	if els.is_empty() and String(j.get("element", "")) != "":
 		els = [String(j["element"])]
@@ -902,7 +907,10 @@ func interact(it: Dictionary) -> void:
 		"council_door":
 			LazyFx.g("ClanCouncil").enter_room(String(it.get("vid", home())))
 		"org_table":
-			LazyFx.g("PlayerOrg").table()
+			if not (LazyFx.g("Kidnap").D()["held"] as Array).is_empty():
+				Hud.dialog(LazyFx.g("Lang").t("Örgüt masası"), LazyFx.g("Lang").t("Ne yapacaksın?"), [{"label": LazyFx.g("Lang").t("Örgüt"), "cb": func(): LazyFx.g("PlayerOrg").table()}] + LazyFx.g("Kidnap").menu_options())
+			else:
+				LazyFx.g("PlayerOrg").table()
 		"event_talk":
 			LazyFx.g("KageOffice").event_talk(int(it.get("eid", 0)))
 		"squad_talk":

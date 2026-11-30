@@ -2437,6 +2437,9 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	info.alignment = BoxContainer.ALIGNMENT_END
 	bg.add_child(info)
 	info.add_child(LazyFx.g("UI").icon_label("person", "%s  •  %s  •  %d yaşında  •  Güç %d" % [pr["name"], Data.RANKS[int(pr["rank"])], int(Aging.player_years()), int(pr["level"])], 16, LazyFx.g("UI").TEXT))
+	var nick: String = LazyFx.g("Epithet").text()
+	if nick != "":
+		info.add_child(LazyFx.g("UI").icon_label("star", LazyFx.g("Lang").t("Lakap: «%s»") % nick, 15, LazyFx.g("UI").ACCENT))
 	info.add_child(LazyFx.g("UI").icon_label("coin", "%d Ryō" % int(pr["ryo"]), 16, LazyFx.g("UI").GOLD))
 	_close_button(bg, func(): main.resume())
 	# içerik

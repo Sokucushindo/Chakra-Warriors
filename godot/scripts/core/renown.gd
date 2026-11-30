@@ -48,6 +48,9 @@ static func foreign_line(v: Node) -> String:
 		return ""
 	var L = LazyFx.g("Lang")
 	var nm := String(pr().get("name", ""))
+	var ep: String = LazyFx.g("Epithet").text()
+	if ep != "" and randf() < 0.6:
+		nm = "«%s»" % ep   # yabancı köyde lakabınla tanınırsın
 	var vid: String = LazyFx.g("VillageFall").vid_at(v.global_position, 1.1)
 	if inf > fm:
 		return L.t(["Sen... %s! Bingo Kitabı'ndaki yüz! (geri çekilir)", "%s burada mı?! Kimse bakmasın ona...", "Adını duydum, %s. Burada sorun çıkarma."].pick_random()) % nm

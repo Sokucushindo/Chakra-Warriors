@@ -283,6 +283,8 @@ const PATHS := {
 	"KageOffice": "res://scripts/core/kage_office.gd",
 	"KageInvest": "res://scripts/core/kage_invest.gd",
 	"ClanScene": "res://scripts/core/clan_scene.gd",
+	"Epithet": "res://scripts/core/epithet.gd",
+	"Kidnap": "res://scripts/core/kidnap.gd",
 	"BeastTransfer": "res://scripts/core/beast_transfer.gd",
 	"PlayerOrg": "res://scripts/core/player_org.gd",
 	"Renown": "res://scripts/core/renown.gd",

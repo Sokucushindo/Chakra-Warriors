@@ -267,6 +267,9 @@ func talk() -> void:
 			var rl: String = LazyFx.g("Talk").rank_line(self, "talk")
 			if rl != "":
 				line = rl
+		var ep: String = LazyFx.g("Epithet").greet(0.14)   # dünyanın sana taktığı lakap (ANBU'yken tanınmaz)
+		if ep != "" and rk != 4:
+			line = ep
 	line = LazyFx.g("Talk").fit(self, LazyFx.g("Talk").localize(String(line)))
 	var fk = LazyFx.g("WorldFolk").of_node(self)
 	if fid != "" and LazyFx.g("Friends").all().has(fid):

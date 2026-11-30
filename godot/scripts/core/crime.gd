@@ -82,7 +82,7 @@ static func attack_option(v: Node) -> Array:
 	return [{"label": "Saldır!", "cb": func():
 		var c = inst()
 		if c:
-			c.attack(v)}]
+			c.attack(v)}] + LazyFx.g("Kidnap").option(v)
 
 
 ## Oyuncunun vuruşu (yumruk/silah/jutsu) bir köylüye değdi: konuşmadaki "Saldır!" ile aynı suç (eskiden vuruşlar köylünün

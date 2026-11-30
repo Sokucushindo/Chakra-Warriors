@@ -1525,6 +1525,9 @@ func _do_cast(dt: float) -> bool:
 		if br != "ninjutsu" and br != "taijutsu" and br != "kenjutsu":
 			LazyFx.g("Mastery").gain(Game.profile, "ninjutsu", 0.06)   # chakra şekillendirme ortak temel
 		LazyFx.g("Mastery").gain(Game.profile, "chakra", jutsu_cost(jd) / 60.0)   # /360 idi: ninjutsudan ~7 kat yavaştı
+		if not Game.profile.has("jcast"):
+			Game.profile["jcast"] = {}
+		Game.profile["jcast"][cast_jutsu] = int(Game.profile["jcast"].get(cast_jutsu, 0)) + 1   # en çok kullanılan teknik (Epithet lakabı)
 		Jutsu.execute(p, cast_jutsu, tg)
 		Progress.on_technique_used(cast_jutsu)
 	return true

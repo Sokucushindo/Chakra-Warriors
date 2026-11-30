@@ -91,8 +91,11 @@ func _raid_tick(dt: float) -> void:
 	var v = Game.village(home)
 	if v.is_empty() or Game.to_map(Game.player.global_position).distance_to(Vector2(v["x"], v["y"])) > float(v["r"]) * 1.1:
 		return
-	var foes = GREAT.filter(func(x): return x != home and relation(x) <= -40)
-	var tense = GREAT.filter(func(x): return x != home and relation(x) < 0 and relation(x) > -40)
+	# antlaşmalı (ateşkes / saldırmazlık) ya da müttefik köy baskın göndermez (2026-11-30 kullanıcı: "non-aggression
+	# ülkelerden raid gelmesin")
+	var calm = func(x): return LazyFx.g("WorldRelations").treaty(home, x) != "" or LazyFx.g("WorldRelations").pact(home, x) == "ittifak"
+	var foes = GREAT.filter(func(x): return x != home and relation(x) <= -40 and not calm.call(x))
+	var tense = GREAT.filter(func(x): return x != home and relation(x) < 0 and relation(x) > -40 and not calm.call(x))
 	var from = ""
 	if not foes.is_empty() and randf() < 0.6:
 		from = String(foes.pick_random())
@@ -1005,8 +1008,8 @@ func _gen_event() -> void:
 	var types = ["mektup", "festival", "afet", "baskin"]
 	var worst = ""
 	for v in k["rel"]:
-		if relation(v) < -20:
-			worst = v
+		if relation(v) < -20 and LazyFx.g("WorldRelations").treaty(Progress.home(), v) == "" and LazyFx.g("WorldRelations").pact(Progress.home(), v) != "ittifak":
+			worst = v   # antlaşmalı / müttefik köy istila etmez
 	if worst != "":
 		types.append("istila")
 	var t = types.pick_random()
@@ -1270,6 +1273,8 @@ func _process(dt: float) -> void:
 	LazyFx.g("KageGuard").tick(dt)      # Kage'nin iki koruması (yanından ayrılmaz)
 	LazyFx.g("KageInvest").tick(dt)     # köy yatırımlarının yapıları (yüklü köyde)
 	LazyFx.g("ClanScene").tick(dt)      # klan kararlarının dünyadaki sahneleri (tören, takım, devriye...)
+	LazyFx.g("Epithet").tick(dt)        # dünyanın sana taktığı lakap
+	LazyFx.g("Kidnap").tick(dt)         # rehine peşinden yürür, fidye cevapları
 	Orgs.anbu_call(dt)                  # oyuncu ANBU iken Kage'den özel emir
 	LazyFx.g("PlayerOrg").tick(dt)      # kendi örgütün (amacına göre iş, gelir)
 	LazyFx.g("Renown").tick(dt)         # ün: yolda katılmak isteyen / öldürmeye gelen
