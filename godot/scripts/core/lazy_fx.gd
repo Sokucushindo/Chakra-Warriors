@@ -281,6 +281,8 @@ const PATHS := {
 	"KageGuard": "res://scripts/core/kage_guard.gd",
 	"ClanTopics": "res://scripts/core/clan_topics.gd",
 	"KageOffice": "res://scripts/core/kage_office.gd",
+	"KageInvest": "res://scripts/core/kage_invest.gd",
+	"ClanScene": "res://scripts/core/clan_scene.gd",
 	"BeastTransfer": "res://scripts/core/beast_transfer.gd",
 	"PlayerOrg": "res://scripts/core/player_org.gd",
 	"Renown": "res://scripts/core/renown.gd",

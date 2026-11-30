@@ -62,6 +62,15 @@ var level = 1
 var xp = 20
 var ryo = 15
 var display_name = ""
+## Konuşulabilen savaşçı (Kage korumaları): Hud._near_talker "Konuş: <ad>" yazar, F ile on_talk çağrılır
+var display: String:
+	get:
+		return String(display_name)
+
+
+func talk() -> void:
+	if has_meta("on_talk"):
+		(get_meta("on_talk") as Callable).call(self)
 var nameplate: Label3D
 var hp_bar: MeshInstance3D   # başın üstünde can barı (savaşta / hasar alınca); tüm düşmanlarda
 var _hp_lag := 1.0

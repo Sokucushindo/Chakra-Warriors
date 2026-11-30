@@ -125,6 +125,8 @@ static func apply(vid: String, c: String, id: String, key: String, by_npc: bool)
 				CP().change(vid, x, int(o["oth"]))
 	if int(o["rep"]) != 0:
 		Missions._rep(vid, int(o["rep"]))
+	if player:
+		LazyFx.g("ClanScene").on_decision(vid, c, id, key, int(o["rel"]))   # kararın dünyada karşılığı (sahne / yapı)
 	return _fmt(String(o["out"]), c)
 
 

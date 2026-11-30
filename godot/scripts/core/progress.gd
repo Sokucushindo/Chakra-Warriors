@@ -905,6 +905,10 @@ func interact(it: Dictionary) -> void:
 			LazyFx.g("KageOffice").event_talk(int(it.get("eid", 0)))
 		"squad_talk":
 			LazyFx.g("KageOffice").squad_talk(int(it.get("i", -1)))
+		"invest_site":
+			LazyFx.g("KageInvest").site_talk(it)
+		"fushin":
+			LazyFx.g("KageInvest").talk()
 		"dept_talk":
 			LazyFx.g("KageOffice").dept_talk(String(it.get("id", "")))
 		"office_back":
@@ -1306,7 +1310,7 @@ func _mission_board(it: Dictionary) -> void:
 		var rk = int(pr["rank"])
 		if rk >= 6:
 			Hud.dialog(home_info()["kage"] + " Kulesi", "Masan seni bekliyor, %s." % home_info()["kage"], [
-				{"label": "Kage masasına otur", "cb": func(): LazyFx.g("KageDesk").open()},
+				{"label": "Kage masasına otur", "cb": func(): LazyFx.g("KageOffice").desk_sit()},
 				{"label": "Görev panosuna bak", "cb": func(): Missions.open_board(it)}])
 			return
 		var opts = []

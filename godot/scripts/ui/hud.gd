@@ -1463,13 +1463,20 @@ func _near_talker(pl: Node3D) -> Node:
 		fw = -cam.global_transform.basis.z
 		fw.y = 0.0
 		fw = fw.normalized() if fw.length() > 0.01 else Vector3.ZERO
-	for c in get_tree().get_nodes_in_group("talkers"):
+	var cands: Array = get_tree().get_nodes_in_group("talkers")
+	for m in LazyFx.g("KageGuard").nodes:   # Kage korumaları da konuşulur (yanından ayır)
+		var gn = m.get("node")
+		if gn != null and is_instance_valid(gn) and not gn.is_dead():
+			cands.append(gn)
+	for c in cands:
 		var to: Vector3 = c.global_position - pl.global_position
 		var d = to.length()
 		if d >= 3.4:
 			continue
 		to.y = 0.0
 		var facing = to.normalized().dot(fw) if to.length() > 0.3 and fw != Vector3.ZERO else 1.0
+		if c.has_meta("kage_guard") and facing < 0.85:
+			continue   # korumalar hep yanında: yalnız doğrudan ona bakınca "Konuş" çıkar
 		var sc = d - 2.4 * facing
 		if c.get("follow") != null and is_instance_valid(c.get("follow")) and facing < 0.85:
 			sc += 3.0   # peşinden gelen takım arkadaşı hep dibinde: ancak doğrudan ona bakınca seçilir

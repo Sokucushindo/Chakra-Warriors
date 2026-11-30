@@ -99,10 +99,18 @@ static func ninjas(vid: String, clan: String) -> Array:
 
 
 ## Klanın savaş gücü: ninjaların rütbe gücü + isimli üyelerin Güç'ü
+## Hyūga yan kolu kafes mühründen kurtuldu (Kage kararı, ClanIssues "muhur"): yan kol ana kolun gölgesinden çıkar,
+## klanın ninjaları güçlenir (kanon: Neji yan koldan ana kolu aşacak dehaydı; mühür yan kolu bastırıyordu)
+const FREED_LV := 12
+static func freed(vid: String, clan: String) -> bool:
+	return clan == "hyuga" and bool(LazyFx.g("ClanPolitics").rec(vid, clan).get("seal_off", false))
+
+
 static func power(vid: String, clan: String) -> float:
 	var s := 0.0
+	var fb := float(FREED_LV) if freed(vid, clan) else 0.0
 	for p in ninjas(vid, clan):
-		s += float(RANK_LV[int(p["r"])])
+		s += float(RANK_LV[int(p["r"])]) + fb
 	for q in named(vid, clan):
 		s += float(q["level"])
 	return s
@@ -373,13 +381,17 @@ static func level_of(p: Dictionary) -> int:
 
 ## Bir kayıtlı üyeyi dövüşçüye çevir (klanının görünüşü, teknikleri, Güç'ü); ölünce kayıtta ölür
 static func make_enemy(vid: String, clan: String, p: Dictionary) -> Enemy:
-	var a: Dictionary = ClanWorld.make_enemy(clan, maxi(8, level_of(p)), {"female": bool(p["f"]), "village": vid})
+	# aynı kişi her doğuşta aynı kıyafet / görünüş (Kage korumaları her iç mekân dönüşünde yeniden doğuyor, kıyafetleri
+	# değişiyordu — 2026-11-30): zar kişinin kimliğiyle tohumlanır
+	seed(hash("%s|%s|%s" % [vid, clan, String(p["id"])]))
+	var a: Dictionary = ClanWorld.make_enemy(clan, maxi(8, level_of(p) + (FREED_LV if freed(vid, clan) else 0)), {"female": bool(p["f"]), "village": vid})
 	a["name"] = pname(p, clan)
 	a["respawn"] = false
 	if p.has("beast"):   # köyün jinchūriki'si (BeastTransfer): canavarın chakrasıyla dövüşür
 		a["beast"] = String(p["beast"])
 	var e := Enemy.new()
 	e.setup(a)
+	randomize()
 	e.set_meta("clan_folk", [vid, clan, String(p["id"])])
 	return e
 

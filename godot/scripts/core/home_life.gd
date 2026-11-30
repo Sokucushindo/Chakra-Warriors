@@ -130,12 +130,14 @@ static func _evening_call() -> void:
 	var marked = wp is Array and wp.size() > 3 and String(wp[3]) == EVE_MARK
 	var n = night()
 	var inside = String(Interiors.inst.inside) if Interiors.inst else ""
-	if marked and (not n or inside.begins_with("home")):
+	if marked:   # artık akşam işareti konmuyor: eski kayıttaki işaret hemen kalkar
 		pr().erase("waypoint")   # sabah oldu ya da eve girdin
 		if String(pr().get("track", "")) == "waypoint":
 			pr()["track"] = ""
 		Hud.objective_changed()
-	if n and not _was_night and inside == "" and not Orgs.is_rogue() and host_home():
+	# akşam haberi + evin işareti kaldırıldı (2026-11-30 kullanıcı: "ailen bekliyor gece çıkmasın; gitmek isteyen gitsin");
+	# eski kayıtlardaki işaret yukarıda sabah / eve girince temizlenir
+	if false and n and not _was_night and inside == "" and not Orgs.is_rogue() and host_home():
 		var door = door_pos()
 		var v = Game.village(Progress.home())
 		if door != Vector3.INF and not v.is_empty() and Game.to_map(Game.player.global_position).distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * 1.1:
