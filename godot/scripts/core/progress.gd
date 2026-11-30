@@ -896,6 +896,8 @@ func interact(it: Dictionary) -> void:
 			WorldAkatsuki.old_hideout()
 		"aka_panel":
 			LazyFx.g("AkatsukiPanel").open()
+		"gedo_summon":
+			AkatsukiCave.summon(Interiors.inst)
 		"aka_tag":
 			AkatsukiCave.tear(it)
 		"aka_leader":

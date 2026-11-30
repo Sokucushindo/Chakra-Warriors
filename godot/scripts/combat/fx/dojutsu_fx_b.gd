@@ -1611,12 +1611,27 @@ static func kuchiyose_gedo_mazo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			_billow(host, front + dirv * 6.0 + Vector3.UP * 1.0, randf_range(5.0, 7.5), 1.4, dirv * 9.0 + Vector3.UP * 1.5)
 		_chunks(host, front + Vector3.UP * 1.0, front.y, 18, 16.0, 1.1, EARTH, 1.8)
 		if pj.live(c):
-			pj.hit(c, front + Vector3.UP * 2.0, 26.0, pj.inf(c, "kuchiyose_gedo_mazo", 1.6, {"knock": 26.0, "launch": 8.0, "kind": "heavy"}))
+			# Amegakure'nin yetimi (Güç 70) çağırınca heykel Güç 200 gibi vurur ama tek atmaz (kullanıcı: "heykel 200, çocuk 70; Nagato gibi zorlasın")
+			var hk := 1.0
+			var hx := {"knock": 26.0, "launch": 8.0, "kind": "heavy"}
+			if c is Enemy and WorldPeople.get_p(String((c.arch as Dictionary).get("world_person", ""))).get("heir", false):
+				hk = LazyFx.g("Stats").npc_power(200.0) / maxf(1.0, LazyFx.g("Stats").npc_power(float(c.level)))
+				hx["hp_cap"] = 0.45
+			pj.hit(c, front + Vector3.UP * 2.0, 26.0, pj.inf(c, "kuchiyose_gedo_mazo", 1.6 * hk, hx))
 		g.open_mouth(1.0)
 		Sfx.play("roar", g.mouth_pos(), 0.35, 0.6))
+	# Amegakure'nin yetimi (Discord, kullanıcı onayı): heykel onu emmez, KORUR. Kara alıcılar sırtına saplı (kanon: Nagato),
+	# heykel ayakta oldukça Susanoo gibi kendini yenileyen kalkan; kalkan kırılınca heykel çöker, çocuk açıkta kalır
+	# ("heykel yenilmeden çocuk da yenilmesin; yoksa çocuğa odaklanıp gözleri almak çok kolay")
+	var heir_guard: bool = c is Enemy and bool(WorldPeople.get_p(String((c.arch as Dictionary).get("world_person", ""))).get("heir", false))
+	if heir_guard:
+		drain_rate = 0.0
+		c.add_buff("gedo_guard", 60.0, {"_desc": "Gedō Mazō'nun kalkanı"})
+		Combat.set_shield(c, "gedo_guard", 3000.0, true)
+		Combat.popup_text(c.global_position + Vector3.UP * 2.8, LazyFx.g("Lang").t("Heykel onu koruyor!"), Color(0.75, 0.6, 1.0))
 	# kara alıcılar: heykelin göğsünden çağıranın sırtına (yaşam gücü bedeli varsa)
 	var rods: Array = []
-	if drain_rate > 0.0:
+	if drain_rate > 0.0 or heir_guard:
 		for k in 4:
 			var rod = MeshInstance3D.new()
 			var cm = CylinderMesh.new()
@@ -1643,13 +1658,19 @@ static func kuchiyose_gedo_mazo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			return true
 		if g.has_meta("end") or t0[0] >= DUR or not pj.live(c):
 			return true
-		# yaşam gücü bedeli: kara alıcılar sırta saplı, can akar
-		if drain_rate > 0.0 and t0[0] > 2.6:
-			c.hp = maxf(1.0, c.hp - c.max_hp * drain_rate * dt)
-			if c.hp <= c.max_hp * 0.12:
-				if c is Player:
-					Hud.msg("Yaşam gücün tükeniyor — Gedō Mazō çözüldü.", Color(0.85, 0.6, 0.9))
+		if heir_guard and t0[0] > 1.0:   # kalkan kırıldı: heykel yenildi, çöker
+			var gs: Dictionary = (c.get_meta("shields", {}) as Dictionary).get("gedo_guard", {})
+			if gs.is_empty() or float(gs.get("hp", 0.0)) <= 0.0:
+				Combat.popup_text(c.global_position + Vector3.UP * 2.8, LazyFx.g("Lang").t("Gedō Mazō çöktü!"), Color(1.0, 0.6, 0.4))
 				return true
+		# yaşam gücü bedeli: kara alıcılar sırta saplı, can akar
+		if (drain_rate > 0.0 or heir_guard) and t0[0] > 2.6:
+			if drain_rate > 0.0:
+				c.hp = maxf(1.0, c.hp - c.max_hp * drain_rate * dt)
+				if c.hp <= c.max_hp * 0.12:
+					if c is Player:
+						Hud.msg("Yaşam gücün tükeniyor — Gedō Mazō çözüldü.", Color(0.85, 0.6, 0.9))
+					return true
 			var back = c.global_position + Vector3.UP * 1.25 - c.face_dir() * 0.12
 			var src = g.chest_pos()
 			for k in rods.size():
@@ -1665,7 +1686,7 @@ static func kuchiyose_gedo_mazo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 				rod.rotate_object_local(Vector3.RIGHT, PI * 0.5)
 				rod.scale = Vector3(1, L, 1)
 				rod.global_position = a0.lerp(src, 0.5)
-			if not drained[0]:
+			if not drained[0] and drain_rate > 0.0:
 				drained[0] = true
 				Combat.popup_text(c.global_position + Vector3.UP * 2.6, "Yaşam gücü akıyor...", Color(0.75, 0.55, 0.9))
 				_life_drip(host, c)
@@ -1699,6 +1720,9 @@ static func kuchiyose_gedo_mazo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			for rod in rods:
 				if is_instance_valid(rod):
 					rod.queue_free()
+			if heir_guard and is_instance_valid(c):   # heykel gidince kalkan da gider
+				(c.buffs as Dictionary).erase("gedo_guard")
+				(c.get_meta("shields", {}) as Dictionary).erase("gedo_guard")
 			_gm_dismiss(host, g))
 	Sfx.play("summon", c.global_position, 0.6)
 

@@ -156,6 +156,14 @@ static func _tab_forma(v: VBoxContainer) -> void:
 			open("forma"), 320, "cloak"))
 
 
+## Akatsuki örgüt masasından kurulmaz: boş mağarada Gedō Mazō çağrılır (Rinnegan + 2.000 chakra); yeri işaretlenir
+static func _aka_hint() -> void:
+	var c: Vector3 = AkatsukiCave.gate_pos()
+	Game.profile["waypoint"] = [c.x, c.y, c.z, L().t("Gedō Mazō'nun mağarası")]
+	Game.profile["track"] = "waypoint"
+	Hud.dialog(L().t("Akatsuki"), L().t("Kızıl bulutlar bir masada kurulmaz. Nehir Ülkesi'ndeki boş mağaranın derinliğinde Gedō Mazō uyuyor: onu Rinnegan'la ve en az %d chakrayla çağıran Akatsuki'nin lideri olur. Mağaranın yeri haritada işaretlendi.") % int(WorldAkatsuki.SUMMON_CHAKRA), [])
+
+
 # ------------------------------------------------------------------ kur
 static func _tab_kur(v: VBoxContainer) -> void:
 	var UI = LazyFx.g("UI")
@@ -171,7 +179,7 @@ static func _tab_kur(v: VBoxContainer) -> void:
 		cv.add_child(UI.primary(L().t("Akatsuki'yi kur (kızıl bulutlar)"), func():
 			Menus.clear()
 			ExamUI._resume()
-			WorldAkatsuki.found_by_player(), 320, "flame"))
+			_aka_hint(), 320, "flame"))
 		g.add_child(c)
 	for gk in PO().GOALS:
 		var gd: Dictionary = PO().GOALS[gk]

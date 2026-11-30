@@ -1067,6 +1067,10 @@ func _chase(dt: float) -> void:
 ## Teknik seçimi: rütbe ağırlıklı (S/A teknikleri, ustalık arttıkça daha sık) — eskiden düz rastgeleydi: Kage/S-rank
 ## en güçlü klan tekniğini bilse de zayıfları aynı sıklıkla atıyordu. Bekleme süreleri yine geçerli (aynı teknik art arda gelmez).
 func _pick_jutsu(ready: Array) -> String:
+	if has_meta("force_jutsu") and String(get_meta("force_jutsu")) in ready:   # senaryo: bu teknik şimdi (ör. yetimin Gedō Mazō'su)
+		var fj := String(get_meta("force_jutsu"))
+		remove_meta("force_jutsu")
+		return fj
 	var total = 0.0
 	var ws = []
 	for id in ready:

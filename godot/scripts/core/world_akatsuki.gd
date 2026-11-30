@@ -16,6 +16,9 @@ extends RefCounted
 const RINGS := ["Rei", "Sei", "Byaku", "Shu", "Gen", "Kū", "Nan", "Hoku", "San", "Gyoku"]
 const KANJI := ["零", "青", "白", "朱", "玄", "空", "南", "北", "三", "玉"]
 const FOUND_LV := 180       # kurucu: bu Güç'e ulaşmış güce takmış kaçak
+const HEIR_AGE := 17.0       # Rinnegan'lı yetim bu yaşta (oyun saati ~6 yıl sonra) Gedō Mazō'yu çağırır
+const FOUND_AFTER := 3600.0 # kimse kurmazsa NPC'nin kurması için geçen süre (Aging saati: ~1.5 yıl, ~1 saat oyun)
+const SUMMON_CHAKRA := 2000.0   # Gedō Mazō'yu çağırmak için azami chakra (Discord önerisi)
 const MEMBER_LV := 95       # jōnin üstü: S-rütbe kaçak olacak güç
 const HUNT_MIN := 4         # canavar avı için en az üye
 const SEAL_T := 270.0       # üç gün üç gece süren mühür (dünya saati sn)
@@ -89,7 +92,13 @@ static func player_in() -> bool:
 static func cave_pos() -> Vector3:
 	var c: Array = D()["cave"]
 	if c.size() < 2:
-		return Vector3.ZERO
+		# mağara örgütten önce de vardır (boş, heykelsiz): yeri bir kez seçilir, kuran kim olursa orayı kullanır
+		if Game.profile.is_empty() or Game.world == null:
+			return Vector3.ZERO
+		D()["cave"] = _pick_cave()
+		c = D()["cave"]
+		if c.size() < 2:
+			return Vector3.ZERO
 	return Vector3(float(c[0]), Game.ground_height(float(c[0]), float(c[1])), float(c[1]))
 
 
@@ -104,6 +113,7 @@ static func _news(text: String, big := false) -> void:
 static func world_tick() -> void:
 	if Game.profile.is_empty():
 		return
+	_ensure_heir()
 	if not exists():
 		_found()
 		return
@@ -139,11 +149,31 @@ static func _candidates(min_lv: int) -> Array:
 
 
 static func _found() -> void:
-	var cs = _candidates(FOUND_LV).filter(func(q): return LazyFx.g("WorldAmbition").is_amb(q))
-	if cs.is_empty():
-		return
-	cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
-	var p: Dictionary = cs[0]
+	# örgüt hemen kurulmaz (2026-11-30 Discord önerisi, kullanıcı onayı): Rinnegan'lı oyuncu boş mağarada Gedō Mazō'yu çağırıp
+	# kendisi kurabilir; kimse kurmazsa FOUND_AFTER sonra güce takmış bir kaçak Rinnegan'a ulaşıp kurar
+	var pr: Dictionary = Game.profile
+	if not pr.has("aka_t0"):
+		pr["aka_t0"] = Aging.clock()
+	var p: Dictionary = {}
+	# Amegakure'nin Rinnegan'lı yetimi (kanon: Nagato; Discord önerisi): büyüyünce Gedō Mazō'yu o çağırır
+	var heir: Dictionary = WorldPeople.get_p(String(pr.get("aka_heir", "")))
+	var orph: Dictionary = pr.get("orphans", {})
+	if not heir.is_empty() and WorldPeople.alive(heir) and not orph.get("saved", false):
+		if not orph.has("grief_t") or Aging.clock() < float(orph["grief_t"]):
+			return   # turuncu saçlı arkadaşı ölmeden (ya da yas bitmeden) kızıl bulutlar toplanmaz
+		heir["level"] = maxi(int(heir["level"]), FOUND_LV)
+		WorldPeople._learn(heir)
+		if not WorldPeople.is_rogue(heir):
+			WorldPeople.defect(heir, "Gedō Mazō'yu çağırıp Akatsuki'yi kurmak için köyünü terk etti")
+		p = heir
+	else:
+		if Aging.clock() - float(pr["aka_t0"]) < FOUND_AFTER:
+			return
+		var cs = _candidates(FOUND_LV).filter(func(q): return LazyFx.g("WorldAmbition").is_amb(q))
+		if cs.is_empty():
+			return
+		cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+		p = cs[0]
 	var d = D()
 	d["leader"] = String(p["id"])
 	var sl = []
@@ -154,9 +184,294 @@ static func _found() -> void:
 	d["phase"] = "kane"
 	d["assign"] = {}
 	d["funds"] = 0
-	d["cave"] = _pick_cave()
-	LazyFx.g("WorldAmbition")._crime(p, "Akatsuki'yi kurdu")
+	if (d.get("cave", []) as Array).size() < 2:
+		d["cave"] = _pick_cave()
+	give_rinnegan(p, "")   # kurucu lider Rinnegan sahibi (kanon: Nagato)
+	if p.get("heir", false):   # kanon: Konan liderin yanında ilk üye
+		var gq: Dictionary = WorldPeople.get_p(String(orph.get("girl", "")))
+		if not gq.is_empty() and WorldPeople.alive(gq):
+			gq["level"] = maxi(int(gq["level"]), MEMBER_LV)
+			if not WorldPeople.is_rogue(gq):
+				WorldPeople.defect(gq, "Arkadaşının yanında Akatsuki'ye katıldı")
+			sl[1] = String(gq["id"])
+	if LazyFx.g("WorldAmbition").is_amb(p):
+		LazyFx.g("WorldAmbition")._crime(p, "Akatsuki'yi kurdu")
+	else:
+		WorldPeople.log_event(p, "Gedō Mazō'yu çağırdı ve Akatsuki'yi kurdu")
 	_news("%s, kızıl bulutlu siyah pelerinler giyen bir kaçaklar örgütü kurdu: Akatsuki. En tehlikeli kaçakları yanına çağırıyor." % String(p["name"]), true)
+
+
+## Yeni dünyada (örgüt yokken) Amegakure'de Rinnegan'lı bir çocuk doğar; kaydı bir kez kurulur
+static func _ensure_heir() -> void:
+	var pr: Dictionary = Game.profile
+	if pr.has("aka_heir") or exists() or Game.village("ame").is_empty():
+		return
+	# üç savaş yetimi tek takım (Discord önerisi, kullanıcı "yap"; kanon: Nagato, Yahiko, Konan):
+	#  · Rinnegan'lı çocuk (Güç 70, heykel onu korur)  · turuncu saçlı oğlan (takımın lideri, Güç 50'de kalır)  · mavi saçlı, turuncu gözlü kız
+	var p: Dictionary = WorldPeople.new_person("ame", 0)
+	var lead: Dictionary = WorldPeople.new_person("ame", 0)
+	var girl: Dictionary = WorldPeople.new_person("ame", 0)
+	if p.is_empty() or lead.is_empty() or girl.is_empty():
+		return
+	p["eye"] = [6, 1]
+	p["heir"] = true
+	p["level"] = 70   # çocuk ama Rinnegan'lı: erken oyuncu gidip gözlerini kolayca alamaz (kullanıcı: "Nagato gibi zorlasın")
+	lead["female"] = false
+	lead["level"] = 30
+	lead["orphan_lead"] = true
+	girl["female"] = true
+	girl["level"] = 35
+	girl["orphan_girl"] = true
+	var nrng := RandomNumberGenerator.new()
+	nrng.randomize()
+	lead["name"] = ChuninExam.gen_name(false, nrng)   # cinsiyet ad verildikten sonra belirlendi: ad da ona uysun
+	girl["name"] = ChuninExam.gen_name(true, nrng)
+	_orphan_look(lead, Color(0.95, 0.5, 0.12), Color(0.3, 0.25, 0.2), "m")
+	_orphan_look(girl, Color(0.35, 0.45, 0.85), Color(0.95, 0.55, 0.15), "f")
+	for q in [p, lead, girl]:
+		q["clan"] = String(q.get("clan", "")) if q == p else ""
+		Aging.set_years(q, 11.0 if q == p else 12.0)
+		q["close"] = ""
+	WorldPeople.log_event(p, "Amegakure'nin savaş yetimi; gözlerinde mor halkalar var")
+	WorldPeople.log_event(lead, "Amegakure'nin savaş yetimi; yağmuru durduracağına, savaşı bitireceğine yemin etti")
+	WorldPeople.log_event(girl, "Amegakure'nin savaş yetimi; kâğıttan çiçekler katlar")
+	pr["aka_heir"] = String(p["id"])
+	var v: Dictionary = Game.village("ame")
+	var home := Game.from_map(Vector2(float(v["x"]), float(v["y"])))
+	pr["orphans"] = {"lead": String(lead["id"]), "girl": String(girl["id"]), "pos": [home.x, home.z], "dest": [home.x, home.z], "missions": 0, "rest": 60.0}
+	LazyFx.g("WorldNews").headline(LazyFx.g("Lang").t("Söylenti: Amegakure'de gözlerinde mor halkalar olan bir yetim yaşıyor. Kehanete göre bir gün dünyayı ya kurtaracak ya da yakacak."), Color(0.75, 0.65, 0.95))
+
+
+## Yetimlerin kalıcı görünüşü (saç / göz rengi): dünya kaydında
+static func _orphan_look(q: Dictionary, hair: Color, eye: Color, g: String) -> void:
+	var lk: Dictionary = (q.get("look", {}) as Dictionary).duplicate()
+	lk["hair"] = Missions._hex(hair)
+	lk["eye"] = Missions._hex(eye)
+	lk["gender"] = g
+	q["look"] = lk
+
+
+## Takım dünyada görevden göreve yürür (Amegakure <-> Yağmur Ülkesi ve çevresinin yerleri); oyuncu yaklaşınca gerçek kişiler
+## olarak yolda görünür. Görev bitince oğlanın ölme ihtimali artar (Güç 50'de kalır, görevler zorlaşır). Oğlan ölünce sayaç
+## başlar; Rinnegan'lı çocuk Gedō Mazō'yu çağırır. Oğlan hiç ölmezse 18 yaşında pusu (kanon: Hanzō); oyuncu yanındaysa kurtarabilir.
+const ORPHAN_SPEED := 2.5   # m/sn (soyut yürüyüş)
+const GRIEF_T := 900.0      # oğlanın ölümünden sonra kuruluşa dek (Aging saati, ~15 dk)
+static var orphan_nodes: Array = []
+static var _amb_left := -1.0
+static var amb_nodes: Array = []
+
+static func orphan_tick(dt: float) -> void:
+	var pr: Dictionary = Game.profile
+	if pr.is_empty() or not pr.has("orphans") or exists():
+		_orphan_drop()
+		return
+	var o: Dictionary = pr["orphans"]
+	var heir: Dictionary = WorldPeople.get_p(String(pr.get("aka_heir", "")))
+	var lead: Dictionary = WorldPeople.get_p(String(o.get("lead", "")))
+	if heir.is_empty() or not WorldPeople.alive(heir):
+		_orphan_drop()
+		return
+	var lead_alive: bool = not lead.is_empty() and WorldPeople.alive(lead)
+	if not lead_alive and not o.has("grief_t") and not o.get("saved", false):
+		o["grief_t"] = Aging.clock() + GRIEF_T
+		WorldPeople.log_event(heir, "Turuncu saçlı arkadaşı öldü; o günden sonra yağmur hiç dinmedi")
+		LazyFx.g("WorldNews").headline(LazyFx.g("Lang").t("Amegakure'nin yetimlerinden turuncu saçlı genç öldü. Halkalı gözlü arkadaşının artık kimseye güvenmediği söyleniyor."), Color(0.75, 0.65, 0.95))
+	# soyut yürüyüş (sahnede değilken) ya da liderin gerçek yeri
+	var pos := Vector3(float(o["pos"][0]), 0, float(o["pos"][1]))
+	var dest := Vector3(float(o["dest"][0]), 0, float(o["dest"][1]))
+	var leader_n = _orphan_leader_node()
+	if leader_n != null:
+		pos = Vector3(leader_n.global_position.x, 0, leader_n.global_position.z)
+	elif float(o.get("rest", 0.0)) > 0.0:
+		o["rest"] = float(o["rest"]) - dt
+	else:
+		var to := dest - pos
+		if to.length() > 3.0:
+			pos += to.normalized() * minf(to.length(), ORPHAN_SPEED * dt)
+	o["pos"] = [pos.x, pos.z]
+	if pos.distance_to(dest) < 6.0 and float(o.get("rest", 0.0)) <= 0.0:
+		_orphan_arrive(o, lead_alive)
+	# 18 yaşında oğlan hâlâ yaşıyorsa pusu (kanon: Hanzō)
+	if lead_alive and not o.get("saved", false) and not o.has("ambush_done") and Aging.person_years(heir) >= 18.0:
+		_orphan_ambush(o, lead, pos)
+	_ambush_tick(dt, o, lead)
+	# sahne: oyuncu yaklaşınca gerçek kişiler
+	var near: bool = Game.player != null and (Interiors.inst == null or Interiors.inst.inside == "") and Vector3(Game.player.global_position.x, 0, Game.player.global_position.z).distance_to(pos) < 200.0
+	if near and orphan_nodes.is_empty():
+		_orphan_spawn(pos, dest, [heir, lead if lead_alive else {}, WorldPeople.get_p(String(o.get("girl", "")))])
+	elif not near and not orphan_nodes.is_empty() and (leader_n == null or Game.player.global_position.distance_to(leader_n.global_position) > 260.0):
+		_orphan_drop()
+	elif leader_n != null:
+		(leader_n as Villager).goal = Vector3(dest.x, Game.ground_height(dest.x, dest.z), dest.z)
+
+
+static func _orphan_leader_node() -> Node3D:
+	orphan_nodes = orphan_nodes.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion())
+	return orphan_nodes[0] if not orphan_nodes.is_empty() else null
+
+
+## Görev yerine ulaştı: görev biter (oğlanın ölme ihtimali her görevde artar), sonra eve / yeni göreve
+static func _orphan_arrive(o: Dictionary, lead_alive: bool) -> void:
+	var v: Dictionary = Game.village("ame")
+	var home := Game.from_map(Vector2(float(v["x"]), float(v["y"])))
+	var dest := Vector3(float(o["dest"][0]), 0, float(o["dest"][1]))
+	o["rest"] = 90.0
+	if Vector2(dest.x, dest.z).distance_to(Vector2(home.x, home.z)) < 50.0:
+		# evde: yeni görev (Yağmur Ülkesi ve komşularında bir yer)
+		var q: Array = Missions._spot("ame", 900.0, 2600.0)
+		var nd := Game.from_map(Vector2(float(q[0]), float(q[1])))
+		o["dest"] = [nd.x, nd.z]
+		return
+	o["missions"] = int(o.get("missions", 0)) + 1
+	o["dest"] = [home.x, home.z]
+	if lead_alive and not o.get("saved", false):
+		var lead: Dictionary = WorldPeople.get_p(String(o["lead"]))
+		lead["level"] = mini(50, int(lead["level"]) + 4)   # Güç 50'de kalır
+		var die_ch: float = minf(0.45, 0.03 + int(o["missions"]) * 0.025)
+		if randf() < die_ch:
+			WorldPeople._die(lead, "Amegakure dışında bir görevde öldü")
+
+
+## Pusu: oyuncu yakınsa (300 m) gerçek düşmanlar takımı basar; oğlanı korursan kurtulur, Akatsuki onlarla kurulmaz
+static func _orphan_ambush(o: Dictionary, lead: Dictionary, pos: Vector3) -> void:
+	o["ambush_done"] = true
+	var near: bool = Game.player != null and Vector3(Game.player.global_position.x, 0, Game.player.global_position.z).distance_to(pos) < 300.0
+	if not near:
+		WorldPeople._die(lead, "Amegakure'nin efendisinin kurduğu pusuda öldü")
+		return
+	var L = LazyFx.g("Lang")
+	Hud.banner(L.t("PUSU"), L.t("Amegakure'nin efendisinin adamları yetimleri kuşattı! Turuncu saçlı genci koru."), Color(0.85, 0.3, 0.3))
+	var lv := 90
+	for k in 4:
+		var a = Enemy.archetype("rogue", k)
+		LazyFx.g("Stats").npc_ninja(a, lv, 1.2)
+		a["name"] = L.t("Pusucu")
+		a["respawn"] = false
+		var e := Enemy.new()
+		e.setup(a)
+		Game.player.get_tree().current_scene.add_child(e)
+		var at: Vector3 = Missions.open_ground(Vector3(pos.x, Game.ground_height(pos.x, pos.z), pos.z) + Vector3(cos(k * 1.6) * 14.0, 0, sin(k * 1.6) * 14.0), 8.0)
+		e.global_position = at
+		e.home = at
+		e.team = "enemy"
+		e.target = Game.player
+		amb_nodes.append(e)
+	_amb_left = 120.0
+
+
+static func _ambush_tick(dt: float, o: Dictionary, lead: Dictionary) -> void:
+	if _amb_left < 0.0:
+		return
+	_amb_left -= dt
+	amb_nodes = amb_nodes.filter(func(e): return is_instance_valid(e) and not e.dead)
+	var L = LazyFx.g("Lang")
+	if amb_nodes.is_empty():
+		_amb_left = -1.0
+		o["saved"] = true
+		WorldPeople.log_event(lead, LazyFx.g("Lang").t("Pusudan %s sayesinde kurtuldu") % String(Game.profile.get("name", "")))
+		Hud.banner(L.t("KURTARDIN"), L.t("Pusucular yenildi. Turuncu saçlı genç yaşıyor; halkalı gözlü arkadaşı kızıl bulutların yoluna girmeyecek."), Color(0.6, 0.9, 0.6))
+		var lf: String = WorldDay.friend_of(String(lead["id"]))
+		if lf != "":
+			LazyFx.g("Friends").add_bond(lf, 20, true)
+		return
+	if _amb_left <= 0.0 or (Game.player != null and Game.player.is_dead()):
+		_amb_left = -1.0
+		for e in amb_nodes:
+			e.queue_free()
+		amb_nodes = []
+		if WorldPeople.alive(lead):
+			WorldPeople._die(lead, "Amegakure'nin efendisinin kurduğu pusuda öldü")
+		Hud.banner(L.t("PUSU"), L.t("Turuncu saçlı genç pusuda öldü."), Color(0.85, 0.3, 0.3))
+
+
+static func _orphan_spawn(pos: Vector3, dest: Vector3, ps: Array) -> void:
+	var lead_n: Villager = null
+	var k := 0
+	for p in ps:
+		if (p as Dictionary).is_empty() or not WorldPeople.alive(p):
+			continue
+		var lk: Dictionary = WorldPeople.look_of(p)
+		lk["whole"] = true
+		var n := Villager.new()
+		n.display_override = String(p["name"])
+		n.look_extra = lk
+		n.lines_override = ["Bu yağmur bir gün dinecek.", "Amegakure'nin yetimleriyiz. Savaşı bitireceğiz."] if p.get("orphan_lead", false) else (["...", "Gözlerime bakma. Herkes korkuyor."] if p.get("heir", false) else ["Kâğıttan bir çiçek katlıyor.", "..."])
+		Game.player.get_tree().current_scene.add_child(n)
+		var at: Vector3 = Missions.open_ground(Vector3(pos.x, Game.ground_height(pos.x, pos.z), pos.z) + Vector3(k * 1.6, 0, k * -1.2), 12.0)
+		n.global_position = at
+		n.home = at
+		n.speed = 3.0
+		n.wander_r = 0.0
+		n.set_meta("world_person", String(p["id"]))
+		if p.get("heir", false):
+			n.set_meta("heir", true)
+			heir_node = n
+		var fid: String = WorldDay.friend_of(String(p["id"]))
+		if fid != "":
+			n.set_meta("friend_id", fid)
+			LazyFx.g("Friends").tag(n)
+		elif n.has_method("set_name_tag"):
+			n.set_name_tag("%s\n%s" % [String(p["name"]), LazyFx.g("Lang").t("Rinnegan'lı yetim") if p.get("heir", false) else LazyFx.g("Lang").t("Amegakure'nin yetimi")], Color(0.75, 0.65, 0.95))
+		if lead_n == null:
+			lead_n = n
+			n.goal = Vector3(dest.x, Game.ground_height(dest.x, dest.z), dest.z)
+		else:
+			n.follow = lead_n
+			n.follow_off = Vector3(-1.4 if k % 2 else 1.4, 0, -1.6)
+		orphan_nodes.append(n)
+		k += 1
+	var pr: Dictionary = Game.profile
+	if not pr.get("heir_seen", false):
+		pr["heir_seen"] = true
+		Hud.msg(LazyFx.g("Lang").t("Yolda üç genç yürüyor; birinin gözlerinde mor halkalar var. Kehanetteki çocuk o mu?"), Color(0.75, 0.65, 0.95), 6.0)
+
+
+static func _orphan_drop() -> void:
+	for n in orphan_nodes:
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			n.queue_free()
+	orphan_nodes = []
+
+
+## Yetim gerçek bir kişidir (Discord: "tanışılabilen, arkadaş olunabilen, öldürüp gözleri alınabilen gerçek NPC: kehaneti durdurmak"):
+## oyuncu Amegakure'ye yaklaşınca köyün meydanında durur (dünya kişisi: arkadaşlık, saldırı, ölünce göz alma hep ortak sistemlerle)
+static var heir_node: Villager = null
+static func heir_tick(dt: float) -> void:
+	heir_fight(dt)
+	orphan_tick(dt)
+
+
+## Yetimle dövüş (kullanıcı: "dövüşte kesin Gedō kullansın; ölümsüz olmasın, tek atıp öldürmesin, Nagato gibi zorlasın"):
+## canı %60'ın altına inince Gedō Mazō'yu çağırır (oyunun gerçek tekniği: kuchiyose_gedo_mazo; hasar o tekniğin kendi kuralıyla,
+## yüzdelik ve kaçınılabilir), %5'in altına inince çaresizce bir kez daha. Yenilirse ölür, gözleri alınabilir.
+static var _hf := 0.0
+static func heir_fight(dt: float) -> void:
+	_hf -= dt
+	if _hf > 0.0:
+		return
+	_hf = 0.25
+	var hid := String(Game.profile.get("aka_heir", ""))
+	if hid == "" or Game.player == null:
+		return
+	for f in Game.player.get_tree().get_nodes_in_group("fighters"):
+		if not f is Enemy or f.dead or String(f.get_meta("world_person", "")) != hid:
+			continue
+		var r: float = f.hp / maxf(1.0, f.max_hp)
+		var jid := "kuchiyose_gedo_mazo"
+		if r < 0.6 and not f.has_meta("heir_g1"):
+			f.set_meta("heir_g1", true)
+			f.chakra = maxf(f.chakra, f.jutsu_cost(jid) + 10.0)
+			(f.jcd as Dictionary).erase(jid)
+			f.jgap = 0.0
+			f.set_meta("force_jutsu", jid)
+			Combat.popup_text(f.global_position + Vector3.UP * 2.6, LazyFx.g("Lang").t("\"Gedō Mazō!\""), Color(0.75, 0.6, 1.0))
+		elif r < 0.05 and not f.has_meta("heir_g2"):
+			f.set_meta("heir_g2", true)
+			f.chakra = maxf(f.chakra, f.jutsu_cost(jid) + 10.0)
+			(f.jcd as Dictionary).erase(jid)
+			f.jgap = 0.0
+			f.set_meta("force_jutsu", jid)
+			Combat.popup_text(f.global_position + Vector3.UP * 2.6, LazyFx.g("Lang").t("\"Ölmeyeceğim... Burada değil!\""), Color(0.75, 0.6, 1.0))
 
 
 ## Mağara: Ateş ile Rüzgâr ülkeleri arasında, köylerin dışında karada bir yer
@@ -209,7 +524,8 @@ static func _cleanup() -> void:
 		sl[slot_of(String(nl["id"]))] = ""
 		sl[0] = String(nl["id"])
 		d["leader"] = String(nl["id"])
-		_news("Akatsuki'nin lideri %s öldü. Örgütün başına %s geçti." % [String(old.get("name", "")), String(nl["name"])], true)
+		give_rinnegan(nl, String(old.get("name", "lider")))   # kanon: Obito, Nagato'nun Rinnegan'ını aldı
+		_news(LazyFx.g("Lang").t("Akatsuki'nin lideri %s öldü. Örgütün başına %s geçti ve onun Rinnegan'ını aldı.") % [String(old.get("name", "")), String(nl["name"])], true)
 
 
 static func _dissolve(text: String) -> void:
@@ -276,9 +592,28 @@ static func _phase() -> void:
 	if player_leads():
 		return   # dönemi lider (oyuncu) seçer
 	var l = leader()
-	if String(d["phase"]) != "biju" and int((l.get("eye", [0, 0]) as Array)[0]) == 6 and members().size() >= HUNT_MIN:
+	give_rinnegan(l, "")   # eski kayıt: Rinnegan'sız NPC lider (artık lider hep Rinnegan sahibi)
+	if String(d["phase"]) == "biju":
+		return
+	if not d.has("kane_t"):
+		d["kane_t"] = Aging.clock()
+	# önce para, sonra canavarlar (kanon): kasa ilk hedefe (1 milyon) dolunca ya da bir yıl dolunca av başlar
+	# (2026-11-30 Discord: NPC lider para döneminde takılı kalıyordu; Rinnegan şartını hiç karşılamıyordu)
+	var paid: bool = LazyFx.g("AkatsukiPanel").tier() >= 1
+	var long_wait: bool = Aging.clock() - float(d["kane_t"]) >= Aging.YEAR
+	if (paid or long_wait) and members().size() >= HUNT_MIN:
 		d["phase"] = "biju"
-		_news("Akatsuki'nin lideri %s Rinnegan'a ulaştı. Örgüt artık kuyruklu canavarların peşinde: her takıma bir canavar düştü." % String(l["name"]), true)
+		_news(LazyFx.g("Lang").t("Akatsuki artık kuyruklu canavarların peşinde: %s her takıma bir canavar verdi.") % String(l["name"]), true)
+
+
+## Akatsuki'nin lideri Rinnegan sahibidir (2026-11-30 Discord önerisi, kullanıcı onayı; kanon: Nagato, sonra gözü alan Obito).
+## Kurucu NPC Rinnegan'la gelir; ölen liderin yerine geçen onun Rinnegan'ını alır. Oyuncu Rinnegan'sız lider olamaz.
+static func give_rinnegan(p: Dictionary, from: String) -> void:
+	if p.is_empty() or int((p.get("eye", [0, 0]) as Array)[0]) == 6:
+		return
+	p["eye"] = [6, 3]
+	WorldPeople.log_event(p, ("%s'nin Rinnegan'ını aldı" % from) if from != "" else "Rinnegan sahibi")
+	WorldPeople._learn(p)
 
 
 ## Para dönemi: takımlar ödül avına çıkar (Bingo Kitabı'ndaki başka kaçaklar, yüksek ödüllü ninjalar)
@@ -779,7 +1114,7 @@ static func leader_dialog() -> void:
 		opts.append({"label": "Şimdi ne yapıyoruz?", "cb": func():
 			Hud.msg("%s: \"Önce para. Bingo Kitabı'ndaki ödüllü başlar kasamızı doldurur. Canavarların sırası sonra gelecek.\" (Kasa: %d Ryō)" % [ln, int(d["funds"])], Color(0.9, 0.4, 0.4))})
 	if int(Game.profile.get("level", 1)) >= int(int(l["level"]) * 0.8):
-		opts.append({"label": "Liderliğe meydan oku", "tip": "Kanon: Akatsuki'nin başına güçlü olan geçer. Lideri yenersen yüzükler sana bağlanır.", "cb": func(): _challenge()})
+		opts.append({"label": "Liderliğe meydan oku", "tip": "Akatsuki'yi yalnız Rinnegan sahibi yönetir. Rinnegan'ın varsa lideri yenersen yüzükler sana bağlanır.", "cb": func(): _challenge()})
 	opts.append({"label": "Örgütten ayrıl", "tip": "Yüzüğü bırakan haindir: üyeler seni gördüğü yerde saldırır, peşine takım yollanır.", "cb": func():
 		Hud.dialog("%s — Akatsuki'nin lideri" % ln, "\"Akatsuki'den ayrılan olmaz. Yalnız hainler olur.\"", [{"label": "Yüzüğü çıkar", "cb": leave}, {"label": "Kalıyorum", "cb": func(): pass}])})
 	Hud.dialog("%s — Akatsuki'nin lideri" % ln, "Gölge konuşuyor: \"%s.\"\n\nHeykeldeki canavar: %d / 9    Kasa: %d Ryō    Üye: %d" % ["Canavarları topluyoruz" if String(d["phase"]) == "biju" else "Örgüt güç ve para topluyor", sealed_n(), int(d["funds"]), members().size() + 1], opts)
@@ -878,6 +1213,9 @@ static func _challenge() -> void:
 	var l = leader()
 	if l.is_empty() or Interiors.inst == null or _inside() != "akatsuki_cave":
 		return
+	if not Progress.has_eye("rinnegan"):   # lider Rinnegan sahibi olur (oyuncu dahil)
+		Hud.dialog("%s — Akatsuki" % String(l["name"]), LazyFx.g("Lang").t("Liderin gölgesi halkalı gözleriyle sana bakıyor: \"Bu yüzükleri yalnız Rinnegan'ı taşıyan yönetir. Sende o göz yok.\""), [])
+		return
 	var I = Interiors.inst
 	duel = _spawn(l, I.L(0.0, 0.1, AkatsukiCave.STATUE_D - 44.0), "enemy", I.room)
 	duel.remove_meta("akatsuki")
@@ -921,6 +1259,9 @@ static func _take_lead() -> void:
 
 ## Örgüt yokken güçlü bir kaçak oyuncu Akatsuki'yi kurabilir (PlayerOrg masasından)
 static func found_by_player() -> void:
+	if not Progress.has_eye("rinnegan"):
+		Hud.dialog(LazyFx.g("Lang").t("Akatsuki"), LazyFx.g("Lang").t("Kızıl bulutları ancak Rinnegan sahibi toplayabilir. Önce o göze ulaş."), [])
+		return
 	var d = D()
 	d["leader"] = "player"
 	var sl = []
@@ -931,7 +1272,8 @@ static func found_by_player() -> void:
 	d["phase"] = "kane"
 	d["assign"] = {}
 	d["funds"] = 0
-	d["cave"] = _pick_cave()
+	if (d.get("cave", []) as Array).size() < 2:
+		d["cave"] = _pick_cave()
 	d["me"] = {"ring": 0}
 	d.erase("traitor")
 	Exams.flags()["akatsuki_member"] = true

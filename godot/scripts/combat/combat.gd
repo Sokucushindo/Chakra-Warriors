@@ -50,6 +50,9 @@ func cap_one_shot(target: Node, info: Dictionary) -> Dictionary:
 	var mx = float(target.get("max_hp")) if target.get("max_hp") != null else 0.0
 	if mx <= 0.0 or not is_instance_valid(atk) or atk == target:
 		return info
+	if info.has("hp_cap") and float(info.get("dmg", 0.0)) > mx * float(info["hp_cap"]):   # senaryo üst sınırı (ör. yetimin Gedō Mazō'su: tek atmaz)
+		info = info.duplicate()
+		info["dmg"] = mx * float(info["hp_cap"])
 	var dmg = float(info.get("dmg", 0.0))
 	if dmg < mx * 0.6 and not bool(info.get("execute", false)):
 		return info

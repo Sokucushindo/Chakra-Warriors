@@ -760,6 +760,10 @@ static func arch_of(p: Dictionary, outfit := "") -> Dictionary:
 		a["look"] = (a["look"] as Dictionary).duplicate()
 		a["look"]["weapon_r"] = wpn   # silahını taşır, dövüşte çeker ve o silahın kombosuyla vurur (oyuncuyla aynı kurallar)
 	a["world_person"] = String(p["id"])
+	if p.get("heir", false):   # Amegakure'nin Rinnegan'lı yetimi: Rinnegan teknikleriyle dövüşür (Gedō Mazō dahil; WorldAkatsuki.heir_fight)
+		a["jutsu"] = ["shinra_tensei", "bansho_ten_in", "gakido", "shurado", "kuchiyose_gedo_mazo"] + (a.get("jutsu", []) as Array).slice(0, 2)
+		a.erase("auto_jutsu")
+		a["skill"] = maxf(float(a.get("skill", 0.4)), 0.6)
 	LazyFx.g("WorldAmbition").arch(a, p)   # bedenine canavar mühürlüyse jinchūriki olarak dövüşür
 	WorldAkatsuki.dress(a, p)  # Akatsuki üyesi: kızıl bulutlu pelerin
 	return a

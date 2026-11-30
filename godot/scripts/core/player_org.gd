@@ -146,7 +146,7 @@ static func table() -> void:
 static func _found_dialog() -> void:
 	var opts := []
 	if Orgs.is_rogue() and not WorldAkatsuki.exists() and int(Game.profile.get("level", 1)) >= int(WorldAkatsuki.FOUND_LV * 0.7):
-		opts.append({"label": L().t("Akatsuki'yi kur (kızıl bulutlar)"), "tip": L().t("Kanon örgüt: kaçakları yüzüklerle toplar, önce para, sonra kuyruklu canavarlar."), "cb": WorldAkatsuki.found_by_player})
+		opts.append({"label": L().t("Akatsuki'yi kur (kızıl bulutlar)"), "tip": L().t("Kanon örgüt: kaçakları yüzüklerle toplar, önce para, sonra kuyruklu canavarlar."), "cb": func(): LazyFx.g("OrgPanel")._aka_hint()})
 	for gk in GOALS:
 		var g: Dictionary = GOALS[gk]
 		var k2: String = gk

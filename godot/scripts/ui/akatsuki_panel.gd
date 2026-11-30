@@ -243,7 +243,7 @@ static func _tab_hedef(v: VBoxContainer) -> void:
 	if String(d["phase"]) == "biju":
 		g.add_child(UI.label(L().t("Dönemin amacı: dokuz kuyruklu canavarı heykele mühürlemek."), 17, UI.CREAM))
 	else:
-		g.add_child(UI.label(L().t("Dönemin amacı: ödül avıyla kasayı doldurmak; lider Rinnegan'a ulaşınca canavar avı başlar."), 17, UI.CREAM))
+		g.add_child(UI.label(L().t("Dönemin amacı: ödül avıyla kasayı doldurmak. Kasa 1.000.000 Ryō'ya dolunca (en geç bir yıl içinde) Rinnegan sahibi lider kuyruklu canavar avını başlatır."), 17, UI.CREAM))
 	g.add_child(UI.label(L().t("Heykeldeki canavar: %d / 9") % WorldAkatsuki.sealed_n(), 16, UI.ACCENT))
 	v.add_child(UI.header(L().t("TAKIMLARIN AVI"), 20))
 	var t = _box(v)

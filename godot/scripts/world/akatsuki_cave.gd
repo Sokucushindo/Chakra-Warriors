@@ -31,13 +31,19 @@ static var dragons: Node3D
 
 
 # ------------------------------------------------------------------ dış
+static var ext_founded := false
 static func sync() -> void:
-	var on = WorldAkatsuki.exists() and Game.player != null and Game.world != null
+	# mağara örgütten önce de durur: kurulmamışken ağzı açık ve içi boş (Gedō Mazō çağrılmamış)
+	var on = Game.player != null and Game.world != null and not Game.profile.is_empty()
 	var at = WorldAkatsuki.cave_pos() if on else Vector3.ZERO
+	if at == Vector3.ZERO:
+		on = false
+	var founded: bool = WorldAkatsuki.exists()
 	var dist = Game.player.global_position.distance_to(at) if on else 1e9
-	if is_instance_valid(ext) and (not on or dist > 2600.0 or ext_at.distance_to(at) > 1.0):
+	if is_instance_valid(ext) and (not on or dist > 2600.0 or ext_at.distance_to(at) > 1.0 or ext_founded != founded):
 		drop()
 	if on and not is_instance_valid(ext) and dist < 2000.0:
+		ext_founded = founded
 		_exterior(at)
 
 
@@ -93,6 +99,12 @@ static func _exterior(at: Vector3) -> void:
 	# ağız: düzensiz taş kemer + içini dolduran dev yuvarlak kaya
 	var g0: float = g.call(0.0, 4.0)
 	LazyFx.g("PathLairs").rock_arch(b, 0.0, g0, 5.0, 27.0, 14.5, EXT_ROCK.darkened(0.12))
+	if not WorldAkatsuki.exists():
+		# kurulmamış: ağız açık, mühür / etiket / torii yok; içi boş ve karanlık
+		b.box(Vector3(0, g0 + 9.0, 12.0), Vector3(22.0, 20.0, 1.0), Color(0.03, 0.03, 0.04), 0.0, false)
+		b.interact(Vector3(0, g0 + 1.0, 2.0), 6.0, "enter", "[F] Mağaraya gir", {"room": "akatsuki_cave", "out": b.w(Vector3(0, g0 + 0.5, -6.0))})
+		b.finish()
+		return
 	b.boulder(Vector3(0, g0 + 9.0, 9.0), Vector3(24.0, 22.0, 13.0), EXT_ROCK.lightened(0.05), 5, true, 0.0)
 	_tag(b, Vector3(0, g0 + 9.5, 2.2), 1.0)
 	LazyFx.g("PathLairs").shimenawa(b, Vector3(-11.5, g0 + 16.5, 3.0), Vector3(11.5, g0 + 16.5, 3.0), 2.4)
@@ -355,7 +367,32 @@ static func interior(I: Interiors) -> void:
 	# ---- giriş: kaya kapının iç yüzü
 	I.sp(0, 9.0, -5.0, Vector3(24.0, 22.0, 13.0), Color(0.3, 0.24, 0.24), 10)
 	I.act(0, 3.2, 3.0, "exit", "[F] Dışarı çık")
+	# ---- örgüt yok: heykel yok; Rinnegan sahibi Gedō Mazō'yu yerden çağırabilir
+	if not WorldAkatsuki.exists():
+		statue = null
+		I.act(0, STATUE_D - 30.0, 8.0, "gedo_summon", "[F] Gedō Mazō'yu çağır (Rinnegan)")
+		for i in 30:   # heykelin çıkacağı yerde çatlak kaya halkası
+			var a0 = TAU * i / 30.0
+			var r0 = 19.0 + rng.randf_range(-2.0, 3.0)
+			var s0 = rng.randf_range(3.0, 6.5)
+			I.sp(cos(a0) * r0, s0 * 0.15, STATUE_D + sin(a0) * r0 * 0.8, Vector3(s0, s0 * rng.randf_range(0.6, 1.2), s0), ROCK_D.lightened(rng.randf() * 0.1), 6)
+		I.lamp(0, 30.0, STATUE_D - 34.0, Color(0.5, 0.45, 0.7), 1.6, 95.0)
+		I.lamp(0, 5.0, 6.0, Color(0.95, 0.85, 0.7), 1.1, 30.0)
+		return
 	# ---- Gedō Mazō: beline kadar gömülü, yüzü girişe dönük; tören pozu
+	_statue(I, false)
+	# ---- ışık: loş mor salon, heykelin önünde soluk tepe ışığı, girişte gün ışığı sızıntısı
+	I.lamp(0, 30.0, STATUE_D - 34.0, Color(0.62, 0.55, 0.85), 2.6, 95.0)
+	I.lamp(-34.0, 12.0, 40.0, Color(0.5, 0.42, 0.7), 1.3, 60.0)
+	I.lamp(34.0, 12.0, 40.0, Color(0.5, 0.42, 0.7), 1.3, 60.0)
+	I.lamp(0, 5.0, 6.0, Color(0.95, 0.85, 0.7), 1.1, 30.0)
+	# ---- parmak uçları: yüzük kanjileri + üyelerin gölgeleri (kurulumdan bir kare sonra: pivotlar yerleşsin)
+	_dress.call_deferred(I)
+
+
+## Heykel (rise: çağırma anında yerden yükselir)
+static func _statue(I: Interiors, rise: bool) -> void:
+	var rng = I.rng
 	var sealed = WorldAkatsuki.sealed_n()
 	var g = GedoMazo.spawn(I.room, I.L(0, -SINK, STATUE_D), PI, clampi(sealed, 0, 9))
 	statue = g
@@ -376,13 +413,39 @@ static func interior(I: Interiors) -> void:
 		var rr = 19.0 + rng.randf_range(-2.0, 3.0)
 		var s3 = rng.randf_range(3.0, 6.5)
 		I.sp(cos(a) * rr, s3 * 0.15, STATUE_D + sin(a) * rr * 0.8, Vector3(s3, s3 * rng.randf_range(0.6, 1.2), s3), ROCK_D.lightened(rng.randf() * 0.1), 6)
-	# ---- ışık: loş mor salon, heykelin önünde soluk tepe ışığı, girişte gün ışığı sızıntısı
-	I.lamp(0, 30.0, STATUE_D - 34.0, Color(0.62, 0.55, 0.85), 2.6, 95.0)
-	I.lamp(-34.0, 12.0, 40.0, Color(0.5, 0.42, 0.7), 1.3, 60.0)
-	I.lamp(34.0, 12.0, 40.0, Color(0.5, 0.42, 0.7), 1.3, 60.0)
-	I.lamp(0, 5.0, 6.0, Color(0.95, 0.85, 0.7), 1.1, 30.0)
-	# ---- parmak uçları: yüzük kanjileri + üyelerin gölgeleri (kurulumdan bir kare sonra: pivotlar yerleşsin)
-	_dress.call_deferred(I)
+	if rise:   # çağırma: heykel yerin altından yükselir
+		var g0p: Vector3 = g.position
+		g.position = g0p - Vector3(0, 46.0, 0)
+		var tw = g.create_tween()
+		tw.tween_property(g, "position", g0p, 6.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Gedō Mazō'yu çağır (Rinnegan + azami chakra SUMMON_CHAKRA): Akatsuki oyuncunun liderliğinde kurulur
+static func summon(I: Interiors) -> void:
+	var L = LazyFx.g("Lang")
+	var pl = Game.player
+	if WorldAkatsuki.exists():
+		return
+	if not Progress.has_eye("rinnegan"):
+		Hud.dialog(L.t("Boş mağara"), L.t("Kayaların altında çok eski, devasa bir şey uyuyor. Onu ancak Rinnegan'ın gözleri çağırabilir."), [])
+		return
+	if float(pl.max_chakra) < WorldAkatsuki.SUMMON_CHAKRA:
+		Hud.dialog(L.t("Boş mağara"), L.t("Rinnegan'ın yeraltındaki dev bedeni görüyor ama onu kaldıracak chakra yok. En az %d chakra gerekir (sende %d).") % [int(WorldAkatsuki.SUMMON_CHAKRA), int(pl.max_chakra)], [])
+		return
+	pl.input_locked = maxf(pl.input_locked, 7.0)
+	pl.chakra = maxf(0.0, pl.chakra - WorldAkatsuki.SUMMON_CHAKRA * 0.5)
+	Interact.items = Interact.items.filter(func(x): return String(x.get("kind", "")) != "gedo_summon")
+	Hud.banner(L.t("GEDŌ MAZŌ"), L.t("Ellerini yere koyuyorsun: \"Gedō Mazō!\""), Color(0.6, 0.5, 0.9))
+	Sfx.play("seal", pl.global_position, 0.6)
+	Game.world.env.add_shake(1.2)
+	WorldAkatsuki.found_by_player()
+	_statue(I, true)
+	# heykel yükselip yerine oturunca: parmak uçlarındaki yüzükler, lider panosu
+	I.get_tree().create_timer(6.3).timeout.connect(func():
+		if is_instance_valid(I) and I.inside == "akatsuki_cave":
+			_dress(I)
+			WorldAkatsuki.inside_built(I)
+			Hud.banner(LazyFx.g("Lang").t("AKATSUKI"), LazyFx.g("Lang").t("Gedō Mazō uyandı. Kızıl bulutlar artık senin: heykelden üye aday et, kasayı doldur, sonra kuyruklu canavarları topla."), Color(0.85, 0.15, 0.18)))
 
 
 static func _dress(I: Interiors) -> void:
