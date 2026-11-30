@@ -134,6 +134,8 @@ static func break_treaty(breaker: String, victim: String) -> void:
 static func _treaty_blocks(a: String, b: String) -> bool:
 	if treaty(a, b) == "":
 		return false
+	if Progress.home() in [a, b] and not Orgs.is_rogue():
+		return true   # oyuncunun köyüyle antlaşma yalnız oyuncu bozarsa bozulur: antlaşmalı köyden baskın / sınır olayı gelmez
 	if leader(a).x > 0.3 and randf() < 0.2:
 		break_treaty(a, b)
 		return false

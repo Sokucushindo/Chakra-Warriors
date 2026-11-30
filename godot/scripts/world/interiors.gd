@@ -224,6 +224,9 @@ func _rain(on: bool) -> void:
 
 
 func _clear() -> void:
+	_bounds_ok = false
+	_safe.clear()
+	_prev.clear()
 	for it in items:
 		Interact.items.erase(it)
 	items.clear()
@@ -237,13 +240,49 @@ func _clear() -> void:
 		room = null
 
 
-## Oda içi güvenli konumlar (savaşçı -> son geçerli konum): itme/savrulma/hızlı atılış duvarı delip odadan atmasın
+## Oda içi güvenlik (savaşçı itme / savrulma / hızlı atılışla duvarı delip odadan çıkmasın).
+## 2026-11-30 Discord: "iç mekânda zıplayıp atılınca zıpladığım yere geri dönüyorum". Eski kural güvenli konumu yalnız yerdeyken
+## kaydedip havadaki her karede o noktadan şimdiye ışın atıyordu: yoldaki kaya / basamak / eşya "duvar" sayılıyor, oyuncu zıpladığı
+## yere geri konuyordu; oda sınırı da sabit 45 m / 14 m idi (Akatsuki mağarası 110x130x66 m: içeride gezerken sürekli geri
+## çekiliyordu). Şimdi: duvar delme yalnız BİR ÖNCEKİ KAREDEN bu kareye, yalnız dik yüzeye çarpınca; oda sınırı odanın gerçek
+## boyutundan (görsellerin kapladığı kutu).
 var _safe := {}
+var _prev := {}
+var bounds := AABB()
+var _bounds_ok := false
+
+
+func _room_bounds() -> AABB:
+	if _bounds_ok or room == null:
+		return bounds
+	var bb := AABB()
+	var first := true
+	for v in room.find_children("*", "VisualInstance3D", true, false):
+		var vi := v as VisualInstance3D
+		if vi == null or vi is Label3D or vi is Light3D:
+			continue
+		var a: AABB = vi.global_transform * vi.get_aabb()
+		if a.size.length() < 0.01 or a.size.length() > 2000.0:
+			continue
+		bb = a if first else bb.merge(a)
+		first = false
+	if first:
+		return AABB(origin - Vector3(30, 5, 60), Vector3(60, 25, 70))
+	bounds = bb
+	_bounds_ok = true
+	return bounds
+
+
+func _in_room(p: Vector3, pad: float) -> bool:
+	var b := _room_bounds().grow(pad)
+	return b.has_point(p) and p.y > origin.y - 3.0
 
 
 func _physics_process(_dt: float) -> void:
 	if inside == "" or busy or Game.player == null:
 		_safe.clear()
+		_prev.clear()
+		_bounds_ok = false
 		return
 	var space = Game.player.get_world_3d().direct_space_state
 	for f in get_tree().get_nodes_in_group("fighters"):
@@ -251,32 +290,41 @@ func _physics_process(_dt: float) -> void:
 			continue
 		if f == Game.player and TailedBeasts.mind != null:
 			_safe.erase(f.get_instance_id())   # zihin dünyasındayken oyuncu odada değil: geri çekme (mağaradan X ile zihne gidilemiyordu)
+			_prev.erase(f.get_instance_id())
 			continue
 		var p: Vector3 = f.global_position
-		if Vector2(p.x - origin.x, p.z - origin.z).length() > 90.0 or absf(p.y - origin.y) > 40.0:
+		if not _in_room(p, 40.0):
 			continue   # bu odada değil
 		var key = f.get_instance_id()
-		var last = _safe.get(key, null)
-		var out = p.y < origin.y - 3.0 or p.y > origin.y + 14.0 or Vector2(p.x - origin.x, p.z - origin.z).length() > 45.0
-		if last != null:
-			var a = (last as Vector3) + Vector3.UP * 0.9
-			var b = p + Vector3.UP * 0.9
-			var hit = {} if a.distance_to(b) < 0.05 else space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1, [f.get_rid()]))
-			if out or not hit.is_empty():
-				# duvarın içinden geçti / odadan çıktı: duvarın önünde (ya da son güvenli yerde) dur
-				var back: Vector3 = last
-				if not hit.is_empty():
-					var dv = b - a
-					dv.y = 0
-					var hp: Vector3 = hit["position"] - (dv.normalized() * 0.45 if dv.length() > 0.01 else Vector3.ZERO)
-					back = Vector3(hp.x, (last as Vector3).y, hp.z)
-				f.global_position = back
+		var out := not _in_room(p, 1.5)
+		var prev = _prev.get(key, null)
+		if out:
+			var last = _safe.get(key, prev)
+			if last != null:
+				f.global_position = last
 				f.velocity = Vector3(0, minf(f.velocity.y, 0.0), 0)
 				if f.has_method("reset_physics_interpolation"):
 					f.reset_physics_interpolation()
-				continue
-		# güvenli konum yalnız odanın zemininde dururken (havadayken kaydedilirse geri dönüş noktası da oda dışında kalıyordu)
-		if not out and f.is_on_floor() and absf(p.y - origin.y) < 2.5:
+				_prev[key] = last
+			continue
+		if prev != null:
+			var a = (prev as Vector3) + Vector3.UP * 0.9
+			var b = p + Vector3.UP * 0.9
+			if a.distance_to(b) > 0.05:
+				var hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1, [f.get_rid()]))
+				if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.5:
+					# bu karede dik bir yüzeyi (duvar) deldi: duvarın önünde dur
+					var dv = b - a
+					dv.y = 0
+					var hp: Vector3 = hit["position"] - (dv.normalized() * 0.45 if dv.length() > 0.01 else Vector3.ZERO)
+					f.global_position = Vector3(hp.x, p.y, hp.z)
+					f.velocity = Vector3(0, f.velocity.y, 0)
+					if f.has_method("reset_physics_interpolation"):
+						f.reset_physics_interpolation()
+					p = f.global_position
+		_prev[key] = p
+		# son çare geri dönüş noktası: odanın zemininde dururken
+		if f.is_on_floor():
 			_safe[key] = p
 
 
@@ -287,7 +335,7 @@ func _process(_dt: float) -> void:
 		return   # zihin dünyası (y=7000): güvenlik ağı oyuncuyu odaya geri ışınlıyordu — mağaradan X ile zihne gidilemiyordu
 	# güvenlik ağı (son çare): oda dışına düşen oyuncu dışarı ATILMAZ — girişe geri konur (sınavda/görevde kapıdan atılıyordu)
 	var pp: Vector3 = Game.player.global_position
-	if not busy and (pp.y < origin.y - 6.0 or pp.y > origin.y + 18.0 or Vector2(pp.x - origin.x, pp.z - origin.z).length() > 60.0):
+	if not busy and (pp.y < origin.y - 6.0 or not _in_room(pp, 8.0)):
 		_teleport(origin + Vector3(0, 0.05, -2.4), 0.0)
 		_room_for_cam.call_deferred()
 		return

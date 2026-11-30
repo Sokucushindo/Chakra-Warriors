@@ -384,9 +384,22 @@ static func make_enemy(vid: String, clan: String, p: Dictionary) -> Enemy:
 	# aynı kişi her doğuşta aynı kıyafet / görünüş (Kage korumaları her iç mekân dönüşünde yeniden doğuyor, kıyafetleri
 	# değişiyordu — 2026-11-30): zar kişinin kimliğiyle tohumlanır
 	seed(hash("%s|%s|%s" % [vid, clan, String(p["id"])]))
-	var a: Dictionary = ClanWorld.make_enemy(clan, maxi(8, level_of(p) + (FREED_LV if freed(vid, clan) else 0)), {"female": bool(p["f"]), "village": vid})
+	# köyün kendi ninjası: rütbesinin köy kıyafeti (varsayılan "rogue" kıyafeti + çizik alın bandı veriyordu — Kage korumaları
+	# kaçak gibi görünüyordu, 2026-11-30)
+	var outfit: String = "rogue" if p.get("rogue", false) else ({3: "jonin", 2: "chunin", 1: "chunin"}.get(int(p.get("r", 0)), "civ"))
+	var a: Dictionary = ClanWorld.make_enemy(clan, maxi(8, level_of(p) + (FREED_LV if freed(vid, clan) else 0)), {"female": bool(p["f"]), "village": vid, "outfit": outfit})
 	a["name"] = pname(p, clan)
 	a["respawn"] = false
+	if outfit in ["jonin", "chunin"]:
+		# köyün ninjası köyünün formasını giyer (2026-11-30 kullanıcı: "hangi köyün ise onun kıyafetini giysin, çapulcu gibi
+		# geziyorlar"): köyün kendi chūnin / jōnin seti + alnında köyün sembollü koruyucusu
+		var lk: Dictionary = (a["look"] as Dictionary).duplicate()
+		var hi: Dictionary = Progress.HOME_VILLAGES.get(vid, Progress.HOME_VILLAGES["konoha"])
+		lk["band"] = hi["band"]
+		lk["band_style"] = "head"
+		lk["village"] = vid
+		LazyFx.g("Outfits").village_set(lk, vid, outfit == "jonin")
+		a["look"] = lk
 	if p.has("beast"):   # köyün jinchūriki'si (BeastTransfer): canavarın chakrasıyla dövüşür
 		a["beast"] = String(p["beast"])
 	var e := Enemy.new()

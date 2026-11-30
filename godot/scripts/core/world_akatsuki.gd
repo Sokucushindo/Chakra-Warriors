@@ -225,9 +225,15 @@ static func _recruit() -> void:
 	if free < 0 or (randf() > 0.15 and not for_player):
 		return
 	var cs = _candidates(MEMBER_LV)
+	if cs.is_empty() and for_player:
+		cs = _candidates(60)   # oyuncunun ortağı beklemez (2026-11-30 Discord: eski kayıtta ortak hiç gelmiyordu): daha zayıf kaçak da olur
 	if cs.is_empty():
 		# hazır kaçak yok: lider, köyüne bağı zayıf (yaslı, sadakatsiz) güçlü bir ninjayı ikna eder; o da köyünden kaçar
-		var vs = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= MEMBER_LV and LazyFx.g("WorldAmbition").beast_of(q) == "" and (int(q.get("loyalty", 50)) < 45 or q.get("grief", false)))
+		var min_lv: int = 60 if for_player else MEMBER_LV
+		var base = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and LazyFx.g("WorldAmbition").beast_of(q) == "")
+		var vs = base.filter(func(q): return int(q.get("loyalty", 50)) < 45 or q.get("grief", false))
+		if vs.is_empty() and for_player:
+			vs = base   # oyuncunun ortağı için: en güçlü jōnin'lerden biri Akatsuki'nin teklifine kanar
 		if vs.is_empty():
 			return
 		vs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
