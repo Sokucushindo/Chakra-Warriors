@@ -13,6 +13,13 @@ static func tick(e: Enemy) -> void:
 	if not e.arch.has("beast") or e.dead or e.get_meta("jin_spent", false) or e.has_meta("jin_form"):
 		return
 	var bid = String(e.arch["beast"])
+	# canavar gerçekten bu bedende mi? (2026-11-30 kullanıcı: "canavar pelerini vardı ama jinchūriki değildi"): canavarı
+	# başkasına geçmiş ya da Akatsuki'nin söktüğü eski taşıyıcının kaydında işaret kalıyordu
+	if not e.has_meta("jin_ok"):
+		e.set_meta("jin_ok", real_host(e, bid))
+	if not bool(e.get_meta("jin_ok")):
+		e.arch.erase("beast")
+		return
 	var tails = BeastCloak.beast_tails(bid)
 	var lvl = int(e.get_meta("jin_lvl", 0))
 	var r = e.hp / maxf(1.0, e.max_hp)
@@ -56,6 +63,21 @@ static func set_level(e: Enemy, lvl: int) -> void:
 	mt.set_shader_parameter("dark", 0.85 if lvl == 5 else 0.0)
 	mt.set_shader_parameter("dark_col", BeastCloak.v2_dark(bid))
 	mt.set_shader_parameter("grow", 0.05 + lvl * 0.012)
+
+
+## Canavar şu an bir bedende mühürlü ve o beden bu düşman mı (adı / dünya kaydı)
+static func real_host(e: Enemy, bid: String) -> bool:
+	var b: Dictionary = TailedBeasts.beasts().get(bid, {})
+	if String(b.get("state", "")) != "host":
+		return false
+	var h: Dictionary = b.get("host", {})
+	var wp := String(h.get("wp", ""))
+	if wp != "" and e.has_meta("world_person"):
+		return String(e.get_meta("world_person")) == wp
+	var nm := String(h.get("name", ""))
+	if nm == "":
+		return true
+	return nm in String(e.arch.get("name", "")) or nm in String(e.display_name)
 
 
 static func clear_cloak(e: Enemy) -> void:

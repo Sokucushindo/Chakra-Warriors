@@ -287,6 +287,7 @@ const PATHS := {
 	"Kidnap": "res://scripts/core/kidnap.gd",
 	"AkatsukiPanel": "res://scripts/ui/akatsuki_panel.gd",
 	"AkaRecruit": "res://scripts/core/aka_recruit.gd",
+	"KageOrders": "res://scripts/core/kage_orders.gd",
 	"OrgPanel": "res://scripts/ui/org_panel.gd",
 	"BeastTransfer": "res://scripts/core/beast_transfer.gd",
 	"PlayerOrg": "res://scripts/core/player_org.gd",

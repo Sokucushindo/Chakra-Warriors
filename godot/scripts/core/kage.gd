@@ -11,6 +11,11 @@ const GREAT := ["konoha", "suna", "kiri", "kumo", "iwa"]
 const DAY_LEN := 240.0          # Kage masasında 1 gün (gerçek saniye)
 const RANK_POWER := {"D": 25, "C": 50, "B": 90, "A": 140, "S": 210}
 const RANK_PAY := {"D": 4000, "C": 12000, "B": 30000, "A": 70000, "S": 160000}
+## Hazineye giren pay (2026-11-30 kullanıcı: "görevden dönen takımlar aşırı para getiriyor, günlük kazanç aşırı fazla"):
+## kanonda müşterinin ödediği ücretin çoğu görevi yapan ninjaya gider; köy payı %30
+const VILLAGE_CUT := 0.3
+## Takım başına günlük maaş (eskiden 600) ve yatırımların bakımı (KageInvest.upkeep): hazine artık kendiliğinden dolmaz
+const SQUAD_WAGE := 1500
 const UPGRADES := {
 	"akademi": ["Akademi", "Her seviye yeni bir genin takımı ve daha güçlü mezunlar.", "book"],
 	"hastane": ["Hastane", "Yaralı takımlar daha hızlı iyileşir, görevlerde ölüm riski azalır.", "heart"],
@@ -863,8 +868,13 @@ func _finish_job(sq: Dictionary) -> void:
 	var req: Dictionary = sq["job"]
 	var ok = randf() < success_chance(sq, req)
 	var k = st()
+	if req.has("op"):   # ANBU gizli operasyonu (KageOrders): ücret yok, sonuç ANBU Komutanı'ndan
+		LazyFx.g("KageOrders").result(sq, req, ok)
+		sq["job"] = {}
+		return
 	if ok:
-		k["funds"] = int(k["funds"]) + int(req["pay"])
+		var cut: int = int(round(float(req["pay"]) * VILLAGE_CUT / 100.0)) * 100
+		k["funds"] = int(k["funds"]) + cut
 		sq["morale"] = mini(100, int(sq["morale"]) + 8)
 		sq["missions"] = int(sq["missions"]) + 1
 		for mm in sq["members"]:
@@ -872,8 +882,8 @@ func _finish_job(sq: Dictionary) -> void:
 		sq["power"] = _sum_pow(sq)
 		Missions._rep(Progress.home(), {"D": 1, "C": 2, "B": 4, "A": 7, "S": 12}[req["rank"]])
 		sq["status"] = "hazır"
-		add_log("✔ %s başarıyla döndü: %s (+%d Ryō)" % [sq["name"], req["title"], int(req["pay"])])
-		Hud.msg("Kage masası: %s görevi başardı (+%d Ryō)" % [sq["name"], int(req["pay"])], LazyFx.g("UI").GOOD)
+		add_log(LazyFx.g("Lang").t("✔ %s başarıyla döndü: %s (ücret %d, köyün payı +%d Ryō)") % [sq["name"], req["title"], int(req["pay"]), cut])
+		Hud.msg(LazyFx.g("Lang").t("Kage masası: %s görevi başardı (köyün payı +%d Ryō)") % [sq["name"], cut], LazyFx.g("UI").GOOD)
 	else:
 		sq["morale"] = maxi(10, int(sq["morale"]) - 20)
 		var heal_days = maxf(0.5, 2.0 - int(k["upg"].get("hastane", 0)) * 0.5)
@@ -925,11 +935,13 @@ func buy_upgrade(id: String) -> bool:
 
 func daily_income() -> int:
 	var k = st()
-	var inc = 9000 + int(k["upg"].get("pazar", 0)) * 5000
+	# taban 3.000 (9.000 idi), pazar yükseltmesi 2.500 (5.000), ticaret antlaşması 1.500 (3.500); takım maaşı 1.500 (600)
+	var inc = 3000 + int(k["upg"].get("pazar", 0)) * 2500
 	for v in k.get("trade", {}):
 		if k["trade"][v]:
-			inc += 3500
-	inc -= (k["squads"] as Array).size() * 600
+			inc += 1500
+	inc -= (k["squads"] as Array).size() * SQUAD_WAGE
+	inc -= LazyFx.g("KageInvest").upkeep(Progress.home())   # binaların bakımı
 	inc += int(k.get("clan_inc", 0))   # klan konularındaki kararlar (dükkân izni, vergi indirimi, maaş...)
 	inc += LazyFx.g("KageInvest").income(Progress.home())   # köy yatırımları (pazar sokağı, han, tema yapıları)
 	return inc
@@ -1314,6 +1326,13 @@ func _process(dt: float) -> void:
 		k["t"] = 0.0
 		k["day"] = int(k["day"]) + 1
 		k["funds"] = int(k["funds"]) + daily_income()
+		if int(k["funds"]) < 0:   # maaşlar ödenemedi: takımların morali düşer, köy söylenir (hazine eksiye düşüyor ama bedeli yoktu)
+			k["funds"] = 0
+			for sq in k["squads"]:
+				sq["morale"] = maxi(10, int(sq["morale"]) - 8)
+			Missions._rep(Progress.home(), -2)
+			add_log(LazyFx.g("Lang").t("Hazine boş: ninjaların maaşı ödenemedi. Takımların morali düştü."))
+			Hud.msg(LazyFx.g("Lang").t("Hazine boş: maaşlar ödenemedi, takımların morali düşüyor."), Color(1, 0.5, 0.4), 6.0)
 		LazyFx.g("KageInvest").day()   # inşaatlar ilerler
 		_gen_requests()
 		# makamda bekleyen (olay habercisi + klan sözcüsü) en çok 3 kişi, yeni olay en erken 3 günde bir (2026-11-30 kullanıcı:

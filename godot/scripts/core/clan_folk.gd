@@ -37,8 +37,42 @@ static func D() -> Dictionary:
 	return Game.profile["clan_folk"]
 
 
+## Köyün klan nüfus tablosu: kanon listesi (POP) + oyunda köy değiştiren klanlar (Kage'nin sığınma teklifi: KageOrders)
+static func pop_map(vid: String) -> Dictionary:
+	var m: Dictionary = POP.get(vid, {}).duplicate()
+	if Game.profile.is_empty():
+		return m
+	var mv: Dictionary = Game.profile.get("clan_moves", {})
+	for c in mv:
+		var fr := String(mv[c][0])
+		var to := String(mv[c][1])
+		if fr == vid:
+			m.erase(c)
+		if to == vid and POP.get(fr, {}).has(c):
+			m[c] = POP[fr][c]
+	return m
+
+
+## Bir klanı köyden köye taşır: kişiler (kayıt) olduğu gibi gider, mahalleler yeniden dağıtılır
+static func move_clan(clan: String, fr: String, to: String) -> void:
+	var r := rec(fr, clan)   # kayıt yoksa kanon sayısıyla kurulur
+	if not Game.profile.has("clan_moves"):
+		Game.profile["clan_moves"] = {}
+	var orig := fr
+	if (Game.profile["clan_moves"] as Dictionary).has(clan):
+		orig = String(Game.profile["clan_moves"][clan][0])
+	Game.profile["clan_moves"][clan] = [orig, to]
+	var d := D()
+	if not d.has(to):
+		d[to] = {}
+	d[to][clan] = r
+	(d.get(fr, {}) as Dictionary).erase(clan)
+	_doors.erase(fr)
+	_doors.erase(to)
+
+
 static func clans(vid: String) -> Array:
-	var m: Dictionary = POP.get(vid, {})
+	var m: Dictionary = pop_map(vid)
 	var out := m.keys()
 	out.sort_custom(func(a, b): return int(m[a]) > int(m[b]))
 	return out
@@ -46,7 +80,7 @@ static func clans(vid: String) -> Array:
 
 ## Klan kaydı (yoksa kanon sayısıyla bir kez kurulur)
 static func rec(vid: String, clan: String) -> Dictionary:
-	if Game.profile.is_empty() or not POP.get(vid, {}).has(clan):
+	if Game.profile.is_empty() or not pop_map(vid).has(clan):
 		return {}
 	var d := D()
 	if not d.has(vid):
@@ -124,14 +158,14 @@ static func head(vid: String, clan: String) -> Dictionary:
 
 
 static func extinct(vid: String, clan: String) -> bool:
-	return POP.get(vid, {}).has(clan) and count(vid, clan) == 0 and not rec(vid, clan).is_empty()
+	return pop_map(vid).has(clan) and count(vid, clan) == 0 and not rec(vid, clan).is_empty()
 
 
 # ------------------------------------------------------------------ kuruluş (sabit tohum)
 static func _build(vid: String, clan: String) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s|%s|%s" % [vid, clan, String(Game.profile.get("world_seed", Game.profile.get("created", "cw")))])
-	var target: int = int(POP[vid][clan]) - named(vid, clan).size()
+	var target: int = int(pop_map(vid).get(clan, 50)) - named(vid, clan).size()
 	var r := {"m": {}, "seq": 0, "h": 0}
 	var used := {}
 	while (r["m"] as Dictionary).size() < target:
@@ -228,7 +262,7 @@ static func tick(dt: float) -> void:
 		for vid in POP:
 			if LazyFx.g("VillageFall").down(vid):
 				continue
-			for clan in POP[vid]:
+			for clan in pop_map(vid):
 				if not D().get(vid, {}).has(clan):
 					continue
 				_year(vid, clan)
@@ -312,7 +346,7 @@ static func kill_one(vid: String, clan: String, p: Dictionary, why: String) -> v
 ## öldükten sonra başını kaybeden ve ninjalarının yarısından fazlasını yitiren klan teslim olur, dağılır (sağ kalanlar kaçar);
 ## bütün klanlar dağılınca köy düşer (VillageFall.check -> WorldPeople.clans_left)
 static func siege_start(vid: String) -> void:
-	for c in POP.get(vid, {}):
+	for c in pop_map(vid):
 		var r := rec(vid, c)
 		if not r.is_empty():
 			r["siege_n"] = ninjas(vid, c).size() + named(vid, c).size()
@@ -337,7 +371,7 @@ static func check_surrender(vid: String, clan: String) -> void:
 
 
 static func undisperse(vid: String) -> void:   # köy yeniden kurulunca / kuşatma kalkınca
-	for c in POP.get(vid, {}):
+	for c in pop_map(vid):
 		var r := rec(vid, c)
 		r.erase("disp")
 		r.erase("head_lost")

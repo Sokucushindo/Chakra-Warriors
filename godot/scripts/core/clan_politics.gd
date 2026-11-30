@@ -488,7 +488,7 @@ static func _advisor_report2(vid: String) -> void:
 	if w > 0:
 		lines.append(L.t("Makamın önünde %d klan sözcüsü sizi bekliyor.") % w)
 	Hud.dialog(L.t("Kıdemli Danışman"), "
-".join(PackedStringArray(lines)), LazyFx.g("BeastTransfer").kage_options(vid))
+".join(PackedStringArray(lines)), LazyFx.g("BeastTransfer").kage_options(vid) + LazyFx.g("KageOrders").clan_options(vid))
 
 
 ## ANBU komutanı: gözetim emirleri + bilinen darbe hazırlığına karşı karar
@@ -510,7 +510,8 @@ static func anbu_talk(vid: String) -> void:
 		opts.append({"label": L.t("%s ile uzlaş (−30.000)") % cn(cc), "cb": func(): Hud.dialog(L.t("ANBU Komutanı"), resolve(ev, "uzlas"), [])})
 		opts.append({"label": L.t("%s klanına önleyici baskın") % cn(cc), "cb": func(): Hud.dialog(L.t("ANBU Komutanı"), resolve(ev, "baskin"), [])})
 	opts.append_array(LazyFx.g("KageGuard").options())   # korumaları bırak / geri çağır
-	opts.append_array(LazyFx.g("KageSummit").war_options(vid))   # savaş ilanı da ANBU komutanından (menüden değil)
+	opts.append_array(LazyFx.g("KageOrders").war_options(vid))   # savaş ilanı (gerekçesizi de: bedelli) ANBU komutanından
+	opts.append({"label": L.t("Gizli operasyon düzenle (casusluk, sabotaj, suikast)"), "cb": func(): LazyFx.g("KageOrders").ops_menu(vid)})
 	opts.append({"label": L.t("Bir klanı gözetime al"), "cb": func(): _anbu_pick(vid, false)})
 	if not watched.is_empty():
 		opts.append({"label": L.t("Gözetimi kaldır"), "cb": func(): _anbu_pick(vid, true)})

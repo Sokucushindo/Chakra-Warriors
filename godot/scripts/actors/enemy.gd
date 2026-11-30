@@ -1966,6 +1966,8 @@ static var fallen: Array = []
 
 
 func die(info: Dictionary) -> void:
+	if has_meta("jin_cloak") and not has_meta("spare") and not has_meta("kidnap"):
+		LazyFx.g("EnemyJin").clear_cloak(self)   # ölünce chakra pelerini söner (cesette kalıyordu)
 	if has_meta("spare") and not dead:   # ölmeyen rakip (Akatsuki adayı sınavı): yere çöker, son can kalır
 		hp = maxf(1.0, max_hp * 0.05)
 		return

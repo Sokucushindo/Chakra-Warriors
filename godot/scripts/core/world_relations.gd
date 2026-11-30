@@ -585,8 +585,10 @@ static func battle(a: String, b: String, bonus := {}) -> Dictionary:
 		pa += float(p["level"])
 	for p in sb:
 		pb += float(p["level"])
-	pa *= randf_range(0.75, 1.25) * (1.0 + float(bonus.get(a, 0.0)))
-	pb *= randf_range(0.75, 1.25) * (1.0 + float(bonus.get(b, 0.0)))
+	# Kage'nin gizli operasyonları (KageOrders): casusluk raporu ve sabotaj o köyle savaşta gerçek üstünlük
+	var KO = LazyFx.g("KageOrders")
+	pa *= randf_range(0.75, 1.25) * (1.0 + float(bonus.get(a, 0.0)) + KO.battle_bonus(a, b))
+	pb *= randf_range(0.75, 1.25) * (1.0 + float(bonus.get(b, 0.0)) + KO.battle_bonus(b, a))
 	var fr0 = String(w.get("front", ""))
 	if fr0 != "" and sway_of(fr0) in [a, b]:
 		# hakim olduğu ülkede savaşan taraf: o ülkenin ninjaları yanında, yolları biliyor

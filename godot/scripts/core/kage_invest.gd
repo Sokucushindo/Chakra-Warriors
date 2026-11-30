@@ -7,15 +7,15 @@ extends RefCounted
 ## işaretlenir. Yapılar köyün kaydında kalır: Kage değişse de köyündür.
 const P := {
 	# ortak: her köyde
-	"ichiba": {"name": "Ichiba", "desc": "Pazar sokağı: tezgâhlar, tüccarlar", "cost": 30000, "days": 2, "inc": 3500, "w": 15.0, "d": 9.0, "ring": [0.2, 0.55]},
-	"ryokan": {"name": "Ryokan", "desc": "Han: yolcular, tüccarlar, elçiler konaklar", "cost": 50000, "days": 3, "inc": 5000, "w": 14.0, "d": 13.0, "ring": [0.3, 0.65], "rep": 4},
-	"dojo": {"name": "Dōjō", "desc": "Eğitim salonu: takımların gücü artar, öğrenci ücretleri", "cost": 40000, "days": 3, "inc": 1500, "w": 16.0, "d": 17.0, "ring": [0.35, 0.75], "squad": 6},
+	"ichiba": {"name": "Ichiba", "desc": "Pazar sokağı: tezgâhlar, tüccarlar", "cost": 30000, "days": 2, "inc": 1800, "w": 15.0, "d": 9.0, "ring": [0.2, 0.55]},
+	"ryokan": {"name": "Ryokan", "desc": "Han: yolcular, tüccarlar, elçiler konaklar", "cost": 50000, "days": 3, "inc": 2500, "w": 14.0, "d": 13.0, "ring": [0.3, 0.65], "rep": 4},
+	"dojo": {"name": "Dōjō", "desc": "Eğitim salonu: takımların gücü artar, öğrenci ücretleri", "cost": 40000, "days": 3, "inc": 800, "w": 16.0, "d": 17.0, "ring": [0.35, 0.75], "squad": 6},
 	# köyün kendi teması
-	"hatake": {"name": "Hatake", "desc": "Pirinç ve sebze tarlaları (Ateş Ülkesi'nin bereketli toprağı)", "cost": 25000, "days": 2, "inc": 3000, "w": 22.0, "d": 17.0, "ring": [0.6, 0.9], "only": "konoha"},
-	"oashisu": {"name": "Oashisu", "desc": "Vaha sarnıcı ve hurma bahçesi (çölde su altından değerli)", "cost": 35000, "days": 3, "inc": 3500, "w": 18.0, "d": 18.0, "ring": [0.35, 0.8], "only": "suna", "rep": 3},
-	"uogashi": {"name": "Uogashi", "desc": "Balık hali: Su Ülkesi'nin sisli denizinden gelen av", "cost": 30000, "days": 2, "inc": 4000, "w": 18.0, "d": 9.0, "ring": [0.35, 0.85], "only": "kiri"},
-	"kajiba": {"name": "Kajiba", "desc": "Demirhane: Yıldırım Ülkesi'nin dağ demirinden silah", "cost": 40000, "days": 3, "inc": 4500, "w": 14.0, "d": 12.0, "ring": [0.3, 0.8], "only": "kumo"},
-	"ishikiriba": {"name": "Ishikiriba", "desc": "Taş ocağı: Toprak Ülkesi'nin kayasından yapı taşı", "cost": 35000, "days": 3, "inc": 4500, "w": 18.0, "d": 16.0, "ring": [0.45, 0.9], "only": "iwa"},
+	"hatake": {"name": "Hatake", "desc": "Pirinç ve sebze tarlaları (Ateş Ülkesi'nin bereketli toprağı)", "cost": 25000, "days": 2, "inc": 1500, "w": 22.0, "d": 17.0, "ring": [0.6, 0.9], "only": "konoha"},
+	"oashisu": {"name": "Oashisu", "desc": "Vaha sarnıcı ve hurma bahçesi (çölde su altından değerli)", "cost": 35000, "days": 3, "inc": 1800, "w": 18.0, "d": 18.0, "ring": [0.35, 0.8], "only": "suna", "rep": 3},
+	"uogashi": {"name": "Uogashi", "desc": "Balık hali: Su Ülkesi'nin sisli denizinden gelen av", "cost": 30000, "days": 2, "inc": 2000, "w": 18.0, "d": 9.0, "ring": [0.35, 0.85], "only": "kiri"},
+	"kajiba": {"name": "Kajiba", "desc": "Demirhane: Yıldırım Ülkesi'nin dağ demirinden silah", "cost": 40000, "days": 3, "inc": 2200, "w": 14.0, "d": 12.0, "ring": [0.3, 0.8], "only": "kumo"},
+	"ishikiriba": {"name": "Ishikiriba", "desc": "Taş ocağı: Toprak Ülkesi'nin kayasından yapı taşı", "cost": 35000, "days": 3, "inc": 2200, "w": 18.0, "d": 16.0, "ring": [0.45, 0.9], "only": "iwa"},
 }
 const KANJI := {"ichiba": "市", "ryokan": "宿", "dojo": "道", "hatake": "畑", "oashisu": "泉", "uogashi": "魚", "kajiba": "鍛", "ishikiriba": "石"}
 const STYLE := {"konoha": "konoha", "suna": "suna", "kiri": "kiri", "kumo": "kumo", "iwa": "iwa"}
@@ -92,8 +92,53 @@ static func income(vid: String) -> int:
 	var s := 0
 	for k in D(vid):
 		if String(D(vid)[k]["state"]) == "hazir" and not D(vid)[k].has("work"):
-			s += int(P[k]["inc"])
+			s += inc_of(k, lvl(vid, k))
 	return s
+
+
+## Kademe (1..3): geliştirme (2026-11-30 kullanıcı: "üç dört bina yapıyorsun, sonrası yok")
+const MAX_LV := 3
+static func lvl(vid: String, k: String) -> int:
+	return int((D(vid).get(k, {}) as Dictionary).get("lv", 1))
+
+
+## Kademeye göre gelir: her kademe +%60
+static func inc_of(k: String, lv: int) -> int:
+	return int(round(float(P[k]["inc"]) * (1.0 + 0.6 * (lv - 1)) / 100.0)) * 100
+
+
+## Geliştirme bedeli: 2. kademe 1.5x, 3. kademe 2.5x
+static func up_cost(k: String, lv: int) -> int:
+	return int(float(P[k]["cost"]) * (1.5 if lv == 1 else 2.5))
+
+
+## Günlük bakım: kurulu her yatırım bedelinin %1.5'i x kademe
+static func upkeep(vid: String) -> int:
+	var s := 0
+	for k in D(vid):
+		var r: Dictionary = D(vid)[k]
+		if r.has("work") or not P.has(k) or String(r["state"]) != "hazir":
+			continue
+		s += int(float(P[k]["cost"]) * 0.015 * lvl(vid, k))
+	return s
+
+
+static func upgrade(vid: String, pid: String, who: String) -> void:
+	var lv := lvl(vid, pid)
+	var c := up_cost(pid, lv)
+	var k = Kage.st()
+	if int(k["funds"]) < c:
+		Hud.dialog(who, L().t("Hazinede yeterli para yok, Kage-sama: %s geliştirmesi %d Ryō, hazinede %d var.") % [P[pid]["name"], c, int(k["funds"])], [])
+		return
+	k["funds"] = int(k["funds"]) - c
+	var r: Dictionary = D(vid)[pid]
+	r["state"] = "insaat"
+	r["left"] = int(P[pid]["days"]) + lv
+	r["up"] = lv + 1
+	Kage.add_log(L().t("Yatırım: %s %d. kademeye geliştiriliyor (−%d Ryō).") % [P[pid]["name"], lv + 1, c])
+	Hud.dialog(who, L().t("İskeleler kuruluyor. %s %d gün sonra %d. kademede açılır; geliştirme sürerken gelir getirmez.") % [P[pid]["name"], int(r["left"]), lv + 1], [])
+	refresh(vid)
+	Game.save_game()
 
 
 static func squad_bonus(vid: String) -> int:
@@ -111,8 +156,9 @@ static func talk() -> void:
 		var r: Dictionary = d[k]
 		if r.has("work"):
 			continue
-		lines.append(L().t("%s: inşaatta, %d gün kaldı") % [P[k]["name"], int(r["left"])] if String(r["state"]) == "insaat" else L().t("%s: açık, günlük +%d Ryō") % [P[k]["name"], int(P[k]["inc"])])
-	var txt: String = L().t("Köyün yatırımları, Kage-sama. Hazinede %d Ryō var; köyün günlük geliri %d Ryō.") % [int(Kage.st()["funds"]), Kage.daily_income()]
+		lines.append(L().t("%s: inşaatta, %d gün kaldı") % [P[k]["name"], int(r["left"])] if String(r["state"]) == "insaat" else L().t("%s (%d. kademe): günlük +%d Ryō, bakım −%d") % [P[k]["name"], lvl(vid, k), inc_of(k, lvl(vid, k)), int(float(P[k]["cost"]) * 0.015 * lvl(vid, k))])
+	var kst: Dictionary = Kage.st()
+	var txt: String = L().t("Köyün yatırımları, Kage-sama. Hazinede %d Ryō var; köyün günlük net geliri %d Ryō (takım maaşları −%d, bina bakımı −%d dahil).") % [int(kst["funds"]), Kage.daily_income(), (kst["squads"] as Array).size() * Kage.SQUAD_WAGE, upkeep(vid)]
 	if not lines.is_empty():
 		txt += "\n" + "\n".join(PackedStringArray(lines))
 	var opts := []
@@ -122,6 +168,13 @@ static func talk() -> void:
 		var pid: String = k
 		var p: Dictionary = P[k]
 		opts.append({"label": L().t("%s — %s (%d Ryō, %d gün, günlük +%d)") % [p["name"], L().t(String(p["desc"])), int(p["cost"]), int(p["days"]), int(p["inc"])], "cb": func(): order(vid, pid, who)})
+	for k in d:   # açık yatırımların geliştirilmesi
+		var r2: Dictionary = d[k]
+		if r2.has("work") or not P.has(k) or String(r2["state"]) != "hazir" or lvl(vid, k) >= MAX_LV:
+			continue
+		var uk: String = k
+		var lv2 := lvl(vid, k)
+		opts.append({"label": L().t("Geliştir: %s → %d. kademe (%d Ryō, günlük +%d)") % [P[k]["name"], lv2 + 1, up_cost(k, lv2), inc_of(k, lv2 + 1) - inc_of(k, lv2)], "cb": func(): upgrade(vid, uk, who)})
 	if opts.is_empty():
 		txt += "\n" + L().t("Şimdilik yapılacak her şey yapıldı.")
 	Hud.dialog(who, txt, opts)
@@ -158,6 +211,12 @@ static func day() -> void:
 		r["left"] = int(r["left"]) - 1
 		if int(r["left"]) <= 0:
 			r["state"] = "hazir"
+			if r.has("up"):   # geliştirme bitti
+				r["lv"] = int(r["up"])
+				r.erase("up")
+				Hud.banner(L().t("GELİŞTİRME TAMAMLANDI"), L().t("%s artık %d. kademede: günlük +%d Ryō.") % [P[k]["name"], int(r["lv"]), inc_of(k, int(r["lv"]))], Color(1, 0.85, 0.4))
+				refresh(vid)
+				continue
 			if r.has("work"):
 				Hud.msg(L().t("%s tamamlandı.") % String(spec(vid, k)["name"]), Color(1, 0.85, 0.5), 5.0)
 				refresh(vid)
@@ -341,6 +400,31 @@ static func _free(key: String) -> void:
 	built.erase(key)
 
 
+## Geliştirilen yatırım dünyada büyür: 2. kademede yanında depo (kura), 3. kademede öbür yanda ikinci ek yapı + fener direkleri
+static func _annex(b: Builder, x: float, n: float, yaw: float, sp: Dictionary, lv: int, rng: RandomNumberGenerator) -> void:
+	if lv < 2:
+		return
+	var w := float(sp["w"])
+	var d := float(sp["d"])
+	var wall := Color(0.88, 0.85, 0.78)
+	var wood := Color(0.36, 0.24, 0.15)
+	var tile := Color(0.25, 0.24, 0.27)
+	var sides: Array = [1.0] if lv == 2 else [1.0, -1.0]
+	for s in sides:
+		var o: Vector2 = Builder.rot(s * (w * 0.5 + 3.6), -d * 0.15, yaw)
+		var c := Vector3(x + o.x, 0.0, n + o.y)
+		b.box(c + Vector3(0, 0.25, 0), Vector3(5.2, 0.5, 5.2), Color(0.42, 0.4, 0.38), yaw)            # taş kaide
+		b.box(c + Vector3(0, 2.0, 0), Vector3(4.6, 3.0, 4.6), wall, yaw)                                # kura gövdesi (sıvalı)
+		b.box(c + Vector3(0, 0.95, 0), Vector3(4.7, 0.9, 4.7), wood, yaw, false)                       # ahşap etek
+		b.roof(c + Vector3(0, 3.5, 0), Vector3(5.6, 1.6, 5.6), tile, yaw)
+		var dr: Vector2 = Builder.rot(0.0, 2.32, yaw)
+		b.box(c + Vector3(dr.x, 1.4, dr.y), Vector3(1.3, 2.0, 0.08), wood.darkened(0.3), yaw, false)   # kapı
+	if lv >= 3:
+		for s2 in [-1.0, 1.0]:   # önde iki fener direği
+			var lo: Vector2 = Builder.rot(s2 * (w * 0.5 + 0.8), d * 0.5 + 2.4, yaw)
+			b.lantern(x + lo.x, n + lo.y, 3.0)
+
+
 static func _spawn(vid: String, pid: String, par: Node) -> void:
 	var v: Dictionary = Game.village(vid)
 	var r: Dictionary = D(vid)[pid]
@@ -372,6 +456,7 @@ static func _spawn(vid: String, pid: String, par: Node) -> void:
 			"uogashi": _b_uogashi(b, x, n, yaw, vid, rng)
 			"kajiba": _b_kajiba(b, x, n, yaw, vid, rng)
 			"ishikiriba": _b_ishikiriba(b, x, n, yaw, vid, rng)
+		_annex(b, x, n, yaw, sp, lvl(vid, pid), rng)
 		_sign(b, x, n, yaw, pid, vid)
 	b.finish()
 	# etkileşim + harita işareti: yapının önünde

@@ -177,6 +177,7 @@ static func add_bond(id: String, n: int, quiet := false) -> void:
 	var before = level_name(int(f["bond"]))
 	if n > 0:
 		n = int(round(n * (1.0 + LazyFx.g("Stats").skill(pr(), "charm"))))   # Sosyal: Sohbet Ustası / Karizma
+		n = maxi(n, 5)   # 2026-11-30 kullanıcı: "bağ 1-2 geliyor, çok az; en az 5 yap" (her olumlu kazanım)
 	keep_peak(f)   # düşmeden önceki yakınlık da sayılır (eskiden yalnız düşmüş değer yazılıyordu)
 	f["bond"] = clampi(int(f["bond"]) + n, -100, 100)
 	f["peak"] = maxi(int(f.get("peak", 0)), int(f["bond"]))   # en yüksek yakınlık (ihanet/kaçış sonrası da hatırlanır: Mangekyō)
@@ -511,7 +512,7 @@ static func _topic_dialog(id: String) -> void:
 			var txt = (LazyFx.g("KinTalk").REPLY[kk] if kk != "" else REPLIES)[kind].pick_random()
 			if int(f["talks"]) == 3:
 				txt += "\n\n(Onu artık daha iyi tanıyorsun: %s)" % tr["desc"]
-			add_bond(id, {"like": 3, "neutral": 1, "hate": -5}[kind], true)
+			add_bond(id, {"like": 5, "neutral": 3, "hate": -5}[kind], true)   # 2026-11-30 kullanıcı: "bağ 1-2 geliyor, çok az, 5 yap"
 			if kind == "hate":
 				Hud.dialog(String(f["name"]), txt, [])
 				return
@@ -524,7 +525,7 @@ static func _topic_dialog(id: String) -> void:
 				ropts.append({"label": said, "cb": func():
 					var ts: Dictionary = STYLE_TASTE.get(String(f["trait"]), {})
 					var res = "like" if style in ts.get("like", []) else ("hate" if style in ts.get("hate", []) else "ok")
-					add_bond(id, {"like": 2, "ok": 1, "hate": -2}[res])
+					add_bond(id, {"like": 5, "ok": 3, "hate": -2}[res])
 					Hud.dialog(String(f["name"]), String((LazyFx.g("KinTalk").REACT[kk] if kk != "" else STYLE_REACT)[res].pick_random()), [])})
 			Hud.dialog(String(f["name"]), "%s\n\n%s" % [txt, tk[0]], ropts)})
 	Hud.dialog(String(f["name"]), "Ne hakkında konuşalım?" + (("\n(%s)" % TRAITS[f["trait"]]["desc"]) if trait_known(f) else ""), opts)
@@ -557,14 +558,14 @@ static func _gift_dialog(id: String) -> void:
 			if idx == int(f["gift_like"]):
 				f["gift_known"] = idx
 				Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "gift_like", String(g[0])), [])
-				add_bond(id, maxi(1, int((6 if bnd >= 0 else 4) * mult)))
+				add_bond(id, maxi(1, int((10 if bnd >= 0 else 6) * mult)))
 				f["love"] = mini(100, int(f.get("love", 0)) + int(4 * mult))
 			elif idx == int(f["gift_hate"]):
 				Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "gift_hate", String(g[0])), [])
 				add_bond(id, -4)
 			else:
 				Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "gift_ok" if bnd >= 0 else "gift_cold", String(g[0])), [])
-				add_bond(id, maxi(0, int(2 * mult)))})
+				add_bond(id, maxi(0, int(5 * mult)))})
 	Hud.dialog(String(f["name"]), "(Hangi hediyeyi vereceksin? Her hediyeden sonra bir süre beklemelisin.)", opts)
 
 
