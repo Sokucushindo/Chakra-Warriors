@@ -87,16 +87,32 @@ As Kage, your village's **two strongest jōnin** become your bodyguards. They wa
 
 ## CARD: Your own organization
 
-At the **organization table** in your home (or your rogue hideout), found your own group and choose its goal:
+**Where:** the **Organization table** in your home or in your rogue hideout (press **F**). If you have no organization yet, the founding window opens.
+If you're a rogue, the Akatsuki doesn't exist and your Power is around 126+, you can also **found the Akatsuki** there.
 
-- **Mercenaries**: income from jobs.
-- **Tailed Beast hunters**: captured beasts go to your sealing jar.
-- **Rogue refuge**: shelters runaways.
-- **Bloodline guardians**: protects kekkei genkai families.
-- **Information network**: gathers intelligence.
-- **Overthrowing a village**: aims at one village.
+**Choose a goal.** It decides who you can recruit, how you earn money and what the organization does in the world:
 
-Recruits are chosen to match the goal, including disloyal villagers who defect to you. Members wait in your hideout.
+| Organization | Who joins | What it does |
+|---|---|---|
+| **Yōheidan** (mercenaries) | Rogues with Power 60+, or ninja with weak loyalty to their village | Earns the most money from contract work. Now and then a member dies on a job. |
+| **Bijū Kariudo** (tailed beast hunters) | Rogues with Power 90+, or ninja with weak loyalty | Use **Give hunt order** at the table to pick a beast. If they capture it, it goes into **your sealing jar**. |
+| **Kakurega** (refuge) | Hunted rogues, grieving or disloyal ninja; no Power requirement | Slowly cools down the bounty on your head. Earns little money. |
+| **Kekkei no Mori** (bloodline guardians) | Dōjutsu and kekkei genkai carriers | Hunted bloodline carriers sometimes come to you on their own for shelter. |
+| **Kage no Me** (information network) | Sensor clans (Yamanaka, Aburame, Hyūga, Inuzuka, Nara…) | Good income. Tells you which tailed beast each Akatsuki team is hunting. |
+| **Kakumei** (revolution) | Rogues, or disloyal ninja of the target village | Pick a village when you found it. Once your total power is high enough, give the **Attack order**. If it succeeds, that village's Kage is overthrown and your strongest member becomes Kage. If it fails, part of your members die. |
+
+**Recruiting:**
+- **Find new members** lists candidates that fit your goal; you send a messenger to the one you pick.
+- The chance they accept depends on how much stronger you are than them, your infamy, and whether they're already a rogue (villagers are more reluctant; refuges attract rogues more easily).
+- A villager who accepts **defects** from their village.
+- Up to **10 members**. Members are real people in the world: they can die, and the Akatsuki can't take them. In your rogue hideout you'll see them standing around.
+
+**At the table you can also:**
+- See and expel members.
+- Take the money from the organization's coffers.
+- Disband the organization.
+
+The organization works one "day" every 5 minutes, and income piles up in its coffers.
 
 ---
 
@@ -126,3 +142,68 @@ You need to know **fūinjutsu** (or be an **Uzumaki**) and have a beast in your 
 - **Into a friend:** they must trust you (high bond) and agree. They become a jinchūriki and fight with the beast's chakra.
 - **As Kage:** through the elder advisor, choose a village ninja as the new jinchūriki (20,000 Ryō; Uzumaki are suggested first for their life force).
 - The new host is a real jinchūriki: the Akatsuki will hunt them, and extraction kills them.
+
+---
+
+## CARD: Kidnapping and rescues
+
+Talk to a villager or a village ninja and choose **Kidnap** (children can't be kidnapped, and you can carry one hostage at a time).
+
+- **Civilians** are knocked out and tied up. **Ninja** fight back: bring them down and they're knocked out, not killed.
+- The hostage **follows you** tied up, even when you fast-travel. If anyone sees it happen, it counts as a crime.
+- Take them to your **rogue hideout** or your **home**; they're kept inside. At the **organization table**:
+  - **Interrogate:** civilians give up their savings; ninja reveal their village's patrols and a hidden supply cache.
+  - **Demand a ransom:** their village either pays (ninja are worth much more) or sends a team.
+  - **Persuade:** a ninja may join you, more likely if they were already disloyal to their village.
+  - **Set free:** their village remembers the kindness.
+
+**Their village fights back:**
+- **Trackers** catch up with you on the road. Leave the hostage behind and they grab them and run.
+- A **rescue team** comes to your hideout door after a while, or right away if the ransom is refused. Go out and fight them. Stay inside too long or be far away, and they break in and take the hostage.
+- Rescued hostages return home, and the news spreads.
+
+---
+
+## CARD: Epithets
+
+The world gives you a **nickname** based on what you actually do: your eyes (Sharingan, Rinnegan…), the tailed beast you carry, your strongest style or nature (Iron Fist, Crimson Flame, the Sage…), your signature jutsu, knowing a thousand jutsu, spilling a lot of blood, hunting rogues, or wearing the Akatsuki cloak.
+
+- You need to be **known** first (renown).
+- A nearby villager says it out loud the first time, and a banner appears. After that, villagers and foreign villages greet you by it.
+- It can change if another side of you becomes clearly stronger. You'll find it in the **Ninja menu**.
+
+---
+
+## CARD: Akatsuki board
+
+Members only, inside the **Akatsuki cave**: walk up to the **[F] Akatsuki board** next to the leader's spot.
+
+- **Overview:** leader, era (money / beast hunt), beasts sealed in the statue, members, coffers, your ring.
+  - **Your partner:** portrait, ring, Power and **trust** (Stranger → Partner → Comrade → Like family). Trust grows with time spent together and with your contributions to the coffers.
+  - **Add to team:** your partner walks and fights beside you outside the cave.
+- **Coffers:** current Ryō, the **1,000,000 Ryō target** and a progress bar. Pick an amount with ◀ ▶ and add Ryō from your pocket. When the target is reached, the organization builds a network of spies and hired ninja, and **tailed beast hunts go faster**.
+- **Bingo Book:** the rogues the Akatsuki tracks for their bounty. Each card has a portrait, alias, bounty, village and **Track**.
+- **Members:** every ring holder with portrait, partner and Akatsuki rank.
+- **Objectives:** the era's goal and which beast each team is hunting.
+
+**If you lead the Akatsuki,** a **Leadership** tab appears (talking to the leader's spot opens it too):
+- Switch between the money era and the beast hunt.
+- Pick each team's target beast with ◀ ▶.
+- Seal jarred beasts into the statue and lead the sealing ceremony.
+- **Ring candidates:** portrait cards with a **Send a ring** button.
+- In other tabs: **Take their ring (expel)** on member cards, and **Take from the coffers**.
+
+---
+
+## CARD: Organization board
+
+The **[F] Organization table** in your home (back-left corner, next to your notes) or in your rogue hideout opens the organization board.
+
+- **No organization yet:** the **Found** tab shows all six goals as cards with their candidate requirements. For Kakumei, pick the target village with ◀ ▶. If you qualify, you can found the Akatsuki here too.
+- **Overview:** goal, members, total power, coffers, **Take from the coffers**, and **Disband the organization**.
+- **Members:** portrait cards with Power, home village and **Remove from the organization**.
+- **Find Members:** candidates that fit your goal, with portraits and **Send a messenger**.
+- **Mission:**
+  - Beast hunters: pick the hunt target with ◀ ▶.
+  - Revolution: a power bar against what's needed, and **Give the attack order**.
+- **Hostages:** if you kidnapped someone, their card offers a ransom, interrogation, persuasion or release.

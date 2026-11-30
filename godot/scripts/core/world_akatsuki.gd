@@ -324,6 +324,8 @@ static func _hunt() -> void:
 		var names = " ve ".join(team.map(func(id): return String(WorldPeople.get_p(id)["name"])))
 		var bn = TailedBeasts._bname(tgt)
 		var chance := clampf((pw - 180.0) / 500.0, 0.05, 0.6)
+		if LazyFx.g("AkatsukiPanel").funded():
+			chance = minf(0.8, chance * 1.5)   # kasa hedefi doldu: casus / kiralık ağı avı kolaylaştırır
 		# Kage Zirvesi'nin "Akatsuki'ye karşı ortak cephe" kararı: cepheye katılan köyün jinchūriki'si korunur, av yarı yarıya zorlaşır
 		var bh: Dictionary = (TailedBeasts.beasts().get(tgt, {}) as Dictionary).get("host", {})
 		var fr: Dictionary = LazyFx.g("WorldRelations").D().get("akatsuki_front", {})
@@ -616,6 +618,8 @@ static func inside_built(I: Interiors) -> void:
 	var me: Dictionary = D()["me"]
 	if player_in() or String(me.get("test", "")) == "pass":
 		I.act(0, AkatsukiCave.STATUE_D - 48.0, 8.0, "aka_leader", "[F] Lidere seslen")
+		if player_in():
+			I.act(12.0, AkatsukiCave.STATUE_D - 56.0, 3.0, "aka_panel", "[F] Akatsuki panosu (üyeler, kasa, Bingo Kitabı)")
 		if not player_in():
 			leader_dialog()
 		return
@@ -901,6 +905,9 @@ static func found_by_player() -> void:
 
 ## Lider (oyuncu) yönetimi: dönem, takımlara av, üye alma / kovma, kasa, mühür töreni
 static func boss_dialog() -> void:
+	if Interiors.inst != null and Interiors.inst.inside == "akatsuki_cave":
+		LazyFx.g("AkatsukiPanel").open("lider")   # mağarada liderlik panosu (diyalog yerine)
+		return
 	var d = D()
 	var sl: Array = d["slots"]
 	var opts := []
@@ -950,29 +957,52 @@ static func _assign_pick(pair: int) -> void:
 	Hud.dialog("Akatsuki — Lider", "Takım %d hangi canavarın peşine düşsün?" % pair, opts)
 
 
-static func _recruit_pick() -> void:
-	var opts := []
+## Lider: yüzüğe aday (kaçak az ise köyüne bağı zayıf güçlüler de)
+static func ring_candidates() -> Array:
 	var cs: Array = _candidates(MEMBER_LV)
 	if cs.size() < 5:   # kaçak az: köyüne bağı zayıf güçlüler de yüzüğe ikna edilebilir (katılırsa köyünden kaçar)
 		cs.append_array(WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= MEMBER_LV and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "" and (int(q.get("loyalty", 50)) < 50 or q.get("grief", false))))
+	cs = cs.filter(func(q): return not is_member(q))   # zaten yüzük taşıyan aday olmaz
 	cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
-	for p in cs.slice(0, 5):
+	return cs.slice(0, 6)
+
+
+## Lider: birine yüzük gönder; sonuç metni döner
+static func offer_ring(pid: String) -> String:
+	var sl: Array = D()["slots"]
+	var free = sl.find("", 1)
+	if free < 0:
+		return "Sahipsiz yüzük kalmadı."
+	var q = WorldPeople.get_p(pid)
+	if q.is_empty():
+		return ""
+	if randf() < clampf(0.45 + (float(Game.profile.get("level", 1)) - float(q["level"])) / 200.0 - (0.0 if WorldPeople.is_rogue(q) else 0.2), 0.1, 0.9):
+		if not WorldPeople.is_rogue(q):
+			WorldPeople.defect(q, "Akatsuki'nin çağrısına uyup köyüne sırt çevirdi")
+		sl[free] = pid
+		WorldPeople.log_event(q, "Akatsuki'ye katıldı; %s yüzüğünü taktı" % ring(free))
+		_news("%s Akatsuki'ye katıldı ve %s yüzüğünü taktı." % [String(q["name"]), ring(free)])
+		return "%s yüzüğü taktı." % String(q["name"])
+	return "%s çağrını geri çevirdi: \"Kimsenin emrine girmem.\"" % String(q["name"])
+
+
+## Lider: bir üyenin yüzüğünü al
+static func expel(pid: String) -> void:
+	var sl: Array = D()["slots"]
+	var i := slot_of(pid)
+	if i > 0:
+		sl[i] = ""
+		(D()["assign"] as Dictionary).erase(str(i / 2))
+	WorldPeople.log_event(WorldPeople.get_p(pid), "Akatsuki'den kovuldu")
+	_news("%s Akatsuki'den kovuldu." % String(WorldPeople.get_p(pid)["name"]))
+
+
+static func _recruit_pick() -> void:
+	var opts := []
+	for p in ring_candidates().slice(0, 5):
 		var pid := String(p["id"])
 		opts.append({"label": "%s (Güç %d, %s)" % [String(p["name"]), int(p["level"]), WorldPeople.vname(String(p["village"]))], "cb": func():
-			var sl: Array = D()["slots"]
-			var free = sl.find("", 1)
-			if free < 0:
-				return
-			var q = WorldPeople.get_p(pid)
-			if randf() < clampf(0.45 + (float(Game.profile.get("level", 1)) - float(q["level"])) / 200.0 - (0.0 if WorldPeople.is_rogue(q) else 0.2), 0.1, 0.9):
-				if not WorldPeople.is_rogue(q):
-					WorldPeople.defect(q, "Akatsuki'nin çağrısına uyup köyüne sırt çevirdi")
-				sl[free] = pid
-				WorldPeople.log_event(q, "Akatsuki'ye katıldı; %s yüzüğünü taktı" % ring(free))
-				_news("%s Akatsuki'ye katıldı ve %s yüzüğünü taktı." % [String(q["name"]), ring(free)])
-				Hud.dialog("Akatsuki — Lider", "%s yüzüğü taktı." % String(q["name"]), [])
-			else:
-				Hud.dialog("Akatsuki — Lider", "%s çağrını geri çevirdi: \"Kimsenin emrine girmem.\"" % String(q["name"]), [])})
+			Hud.dialog("Akatsuki — Lider", offer_ring(pid), [])})
 	if opts.is_empty():
 		Hud.dialog("Akatsuki — Lider", "Şu an yüzüğe layık bir kaçak yok (Güç %d+)." % MEMBER_LV, [])
 		return

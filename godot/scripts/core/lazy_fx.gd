@@ -8,6 +8,7 @@ extends RefCounted
 const PATHS := {
 	"AcademyFX": "res://scripts/combat/fx/academy_fx.gd",
 	"AcademyGrounds": "res://scripts/world/academy_grounds.gd",
+	"AkatsukiPanel": "res://scripts/ui/akatsuki_panel.gd",
 	"AkijugoFXA": "res://scripts/combat/fx/akijugo_fx_a.gd",
 	"AnimeTree": "res://scripts/world/anime_tree.gd",
 	"ArcaneFX": "res://scripts/combat/fx/arcane_fx.gd",
@@ -196,6 +197,7 @@ const PATHS := {
 	"NinjutsuFXG": "res://scripts/combat/fx/ninjutsu_fx_g.gd",
 	"Ninken": "res://scripts/actors/ninken.gd",
 	"NpcNav": "res://scripts/actors/npc_nav.gd",
+	"OrgPanel": "res://scripts/ui/org_panel.gd",
 	"OutfitParts": "res://scripts/actors/outfit_parts.gd",
 	"Outfits": "res://scripts/actors/outfits.gd",
 	"PathJutsu": "res://scripts/combat/path_jutsu.gd",
