@@ -114,7 +114,8 @@ static func _tab_forma(v: VBoxContainer) -> void:
 	var pick := {"set": sid, "c1": PO()._hex(cols[_fc[0]][1]), "c2": PO()._hex(cols[_fc[1]][1])}
 	var h = UI.hbox(30)
 	v.add_child(h)
-	var me: Dictionary = (Game.profile.get("look", {}) as Dictionary).duplicate(true)
+	var me: Dictionary = Game.player._look_with_age() if Game.player else (Game.profile.get("look", {}) as Dictionary).duplicate(true)
+	me["own_hair"] = true
 	h.add_child(AP()._portrait(PO().dress(me, pick), Vector2(380, 520)))
 	var ms: Array = PO().members()
 	if not ms.is_empty():

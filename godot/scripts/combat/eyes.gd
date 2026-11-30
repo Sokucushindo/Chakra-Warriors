@@ -867,12 +867,25 @@ func _steal(f: Node3D) -> void:
 			extra["kin"] = true   # kan akrabanın gözü (kanon: Ebedi Mangekyō yalnız kardeş / yakın kan gözüyle)
 	if id in ["goz_mangekyo", "goz_ems"]:
 		extra["ms_style"] = MS_STYLES.keys()[randi() % MS_STYLES.size()]   # sahibinin tarzı: iki göz aynı, kişiden kişiye rastgele
+	# göz alma bir ameliyattır (2026-11-30 kullanıcı: "göz çalmayı tıbbi ninja yeteneğine ihtimal olarak bağla"): her göz için başarı
+	# tıbbi ustalıkla (0 -> %15, 50 -> %60, 90 -> %96); beceriksiz el gözü parçalar. Her ameliyat tıbbi ustalığı da geliştirir.
+	var iryo: float = LazyFx.g("Mastery").get_v(Game.profile, "iryo")
+	var ok_ch: float = clampf(0.15 + iryo * 0.009, 0.15, 0.97)
+	var got := 0
 	for i in n_eyes:
-		LazyFx.g("Gear").grant(Game.profile, id, "", null, null, extra.duplicate())
+		if randf() < ok_ch:
+			LazyFx.g("Gear").grant(Game.profile, id, "", null, null, extra.duplicate())
+			got += 1
+	LazyFx.g("Mastery").gain(Game.profile, "iryo", 0.8 * n_eyes)
 	Game.profile["flags"]["goz_hirsizi"] = int(Game.profile["flags"].get("goz_hirsizi", 0)) + 1
 	if n_eyes == 1:
 		Hud.dialog(String(f.get_meta("eye_share")), "Dur! Diğer göz bana lazım. Yardım ettiğin için bölüşelim: biri senin, biri benim.", [])
-	Hud.banner("GÖZ ALINDI" if n_eyes == 1 else "GÖZLER ALINDI", "%s x%d kavanoza kondu — Tab > Gözler > Saklanan Gözler; nakil hastanede" % [KINDS.get(int(e["kind"]), "Göz"), n_eyes], Color(0.9, 0.3, 0.3))
+	var L = LazyFx.g("Lang")
+	if got == 0:
+		Hud.banner(L.t("AMELİYAT BAŞARISIZ"), L.t("Göz çıkarılırken parçalandı (tıbbi ustalık %d: her göz için başarı %%%d).") % [int(iryo), int(ok_ch * 100.0)], Color(0.7, 0.3, 0.3))
+		return
+	var lost: int = n_eyes - got
+	Hud.banner(L.t("GÖZ ALINDI") if got == 1 else L.t("GÖZLER ALINDI"), L.t("%s x%d kavanoza kondu — Tab > Gözler > Saklanan Gözler; nakil hastanede") % [KINDS.get(int(e["kind"]), "Göz"), got] + ((" " + L.t("(%d göz ameliyatta zarar gördü; tıbbi ustalık %d)") % [lost, int(iryo)]) if lost > 0 else ""), Color(0.9, 0.3, 0.3))
 	Sfx.play("seal", p.global_position, 0.7)
 
 

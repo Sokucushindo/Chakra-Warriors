@@ -285,6 +285,14 @@ static func _steal_eye(p: Dictionary) -> bool:
 	var v: Dictionary = vs.pick_random()
 	var vn = String(v["name"])
 	var ek = int(v["eye"][0])
+	# oyuncuyla aynı: göz alma ameliyattır; tıbbi teknik bilen ninja çoğunlukla başarır, bilmeyen gözü parçalar (AI eşitliği)
+	var medic: bool = (p.get("jutsu", []) as Array).any(func(j): return String(Data.jutsu.get(String(j), {}).get("category", "")) == "medical")
+	if randf() > (0.85 if medic else 0.3):
+		v["eye"] = [0, 0]
+		v["eye_lost"] = true
+		WorldPeople.log_event(v, "%s gözünü sökmeye çalıştı; göz parçalandı, artık göremiyor" % String(p["name"]))
+		_crime(p, "%s'nin gözünü sökmeye çalıştı, göz parçalandı" % vn)
+		return false
 	p["eye"] = [ek, int(v["eye"][1])]
 	p["amb"]["implant"] = true
 	var en = String(Eyes.KINDS.get(ek, "Göz"))

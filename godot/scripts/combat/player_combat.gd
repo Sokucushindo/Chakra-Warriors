@@ -1521,7 +1521,8 @@ func _do_cast(dt: float) -> bool:
 		var br = LazyFx.g("Mastery").branch_of(jd)   # teknik kendi dalını geliştirir (genjutsu, fūinjutsu, tıbbi...)
 		for jel in ([String(jd.get("element", ""))] if (jd.get("elements", []) as Array).is_empty() else jd["elements"]):
 			LazyFx.g("Mastery").gain_el(Game.profile, String(jel), 0.3 * (1.0 + int(jd.get("tier", 2)) * 0.35))   # doğa ustalığı: iki doğada ustalaşan birleştirir
-		LazyFx.g("Mastery").gain(Game.profile, br, 0.3 * (1.0 + int(jd.get("tier", 2)) * 0.35))   # temel teknikler (Henge) de hissedilir ilerletir: ~20 Henge -> Bunshin
+		# tıbbi dal x1.5 (2026-11-30 ölçüm: 11 teknik, hepsi hastane hocasından, chakra bedeli 22-90; atış başına aynı kazançla geride kalıyordu)
+		LazyFx.g("Mastery").gain(Game.profile, br, 0.3 * (1.0 + int(jd.get("tier", 2)) * 0.35) * (1.5 if br == "iryo" else 1.0))   # temel teknikler (Henge) de hissedilir ilerletir: ~20 Henge -> Bunshin
 		if br != "ninjutsu" and br != "taijutsu" and br != "kenjutsu":
 			LazyFx.g("Mastery").gain(Game.profile, "ninjutsu", 0.06)   # chakra şekillendirme ortak temel
 		LazyFx.g("Mastery").gain(Game.profile, "chakra", jutsu_cost(jd) / 60.0)   # /360 idi: ninjutsudan ~7 kat yavaştı

@@ -5,6 +5,13 @@ extends RefCounted
 ##  · Kasa: mevcut para, hedef (1.000.000 Ryō: dolunca örgüt casus / kiralık ağı kurar, canavar avları hızlanır), cepten koy
 ##  · Ortağın: güven (birlikte geçen zaman, avlar), "takıma al": ortağın dışarıda yanında yürür, dövüşür
 const TARGET := 1000000
+## Kasa kademeleri (2026-11-30 Discord önerisi: "1 milyondan sonra konan para işe yaramıyor, en az 3 milyon olmalı"):
+## 1 milyon av ağı (canavar avı x1.5), 2 milyon kiralık ninjalar (ödül avı geliri +%50, av x1.75), 3 milyon kara pazar ağı
+## (av x2, örgüte daha güçlü kaçaklar katılır). 3 milyondan sonra kasaya para konmaz.
+const TIERS := [[1000000, "Av ağı", "Casus ve izci ağı: kuyruklu canavar avları hızlanır."],
+	[2000000, "Kiralık ninjalar", "Kiralık ninjalar ödül avına katılır: ödül avı geliri artar, avlar daha da hızlanır."],
+	[3000000, "Kara pazar ağı", "Kara pazar ve muhbir ağı: canavarlar en hızlı bulunur, boş yüzükler daha çabuk dolar."]]
+const CAP := 3000000
 const AMOUNTS := [10000, 50000, 100000, 250000, -1]
 
 static var _amt := 0
@@ -118,6 +125,10 @@ static func _tab_genel(v: VBoxContainer) -> void:
 	iv.add_child(tb)
 	iv.add_child(UI.label(L().t("Birlikte geçen zaman ve kasaya katkın güveni artırır."), 14, UI.MUTED))
 	var on := bool(me().get("follow", false))
+	iv.add_child(UI.button(L().t("Konuş"), func():
+		Menus.clear()
+		ExamUI._resume()
+		talk_member(pid), 240, "person"))
 	iv.add_child(UI.primary(L().t("Takımdan çıkar") if on else L().t("Takıma al"), func():
 		me()["follow"] = not on
 		if on:
@@ -135,14 +146,33 @@ static func _tab_kasa(v: VBoxContainer) -> void:
 	a.add_child(UI.icon_label("coin", L().t("MEVCUT RYŌ"), 17, Color(0.95, 0.85, 0.65)))
 	a.add_child(UI.label("%s Ryō" % _num(funds), 44, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var b = _box(v)
-	b.add_child(UI.icon_label("star", L().t("HEDEF"), 17, Color(0.95, 0.85, 0.65)))
-	b.add_child(UI.label("%s Ryō" % _num(TARGET), 44, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	b.add_child(UI.icon_label("star", L().t("HEDEFLER"), 17, Color(0.95, 0.85, 0.65)))
+	for tt in TIERS:
+		var got: bool = funds >= int(tt[0])
+		var tr0 = UI.hbox(12)
+		b.add_child(tr0)
+		var nl0 = UI.label(("✔ " if got else "") + "%s Ryō — %s" % [_num(int(tt[0])), L().t(String(tt[1]))], 20, UI.CREAM if got else UI.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+		nl0.custom_minimum_size = Vector2(460, 0)
+		tr0.add_child(nl0)
+		tr0.add_child(UI.label(L().t(String(tt[2])), 14, UI.MUTED if not got else Color(0.6, 0.85, 0.55)))
+	var nxt := 0
+	for tt in TIERS:
+		if funds < int(tt[0]):
+			nxt = int(tt[0])
+			break
 	var bar = UI.bar(UI.GOLD, 560, 14)
-	bar.max_value = TARGET
-	bar.value = mini(funds, TARGET)
+	bar.max_value = CAP
+	bar.value = mini(funds, CAP)
 	b.add_child(bar)
-	b.add_child(UI.label(L().t("Kalan: %s Ryō") % _num(TARGET - funds) if funds < TARGET else L().t("Hedefe ulaşıldı: av ağı kuruldu."), 16, Color(0.95, 0.85, 0.65)))
-	b.add_child(UI.label(L().t("Hedef dolunca örgüt casus ve kiralık ninja ağı kurar; canavar avları hızlanır."), 14, UI.MUTED))
+	b.add_child(UI.label(L().t("Sonraki hedefe kalan: %s Ryō") % _num(nxt - funds) if nxt > 0 else L().t("Bütün hedeflere ulaşıldı: kasa dolu."), 16, Color(0.95, 0.85, 0.65)))
+	if nxt == 0:   # son kademe: kasaya para konmaz (eskiden konan para hiçbir işe yaramıyordu)
+		if WorldAkatsuki.player_leads() and funds > 0:
+			v.add_child(UI.button(L().t("Lider olarak kasadan al (%s Ryō)") % _num(funds), func():
+				Progress.add_ryo(funds)
+				WorldAkatsuki.D()["funds"] = 0
+				Menus.clear()
+				open("kasa"), 340, "coin"))
+		return
 	var row = UI.hbox(8)
 	v.add_child(row)
 	var amt_lbl = UI.label("", 18, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -284,6 +314,27 @@ static func _tab_lider(v: VBoxContainer) -> void:
 			row.add_child(UI.button("◀", func(): step.call(-1), 48))
 			row.add_child(lbl)
 			row.add_child(UI.button("▶", func(): step.call(1), 48))
+	# takımlar ve ortaklar: her yüzüğün kişisini değiştir (kendi ortağın dahil)
+	col.add_child(UI.header(L().t("TAKIMLAR VE ORTAKLAR"), 20))
+	var tm = _box(col)
+	tm.add_child(UI.label(L().t("Yüzük yerinde kalır; kişiler yer değiştirir. Sana gönlü kırık üye eşleşmeyi reddedebilir."), 14, UI.MUTED))
+	var slt: Array = d["slots"]
+	for pair in 5:
+		var rowt = UI.hbox(10)
+		tm.add_child(rowt)
+		rowt.add_child(UI.label(L().t("Senin takımın") if pair == 0 else L().t("Takım %d") % pair, 16, Color(0.95, 0.85, 0.65), HORIZONTAL_ALIGNMENT_LEFT, true))
+		for k in 2:
+			var si: int = pair * 2 + k
+			if si >= slt.size():
+				continue
+			var sid := String(slt[si])
+			var nmt: String = L().t("sen") if sid == "player" else (String(WorldPeople.get_p(sid).get("name", "")) if WorldAkatsuki._ok(sid) else L().t("(boş yüzük)"))
+			var nlt = UI.label("%s: %s" % [WorldAkatsuki.ring(si), nmt], 15, UI.CREAM)
+			nlt.custom_minimum_size = Vector2(300, 0)
+			rowt.add_child(nlt)
+			if sid != "player":
+				var sidx: int = si
+				rowt.add_child(UI.button(L().t("Değiştir"), func(): _swap_pick(sidx), 120))
 	# mühür
 	var jar: Array = TailedBeasts.jarred()
 	if not jar.is_empty() or not WorldAkatsuki.sealing().is_empty():
@@ -300,41 +351,49 @@ static func _tab_lider(v: VBoxContainer) -> void:
 				WorldAkatsuki.capture(b2, String(Game.profile.get("name", "")), ["player"])
 				Menus.clear()
 				open("lider"), 340, "flame"))
-	# yeni üye
-	col.add_child(UI.header(L().t("YÜZÜK ADAYLARI"), 20))
+	# yeni üye: Gedō Mazō'nun bulduğu aday (otomatik alım yok; 2026-11-30 Discord önerisi, kullanıcı: "adamın dediği gibi yap")
+	col.add_child(UI.header(L().t("GEDŌ MAZŌ'NUN BULDUĞU ADAY"), 20))
 	var sl2: Array = d["slots"]
 	if sl2.find("", 1) < 0:
 		col.add_child(UI.label(L().t("Sahipsiz yüzük kalmadı. Yer açmak için Üyeler sekmesinden bir yüzük al."), 15, UI.MUTED))
 		return
-	var cands: Array = WorldAkatsuki.ring_candidates()
-	if cands.is_empty():
-		col.add_child(UI.label(L().t("Şu an yüzüğe layık bir kaçak yok (Güç %d+).") % WorldAkatsuki.MEMBER_LV, 15, UI.MUTED))
+	var AR = LazyFx.g("AkaRecruit")
+	var cp: Dictionary = AR.cand()
+	if cp.is_empty():
+		col.add_child(UI.label(L().t("Heykel henüz bir aday bulmadı. Boş yüzük varken Gedō Mazō dünyayı tarar; bulunca haber gelir."), 15, UI.MUTED))
 		return
-	var grid = GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	col.add_child(grid)
-	for p in cands:
-		var pid := String(p["id"])
-		var c = UI.card(UI.LINE)
-		c.custom_minimum_size = Vector2(380, 0)
-		var h = UI.hbox(14)
-		c.add_child(h)
-		var a: Dictionary = WorldPeople.arch_of(p)
-		h.add_child(_portrait(a.get("look", {}), Vector2(120, 150)))
-		var cv = UI.vbox(4)
-		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(cv)
-		cv.add_child(UI.label(String(p["name"]), 18, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-		cv.add_child(UI.label(L().t("Güç %d") % int(p["level"]), 15, Color(0.95, 0.35, 0.3), HORIZONTAL_ALIGNMENT_LEFT, true))
-		cv.add_child(UI.label(L().t("Kaçak") if WorldPeople.is_rogue(p) else L().t("%s ninjası (köyüne bağı zayıf)") % WorldPeople.vname(String(p["village"])), 13, UI.MUTED))
-		cv.add_child(UI.button(L().t("Yüzük gönder"), func():
-			var res: String = WorldAkatsuki.offer_ring(pid)
+	var cc = UI.card(UI.LINE)
+	col.add_child(cc)
+	var ch = UI.hbox(16)
+	cc.add_child(ch)
+	ch.add_child(_portrait(WorldPeople.arch_of(cp).get("look", {}), Vector2(150, 185)))
+	var cv = UI.vbox(8)
+	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ch.add_child(cv)
+	cv.add_child(UI.label(String(cp["name"]), 24, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	cv.add_child(UI.label(L().t("Güç %d") % int(cp["level"]), 17, Color(0.95, 0.35, 0.3), HORIZONTAL_ALIGNMENT_LEFT, true))
+	cv.add_child(UI.label(L().t("Kaçak") if WorldPeople.is_rogue(cp) else L().t("%s ninjası (köyüne bağı zayıf)") % WorldPeople.vname(String(cp["village"])), 14, UI.MUTED))
+	var sc0: Dictionary = AR.D()
+	var mode := String(sc0.get("mode", ""))
+	if mode == "team" and float(sc0.get("team_until", 0.0)) > 0.0:
+		cv.add_child(UI.label(L().t("Takım %d onu getirmeye gitti; dönünce haber verecekler.") % int(sc0.get("team", 1)), 16, UI.ACCENT))
+		return
+	if mode == "self":
+		cv.add_child(UI.label(L().t("Yeri haritada işaretli: git, konuş, gücünü göster."), 16, UI.ACCENT))
+	cv.add_child(UI.primary(L().t("Kendim gideceğim (izci yerini gösterir)"), func():
+		AR.go_self()
+		Menus.clear()
+		ExamUI._resume(), 420, "map"))
+	for pair in range(1, 5):
+		var tp: float = AR.team_power(pair)
+		if tp <= 0.0:
+			continue
+		var pr2: int = pair
+		cv.add_child(UI.button(L().t("Takım %d'yi gönder (güç %d, başarı ~%%%d)") % [pair, int(tp), int(AR.team_chance(pair) * 100.0)], func():
+			var res: String = AR.send_team(pr2)
 			Menus.clear()
 			open("lider")
-			Hud.msg(L().t(res), Color(0.9, 0.4, 0.4), 5.0), 180))
-		grid.add_child(c)
+			Hud.msg(res, Color(0.9, 0.4, 0.4), 6.0), 420))
 
 
 static func _num(n: int) -> String:
@@ -424,7 +483,8 @@ static func _member_card(i: int, id: String) -> Control:
 	if id == "player":
 		name = String(Game.profile.get("name", ""))
 		lv = int(Game.profile.get("level", 1))
-		lk = (Game.profile.get("look", {}) as Dictionary).duplicate()
+		# oyunun gerçek bedeni (yaşıyla): kayıttaki görünüşte yaş yok, portre çocuk çiziliyordu (2026-11-30)
+		lk = Game.player._look_with_age() if Game.player else (Game.profile.get("look", {}) as Dictionary).duplicate()
 		lk["own_hair"] = true
 	else:
 		var p: Dictionary = WorldPeople.get_p(id)
@@ -443,6 +503,13 @@ static func _member_card(i: int, id: String) -> Control:
 	var rank: String = L().t("Lider") if String(WorldAkatsuki.D()["leader"]) == id else L().t("Üye")
 	v.add_child(UI.label(L().t("Akatsuki rütbesi: %s") % rank, 18, Color(0.95, 0.85, 0.65)))
 	v.add_child(UI.label(L().t("%s yüzüğü  •  Güç %d") % [WorldAkatsuki.ring(i), lv], 15, UI.MUTED))
+	if id != "player":
+		var bd := bond(id)
+		v.add_child(UI.label(L().t("Sana gönlü: %s (%d/100)") % [L().t(_trust_name(bd)), bd], 15, UI.ACCENT))
+		v.add_child(UI.button(L().t("Konuş"), func():
+			Menus.clear()
+			ExamUI._resume()
+			talk_member(id), 160))
 	if WorldAkatsuki.player_leads() and id != "player" and i > 0:
 		v.add_child(UI.button(L().t("Yüzüğünü al (kov)"), func():
 			WorldAkatsuki.expel(id)
@@ -451,10 +518,125 @@ static func _member_card(i: int, id: String) -> Control:
 	return c
 
 
+# ------------------------------------------------------------------ gönül + konuşma (2026-11-30 kullanıcı: "üyelerle aramı iyileştirecek seçenek yok, konuşamıyorum")
+## Ortağın gönlü "güven"dir (ortak kutusu); öteki üyelerinki ayrı tutulur. Gönül kırık (<15) üye liderin eşleştirmesini reddeder,
+## sen liderken zamanla örgütten ayrılabilir (WorldAkatsuki.bond_tick).
+static func bond(id: String) -> int:
+	if id != "" and id == WorldAkatsuki.partner_of("player"):
+		return int(me().get("trust", 10))
+	return int((me().get("bond", {}) as Dictionary).get(id, 10))
+
+
+static func add_bond(id: String, n: int) -> void:
+	if id != "" and id == WorldAkatsuki.partner_of("player"):
+		me()["trust"] = clampi(int(me().get("trust", 10)) + n, 0, 100)
+		return
+	if not me().has("bond"):
+		me()["bond"] = {}
+	me()["bond"][id] = clampi(bond(id) + n, 0, 100)
+
+
+const CHAT := {
+	"cold": ["Konuşacak bir şeyimiz yok.", "Yüzük bizi birleştiriyor, o kadar.", "Bana güvenmeni beklemiyorum. Ben de sana güvenmiyorum."],
+	"warm": ["Son avda arkamı kolladın. Unutmam.", "Köyümü bıraktığım geceyi hâlâ düşünüyorum...", "Bu örgütte çoğu kişi kendi peşinde. Sen farklısın."],
+	"close": ["Lider ne derse desin, senin yanında dururum.", "Bir gün bu pelerini çıkarırsak... ne yaparsın?", "Sırtımı yalnız sana dönerim."],
+}
+
+
+static func talk_member(id: String) -> void:
+	var p: Dictionary = WorldPeople.get_p(id)
+	if p.is_empty() or not WorldAkatsuki._ok(id):
+		return
+	var nm := String(p["name"])
+	var who := "%s — Akatsuki" % nm
+	var bd := bond(id)
+	var tier := "cold" if bd < 35 else ("warm" if bd < 70 else "close")
+	var now := Time.get_unix_time_from_system()
+	if not me().has("talk_t"):
+		me()["talk_t"] = {}
+	var last := float((me()["talk_t"] as Dictionary).get(id, 0.0))
+	var opts := []
+	opts.append({"label": L().t("Sohbet et"), "cb": func():
+		if now - last < 120.0:
+			Hud.dialog(who, L().t("Az önce konuştuk. Sonra."), [])
+			return
+		me()["talk_t"][id] = now
+		add_bond(id, 3)
+		Hud.dialog(who, L().t(String((CHAT[tier] as Array).pick_random())) + "\n\n" + L().t("(Gönlü +3: %d/100)") % bond(id), [])})
+	opts.append({"label": L().t("Hediye ver (−5.000 Ryō)"), "cb": func():
+		if int(Game.profile.get("ryo", 0)) < 5000:
+			Hud.dialog(who, L().t("Cebinde 5.000 Ryō yok."), [])
+			return
+		Progress.add_ryo(-5000)
+		add_bond(id, 6)
+		Hud.dialog(who, L().t("Parayı alıp pelerininin içine sokuyor. \"...İşime yarar.\"") + "\n\n" + L().t("(Gönlü +6: %d/100)") % bond(id), [])})
+	var asked: Array = me().get("asked", [])
+	if bd >= 30 and not id in asked:
+		opts.append({"label": L().t("Geçmişini sor"), "cb": func():
+			if not me().has("asked"):
+				me()["asked"] = []
+			(me()["asked"] as Array).append(id)
+			add_bond(id, 4)
+			var cr: Array = p.get("crimes", [])
+			var why: String = L().t(String(cr[0])) if not cr.is_empty() else L().t("köyünden kaçtı")
+			Hud.dialog(who, L().t("Uzun bir sessizlik. \"%s. Kimseye anlatmadım bunu.\"") % why + "\n\n" + L().t("(Gönlü +4: %d/100)") % bond(id), [])})
+	if WorldAkatsuki.player_leads() and id != WorldAkatsuki.partner_of("player"):
+		opts.append({"label": L().t("Ortağım ol"), "cb": func(): _swap(WorldAkatsuki.slot_of(id), 1)})
+	var line: String = L().t({"cold": "Soğuk bir bakış atıyor. \"Ne istiyorsun?\"", "warm": "Başını kaldırıyor. \"Söyle.\"", "close": "Hafifçe gülümsüyor. \"Seni bekliyordum.\""}[tier])
+	Hud.dialog(who, line + "\n" + L().t("Sana gönlü: %s (%d/100)") % [L().t(_trust_name(bd)), bd], opts)
+
+
+## Lider: bir yüzüğe kimi koyacağını seç
+static func _swap_pick(si: int) -> void:
+	var sl: Array = WorldAkatsuki.D()["slots"]
+	var opts := []
+	for j in range(1, sl.size()):
+		if j == si:
+			continue
+		var id := String(sl[j])
+		if id == "player":
+			continue
+		var jj: int = j
+		var lab: String = (String(WorldPeople.get_p(id)["name"]) if WorldAkatsuki._ok(id) else L().t("(boş yüzük)")) + "  —  " + WorldAkatsuki.ring(j)
+		opts.append({"label": lab, "cb": func(): _swap(si, jj)})
+	opts.append({"label": L().t("Vazgeç"), "cb": func(): open("lider")})
+	Menus.clear()
+	ExamUI._resume()
+	Hud.dialog(L().t("Takımlar"), L().t("%s yüzüğüne kim geçsin?") % WorldAkatsuki.ring(si), opts)
+
+
+## İki yüzüğün kişisini değiştirir; ortağın değişirse güven yeni ortağın gönlüne geçer
+static func _swap(a: int, b: int) -> void:
+	var d: Dictionary = WorldAkatsuki.D()
+	var sl: Array = d["slots"]
+	if a < 0 or b < 0 or a >= sl.size() or b >= sl.size() or a == b:
+		return
+	for id in [String(sl[a]), String(sl[b])]:
+		if WorldAkatsuki._ok(id) and bond(id) < 15:
+			Hud.dialog("%s — Akatsuki" % String(WorldPeople.get_p(id)["name"]), L().t("\"Senin emrinle yer değiştirmem. Önce bana güvenini göster.\" (gönlü kırık: konuş, hediye ver)"), [])
+			return
+	var old_p: String = WorldAkatsuki.partner_of("player")
+	var old_tr := int(me().get("trust", 10))
+	var t := String(sl[a])
+	sl[a] = sl[b]
+	sl[b] = t
+	var new_p: String = WorldAkatsuki.partner_of("player")
+	if new_p != old_p:
+		if not me().has("bond"):
+			me()["bond"] = {}
+		if old_p != "":
+			me()["bond"][old_p] = old_tr
+		me()["trust"] = int((me()["bond"] as Dictionary).get(new_p, 10))
+		despawn()
+	Hud.msg(L().t("Yüzükler yer değiştirdi: %s ↔ %s") % [WorldAkatsuki.ring(a), WorldAkatsuki.ring(b)], Color(0.9, 0.4, 0.4), 5.0)
+	open("lider")
+
+
 static func _donate() -> void:
 	var a: int = AMOUNTS[_amt]
 	var have := int(Game.profile.get("ryo", 0))
 	var give: int = have if a < 0 else mini(a, have)
+	give = mini(give, maxi(0, CAP - int(WorldAkatsuki.D()["funds"])))   # son hedefin üstü konmaz
 	if give <= 0:
 		Hud.msg(L().t("Cebinde koyacak para yok."), Color(1, 0.6, 0.5))
 		return
@@ -463,14 +645,27 @@ static func _donate() -> void:
 	var before := int(d["funds"])
 	d["funds"] = before + give
 	me()["trust"] = mini(100, int(me().get("trust", 10)) + maxi(1, give / 50000))
-	if before < TARGET and int(d["funds"]) >= TARGET:
-		Hud.banner(L().t("AKATSUKI"), L().t("Kasa doldu: örgüt casus ve kiralık ninja ağını kurdu. Canavar avları hızlanacak."), Color(0.85, 0.15, 0.18))
+	for tt in TIERS:
+		if before < int(tt[0]) and int(d["funds"]) >= int(tt[0]):
+			Hud.banner(L().t("AKATSUKI"), L().t("Kasa hedefi: %s. %s") % [L().t(String(tt[1])), L().t(String(tt[2]))], Color(0.85, 0.15, 0.18))
 	Menus.clear()
 	open("kasa")
 
 
 static func funded() -> bool:
-	return WorldAkatsuki.exists() and int(WorldAkatsuki.D()["funds"]) >= TARGET
+	return tier() >= 1
+
+
+## Kasa kademesi 0..3
+static func tier() -> int:
+	if not WorldAkatsuki.exists():
+		return 0
+	var f := int(WorldAkatsuki.D()["funds"])
+	var n := 0
+	for tt in TIERS:
+		if f >= int(tt[0]):
+			n += 1
+	return n
 
 
 # ------------------------------------------------------------------ ortak yanında (takıma alınca)
@@ -492,12 +687,16 @@ static func tick(dt: float) -> void:
 	if p.is_empty() or not WorldPeople.alive(p):
 		despawn()
 		return
+	if (mate == null or not is_instance_valid(mate)) and is_instance_valid(WorldAkatsuki.mate) and not WorldAkatsuki.mate.is_dead():
+		mate = WorldAkatsuki.mate   # av buluşmasında doğmuş ortak: aynı kişi (2026-11-30: ortağın iki kopyası geziyordu)
 	if mate == null or not is_instance_valid(mate) or mate.is_dead():
 		if mate != null and is_instance_valid(mate) and mate.is_dead():
 			me()["follow"] = false
 			mate = null
 			return
 		mate = Kage._real_ninja(p, "player")
+		mate.set_meta("on_talk", func(_n): talk_member(pid))
+		mate.set_meta("talk_face", true)
 		mate.set_meta("teammate", true)
 		mate.set_meta("respawn", false)
 		WorldAkatsuki.dress(mate.arch, p)

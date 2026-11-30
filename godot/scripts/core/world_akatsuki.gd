@@ -111,12 +111,27 @@ static func world_tick() -> void:
 	if not exists():
 		return
 	_recruit()
+	bond_tick()
 	_phase()
 	_seals()
 	if String(D()["phase"]) == "biju":
 		_hunt()
 	else:
 		_bounty()
+
+
+## Oyuncu liderken gönlü kırık üye (gönül < 10) zamanla örgütü bırakır: yüzüğü boşalır (AkatsukiPanel gönül sistemi)
+static func bond_tick() -> void:
+	if not player_leads():
+		return
+	var AP = LazyFx.g("AkatsukiPanel")
+	var sl: Array = D()["slots"]
+	for i in range(1, sl.size()):
+		var id := String(sl[i])
+		if _ok(id) and AP.bond(id) < 10 and randf() < 0.08:
+			sl[i] = ""
+			_news("%s, liderine güvenmediği için Akatsuki yüzüğünü bırakıp gitti." % String(WorldPeople.get_p(id)["name"]), true)
+			return
 
 
 static func _candidates(min_lv: int) -> Array:
@@ -216,15 +231,20 @@ static func _dissolve(text: String) -> void:
 
 
 static func _recruit() -> void:
+	if player_leads():
+		return   # oyuncu liderken otomatik alım yok: üye yalnız Gedō Mazō'nun adayıyla gelir (AkaRecruit)
 	var d = D()
 	var sl: Array = d["slots"]
 	# oyuncunun ortağı yoksa ilk yeni üye onun ortağı olur (ve beklemez)
 	var ps := slot_of("player")
 	var for_player: bool = ps >= 0 and (ps ^ 1) < sl.size() and String(sl[ps ^ 1]) == ""
 	var free = (ps ^ 1) if for_player else sl.find("", 1)
-	if free < 0 or (randf() > 0.15 and not for_player):
+	var kt: int = LazyFx.g("AkatsukiPanel").tier()
+	if free < 0 or (randf() > (0.3 if kt >= 3 else 0.15) and not for_player):   # kara pazar ağı: boş yüzükler daha çabuk dolar
 		return
 	var cs = _candidates(MEMBER_LV)
+	if kt >= 3:   # kara pazar ağı: en güçlü kaçaklar önce
+		cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
 	if cs.is_empty() and for_player:
 		cs = _candidates(60)   # oyuncunun ortağı beklemez (2026-11-30 Discord: eski kayıtta ortak hiç gelmiyordu): daha zayıf kaçak da olur
 	if cs.is_empty():
@@ -276,7 +296,7 @@ static func _bounty() -> void:
 		return
 	var q: Dictionary = prey.pick_random()
 	WorldPeople._die(q, "Başına konan ödül için Akatsuki'den %s tarafından öldürüldü" % String(hunter["name"]))
-	d["funds"] = int(d["funds"]) + 3000 + int(q["level"]) * 150
+	d["funds"] = int(d["funds"]) + int((3000 + int(q["level"]) * 150) * (1.5 if LazyFx.g("AkatsukiPanel").tier() >= 2 else 1.0))   # kiralık ninjalar: +%50
 	LazyFx.g("WorldAmbition")._crime(hunter, "%s'yi başındaki ödül için öldürdü" % String(q["name"]))
 	_news("Akatsuki'den %s, %s'yi öldürüp cesedini ödül karşılığı teslim etti." % [String(hunter["name"]), String(q["name"])])
 
@@ -324,8 +344,9 @@ static func _hunt() -> void:
 		var names = " ve ".join(team.map(func(id): return String(WorldPeople.get_p(id)["name"])))
 		var bn = TailedBeasts._bname(tgt)
 		var chance := clampf((pw - 180.0) / 500.0, 0.05, 0.6)
-		if LazyFx.g("AkatsukiPanel").funded():
-			chance = minf(0.8, chance * 1.5)   # kasa hedefi doldu: casus / kiralık ağı avı kolaylaştırır
+		var ktier: int = LazyFx.g("AkatsukiPanel").tier()
+		if ktier > 0:   # kasa kademesi: av ağı x1.5, kiralık ninjalar x1.75, kara pazar ağı x2
+			chance = minf(0.85, chance * [1.0, 1.5, 1.75, 2.0][ktier])
 		# Kage Zirvesi'nin "Akatsuki'ye karşı ortak cephe" kararı: cepheye katılan köyün jinchūriki'si korunur, av yarı yarıya zorlaşır
 		var bh: Dictionary = (TailedBeasts.beasts().get(tgt, {}) as Dictionary).get("host", {})
 		var fr: Dictionary = LazyFx.g("WorldRelations").D().get("akatsuki_front", {})
@@ -559,7 +580,12 @@ static func _gate_tick() -> void:
 	if player_in() and near and not is_instance_valid(mate) and (d["assign"] as Dictionary).has(str(slot_of("player") / 2)):
 		var pid = partner_of("player")
 		if _ok(pid):
+			if is_instance_valid(LazyFx.g("AkatsukiPanel").mate):   # panodan takıma alınmış ortak zaten yanında: ikinci kopya yok
+				return
 			mate = Kage._real_ninja(WorldPeople.get_p(pid), "player")
+			var tpid: String = pid
+			mate.set_meta("on_talk", func(_n): LazyFx.g("AkatsukiPanel").talk_member(tpid))
+			mate.set_meta("talk_face", true)
 			Game.player.get_tree().current_scene.add_child(mate)
 			var q = Missions.open_ground(gp + Vector3(-3.0, 0, 2.0), 12.0)
 			mate.global_position = q
@@ -942,7 +968,8 @@ static func boss_dialog() -> void:
 			var cur := String((d["assign"] as Dictionary).get(str(pr), ""))
 			opts.append({"label": "Takım %d (%s): hedef %s" % [pr, " ve ".join(PackedStringArray(team.map(func(id): return String(WorldPeople.get_p(id)["name"])))), TailedBeasts._bname(cur) if cur != "" else "yok"], "cb": func(): _assign_pick(pr)})
 	if sl.find("", 1) >= 0:
-		opts.append({"label": "Yeni üye al", "cb": _recruit_pick})
+		# üye yalnız Gedō Mazō'nun adayıyla gelir (AkaRecruit; anında yüzük gönderme kaldırıldı): heykel / pano Liderlik sekmesi
+		opts.append({"label": "Gedō Mazō'nun bulduğu aday", "cb": func(): LazyFx.g("AkatsukiPanel").open("lider")})
 	if not members().is_empty():
 		opts.append({"label": "Bir üyeyi kov", "cb": _expel_pick})
 	if int(d["funds"]) > 0:
@@ -994,8 +1021,17 @@ static func offer_ring(pid: String) -> String:
 		sl[free] = pid
 		WorldPeople.log_event(q, "Akatsuki'ye katıldı; %s yüzüğünü taktı" % ring(free))
 		_news("%s Akatsuki'ye katıldı ve %s yüzüğünü taktı." % [String(q["name"]), ring(free)])
-		return "%s yüzüğü taktı." % String(q["name"])
-	return "%s çağrını geri çevirdi: \"Kimsenin emrine girmem.\"" % String(q["name"])
+		return LazyFx.g("Lang").t("%s yüzüğü taktı.") % String(q["name"])
+	return LazyFx.g("Lang").t("%s çağrını geri çevirdi: \"Kimsenin emrine girmem.\"") % String(q["name"])
+
+
+## Yüzük ücreti: güçle üstel artar (Güç 100 ~80.000, 200 ~190.000, 300 ~330.000); köyünden koparılacak ninja %50 pahalı
+static func ring_price(q: Dictionary) -> int:
+	var lv := float(q.get("level", 60))
+	var p := 20000.0 + pow(lv, 1.5) * 60.0
+	if not WorldPeople.is_rogue(q):
+		p *= 1.5
+	return int(round(p / 1000.0)) * 1000
 
 
 ## Lider: bir üyenin yüzüğünü al

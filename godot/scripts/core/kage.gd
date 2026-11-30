@@ -1284,6 +1284,7 @@ func _process(dt: float) -> void:
 	LazyFx.g("Epithet").tick(dt)        # dünyanın sana taktığı lakap
 	LazyFx.g("Kidnap").tick(dt)         # rehine peşinden yürür, fidye cevapları
 	LazyFx.g("AkatsukiPanel").tick(dt)  # Akatsuki ortağın takımdaysa yanında yürür
+	LazyFx.g("AkaRecruit").tick(dt)  # Akatsuki lideri: Gedō Mazō'nun bulduğu aday (izci, süreli dövüş, takım gönderme)
 	Orgs.anbu_call(dt)                  # oyuncu ANBU iken Kage'den özel emir
 	LazyFx.g("PlayerOrg").tick(dt)      # kendi örgütün (amacına göre iş, gelir)
 	LazyFx.g("Renown").tick(dt)         # ün: yolda katılmak isteyen / öldürmeye gelen

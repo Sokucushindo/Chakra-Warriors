@@ -1966,6 +1966,9 @@ static var fallen: Array = []
 
 
 func die(info: Dictionary) -> void:
+	if has_meta("spare") and not dead:   # ölmeyen rakip (Akatsuki adayı sınavı): yere çöker, son can kalır
+		hp = maxf(1.0, max_hp * 0.05)
+		return
 	if has_meta("kidnap") and not dead:
 		dead = true
 		LazyFx.g("Kidnap").on_down(self)   # kaçırılan ninja ölmez: bayılır, bağlanır
