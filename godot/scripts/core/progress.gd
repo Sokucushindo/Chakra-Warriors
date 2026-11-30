@@ -887,6 +887,8 @@ func interact(it: Dictionary) -> void:
 			preload("res://scripts/world/kamui_space.gd").node().leave_player()
 		"aka_gate":
 			WorldAkatsuki.gate(it)
+		"hideout":
+			WorldAkatsuki.old_hideout()
 		"aka_tag":
 			AkatsukiCave.tear(it)
 		"aka_leader":

@@ -557,6 +557,30 @@ static func _gate_tick() -> void:
 			Hud.msg("Ortağın %s torii'nin altında seni bekliyor." % String(mate.arch.get("name", "")), Color(0.9, 0.4, 0.4))
 
 
+## Haritadaki eski "Kızıl Bulut Sığınağı" (taş kapı): içi boş; örgüt mağarada toplanır (2026-11-30 Discord: "Akatsuki üyesiyim,
+## kızıl bulut sığınağına giremiyorum, kaya nerede?"). Kapı açıklama verir; üyeye / sınavdakine gerçek mağarayı işaretler.
+static func old_hideout() -> void:
+	var L = LazyFx.g("Lang")
+	if not exists():
+		Hud.dialog(L.t("Mühürlü taş kapı"), L.t("Kapı içeriden mühürlenmiş, kızıl şerit solmuş. Burada artık kimse yok."), [])
+		return
+	var known: bool = player_in() or String((D()["me"] as Dictionary).get("test", "")) != ""
+	if player_in() or String((D()["me"] as Dictionary).get("test", "")) == "pass":
+		# üye için bu kapı da mağaranın gizli girişi: içeri girer (dışarı çıkınca yine bu kapının önüne)
+		for it in Interact.items:
+			if String(it.get("kind", "")) == "hideout" and Game.player and (it["pos"] as Vector3).distance_to(Game.player.global_position) < 12.0:
+				if Interiors.inst:
+					Interiors.inst.enter({"pos": it["pos"], "out": (it["pos"] as Vector3) + Vector3(0, 0, 2.0), "room": "akatsuki_cave", "kind": "enter"})
+				return
+	if known:
+		var c: Vector3 = cave_pos() + Vector3(0, 0, 20.0)
+		Game.profile["waypoint"] = [c.x, c.y, c.z, L.t("Akatsuki Mağarası")]
+		Game.profile["track"] = "waypoint"
+		Hud.dialog(L.t("Mühürlü taş kapı"), L.t("Örgütün eski sığınağı; içi boşaltılmış. Akatsuki artık Nehir Ülkesi'ndeki mağarada, mühürlü kayanın ardında toplanıyor. Yeri haritada işaretlendi."), [])
+	else:
+		Hud.dialog(L.t("Mühürlü taş kapı"), L.t("Kızıl bulut işaretli kapı içeriden mühürlenmiş. Kimin sığınağıysa çoktan taşınmış; izleri sürmek için önce onların seni bulması gerek."), [])
+
+
 ## Kaya kapı ([F]): üyeye / sınavı geçene / bariyeri kırana açılır
 static func gate(it: Dictionary) -> void:
 	var me: Dictionary = D()["me"]

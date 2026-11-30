@@ -120,13 +120,13 @@ func enter(it: Dictionary) -> void:
 	if kind.begins_with("lair_"):
 		Missions.lair_room(origin)
 	_rain(false)
-	title_lbl.text = TITLES.get(kind, "İç Mekân")
+	title_lbl.text = Lang.t(TITLES.get(kind, "İç Mekân"))   # İngilizce oyunda oda başlığı Türkçe kalıyordu
 	if kind in ["hokage", "kage"]:
-		title_lbl.text = "%s Kulesi — Kage Ofisi" % Progress.kage_title(String(it.get("vid", "konoha")))
+		title_lbl.text = Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(String(it.get("vid", "konoha")))
 	elif kind == "hospital" and it.has("vid"):
-		title_lbl.text = "%s Hastanesi" % String(Game.village(String(it["vid"])).get("name", "Konoha"))
+		title_lbl.text = Lang.t("%s Hastanesi") % String(Game.village(String(it["vid"])).get("name", "Konoha"))
 	elif kind == "academy":
-		title_lbl.text = "%s Ninja Akademisi" % String(Game.village(String(it.get("vid", "konoha"))).get("name", "Konoha"))
+		title_lbl.text = Lang.t("%s Ninja Akademisi") % String(Game.village(String(it.get("vid", "konoha"))).get("name", "Konoha"))
 	await _fade(0.0)
 	var tw = create_tween()
 	tw.tween_property(title_lbl, "modulate:a", 1.0, 0.3)
@@ -179,7 +179,7 @@ func switch_room(kind: String, vid: String) -> void:
 	inside = kind
 	_teleport(origin + Vector3(0, 0.05, -2.4), 0.0)
 	_room_for_cam.call_deferred()
-	title_lbl.text = {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, "%s Kulesi — Kage Ofisi" % Progress.kage_title(vid))
+	title_lbl.text = {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(vid))
 	await _fade(0.0)
 	var tw = create_tween()
 	tw.tween_property(title_lbl, "modulate:a", 1.0, 0.3)

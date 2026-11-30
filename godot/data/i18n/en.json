@@ -15451,5 +15451,9 @@
 "Klan lokantası": "Clan restaurant",
 "%s mahallesinde inşaat başladı: %s (haritada ◆).": "Construction began in the %s district: %s (◆ on the map).",
 "%s tamamlandı.": "%s is complete.",
-"%s klanının mahallesi için yapıldı; klan halkı burayı kullanıyor.": "Built for the %s clan's district; the clan's people use it."
+"%s klanının mahallesi için yapıldı; klan halkı burayı kullanıyor.": "Built for the %s clan's district; the clan's people use it.",
+"Mühürlü taş kapı": "Sealed stone gate",
+"Kapı içeriden mühürlenmiş, kızıl şerit solmuş. Burada artık kimse yok.": "The gate is sealed from the inside and the red band has faded. No one is here anymore.",
+"Örgütün eski sığınağı; içi boşaltılmış. Akatsuki artık Nehir Ülkesi'ndeki mağarada, mühürlü kayanın ardında toplanıyor. Yeri haritada işaretlendi.": "The organization's old hideout, emptied out. The Akatsuki now gather in the cave in the Land of Rivers, behind the sealed boulder. It's marked on your map.",
+"Kızıl bulut işaretli kapı içeriden mühürlenmiş. Kimin sığınağıysa çoktan taşınmış; izleri sürmek için önce onların seni bulması gerek.": "The gate marked with a red cloud is sealed from the inside. Whoever used this hideout has long moved on; to follow their trail, they have to find you first."
 }
