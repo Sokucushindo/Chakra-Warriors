@@ -770,3 +770,32 @@ static func fit(v: Node, line: String) -> String:
 static func _dot(t: String) -> String:
 	t = t.strip_edges()
 	return t if t.is_empty() or t[-1] in [".", "!", "?", "…"] else t + "."
+
+
+## Rütbeye göre söz (2026-11-30): kendi köyünde, kaçak değilken köylü seni rütbenle tanır (ANBU gizlidir: tanınmaz).
+## kind: "talk" (F ile konuşma) / "bump" (koşarken çarpınca). Boş dönerse çağıran kendi sözünü kullanır.
+static func rank_line(v: Node, kind := "talk") -> String:
+	if pr().is_empty():
+		return ""
+	if Orgs.is_rogue():
+		return LazyFx.g("Renown").foreign_line(v) if kind == "talk" else ""
+	var home := Progress.home()
+	if LazyFx.g("VillageFall").vid_at(v.global_position, 1.1) != home:
+		return LazyFx.g("Renown").foreign_line(v) if kind == "talk" else ""   # başka köyde: ünün kadar tanınırsın
+	var rk := int(pr().get("rank", 0))
+	var kt: String = Lang.t(Progress.kage_title(home))
+	var RL = load("res://scripts/core/rank_lines.gd")
+	var key := ""
+	if kind == "bump":
+		key = "bump_kage" if rk == 6 else ("bump_mid" if rk in [3, 5] else "bump_low")
+	else:
+		var look: Dictionary = v.get("look") if v.get("look") is Dictionary else {}
+		var y := float(look.get("years", 30.0))
+		var who := "e" if y >= 62.0 or v.get("role") == "sitter" else ("k" if y < 12.0 or v.get("role") in ["kid", "ball"] else "a")
+		key = "%d%s" % [clampi(rk, 0, 6), who]
+	var arr: Array = RL.LINES.get(key, [])
+	if arr.is_empty():
+		return ""
+	var t: String = Lang.t(String(arr.pick_random()))
+	var n := t.count("%s")
+	return t % ([kt] if n == 1 else [kt, kt]) if n > 0 else t

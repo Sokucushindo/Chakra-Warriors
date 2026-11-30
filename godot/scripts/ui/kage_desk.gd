@@ -21,7 +21,8 @@ static func open(t := "") -> void:
 	var rail = UI.vbox(10)
 	rail.custom_minimum_size = Vector2(96, 0)
 	root.add_child(rail)
-	for tt in [["gorev", "mission", "Görevler"], ["koy", "village", "Köy"], ["diplomasi", "scroll", "Diplomasi"], ["olay", "info", "Olaylar"], ["kayit", "book", "Kayıt"]]:
+	# Kage defteri (2026-11-30): düğme yok, yalnız bilgi; işler makamdaki insanlarla yürür (KageOffice)
+	for tt in [["gorev", "mission", "Takımlar"], ["koy", "village", "Köy"], ["klan", "heart", "Klanlar"], ["diplomasi", "scroll", "Diplomasi"], ["olay", "info", "Olaylar"], ["kayit", "book", "Kayıt"]]:
 		var b = UI.icon_button(tt[1], tt[2], func():
 			tab = tt[0]
 			open(), 88, tab == tt[0])
@@ -35,7 +36,7 @@ static func open(t := "") -> void:
 	panel.add_child(v)
 	var head = UI.hbox(18)
 	var kt = Progress.home_info()["kage"]
-	head.add_child(UI.label("影   %s MASASI" % kt.to_upper(), 26, UI.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+	head.add_child(UI.label(Lang.t("影   %s DEFTERİ") % Lang.t(kt).to_upper(), 26, UI.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
 	head.add_child(UI.spacer())
 	head.add_child(UI.icon_label("coin", "%s Ryō" % _num(int(k["funds"])), 18, UI.CREAM))
 	head.add_child(UI.icon_label("hourglass", "Gün %d" % int(k["day"]), 18, UI.CREAM))
@@ -117,14 +118,11 @@ static func _tab_jobs(v: VBoxContainer) -> void:
 			sh.add_child(UI.label("→ %s" % sq["job"].get("title", ""), 14, UI.ACCENT))
 		cv.add_child(sh)
 		if sq["status"] == "hazır":
-			var idx = i
-			cv.add_child(UI.button("Seçildi" if on else "Bu takımı seç", func():
-				picked_squad = idx
-				open(), 200))
+			cv.add_child(UI.label(Lang.t("Lider makamda emrini bekliyor."), 13, UI.GOOD))
 		left.add_child(card)
 	var right = Menus._scroll(cols, 560, 620)
 	right.add_child(UI.header("GÖREV TALEPLERİ", 18))
-	right.add_child(UI.label("Önce soldan hazır bir takım seç, sonra talebi ata. Başarı şansı takım gücüne, moraline ve istihbarat yatırımına bağlıdır.", 13, UI.MUTED))
+	right.add_child(UI.label("Görevi, makamın sol duvarında bekleyen takım liderine kendin verirsin. Başarı şansı takım gücüne, moraline ve istihbarat yatırımına bağlıdır.", 13, UI.MUTED))
 	for rq in k["requests"]:
 		var card = UI.card(_rank_col(rq["rank"]))
 		var cv = UI.vbox(4)
@@ -138,18 +136,6 @@ static func _tab_jobs(v: VBoxContainer) -> void:
 		h.add_child(UI.spacer())
 		h.add_child(UI.icon_label("coin", _num(int(rq["pay"])), 16, UI.GOLD))
 		cv.add_child(h)
-		if picked_squad >= 0 and picked_squad < (k["squads"] as Array).size() and k["squads"][picked_squad]["status"] == "hazır":
-			var sq = k["squads"][picked_squad]
-			var ch = Kage.success_chance(sq, rq)
-			var rid = int(rq["id"])
-			var row = UI.hbox(10)
-			row.add_child(UI.label("%s: başarı %%%d" % [sq["name"], int(ch * 100)], 14, UI.GOOD if ch >= 0.6 else (UI.ACCENT if ch >= 0.35 else UI.BAD)))
-			row.add_child(UI.spacer())
-			row.add_child(UI.primary("Görevlendir", func():
-				Kage.assign(picked_squad, rid)
-				picked_squad = -1
-				open(), 160))
-			cv.add_child(row)
 		right.add_child(card)
 
 
@@ -157,6 +143,8 @@ static func _tab_village(v: VBoxContainer) -> void:
 	var k = Kage.st()
 	v.add_child(UI.header("KÖY YATIRIMLARI", 18))
 	v.add_child(UI.label("Her yatırım köyde görünür bir değişiklik yapar (gözcü kuleleri, sancaklar, hastane kanadı, pazar tezgâhları, gözlem direği).", 14, UI.MUTED))
+	var kinc := int(k.get("clan_inc", 0))
+	v.add_child(UI.label(Lang.t("Günlük gelir: %s Ryō (temel 9.000, pazar, ticaret antlaşmaları, takım giderleri, klan kararları %+d).") % [_num(Kage.daily_income()), kinc], 14, UI.CREAM))
 	var grid = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
@@ -176,13 +164,7 @@ static func _tab_village(v: VBoxContainer) -> void:
 		cv.add_child(h)
 		cv.add_child(UI.label(String(u[1]), 14, UI.MUTED))
 		if lv < 3:
-			var cost = Kage.upgrade_cost(id)
-			var b = UI.primary("Yatırım yap — %s Ryō" % _num(cost), func():
-				if not Kage.buy_upgrade(id):
-					Hud.msg("Hazine yetersiz.", UI.BAD)
-				open(), 280)
-			b.disabled = int(k["funds"]) < cost
-			cv.add_child(b)
+			cv.add_child(UI.label(Lang.t("Sonraki seviye: %s Ryō — sorumlusu makamın sağ duvarında, onunla konuş.") % _num(Kage.upgrade_cost(id)), 14, UI.ACCENT))
 		else:
 			cv.add_child(UI.label("En üst seviye", 14, UI.GOOD, HORIZONTAL_ALIGNMENT_LEFT, true))
 		grid.add_child(card)
@@ -279,30 +261,8 @@ static func _tab_events(v: VBoxContainer) -> void:
 		card.add_child(cv)
 		cv.add_child(UI.label(String(ev["title"]), 19, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(UI.label(String(ev["text"]), 15, UI.MUTED))
-		var row = UI.hbox(8)
-		var eid = int(ev["id"])
-		var opts = []
-		match String(ev["type"]):
-			"mektup":
-				opts = [["kabul", "Kabul et (−5.000)"], ["ret", "Reddet"]]
-			"festival":
-				opts = [["kabul", "Festival düzenle (−12.000)"], ["ret", "İptal et"]]
-			"afet":
-				opts = [["kabul", "Yardım gönder (−15.000)"], ["ret", "Gönderme"]]
-			"darbe":
-				opts = [["uzlas", "Uzlaş (−30.000)"], ["baskin", "Önleyici baskın"], ["bekle", "Bekle, karşıla"]]
-			_:
-				opts = [["kabul", "Bizzat savun"], ["takim", "En güçlü takımı gönder"]]
-		for o in opts:
-			var ch = o[0]
-			row.add_child(UI.button(o[1], func():
-				var r = Kage.resolve_event(eid, ch)
-				if ch == "kabul" and String(ev["type"]) in ["baskin", "istila"]:
-					ExamUI._resume()
-					return
-				Hud.msg(r, Color(1, 0.85, 0.5))
-				open(), 260))
-		cv.add_child(row)
+		var rp: Dictionary = LazyFx.g("KageOffice").reporter(ev)
+		cv.add_child(UI.label(Lang.t("%s makamında, masanın önünde seni bekliyor.") % String(rp["who"]), 14, UI.ACCENT))
 		v.add_child(card)
 
 
@@ -311,7 +271,7 @@ static func _tab_clans(v: VBoxContainer) -> void:
 	var CP = LazyFx.g("ClanPolitics")
 	var vid := Progress.home()
 	v.add_child(UI.header("KLANLAR VE İÇ İŞLERİ", 18))
-	v.add_child(UI.label("Klanların sana bağlılığı. Bağlılığı çok düşen klan gizlice darbe hazırlar; yalnız ANBU gözetimindeki klanın planını önceden öğrenirsin. Konseyde en çok iki klan oturur.", 14, UI.MUTED))
+	v.add_child(UI.label("Klanların sana bağlılığı. Bağlılığı çok düşen klan gizlice darbe hazırlar; yalnız ANBU gözetimindeki klanın planını önceden öğrenirsin. Konseyde en çok altı klan oturur.", 14, UI.MUTED))
 	var sc = Menus._scroll(v, 1100, 560)
 	var cs: Array = CP.clans_of(vid)
 	if cs.is_empty():
@@ -334,20 +294,11 @@ static func _tab_clans(v: VBoxContainer) -> void:
 			tags.append("DARBE HAZIRLIĞINDA")
 		var CF = LazyFx.g("ClanFolk")
 		var hd: Dictionary = CF.head(vid, c)
-		cv.add_child(UI.label("%s klanı  •  Bağlılık %d  •  Nüfus %d (%d ninja)  •  Güç %d%s" % [CP.cn(c), rel, CP.pop(vid, c), CF.ninjas(vid, c).size() + CP.members(vid, c).size(), int(CP.power(vid, c)), ("  •  " + ", ".join(PackedStringArray(tags))) if not tags.is_empty() else ""], 17, col, HORIZONTAL_ALIGNMENT_LEFT, true))
+		cv.add_child(UI.label(Lang.t("%s klanı  •  Bağlılık %d  •  Nüfus %d (%d ninja)  •  Güç %d%s") % [CP.cn(c), rel, CP.pop(vid, c), CF.ninjas(vid, c).size() + CP.members(vid, c).size(), int(CP.power(vid, c)), ("  •  " + ", ".join(PackedStringArray(tags.map(func(x): return Lang.t(String(x)))))) if not tags.is_empty() else ""], 17, col, HORIZONTAL_ALIGNMENT_LEFT, true))
 		if not hd.is_empty():
-			cv.add_child(UI.label("Klan başı: %s (%d yaşında)" % [CF.pname(hd, c), int(CF.years(hd))], 14, UI.MUTED))
+			cv.add_child(UI.label(Lang.t("Klan başı: %s (%d yaşında)") % [CF.pname(hd, c), int(CF.years(hd))], 14, UI.MUTED))
 		var row = UI.hbox(8)
-		var cc: String = c
-		row.add_child(UI.button("Ödenek ver (−8.000)", func():
-			Hud.msg(CP.gift(vid, cc), Color(1, 0.85, 0.5))
-			open(), 230))
-		row.add_child(UI.button("Konseyden çıkar" if r.get("seat", false) else "Konseye al", func():
-			Hud.msg(CP.toggle_seat(vid, cc), Color(1, 0.85, 0.5))
-			open(), 200))
-		row.add_child(UI.button("Gözetimi kaldır" if r.get("watch", false) else "ANBU gözetimine al", func():
-			Hud.msg(CP.toggle_watch(vid, cc), Color(1, 0.85, 0.5))
-			open(), 290))
+		cv.add_child(UI.label(Lang.t("Ödenek ve konsey daveti klan başıyla mahallesinde; gözetim ANBU komutanıyla."), 13, UI.MUTED))
 		cv.add_child(row)
 		sc.add_child(card)
 

@@ -899,6 +899,16 @@ func interact(it: Dictionary) -> void:
 			LazyFx.g("ClanPolitics").anbu_talk(String(it.get("vid", home())))
 		"council_door":
 			LazyFx.g("ClanCouncil").enter_room(String(it.get("vid", home())))
+		"org_table":
+			LazyFx.g("PlayerOrg").table()
+		"event_talk":
+			LazyFx.g("KageOffice").event_talk(int(it.get("eid", 0)))
+		"squad_talk":
+			LazyFx.g("KageOffice").squad_talk(int(it.get("i", -1)))
+		"dept_talk":
+			LazyFx.g("KageOffice").dept_talk(String(it.get("id", "")))
+		"office_back":
+			Interiors.inst.switch_room(String(Interiors.inst.door.get("room", "kage")), String(it.get("vid", home())))
 		"envoy":
 			LazyFx.g("KageSummit").envoy_menu()
 		"kage_audience":

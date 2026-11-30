@@ -4267,7 +4267,7 @@ static func bingo_book(main: Node = null) -> void:
 	nm.position = Vector2(0, 414)
 	nm.size = Vector2(592, 40)
 	lp.add_child(nm)
-	var al = mk.call("«%s»" % e.get("alias", ""), 18, Color(0.4, 0.28, 0.18), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var al = mk.call("«%s»" % Lang.t(String(e.get("alias", ""))), 18, Color(0.4, 0.28, 0.18), false, HORIZONTAL_ALIGNMENT_CENTER)
 	al.position = Vector2(0, 456)
 	al.size = Vector2(592, 24)
 	lp.add_child(al)
@@ -4276,7 +4276,7 @@ static func bingo_book(main: Node = null) -> void:
 	stampw.size = Vector2(292, 50)
 	stampw.rotation = deg_to_rad(-6)
 	lp.add_child(stampw)
-	var bounty = mk.call("ÖDÜL: %d Ryō" % int(e.get("bounty", 0)), 26, ink, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var bounty = mk.call(Lang.t("ÖDÜL: %d Ryō") % int(e.get("bounty", 0)), 26, ink, true, HORIZONTAL_ALIGNMENT_CENTER)
 	bounty.position = Vector2(0, 570)
 	bounty.size = Vector2(592, 34)
 	lp.add_child(bounty)
@@ -4286,8 +4286,8 @@ static func bingo_book(main: Node = null) -> void:
 	v.custom_minimum_size = Vector2(492, 0)
 	rp.add_child(v)
 	v.add_child(_rank_stamp(String(e.get("rank", "C")), 84))
-	var info = [["Köy", "%s (kaçak)" % e.get("village_name", "?")], ["Tehlike", "%s-rank  •  %s" % [e.get("rank", "?"), _threat_word(int(e.get("level", 1)))]],
-		["Element", String(e.get("element", "?")).capitalize()], ["Son görüldüğü yer", "%s (~%d m alan)" % [e.get("region", "?"), int(e.get("known", 0))]]]
+	var info = [["Köy", Lang.t("%s (kaçak)") % Lang.t(String(e.get("village_name", "?")))], ["Tehlike", "%s-rank  •  %s" % [e.get("rank", "?"), Lang.t(_threat_word(int(e.get("level", 1))))]],
+		["Element", String(e.get("element", "?")).capitalize()], ["Son görüldüğü yer", Lang.t("%s (~%d m alan)") % [Lang.t(String(e.get("region", "?"))), int(e.get("known", 0))]]]
 	# neye karşı olduğunu bil: klan, göz (dōjutsu), kan soyu, taşıdığı canavar, özel silah — yalnız olanlar
 	var bclan := String(e.get("clan", ""))
 	if bclan != "":
@@ -4317,7 +4317,8 @@ static func bingo_book(main: Node = null) -> void:
 		r.add_child(vl)
 		v.add_child(r)
 	v.add_child(mk.call("SUÇLARI", 14, red, true))
-	var cr = mk.call("• " + "\n• ".join(e.get("crimes", [])), 16, ink)
+	var cr = mk.call("• " + "
+• ".join(PackedStringArray((e.get("crimes", []) as Array).map(func(x): return Lang.t(String(x))))), 16, ink)   # her suç ayrı çevrilir
 	cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cr.custom_minimum_size = Vector2(490, 0)
 	v.add_child(cr)

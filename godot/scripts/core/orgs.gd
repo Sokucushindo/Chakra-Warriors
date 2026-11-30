@@ -201,7 +201,121 @@ func anbu_missions() -> Array:
 	out.append({"title": "ANBU: Kage Muhafızlığı", "rank": "A", "village": vid, "giver": "ANBU Komutanı", "brief": "Kage sınırdaki bir görüşmeye gidiyor. Pusuya düşürülmeden geri getir.",
 		"steps": [{"kind": "defend", "at": bd, "enemy": "rogue", "waves": [4, 4, 5], "text": "Görüşme yerini pusulara karşı koru."},
 			{"kind": "goto", "at": Missions._inside(vid, 0.0, 0.25), "r": 20.0, "name": "Kage Kulesi", "text": "Köye dön."}]})
+	out.append_array(anbu_world_missions())
 	return out
+
+
+## Dünyanın gerçek durumundan ANBU görevleri (2026-11-30): klan gözetimi, darbe hazırlığı, gergin köyün casusları, Akatsuki izi,
+## köyden kaçmış gerçek Bingo kaçağı. Oyuncu ANBU iken Kage bunlar için ulak gönderir (anbu_call).
+func anbu_world_missions() -> Array:
+	var vid = Progress.home()
+	var out = []
+	var CP = LazyFx.g("ClanPolitics")
+	var CF = LazyFx.g("ClanFolk")
+	var WR = LazyFx.g("WorldRelations")
+	# 1) bağlılığı düşük klan: mahallesinde muhbirle gece görüşmesi (plan varsa ortaya çıkar)
+	var low: Array = CP.clans_of(vid).filter(func(c): return int(CP.rec(vid, c)["rel"]) < 0)
+	low.sort_custom(func(a, b): return int(CP.rec(vid, a)["rel"]) < int(CP.rec(vid, b)["rel"]))
+	if not low.is_empty():
+		var c: String = low[0]
+		var doors: Array = CF.clan_doors(vid, c)
+		var at = Game.to_map(doors[0]) if not doors.is_empty() else Missions._inside(vid, 0.3, 0.6)
+		var inf = Missions._npc("muhbir", "%s klanından muhbir" % CP.cn(c), "civ")
+		var plot: bool = int(CP.rec(vid, c).get("plot", 0)) == 1
+		out.append({"title": "ANBU: %s Gözetimi" % CP.cn(c), "rank": "A", "village": vid, "giver": "Kage", "hook": "Orgs.anbu_done", "anbu": "gozetim", "clan": c,
+			"brief": "%s klanının Kage'ye bağlılığı düştü. Mahallelerinde, gece, klandan bir muhbirle gizlice buluş; neler döndüğünü öğren." % CP.cn(c),
+			"steps": [{"kind": "goto", "at": [at.x, at.y] if at is Vector2 else at, "r": 14.0, "night": true, "name": "%s mahallesi" % CP.cn(c), "text": "Gece klanın mahallesine git."},
+				{"kind": "talk", "at": [at.x + 6.0, at.y + 4.0] if at is Vector2 else at, "npc": inf, "text": "Muhbirle gizlice konuş.",
+					"say": ("Klan büyükleri her gece toplanıyor... Kage'yi devirmekten söz ediyorlar. Kimseye benden duyduğunu söyleme." if plot else "Kızgınlar, evet; ama darbe falan yok. Sadece dinlenmek istiyorlar.")},
+				{"kind": "goto", "at": Missions._inside(vid, 0.0, 0.2), "r": 18.0, "name": "Kage Kulesi", "text": "Kage'ye rapor ver."}]})
+		# 2) bilinen darbe hazırlığı: elebaşlarını sustur
+		if plot:
+			var hd: Dictionary = CF.head(vid, c)
+			var bn: String = CF.pname(hd, c) if not hd.is_empty() else "%s elebaşı" % CP.cn(c)
+			var spot = Missions._spot(vid, 250, 500)
+			out.append({"title": "ANBU: Darbeyi Önle", "rank": "S", "village": vid, "giver": "Kage", "hook": "Orgs.anbu_done", "anbu": "darbe", "clan": c,
+				"brief": "%s klanının elebaşları köyün dışında gizlice toplanıyor. Darbe gününden önce toplantıyı dağıt." % CP.cn(c),
+				"steps": [{"kind": "goto", "at": Missions._near_spot(spot, 90, 120), "r": 12.0, "night": true, "name": "Gizli Toplantı", "text": "Toplantı yerine yaklaş."},
+					{"kind": "kill", "at": spot, "enemy": "rogue", "n": 3, "boss": {"name": bn, "hp": 2600.0, "level": 40, "power": 2.6}, "text": "Darbecileri dağıt."}]})
+	# 3) gergin köy: sınırdaki casus kampı
+	for v in WR.GREAT:
+		if v != vid and WR.rel(vid, v) <= WR.TENSE_AT and not WR.at_war(vid, v):
+			var sp = Missions._spot(vid, 500, 1000)
+			out.append({"title": "ANBU: %s Casusları" % WR.vn(v), "rank": "A", "village": vid, "giver": "Kage", "hook": "Orgs.anbu_done", "anbu": "casus", "foe": v,
+				"brief": "%s ile gerginlik sürerken sınırımıza bir casus kampı kurulmuş. Belgelerini al, kampı dağıt." % WR.vn(v),
+				"steps": [{"kind": "stealth", "at": sp, "enemy": v, "n": 4, "goal": "Casus Raporları", "text": "Raporları fark edilmeden al [F]."},
+					{"kind": "kill", "at": Missions._near_spot(sp, 80, 140), "enemy": v, "n": 3, "text": "Casusları dağıt."}]})
+			break
+	# 4) Akatsuki izi (av sürüyorsa)
+	if is_hunting():
+		var am: Dictionary = AKATSUKI.pick_random()
+		var asp = Missions._spot(vid, 700, 1300)
+		out.append({"title": "ANBU: Akatsuki İzi", "rank": "S", "village": vid, "giver": "Kage", "hook": "Orgs.anbu_done", "anbu": "akatsuki",
+			"brief": "Bir Akatsuki üyesi köyümüzün jinchūriki'sinin izini sürüyor. Önce sen onu bul.",
+			"steps": [{"kind": "goto", "at": Missions._near_spot(asp, 120, 160), "r": 14.0, "name": "Son İz", "text": "İzi takip et."},
+				{"kind": "kill", "at": asp, "enemy": "rogue", "n": 2, "boss": {"name": "%s «%s»" % [am["name"], am["alias"]], "hp": 3400.0, "level": 48, "power": 3.0, "look": akatsuki_look(am), "flee": true}, "text": "Akatsuki üyesini durdur ya da kaçır."}]})
+	# 5) köyden kaçmış gerçek Bingo kaçağı
+	for e in Missions._bingo().get("list", []):
+		if String(e.get("village", "")) == vid and String(e.get("status", "")) == "":
+			var rsp = Missions._spot(vid, 600, 1200)
+			out.append({"title": "ANBU: %s" % String(e["name"]), "rank": String(e.get("rank", "A")), "village": vid, "giver": "Kage", "hook": "Orgs.anbu_done", "anbu": "kacak",
+				"brief": "Köyümüzden kaçan %s («%s») köyün sırlarını taşıyor. Bul ve getir." % [String(e["name"]), String(e.get("alias", ""))],
+				"steps": [{"kind": "goto", "at": Missions._near_spot(rsp, 120, 160), "r": 14.0, "name": "Son Görüldüğü Yer", "text": "Kaçağın izini sür."},
+					{"kind": "kill", "at": rsp, "enemy": "rogue", "n": 2, "boss": {"name": String(e["name"]), "hp": 2200.0, "level": int(e.get("level", 35)), "power": 2.5, "look": e.get("look", {}), "flee": true}, "text": "Kaçağı yakala."}]})
+			break
+	return out
+
+
+## ANBU görevi bitince gerçek sonuç
+func anbu_done(m: Dictionary, ok: bool) -> void:
+	if not ok:
+		return
+	var vid = Progress.home()
+	var CP = LazyFx.g("ClanPolitics")
+	match String(m.get("anbu", "")):
+		"gozetim":
+			var r: Dictionary = CP.rec(vid, String(m["clan"]))
+			r["watch"] = true
+			if int(r.get("plot", 0)) == 1:
+				r["told"] = true
+				Kage.add_log("ANBU raporu: %s klanı darbe hazırlığında." % CP.cn(String(m["clan"])))
+			Missions._rep(vid, 6)
+		"darbe":
+			var r2: Dictionary = CP.rec(vid, String(m["clan"]))
+			r2["plot"] = 0
+			r2["rel"] = mini(int(r2["rel"]), -15)
+			LazyFx.g("ClanFolk").kill(vid, String(m["clan"]), 3, "darbe toplantısı ANBU tarafından dağıtılırken öldürüldü", false)
+			Missions._rep(vid, 20)
+			Hud.banner("DARBE ÖNLENDİ", "%s klanının planı darbe gününden önce çöktü." % CP.cn(String(m["clan"])), Color(0.85, 0.75, 0.5))
+		"casus":
+			LazyFx.g("WorldRelations").change(vid, String(m["foe"]), -4)
+			Missions._rep(vid, 10)
+		"akatsuki":
+			Missions._rep(vid, 15)
+		"kacak":
+			Missions._rep(vid, 12)
+
+
+## Oyuncu ANBU iken Kage özel emir için ulak gönderir (Kage.\_process, seyrek)
+var _anbu_call_t := 300.0
+func anbu_call(dt: float) -> void:
+	if Game.profile.is_empty() or int(p().get("rank", 0)) != 4 or is_rogue() or not Missions.active().is_empty():
+		return
+	_anbu_call_t -= dt
+	if _anbu_call_t > 0.0:
+		return
+	_anbu_call_t = randf_range(420.0, 720.0)
+	var ws: Array = anbu_world_missions()
+	if ws.is_empty():
+		return
+	var m: Dictionary = ws.pick_random()
+	var L = LazyFx.g("Lang")
+	var msg: String = L.t("%s özel bir emir gönderdi: %s. ANBU karargâhına gel.") % [Kage.kage_name(Progress.home()), L.t(String(m["title"]))]
+	var pl = Game.player
+	if pl != null and LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) == Progress.home() and (Interiors.inst == null or Interiors.inst.inside == ""):
+		LazyFx.g("ClanIssues").messenger(Progress.home(), "", msg, true)
+	else:
+		Hud.banner(L.t("ULAK ŞAHİN"), msg, Color(0.8, 0.85, 1.0))
 
 
 func root_board() -> void:

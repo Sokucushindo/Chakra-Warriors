@@ -650,6 +650,18 @@ func caught(n: Node, attacker: Node = null) -> bool:
 	return false
 
 
+## Dostça / kurallı dövüş rakibi mi (dostla idman, sokak düellosu, klan düellosu, rakip takım, Akatsuki sınavı):
+## kimse araya girmez — köy ninjaları yardıma koşmaz, takım arkadaşları / korumalar / çağrılar vurmaz. Tüm türler tek yerde
+## (2026-11-30: köyün yardım kodu yalnız "duel" tarafını tanıyordu; dostla idman rakibine köy ninjaları saldırıyordu).
+func friendly_bout(e: Node) -> bool:
+	if e == null or not is_instance_valid(e):
+		return false
+	if e.has_meta("spar") or e.has_meta("duel_rival") or String(e.get_meta("faction", "")) == "duel":
+		return true
+	var ct = e.get_node_or_null("ClanTrait")
+	return ct != null and ct.get("duel") == true
+
+
 func hostile(a: Node, b: Node) -> bool:
 	if a == b or b == null or a == null:
 		return false
@@ -659,8 +671,8 @@ func hostile(a: Node, b: Node) -> bool:
 		var o = b if a is Prey else a
 		return o == Game.player or o is ShadowClone or (o is Summon and o.get("owner_f") == Game.player)
 	# dostça idman / düello: rakip yalnız oyuncuyla dövüşür; yandaki ninjalar, takım arkadaşların, başka düşmanlar karışmaz
-	if a.has_meta("spar") or b.has_meta("spar") or a.has_meta("duel_rival") or b.has_meta("duel_rival"):
-		var duelist = a if (a.has_meta("spar") or a.has_meta("duel_rival")) else b
+	if friendly_bout(a) or friendly_bout(b):
+		var duelist = a if friendly_bout(a) else b
 		var other = b if duelist == a else a
 		return other == Game.player
 	var ta = a.get("team"); var tb = b.get("team")

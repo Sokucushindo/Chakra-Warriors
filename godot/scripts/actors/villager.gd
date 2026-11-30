@@ -261,12 +261,23 @@ func talk() -> void:
 	var line = _lines().pick_random()
 	if lines_override.is_empty() and role in ["walker", "shopper", "sitter", "kid", "customer"]:
 		line = LazyFx.g("Talk").stranger(self, String(line))
+		# rütbene göre söz: Kage'ye çoğu kez unvanıyla, jōnin'e saygıyla, genin'e merakla (ANBU tanınmaz)
+		var rk := int(Game.profile.get("rank", 0))
+		if randf() < {6: 0.8, 5: 0.6, 3: 0.55, 2: 0.45, 1: 0.45, 0: 0.4, 4: 0.3}.get(rk, 0.4):
+			var rl: String = LazyFx.g("Talk").rank_line(self, "talk")
+			if rl != "":
+				line = rl
 	line = LazyFx.g("Talk").fit(self, LazyFx.g("Talk").localize(String(line)))
 	var fk = LazyFx.g("WorldFolk").of_node(self)
 	if fid != "" and LazyFx.g("Friends").all().has(fid):
 		line = LazyFx.g("Friends").greeting(fid)
 	elif not fk.is_empty():
 		line = LazyFx.g("Talk").fit(self, LazyFx.g("WorldFolk").line(fk, self, String(line)))   # kalıcı sivil: kendini tanıtır, yakınından söz eder, seni hatırlar
+		var rk2 := int(Game.profile.get("rank", 0))
+		if rk2 in [3, 5, 6] and not Orgs.is_rogue() and LazyFx.g("VillageFall").vid_at(global_position, 1.1) == Progress.home():
+			var kt2: String = Lang.t(Progress.kage_title(Progress.home()))
+			if not kt2 in line:   # kişisel sözün başında rütbene saygı
+				line = (Lang.t("(eğilir) %s-sama... ") % kt2 if rk2 == 6 else Lang.t("Jōnin-sama... ")) + Lang.t(line)   # önce çevir: önek eklenince şablon tutmaz
 		LazyFx.g("WorldFolk").talked(fk, self)
 	elif has_meta("world_person"):
 		var rg: Dictionary = WorldDay.regard_node(self)
@@ -725,7 +736,8 @@ func _physics_process(dt: float) -> void:
 	var blood = Orgs.blood_on()
 	# kaçak (kan dökülmemiş): sivil yalnız yanına gelince tedirgin geri çekilir (yürür); eskiden 22 m'den koşarak kaçıyordu, kaçak hiç
 	# vuramıyordu (2026-11-29). Kan alarmında panik: 48 m'den koşar.
-	if (blood or Orgs.is_rogue()) and dist < (48.0 if blood else 6.0) and not has_meta("struck") and not interior:
+	var feared: bool = not blood and not Orgs.is_rogue() and dist < 10.0 and LazyFx.g("Renown").feared_by(self)   # kötü şöhret / savaştaki köyün ünlü ninjası
+	if (blood or Orgs.is_rogue() or feared) and dist < (48.0 if blood else (10.0 if feared else 6.0)) and not has_meta("struck") and not interior:
 		if _civ < 0:
 			_civ = 0 if LazyFx.g("Friends").is_ninja(self) else 1
 		if _civ == 1 and not Orgs._spared(self):
@@ -733,7 +745,7 @@ func _physics_process(dt: float) -> void:
 				_unseat()
 			if _scream_t <= 0.0:
 				_scream_t = randf_range(4.0, 8.0)
-				Combat.popup_text(global_position + Vector3.UP * 2.2, (["Kaçın!", "Yardım edin!", "Katil!", "Muhafızlar!"] if blood else ["Kaçak ninja! Kaçın!", "Alın bandı çizik... uzak durun!", "Muhafızlar! Bir nukenin!"]).pick_random(), Color(1, 0.8, 0.6))
+				Combat.popup_text(global_position + Vector3.UP * 2.2, (["Kaçın!", "Yardım edin!", "Katil!", "Muhafızlar!"] if blood else (["O... o burada! Kaçın!", "Adını duydum... yaklaşma!", "Çocukları içeri alın!"] if feared else ["Kaçak ninja! Kaçın!", "Alın bandı çizik... uzak durun!", "Muhafızlar! Bir nukenin!"])).pick_random(), Color(1, 0.8, 0.6))
 			_scream_t -= dt
 			var away: Vector3 = global_position - pl.global_position
 			away.y = 0.0
@@ -936,7 +948,11 @@ func _social(dt: float, dist: float) -> void:
 	if dist < radius + 0.8 and pv > 6.5 and bump_cd <= 0.0 and role != "roof":
 		bump_cd = 4.0
 		model.play("hit", 0.05, 1.2, true)
-		say(["Hey! Dikkat et!", "Ay! Önüne baksana!", "Koşma şurada!", "Ninjalar hep acelede..."].pick_random())
+		var bl: String = LazyFx.g("Talk").rank_line(self, "bump")   # Kage'ye "koşma" denmez: özür diler, yol açar
+		say(bl if bl != "" else ["Hey! Dikkat et!", "Ay! Önüne baksana!", "Koşma şurada!", "Ninjalar hep acelede..."].pick_random())
+		if bl != "" and int(Game.profile.get("rank", 0)) == 6 and model.overlay:
+			bow_t = 1.2
+			model.overlay.set_pose("bow", 1.0)
 		var away = global_position - pl.global_position
 		away.y = 0
 		velocity += away.normalized() * 3.0

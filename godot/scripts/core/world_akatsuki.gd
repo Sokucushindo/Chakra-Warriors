@@ -47,6 +47,11 @@ static func leader() -> Dictionary:
 	return WorldPeople.get_p(String(D()["leader"])) if exists() else {}
 
 
+## Lider oyuncu mu (2026-11-30: Akatsuki liderliği — lideri düelloda yenmek ya da örgütü kurmak)
+static func player_leads() -> bool:
+	return exists() and String(D()["leader"]) == "player"
+
+
 ## Yaşayan üyeler (oyuncu hariç): kişi kayıtları
 static func members() -> Array:
 	var out = []
@@ -115,7 +120,7 @@ static func world_tick() -> void:
 
 
 static func _candidates(min_lv: int) -> Array:
-	return WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and WorldPeople.is_rogue(q) and not q.get("missing", false) and not q.has("run") and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and not is_member(q) and LazyFx.g("WorldAmbition").beast_of(q) == "")
+	return WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and WorldPeople.is_rogue(q) and not q.get("missing", false) and not q.has("run") and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and not is_member(q) and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "")
 
 
 static func _found() -> void:
@@ -174,6 +179,10 @@ static func _cleanup() -> void:
 			(d["assign"] as Dictionary).erase(str(i / 2))
 			if i > 0:
 				_news("Akatsuki üyesi %s öldü; %s yüzüğü sahipsiz kaldı." % [String(q.get("name", "biri")), ring(i)])
+	if String(d["leader"]) == "player":
+		if Game.player != null and not Orgs.is_rogue():
+			_dissolve("%s köyüne döndü; liderini kaybeden Akatsuki dağıldı." % String(Game.profile.get("name", "")))
+		return
 	if not _ok(String(d["leader"])):
 		var old = WorldPeople.get_p(String(d["leader"]))
 		var ms = members()
@@ -238,6 +247,8 @@ static func _recruit() -> void:
 
 static func _phase() -> void:
 	var d = D()
+	if player_leads():
+		return   # dönemi lider (oyuncu) seçer
 	var l = leader()
 	if String(d["phase"]) != "biju" and int((l.get("eye", [0, 0]) as Array)[0]) == 6 and members().size() >= HUNT_MIN:
 		d["phase"] = "biju"
@@ -306,7 +317,13 @@ static func _hunt() -> void:
 			continue
 		var names = " ve ".join(team.map(func(id): return String(WorldPeople.get_p(id)["name"])))
 		var bn = TailedBeasts._bname(tgt)
-		if randf() > clampf((pw - 180.0) / 500.0, 0.05, 0.6):
+		var chance := clampf((pw - 180.0) / 500.0, 0.05, 0.6)
+		# Kage Zirvesi'nin "Akatsuki'ye karşı ortak cephe" kararı: cepheye katılan köyün jinchūriki'si korunur, av yarı yarıya zorlaşır
+		var bh: Dictionary = (TailedBeasts.beasts().get(tgt, {}) as Dictionary).get("host", {})
+		var fr: Dictionary = LazyFx.g("WorldRelations").D().get("akatsuki_front", {})
+		if not bh.is_empty() and Aging.clock() < float(fr.get("until", 0.0)) and String(bh.get("village", "")) in fr.get("members", []):
+			chance *= 0.5
+		if randf() > chance:
 			if randf() < 0.3:
 				_news("Akatsuki'den %s, %s'nin peşinde; bu kez eli boş döndü." % [names, bn])
 			continue
@@ -327,6 +344,7 @@ static func capture(id: String, by_names: String, by_ids: Array = []) -> void:
 			WorldPeople._die(hw, "İçindeki %s Akatsuki tarafından söküldü" % bn)
 		if h.get("rogue", false):
 			Missions.remove_rogue_jinchuriki(id)
+		LazyFx.g("BeastTransfer").on_extracted(h, bn)   # dost / kayıtlı köylü taşıyıcı da gerçekten ölür
 		b.erase("host")
 	b.erase("ctrl_by")
 	b["state"] = "aka_seal"
@@ -358,6 +376,8 @@ static func sealing() -> Array:
 ## Süresi dolan mühür: canavar Gedō Mazō'da (On Kuyruk zincirine girer)
 static func _seals() -> void:
 	var l = leader()
+	if player_leads():
+		l = {"id": "player", "name": String(Game.profile.get("name", "")), "log": []}
 	if l.is_empty():
 		return
 	for s in sealing():
@@ -448,6 +468,7 @@ static func tick(dt: float) -> void:
 		Exams.follow_player([mate])   # ortak oyuncuyla yürür (takım arkadaşı takibiyle aynı sistem)
 	_raid_tick()
 	_come_tick()
+	_duel_tick()
 
 
 # ------------------------------------------------------------------ çağrı
@@ -647,6 +668,9 @@ static func _join() -> void:
 ## Liderin gölgesiyle konuşma (heykelin önünde [F])
 static func leader_dialog() -> void:
 	var d = D()
+	if player_leads():
+		boss_dialog()
+		return
 	var l = leader()
 	if l.is_empty():
 		return
@@ -685,6 +709,8 @@ static func leader_dialog() -> void:
 	else:
 		opts.append({"label": "Şimdi ne yapıyoruz?", "cb": func():
 			Hud.msg("%s: \"Önce para. Bingo Kitabı'ndaki ödüllü başlar kasamızı doldurur. Canavarların sırası sonra gelecek.\" (Kasa: %d Ryō)" % [ln, int(d["funds"])], Color(0.9, 0.4, 0.4))})
+	if int(Game.profile.get("level", 1)) >= int(int(l["level"]) * 0.8):
+		opts.append({"label": "Liderliğe meydan oku", "tip": "Kanon: Akatsuki'nin başına güçlü olan geçer. Lideri yenersen yüzükler sana bağlanır.", "cb": func(): _challenge()})
 	opts.append({"label": "Örgütten ayrıl", "tip": "Yüzüğü bırakan haindir: üyeler seni gördüğü yerde saldırır, peşine takım yollanır.", "cb": func():
 		Hud.dialog("%s — Akatsuki'nin lideri" % ln, "\"Akatsuki'den ayrılan olmaz. Yalnız hainler olur.\"", [{"label": "Yüzüğü çıkar", "cb": leave}, {"label": "Kalıyorum", "cb": func(): pass}])})
 	Hud.dialog("%s — Akatsuki'nin lideri" % ln, "Gölge konuşuyor: \"%s.\"\n\nHeykeldeki canavar: %d / 9    Kasa: %d Ryō    Üye: %d" % ["Canavarları topluyoruz" if String(d["phase"]) == "biju" else "Örgüt güç ve para topluyor", sealed_n(), int(d["funds"]), members().size() + 1], opts)
@@ -773,3 +799,168 @@ static func _come_tick() -> void:
 	d["come_cd"] = now + 1500.0
 	if n > 0:
 		Hud.banner("KIZIL BULUTLAR", "Akatsuki seni buldu.", Color(0.85, 0.15, 0.18))
+
+
+# ------------------------------------------------------------------ liderlik (oyuncu)
+static var duel: Enemy = null
+
+## Lidere meydan okuma: gölge bedenlenir, heykelin önünde düello; yenersen lider sensin
+static func _challenge() -> void:
+	var l = leader()
+	if l.is_empty() or Interiors.inst == null or _inside() != "akatsuki_cave":
+		return
+	var I = Interiors.inst
+	duel = _spawn(l, I.L(0.0, 0.1, AkatsukiCave.STATUE_D - 44.0), "enemy", I.room)
+	Hud.banner("AKATSUKI", "%s: \"Demek yüzüklerin sahibi olmak istiyorsun. Gel o zaman.\"" % String(l["name"]), Color(0.85, 0.15, 0.18))
+
+
+static func _duel_tick() -> void:
+	if duel == null:
+		return
+	if not is_instance_valid(duel):
+		duel = null
+		return
+	if Game.player != null and Game.player.is_dead():
+		duel.queue_free()
+		duel = null
+		return
+	if duel.is_dead():
+		duel = null
+		_take_lead()
+
+
+static func _take_lead() -> void:
+	var d = D()
+	var l = leader()
+	if not l.is_empty() and WorldPeople.alive(l):
+		WorldPeople._die(l, "Akatsuki'nin liderliği için %s ile düelloda öldü" % String(Game.profile.get("name", "")))
+	var sl: Array = d["slots"]
+	var i := slot_of("player")
+	if i >= 0:
+		sl[i] = ""
+		(d["assign"] as Dictionary).erase(str(i / 2))
+	sl[0] = "player"
+	d["leader"] = "player"
+	d["me"] = {"ring": 0}
+	Hud.banner("AKATSUKI'NİN LİDERİ", "Rei yüzüğü artık senin. Örgütü sen yönetiyorsun: heykelin önünde [F] Lidere seslen yerine emir verirsin.", Color(0.85, 0.15, 0.18))
+	_news("%s, Akatsuki'nin liderini öldürüp örgütün başına geçti." % String(Game.profile.get("name", "")), true)
+	Game.save_game()
+
+
+## Örgüt yokken güçlü bir kaçak oyuncu Akatsuki'yi kurabilir (PlayerOrg masasından)
+static func found_by_player() -> void:
+	var d = D()
+	d["leader"] = "player"
+	var sl = []
+	sl.resize(10)
+	sl.fill("")
+	sl[0] = "player"
+	d["slots"] = sl
+	d["phase"] = "kane"
+	d["assign"] = {}
+	d["funds"] = 0
+	d["cave"] = _pick_cave()
+	d["me"] = {"ring": 0}
+	d.erase("traitor")
+	Exams.flags()["akatsuki_member"] = true
+	LazyFx.g("Gear").grant(Game.profile, "set_akatsuki", "set")
+	_news("%s, kızıl bulutlu siyah pelerinler giyen bir kaçaklar örgütü kurdu: Akatsuki." % String(Game.profile.get("name", "")), true)
+	_mark()
+	Game.save_game()
+
+
+## Lider (oyuncu) yönetimi: dönem, takımlara av, üye alma / kovma, kasa, mühür töreni
+static func boss_dialog() -> void:
+	var d = D()
+	var sl: Array = d["slots"]
+	var opts := []
+	if String(d["phase"]) != "biju":
+		opts.append({"label": "Canavar avını başlat", "tip": "Takımlar kuyruklu canavarların peşine düşer (en az %d üye önerilir)." % HUNT_MIN, "cb": func():
+			d["phase"] = "biju"
+			_news("Akatsuki artık kuyruklu canavarların peşinde.", true)
+			boss_dialog()})
+	else:
+		opts.append({"label": "Para dönemine dön (ödül avı)", "cb": func():
+			d["phase"] = "kane"
+			boss_dialog()})
+		for pair in range(1, 5):
+			var a := String(sl[pair * 2]) if pair * 2 < sl.size() else ""
+			var b := String(sl[pair * 2 + 1]) if pair * 2 + 1 < sl.size() else ""
+			var team: Array = [a, b].filter(func(id): return _ok(id))
+			if team.is_empty():
+				continue
+			var pr: int = pair
+			var cur := String((d["assign"] as Dictionary).get(str(pr), ""))
+			opts.append({"label": "Takım %d (%s): hedef %s" % [pr, " ve ".join(PackedStringArray(team.map(func(id): return String(WorldPeople.get_p(id)["name"])))), TailedBeasts._bname(cur) if cur != "" else "yok"], "cb": func(): _assign_pick(pr)})
+	if sl.find("", 1) >= 0:
+		opts.append({"label": "Yeni üye al", "cb": _recruit_pick})
+	if not members().is_empty():
+		opts.append({"label": "Bir üyeyi kov", "cb": _expel_pick})
+	if int(d["funds"]) > 0:
+		opts.append({"label": "Kasadan al (%d Ryō)" % int(d["funds"]), "cb": func():
+			Progress.add_ryo(int(d["funds"]))
+			d["funds"] = 0
+			boss_dialog()})
+	if not sealing().is_empty():
+		opts.append({"label": "Mühür törenini yönet", "cb": ritual})
+	for id in TailedBeasts.jarred():
+		var bid = String(id)
+		opts.append({"label": "Heykele mühürle: %s" % TailedBeasts._bname(bid), "cb": func(): capture(bid, String(Game.profile.get("name", "")), ["player"])})
+	Hud.dialog("Akatsuki — Lider", "Örgüt senin emrinde.\nDönem: %s    Heykeldeki canavar: %d / 9    Kasa: %d Ryō    Üye: %d" % ["canavar avı" if String(d["phase"]) == "biju" else "para (ödül avı)", sealed_n(), int(d["funds"]), members().size() + 1], opts)
+
+
+static func _assign_pick(pair: int) -> void:
+	var d = D()
+	var opts := []
+	for id in _free_beasts():
+		var bid := String(id)
+		opts.append({"label": TailedBeasts._bname(bid), "cb": func():
+			d["assign"][str(pair)] = bid
+			boss_dialog()})
+	Hud.dialog("Akatsuki — Lider", "Takım %d hangi canavarın peşine düşsün?" % pair, opts)
+
+
+static func _recruit_pick() -> void:
+	var opts := []
+	var cs: Array = _candidates(MEMBER_LV)
+	if cs.size() < 5:   # kaçak az: köyüne bağı zayıf güçlüler de yüzüğe ikna edilebilir (katılırsa köyünden kaçar)
+		cs.append_array(WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= MEMBER_LV and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "" and (int(q.get("loyalty", 50)) < 50 or q.get("grief", false))))
+	cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	for p in cs.slice(0, 5):
+		var pid := String(p["id"])
+		opts.append({"label": "%s (Güç %d, %s)" % [String(p["name"]), int(p["level"]), WorldPeople.vname(String(p["village"]))], "cb": func():
+			var sl: Array = D()["slots"]
+			var free = sl.find("", 1)
+			if free < 0:
+				return
+			var q = WorldPeople.get_p(pid)
+			if randf() < clampf(0.45 + (float(Game.profile.get("level", 1)) - float(q["level"])) / 200.0 - (0.0 if WorldPeople.is_rogue(q) else 0.2), 0.1, 0.9):
+				if not WorldPeople.is_rogue(q):
+					WorldPeople.defect(q, "Akatsuki'nin çağrısına uyup köyüne sırt çevirdi")
+				sl[free] = pid
+				WorldPeople.log_event(q, "Akatsuki'ye katıldı; %s yüzüğünü taktı" % ring(free))
+				_news("%s Akatsuki'ye katıldı ve %s yüzüğünü taktı." % [String(q["name"]), ring(free)])
+				Hud.dialog("Akatsuki — Lider", "%s yüzüğü taktı." % String(q["name"]), [])
+			else:
+				Hud.dialog("Akatsuki — Lider", "%s çağrını geri çevirdi: \"Kimsenin emrine girmem.\"" % String(q["name"]), [])})
+	if opts.is_empty():
+		Hud.dialog("Akatsuki — Lider", "Şu an yüzüğe layık bir kaçak yok (Güç %d+)." % MEMBER_LV, [])
+		return
+	Hud.dialog("Akatsuki — Lider", "Kime yüzük gönderilsin?", opts)
+
+
+static func _expel_pick() -> void:
+	var opts := []
+	for p in members():
+		var pid := String(p["id"])
+		opts.append({"label": String(p["name"]), "cb": func():
+			var sl: Array = D()["slots"]
+			var i := slot_of(pid)
+			if i > 0:
+				sl[i] = ""
+				(D()["assign"] as Dictionary).erase(str(i / 2))
+			WorldPeople.log_event(WorldPeople.get_p(pid), "Akatsuki'den kovuldu")
+			_news("%s Akatsuki'den kovuldu." % String(WorldPeople.get_p(pid)["name"]))
+			boss_dialog()})
+	Hud.dialog("Akatsuki — Lider", "Kimin yüzüğü alınsın?", opts)
+

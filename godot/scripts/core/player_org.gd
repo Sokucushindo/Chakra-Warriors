@@ -1,0 +1,295 @@
+extends RefCounted
+## Kendi örgütün (2026-11-30; kullanıcı istek.png "making your own organization": "amacını biz belirleyelim, alım da amaca göre").
+## Evindeki ya da kaçak sığınağındaki masada [F] Örgüt masası. Kurarken amacı seçersin; aday havuzu, gelir ve örgütün dünyada
+## yaptığı iş amaca göre değişir. Üyeler dünyanın gerçek ninjalarıdır (WorldPeople, porg bayrağı): ölürler, ihanet edebilirler,
+## Akatsuki onları alamaz. Örgüt yokken güçlü bir kaçak isen Akatsuki'yi de buradan kurabilirsin.
+const GOALS := {
+	"yohei": {"name": "Yōheidan", "desc": "Paralı askerler: güçlü kaçakları toplar, sözleşmeli işlerden para kazanır.", "min": 60},
+	"kariudo": {"name": "Bijū Kariudo", "desc": "Kuyruklu canavar avcıları: takımlar canavar avlar; yakalanan canavar senin mühür kabına gelir.", "min": 90},
+	"kakurega": {"name": "Kakurega", "desc": "Sığınak: kovalanan kaçakları korur; üye bulmak kolay ama güçleri düşük. Başındaki ödül yavaşça söner.", "min": 0},
+	"kekkei": {"name": "Kekkei no Mori", "desc": "Kan soyu koruyucuları: kekkei genkai ve dōjutsu taşıyanları toplar, avlanan kan soylarını kurtarır.", "min": 30},
+	"joho": {"name": "Kage no Me", "desc": "Bilgi ağı: algılayıcı ve casus klanlarını toplar; köylerin sırları, Akatsuki'nin hareketleri sana gelir, bilgi satar.", "min": 30},
+	"kakumei": {"name": "Kakumei", "desc": "İhtilal: seçtiğin bir köyün Kage'sini devirmek için güç toplar.", "min": 70},
+}
+const SENSE := ["yamanaka", "aburame", "hyuga", "inuzuka", "nara", "kurama", "uchiha"]
+const MAX := 10
+const TICK := 300.0   # gerçek sn: örgütün bir "günü"
+
+static var _t := 60.0
+
+
+static func D() -> Dictionary:
+	return Game.profile.get("porg", {})
+
+
+static func exists() -> bool:
+	return not Game.profile.is_empty() and not D().is_empty()
+
+
+static func L():
+	return LazyFx.g("Lang")
+
+
+static func members() -> Array:
+	var out := []
+	for id in D().get("members", []):
+		var p: Dictionary = WorldPeople.get_p(String(id))
+		if not p.is_empty() and WorldPeople.alive(p):
+			out.append(p)
+	return out
+
+
+static func power() -> int:
+	var s := int(Game.profile.get("level", 1))
+	for p in members():
+		s += int(p["level"])
+	return s
+
+
+# ------------------------------------------------------------------ masa
+static func table() -> void:
+	if not exists():
+		_found_dialog()
+		return
+	var d := D()
+	var g: Dictionary = GOALS[String(d["goal"])]
+	var opts := []
+	if members().size() < MAX:
+		opts.append({"label": L().t("Yeni üye ara (amaca göre adaylar)"), "cb": _recruit_pick})
+	if not members().is_empty():
+		opts.append({"label": L().t("Üyeleri gör / çıkar"), "cb": _members_dialog})
+	if int(d.get("funds", 0)) > 0:
+		opts.append({"label": L().t("Kasadan al (%d Ryō)") % int(d["funds"]), "cb": func():
+			Progress.add_ryo(int(d["funds"]))
+			d["funds"] = 0
+			table()})
+	match String(d["goal"]):
+		"kariudo":
+			opts.append({"label": L().t("Av emri ver"), "cb": _hunt_pick})
+		"kakumei":
+			var tgt := String(d.get("target", ""))
+			opts.append({"label": L().t("%s'ye saldırı emri ver (güç %d / gereken %d)") % [WorldPeople.vname(tgt), power(), _need(tgt)], "cb": _assault})
+	opts.append({"label": L().t("Örgütü dağıt"), "cb": func():
+		Hud.dialog(String(d["name"]), L().t("Örgütü dağıtırsan üyeler kendi yoluna gider. Emin misin?"), [
+			{"label": L().t("Dağıt"), "cb": dissolve}, {"label": L().t("Vazgeç"), "cb": func(): pass}])})
+	var txt: String = L().t("%s — amaç: %s\n%s\nÜye: %d / %d    Toplam güç: %d    Kasa: %d Ryō") % [String(d["name"]), L().t(String(g["name"])), L().t(String(g["desc"])), members().size(), MAX, power(), int(d.get("funds", 0))]
+	if String(d["goal"]) == "kakumei":
+		txt += "\n" + L().t("Hedef: %s") % WorldPeople.vname(String(d.get("target", "")))
+	Hud.dialog(String(d["name"]), txt, opts)
+
+
+static func _found_dialog() -> void:
+	var opts := []
+	if Orgs.is_rogue() and not WorldAkatsuki.exists() and int(Game.profile.get("level", 1)) >= int(WorldAkatsuki.FOUND_LV * 0.7):
+		opts.append({"label": L().t("Akatsuki'yi kur (kızıl bulutlar)"), "tip": L().t("Kanon örgüt: kaçakları yüzüklerle toplar, önce para, sonra kuyruklu canavarlar."), "cb": WorldAkatsuki.found_by_player})
+	for gk in GOALS:
+		var g: Dictionary = GOALS[gk]
+		var k2: String = gk
+		opts.append({"label": L().t(String(g["name"])), "tip": L().t(String(g["desc"])), "cb": func(): _found(k2)})
+	Hud.dialog(L().t("Örgüt kur"), L().t("Kendi örgütünü kuracaksın. Amacı ne olacak? Kimleri arayacağın, örgütün dünyada ne yapacağı buna bağlı."), opts)
+
+
+static func _found(goal: String) -> void:
+	if goal == "kakumei":
+		var opts := []
+		for v in LazyFx.g("WorldRelations").GREAT:
+			if v == Progress.home() and not Orgs.is_rogue():
+				continue
+			var vv: String = v
+			opts.append({"label": WorldPeople.vname(vv), "cb": func(): _create(goal, vv)})
+		Hud.dialog(L().t("Örgüt kur"), L().t("Hangi köyün Kage'sini devireceksin?"), opts)
+		return
+	_create(goal, "")
+
+
+static func _create(goal: String, target: String) -> void:
+	Game.profile["porg"] = {"name": String(GOALS[goal]["name"]), "goal": goal, "target": target, "members": [], "funds": 0, "founded": Aging.clock()}
+	Journal.add(L().t("%s örgütünü kurdum.") % String(GOALS[goal]["name"]), "milestone")
+	Hud.banner(L().t("ÖRGÜT KURULDU"), L().t("%s. Masadan üye aramaya başla.") % String(GOALS[goal]["name"]), Color(0.9, 0.75, 0.4))
+	table()
+
+
+# ------------------------------------------------------------------ alım
+## Amaca göre aday havuzu: dünyanın gerçek ninjaları
+static func candidates() -> Array:
+	var d := D()
+	var goal := String(d["goal"])
+	var minlv: int = int(GOALS[goal]["min"])
+	var out := []
+	for p in WorldPeople.all().values():
+		if not WorldPeople.alive(p) or p.get("missing", false) or p.get("porg", false) or WorldAkatsuki.is_member(p) or String(p.get("kage", "")) != "":
+			continue
+		if int(p["level"]) < minlv:
+			continue
+		var rogue: bool = WorldPeople.is_rogue(p)
+		var c := String(p.get("clan", ""))
+		var ok := false
+		var loyal := int(p.get("loyalty", 50))
+		match goal:
+			"yohei", "kariudo":
+				ok = rogue or loyal < 50   # köyüne bağı zayıf olan da ikna olup kaçabilir (Akatsuki gibi)
+			"kakurega":
+				ok = rogue or loyal < 35 or p.get("grief", false)
+			"kekkei":
+				ok = int(ClanWorld.EYE_KIND.get(c, 0)) > 0 or not (p.get("nat", []) as Array).is_empty()
+			"joho":
+				ok = c in SENSE
+			"kakumei":
+				ok = rogue or (String(p["village"]) == String(d.get("target", "")) and int(p.get("loyalty", 50)) < 45)
+		if ok:
+			out.append(p)
+	out.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	if goal == "kakurega":
+		out.reverse()   # sığınak en çaresizleri arar
+	return out.slice(0, 6)
+
+
+static func _recruit_pick() -> void:
+	var opts := []
+	for p in candidates():
+		var pid := String(p["id"])
+		opts.append({"label": "%s (Güç %d, %s%s)" % [String(p["name"]), int(p["level"]), WorldPeople.vname(String(p["village"])), L().t(", kaçak") if WorldPeople.is_rogue(p) else ""], "cb": func(): _invite(pid)})
+	if opts.is_empty():
+		Hud.dialog(String(D()["name"]), L().t("Şu an bu amaca uyan aday yok. Dünya değiştikçe yenileri çıkar."), [])
+		return
+	Hud.dialog(String(D()["name"]), L().t("Kime ulak gönderilsin?"), opts)
+
+
+## Davet: kabul şansı güç farkı, ün ve amaca göre; köyünde olan aday kabul ederse köyünden kaçar
+static func _invite(pid: String) -> void:
+	var p: Dictionary = WorldPeople.get_p(pid)
+	if p.is_empty():
+		return
+	var me := float(Game.profile.get("level", 1))
+	var ch := 0.4 + (me - float(p["level"])) / 250.0 + float(Orgs.flags().get("infamy", 0)) / 3000.0
+	if String(D()["goal"]) == "kakurega" and WorldPeople.is_rogue(p):
+		ch += 0.3   # kovalananlar sığınağa koşar
+	if not WorldPeople.is_rogue(p):
+		ch -= 0.25
+	if randf() > clampf(ch, 0.05, 0.92):
+		Hud.dialog(String(p["name"]), L().t("Senin örgütün mü? ...Hayır. Kendi yolumda yürürüm."), [])
+		return
+	if not WorldPeople.is_rogue(p):
+		WorldPeople.defect(p, "%s örgütüne katılmak için köyünü bıraktı" % String(D()["name"]))
+	p["porg"] = true
+	(D()["members"] as Array).append(pid)
+	WorldPeople.log_event(p, "%s örgütüne katıldı" % String(D()["name"]))
+	Hud.dialog(String(p["name"]), L().t("Peki. Senin bayrağın altındayım."), [])
+	LazyFx.g("WorldNews").headline(L().t("%s, %s adlı örgüte katıldı.") % [String(p["name"]), String(D()["name"])], Color(0.9, 0.75, 0.5))
+
+
+static func _members_dialog() -> void:
+	var opts := []
+	for p in members():
+		var pid := String(p["id"])
+		opts.append({"label": L().t("Çıkar: %s (Güç %d)") % [String(p["name"]), int(p["level"])], "cb": func():
+			(D()["members"] as Array).erase(pid)
+			WorldPeople.get_p(pid).erase("porg")
+			table()})
+	Hud.dialog(String(D()["name"]), L().t("Üyeler:"), opts)
+
+
+# ------------------------------------------------------------------ amaçlara göre iş
+static func _hunt_pick() -> void:
+	var opts := []
+	for id in WorldAkatsuki._free_beasts():
+		var bid := String(id)
+		opts.append({"label": TailedBeasts._bname(bid), "cb": func():
+			D()["hunt"] = bid
+			Hud.dialog(String(D()["name"]), L().t("Avcılar %s'nin peşine düştü.") % TailedBeasts._bname(bid), [])})
+	Hud.dialog(String(D()["name"]), L().t("Hangi canavar avlansın?"), opts)
+
+
+static func _need(vid: String) -> int:
+	var kw: Dictionary = LazyFx.g("ClanPolitics")._kage_person(vid)
+	return int(kw.get("level", 220)) * 3
+
+
+## İhtilal: güç yeterse hedef köyün Kage'si devrilir; örgütün en güçlüsü (ya da sen) Kage'nin yerine geçer
+static func _assault() -> void:
+	var tgt := String(D().get("target", ""))
+	if tgt == "":
+		return
+	var ok: bool = float(power()) * randf_range(0.8, 1.2) > float(_need(tgt))
+	var ms := members()
+	ms.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	if not ok:
+		for p in ms.slice(0, maxi(1, ms.size() / 3)):
+			WorldPeople._die(p, "%s'ye saldırıda öldü" % WorldPeople.vname(tgt))
+		Hud.banner(L().t("SALDIRI PÜSKÜRTÜLDÜ"), L().t("%s savunması örgütünü dağıttı; üyelerinin bir kısmı öldü.") % WorldPeople.vname(tgt), Color(0.9, 0.3, 0.25))
+		return
+	if ms.is_empty():
+		return
+	var nk: Dictionary = ms[0]
+	LazyFx.g("ClanPolitics")._crown(tgt, nk, "%s örgütünün saldırısıyla devrildi" % String(D()["name"]))
+	(D()["members"] as Array).erase(String(nk["id"]))
+	nk.erase("porg")
+	Hud.banner(L().t("İHTİLAL"), L().t("%s düştü! Yeni Kage örgütünden %s.") % [WorldPeople.vname(tgt), String(nk["name"])], Color(0.95, 0.4, 0.3))
+	Journal.add(L().t("%s örgütü %s'nin Kage'sini devirdi.") % [String(D()["name"]), WorldPeople.vname(tgt)], "milestone")
+
+
+static func dissolve() -> void:
+	for p in members():
+		p.erase("porg")
+	Game.profile.erase("porg")
+	Hud.msg(L().t("Örgüt dağıldı."), Color(0.8, 0.8, 0.85))
+
+
+## Örgütün dünyadaki işi (Kage._process üzerinden)
+static func tick(dt: float) -> void:
+	if not exists():
+		return
+	_t -= dt
+	if _t > 0.0:
+		return
+	_t = TICK
+	var d := D()
+	var ms := members()
+	d["members"] = ms.map(func(p): return String(p["id"]))
+	var lv := 0
+	for p in ms:
+		lv += int(p["level"])
+	match String(d["goal"]):
+		"yohei":
+			d["funds"] = int(d.get("funds", 0)) + lv * 25
+			if not ms.is_empty() and randf() < 0.08:
+				var p: Dictionary = ms.pick_random()
+				WorldPeople._die(p, "%s adına sözleşmeli bir işte öldü" % String(d["name"]))
+		"kakurega":
+			d["funds"] = int(d.get("funds", 0)) + lv * 5
+			var st = Orgs.state()
+			st["bounty"] = maxi(0, int(st.get("bounty", 0)) - 500)   # sığınak: izin soğur, başındaki ödül söner
+		"kekkei":
+			d["funds"] = int(d.get("funds", 0)) + lv * 8
+			if randf() < 0.15 and ms.size() < MAX:   # avlanan bir kan soyu taşıyıcısı sığınmaya gelir
+				for p in WorldPeople.all().values():
+					if WorldPeople.alive(p) and not p.get("porg", false) and not WorldAkatsuki.is_member(p) and int(ClanWorld.EYE_KIND.get(String(p.get("clan", "")), 0)) > 0 and int(p.get("loyalty", 50)) < 40:
+						WorldPeople.defect(p, "kan soyu avından kaçıp %s örgütüne sığındı" % String(d["name"]))
+						p["porg"] = true
+						(d["members"] as Array).append(String(p["id"]))
+						LazyFx.g("WorldNews").headline(L().t("%s, kan soyu avından kaçıp %s örgütüne sığındı.") % [String(p["name"]), String(d["name"])], Color(0.8, 0.9, 1.0))
+						break
+		"joho":
+			d["funds"] = int(d.get("funds", 0)) + lv * 15
+			if WorldAkatsuki.exists() and randf() < 0.3:
+				var asg: Dictionary = WorldAkatsuki.D().get("assign", {})
+				if not asg.is_empty():
+					var k: String = asg.keys().pick_random()
+					Hud.msg(L().t("Bilgi ağı: Akatsuki'nin bir takımı %s'nin peşinde.") % TailedBeasts._bname(String(asg[k])), Color(0.85, 0.7, 1.0), 5.0)
+		"kariudo":
+			d["funds"] = int(d.get("funds", 0)) + lv * 6
+			var tgt := String(d.get("hunt", ""))
+			if tgt != "" and ms.size() >= 2 and tgt in WorldAkatsuki._free_beasts() and randf() < clampf((lv - 180.0) / 600.0, 0.03, 0.5):
+				var b: Dictionary = TailedBeasts.beasts()[tgt]
+				if String(b.get("state", "")) == "host":
+					var h: Dictionary = b["host"]
+					var hw = WorldPeople.get_p(String(h.get("wp", "")))
+					if not hw.is_empty():
+						WorldPeople._die(hw, "İçindeki %s, %s avcıları tarafından söküldü" % [TailedBeasts._bname(tgt), String(d["name"])])
+					LazyFx.g("BeastTransfer").on_extracted(h, TailedBeasts._bname(tgt))
+					b.erase("host")
+				b["state"] = "sealed_jar"
+				d["hunt"] = ""
+				Hud.banner(L().t("AV TAMAM"), L().t("Avcıların %s'yi yakalayıp mühür kabına koydu. Artık senin elinde.") % TailedBeasts._bname(tgt), Color(1, 0.75, 0.35))
+		"kakumei":
+			d["funds"] = int(d.get("funds", 0)) + lv * 10
