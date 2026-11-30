@@ -56,6 +56,8 @@ static func tick(_dt: float) -> void:
 	if not c.is_empty():
 		if Aging.clock() > float(c["until"]) and live.is_empty():
 			_resolve_without_player()
+		elif live.is_empty() and _player_kage():
+			_arrivals()
 		return
 	if Aging.clock() < float(d["next"]):
 		return
@@ -79,7 +81,10 @@ static func _call() -> void:
 			break
 		d["rot"] = int(d["rot"]) + 1
 	var items := agenda(host)
-	d["cur"] = {"host": host, "items": items, "until": Aging.clock() + WAIT, "at": Aging.clock()}
+	d["cur"] = {"host": host, "items": items, "until": Aging.clock() + WAIT, "at": Aging.clock(), "arr": {}, "ann": {}}
+	for v in ms:   # her Kage kendi köyünden yola çıkar, yol süresi kadar sonra varır (ev sahibi zaten evinde)
+		if v != host and not (_player_kage() and v == Progress.home()):
+			d["cur"]["arr"][v] = Aging.clock() + WAIT * randf_range(ARRIVE.x, ARRIVE.y)
 	var hn: String = _hn(host)
 	WR()._news(L().t("Kage Zirvesi bu kez %s'de toplanıyor. Gündemde %d madde var.") % [hn, items.size()], Color(1, 0.85, 0.5))
 	if _player_kage():
@@ -239,6 +244,11 @@ static func _apply(host: String, it: Dictionary, votes: Dictionary) -> String:
 	for i in yes.size():
 		for j in range(i + 1, yes.size()):
 			WR().change(String(yes[i]), String(yes[j]), 4 if t == "akatsuki" else 2)
+	if t == "akatsuki":   # gerçek etki: bir yıl boyunca katılan köylerin jinchūriki'si korunur (WorldAkatsuki av şansı yarıya iner)
+		WR().D()["akatsuki_front"] = {"until": Aging.clock() + WR().TREATY_LEN, "members": yes.duplicate()}
+	if t == "sinav":   # gerçek etki: ev sahibi köye bir yıl sınav geliri (oyuncunun köyüyse hazineye)
+		if Kage.is_kage() and a == Progress.home():
+			Kage.st()["funds"] = int(Kage.st()["funds"]) + 4000 * yes.size()
 	if t == "sinav":
 		for y in yes:
 			WR().change(y, a, 3)
@@ -304,20 +314,235 @@ static func host_door(host: String) -> Dictionary:
 
 
 static func _invite(host: String) -> void:
-	var msg: String = L().t("Kage-sama, Kage Zirvesi bu kez %s'de toplanıyor. Diğer Kage'ler yola çıktı; gecikirseniz zirve sizsiz yapılır.") % _hn(host)
+	var msg: String = L().t("Kage-sama, Kage Zirvesi bu kez %s'de toplanıyor. Diğer Kage'ler korumalarıyla yola çıktı; gecikirseniz zirve sizsiz yapılır.") % _hn(host)
 	if host == Progress.home():
-		msg = L().t("Kage-sama, Kage Zirvesi'ne bu kez biz ev sahipliği yapıyoruz. Kage'ler kulemizdeki zirve salonunda toplanıyor.")
+		msg = L().t("Kage-sama, Kage Zirvesi'ne bu kez biz ev sahipliği yapıyoruz. Kage'ler korumalarıyla köyümüze geliyor; kulemizdeki zirve salonunda toplanacağız.")
+	_mark(host)
+	var pl = Game.player
+	if pl != null and LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) == Progress.home() and (Interiors.inst == null or Interiors.inst.inside == ""):
+		LazyFx.g("ClanIssues").messenger(Progress.home(), "", msg, true, host, "", {}, journey_options(host))
+	else:
+		Hud.banner(L().t("ULAK ŞAHİN"), msg, Color(1, 0.85, 0.5))
+		if host != Progress.home() and not Hud.dialog_open():
+			Hud.dialog(L().t("ULAK ŞAHİN"), msg, journey_options(host))
+	Kage.add_log(L().t("Kage Zirvesi'ne davet: %s.") % _hn(host))
+
+
+## Haritada zirvenin kapısını işaretle (köy yüklü değilse varınca işaretlenir)
+static func _mark(host: String) -> void:
 	var dr := host_door(host)
 	if not dr.is_empty():
 		var p: Vector3 = dr["pos"]
 		Game.profile["waypoint"] = [p.x, p.y, p.z, L().t("Kage Zirvesi — %s") % _hn(host)]
 		Game.profile["track"] = "waypoint"
+
+
+# ------------------------------------------------------------------ yolculuk + geliş
+## (2026-11-30 kullanıcı: "Kage zirvesine katıldım, ışınlandı mı, ne ara geldi bu adamlar"): zirve artık görünür bir yolculuk.
+## Oyuncu korumalarıyla yola çıkar (yol süresi kartı, ev sahibi köyün kenarına varış, karşılayan muhafız, kuleye işaret);
+## NPC Kage'lerin her biri kendi varış anında korumalarıyla gelir: köydeysen kuleye yürüdüklerini görürsün, salondaysan
+## kapıdan girip koltuklarına otururlar. Zirve gelmeyen Kage'yi kısa bir süre bekler, sonra açılır.
+const ARRIVE := Vector2(0.12, 0.55)   # NPC Kage'nin varışı: davetten sonra WAIT'in bu kesri
+
+static func journey_options(host: String) -> Array:
+	if host == Progress.home():
+		return []
+	return [{"label": L().t("Korumalarımla yola çıkıyorum"), "cb": func(): depart(host)},
+		{"label": L().t("Kendim giderim (haritada işaretli)"), "cb": func():
+			Hud.msg(L().t("Zirve %s'de. Gecikirsen Kage'ler sensiz karar verir.") % _hn(host), Color(1, 0.85, 0.5), 5.0)}]
+
+
+## Yol süresi (gün): köyler arası harita uzaklığından
+static func travel_days(a: String, b: String) -> int:
+	var va: Dictionary = Game.village(a)
+	var vb: Dictionary = Game.village(b)
+	if va.is_empty() or vb.is_empty():
+		return 3
+	return clampi(int(round(Vector2(va["x"], va["y"]).distance_to(Vector2(vb["x"], vb["y"])) / 900.0)), 1, 6)
+
+
+static func depart(host: String) -> void:
+	var main = Game.get_tree().current_scene
+	if main == null or not main.has_method("fast_travel") or Game.player == null or cur().is_empty():
+		return
+	var home := Progress.home()
+	var days := travel_days(home, host)
+	var II = Interiors.inst
+	if II != null and II.inside != "":
+		II.abort()
+	# yol kartı: ekran kararır, kimin nereden nereye kaç günde gittiği yazar
+	if II != null:
+		II.title_lbl.text = L().t("%s korumalarıyla yola çıktı") % Kage.kage_name(home) + "
+" + L().t("%s → %s · %d gün yol") % [WR().vn(home), _hn(host), days]
+		await II._fade(1.0, 0.6)
+		II.title_lbl.modulate.a = 1.0
+		await Game.get_tree().create_timer(2.6).timeout
+	await main.fast_travel(host, L().t("Kage Zirvesi için geldin"))
+	if II != null:
+		II.title_lbl.modulate.a = 0.0
+		II._fade(0.0, 0.6)
+	_arrive_gate(host)
+
+
+## Varış: ev sahibi köyün kenarında (geldiğin yönde) korumalarınla; bir muhafız karşılar, kuleyi işaretler
+static func _arrive_gate(host: String) -> void:
 	var pl = Game.player
-	if pl != null and LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) == Progress.home() and (Interiors.inst == null or Interiors.inst.inside == ""):
-		LazyFx.g("ClanIssues").messenger(Progress.home(), "", msg, true, host)
+	var hv: Dictionary = Game.village(host)
+	var gv: Dictionary = Game.village(Progress.home())
+	if pl == null or hv.is_empty():
+		return
+	var dr := host_door(host)
+	if not dr.is_empty() and not gv.is_empty():
+		var door: Vector3 = dr.get("out", dr["pos"])
+		var q: Vector3 = _line_ground(door, _wdir(host, Progress.home()), 110.0)
+		q.y = Game.ground_height(q.x, q.z)
+		pl.respawn(q + Vector3.UP * 0.5)
+	for m in LazyFx.g("KageGuard").nodes:   # korumalar yanında
+		var n = m.get("node")
+		if n != null and is_instance_valid(n):
+			n.global_position = pl.global_position + Vector3(randf_range(-2, 2), 0.3, randf_range(2, 3))
+	_mark(host)
+	var who: String = L().t("%s Muhafızı") % _hn(host)
+	var lk: Dictionary = Interiors.envoy_look(host) if host != "tetsu" else {}
+	var waiting: Array = members().filter(func(v): return v != host and v != Progress.home() and not arrived(v)).map(func(v): return Progress.kage_title(v))
+	var here_now: Array = members().filter(func(v): return v != Progress.home() and (v == host or arrived(v))).map(func(v): return Progress.kage_title(v))
+	var msg: String = L().t("Hoş geldiniz, %s-sama. Zirve salonu kulede; sizi bekliyorlar.") % Progress.kage_title(Progress.home())
+	if host == "tetsu":
+		msg = L().t("Demir Ülkesi'ne hoş geldiniz, %s-sama. General Mifune kalede, zirve salonunda bekliyor.") % Progress.kage_title(Progress.home())
+	if not here_now.is_empty():
+		msg += "\n" + L().t("Gelenler: %s.") % ", ".join(PackedStringArray(here_now))
+	if not waiting.is_empty():
+		msg += "\n" + L().t("Yolda olanlar: %s.") % ", ".join(PackedStringArray(waiting))
+	await Game.get_tree().create_timer(1.2).timeout
+	if host != "tetsu":
+		LazyFx.g("ClanIssues").messenger(host, "", msg, false, host, who, lk)
 	else:
-		Hud.banner(L().t("ULAK ŞAHİN"), msg, Color(1, 0.85, 0.5))
-	Kage.add_log(L().t("Kage Zirvesi'ne davet: %s.") % _hn(host))
+		Hud.dialog(L().t("Samuray Muhafız"), msg, [])
+
+
+## Dünyada ev sahibi köyden konuk köye doğru yön (yatay birim vektör)
+static func _wdir(host: String, guest: String) -> Vector3:
+	var hv: Dictionary = Game.village(host)
+	var gv: Dictionary = Game.village(guest)
+	if hv.is_empty() or gv.is_empty():
+		return Vector3.BACK
+	var d: Vector3 = Game.from_map(Vector2(gv["x"], gv["y"])) - Game.from_map(Vector2(hv["x"], hv["y"]))
+	d.y = 0.0
+	return d.normalized() if d.length() > 1.0 else Vector3.BACK
+
+
+## Kapıdan yön boyunca en uzak boş zemin (en çok `far` m; kayalık köylerde open_ground suru aşıp çok uzağa atıyordu)
+static func _line_ground(from: Vector3, dir: Vector3, far: float) -> Vector3:
+	var space = Game.world.get_world_3d().direct_space_state if Game.world else null
+	var d := far
+	while d >= 6.0:
+		for side in [0.0, 4.0, -4.0]:
+			var q: Vector3 = from + dir * d + dir.cross(Vector3.UP) * side
+			if Missions._og_ok(q, space):
+				q.y = Game.ground_height(q.x, q.z)
+				return q
+		d -= 3.0
+	var p: Vector3 = from + dir * 6.0
+	p.y = Game.ground_height(p.x, p.z)
+	return p
+
+
+static func arrived(v: String) -> bool:
+	var c := cur()
+	if c.is_empty():
+		return false
+	var arr: Dictionary = c.get("arr", {})
+	return not arr.has(v) or Aging.clock() >= float(arr[v])
+
+
+## Varış anı gelen Kage'ler: duyuru + (köydeysen) kuleye yürüyüş / (salondaysan) kapıdan giriş
+static func _arrivals() -> void:
+	var c := cur()
+	var arr: Dictionary = c.get("arr", {})
+	if arr.is_empty():
+		return
+	if not c.has("ann"):
+		c["ann"] = {}
+	for v in arr:
+		if c["ann"].has(v) or Aging.clock() < float(arr[v]):
+			continue
+		c["ann"][v] = true
+		_announce(String(v))
+
+
+static func in_hall(host: String) -> bool:
+	var II = Interiors.inst
+	return II != null and ((host == "tetsu" and II.inside == "summit") or (host != "tetsu" and II.inside == "zirve"))
+
+
+static func _announce(v: String) -> void:
+	var host := String(cur()["host"])
+	if in_hall(host):
+		Interiors.inst.summit_arrive(v, host)
+		return
+	var pl = Game.player
+	if pl != null and (Interiors.inst == null or Interiors.inst.inside == "") and LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) == host:
+		_procession(v, host)
+	Hud.msg(L().t("%s korumalarıyla zirve için %s'ye vardı.") % [Kage.kage_name(v), _hn(host)], Color(1, 0.88, 0.6), 5.0)
+
+
+## Köyde: Kage ve iki koruması geldikleri yönden kuleye yürür, kapıdan girer
+static func _procession(v: String, host: String) -> void:
+	var dr := host_door(host)
+	var hv: Dictionary = Game.village(host)
+	var gv: Dictionary = Game.village(v)
+	if dr.is_empty() or hv.is_empty() or gv.is_empty():
+		return
+	var door: Vector3 = dr.get("out", dr["pos"])
+	var start: Vector3 = _line_ground(door, _wdir(host, v), 45.0)
+	var ks: Array = []
+	for k in 3:
+		var n := Villager.new()
+		n.role = "walker"
+		n.display_override = Kage.kage_name(v) if k == 0 else L().t("%s Muhafız") % WR().vn(v)
+		var lk: Dictionary = LazyFx.g("KageAttire").look(v) if k == 0 else ClanWorld.clan_look("", "jonin", v, k == 2, "adult")
+		lk = lk.duplicate()
+		lk["whole"] = true
+		n.look_extra = lk
+		n.lines_override = [L().t("Zirve için geldik.")] if k else [L().t("Zirvede görüşürüz.")]
+		Game.get_tree().current_scene.add_child(n)
+		if k == 0:
+			LazyFx.g("KageAttire").hat(n.model, v)
+		var p0: Vector3 = start + Vector3((k - 1) * 1.2, 0, 0 if k == 0 else 1.4)
+		p0.y = Game.ground_height(p0.x, p0.z)
+		n.global_position = p0
+		n.home = p0
+		n.goal = door
+		ks.append(n)
+	var t := 0.0
+	var best := INF
+	var best_t := 0.0
+	while t < 120.0:
+		await Game.get_tree().create_timer(0.3).timeout
+		t += 0.3
+		if not is_instance_valid(ks[0]):
+			break
+		var kp: Vector3 = ks[0].global_position
+		var hd := Vector2(kp.x - door.x, kp.z - door.z).length()
+		if hd < best - 1.0:
+			best = hd
+			best_t = t
+		elif t - best_t > 6.0:
+			break   # kapı kayanın tepesinde (Kumo) ya da yol kapalı: buradan kuleye çıkarlar
+		ks[0].goal = door
+		ks[0].wait = 0.0
+		var bk: Vector3 = kp - door
+		bk.y = 0.0
+		bk = bk.normalized() if bk.length() > 0.1 else Vector3.BACK
+		for k in [1, 2]:
+			if is_instance_valid(ks[k]):
+				ks[k].goal = kp + bk * 1.6 + bk.cross(Vector3.UP) * (0.9 if k == 1 else -0.9)
+				ks[k].wait = 0.0
+		if Vector2(kp.x - door.x, kp.z - door.z).length() < 2.8:
+			break
+	for n in ks:
+		if is_instance_valid(n):
+			n.vanish()
 
 
 # ------------------------------------------------------------------ salon
@@ -326,12 +551,9 @@ static func enter_room(host: String) -> void:
 	var dr := host_door(host)
 	if dr.is_empty() or Interiors.inst == null:
 		return
-	var d2: Dictionary = dr.duplicate()
-	d2["room"] = "zirve"
-	d2["vid"] = host
-	Interiors.inst.exit()
-	await Game.get_tree().create_timer(1.6).timeout
-	Interiors.inst.enter(d2)
+	if host == "tetsu":
+		return   # Demir'de zirve kalenin kendi salonunda (kapıdan girilir)
+	Interiors.inst.switch_room("zirve", host)   # bina içinden: dışarı çıkmadan
 
 
 ## Salonda oturacak Kage'ler (oyuncu kendi koltuğuna oturur)
@@ -343,6 +565,8 @@ static func seated() -> Array:
 		if _player_kage() and v == Progress.home():
 			out.append({"vid": v, "player": true})
 			continue
+		if not arrived(v):
+			continue   # henüz yolda: gelince kapıdan girip oturur
 		out.append({"vid": v, "who": Kage.kage_name(v), "look": LazyFx.g("KageAttire").look(v)})
 	return out
 
@@ -358,12 +582,29 @@ static func open_meeting(room: Node) -> void:
 		return
 	var host := String(c["host"])
 	var home := Progress.home()
+	live = {"nodes": {}}   # salon artık toplantıda (geç kalanlar aşağıda yürüyerek gelir)
+	Interact.items = Interact.items.filter(func(x): return String(x.get("kind", "")) != "summit_seat")
+	var late: Array = members().filter(func(v): return v != home and not arrived(v))
+	if not late.is_empty() and Interiors.inst != null:
+		Hud.msg(L().t("Yoldaki Kage'ler bekleniyor: %s") % ", ".join(PackedStringArray(late.map(func(v): return Progress.kage_title(v)))), Color(1, 0.88, 0.6), 5.0)
+		for v in late:
+			c["arr"][v] = Aging.clock()
+			c["ann"][v] = true
+			Interiors.inst.summit_arrive(v, host)
+			await room.get_tree().create_timer(3.0).timeout
+	var tw := 0.0
+	while Interiors.inst != null and Interiors.inst.arriving > 0 and tw < 60.0:
+		await room.get_tree().create_timer(0.3).timeout
+		tw += 0.3
+	await room.get_tree().create_timer(1.0).timeout   # oturanlar kuyruktan doğsun
+	if not is_instance_valid(room):
+		live = {}
+		return
 	var nodes := {}
 	for n in room.get_tree().get_nodes_in_group("talkers"):
 		if n.has_meta("summit_kage"):
 			nodes[String(n.get_meta("summit_kage"))] = n
 	live = {"nodes": nodes}
-	Interact.items = Interact.items.filter(func(x): return String(x.get("kind", "")) != "summit_seat")   # oturuldu: [F] yazısı kalkar
 	Game.player.input_locked = maxf(Game.player.input_locked, 1.0)
 	var hn = nodes.get(host)
 	var chair = hn if hn != null else (nodes.values()[0] if not nodes.is_empty() else null)

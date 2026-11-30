@@ -279,7 +279,7 @@ func _assist_tick(dt: float) -> void:
 		for e in get_tree().get_nodes_in_group("fighters"):
 			if not e is Enemy or e.dead or e.team != "enemy" or e.target != Game.player:
 				continue
-			if String(e.get_meta("faction", "")) in [home, "duel"] or e.global_position.distance_to(pp) > 35.0:
+			if String(e.get_meta("faction", "")) == home or Combat.friendly_bout(e) or e.global_position.distance_to(pp) > 35.0:
 				continue
 			threats.append(e)
 	if threats.is_empty():
@@ -740,7 +740,53 @@ func _inaug_done() -> void:
 
 
 # ================================================================== takımlar ve görev dağıtımı
+## Takım üyeleri köyün kayıtlı gerçek ninjaları (2026-11-30): lider jōnin, yanında chūnin / genin; aynı kişi iki takımda olmaz,
+## Kage koruması ya da klan başı takıma alınmaz. Görevde ölen gerçekten ölür (klan kaydından düşer).
+func _real_member(r: int, used: Array) -> Dictionary:
+	var CF = LazyFx.g("ClanFolk")
+	var vid := Progress.home()
+	var guards: Array = LazyFx.g("KageGuard").D().get("ids", [])
+	var cands := []
+	for c in CF.clans(vid):
+		if CF.dispersed(vid, c):
+			continue
+		for pp in CF.members(vid, c):
+			var key := "%s|%s" % [c, pp["id"]]
+			if int(pp["r"]) == r and not pp.get("hd", false) and not pp.get("d", false) and not key in used and not key in guards:
+				cands.append([c, pp])
+	if cands.is_empty():
+		return {}
+	var x: Array = cands.pick_random()
+	used.append("%s|%s" % [x[0], x[1]["id"]])
+	var rk: String = {1: "Genin", 2: "Chūnin", 3: "Jōnin"}[r]
+	var pw: int = {1: 15, 2: 30, 3: 55}[r] + clampi(int((CF.level_of(x[1]) - 30) / 5), -5, 10) + randi_range(-3, 4)   # eski takım ölçeği (görev zorlukları buna göre)
+	return {"name": CF.pname(x[1], x[0]), "rank": rk, "pow": pw, "cid": x[0], "pid": String(x[1]["id"])}
+
+
+func _used_members() -> Array:
+	var used := []
+	for sq in st()["squads"]:
+		for mm in sq["members"]:
+			if mm.has("pid"):
+				used.append("%s|%s" % [mm["cid"], mm["pid"]])
+	return used
+
+
 func _new_squad(i: int, power_bonus := 0) -> Dictionary:
+	var used := _used_members()
+	var lvl0 = int(st()["upg"].get("akademi", 0))
+	var real := []
+	for k0 in 3 + (1 if i % 2 == 0 else 0):
+		var r0: int = (3 if i % 2 == 0 else 2) if k0 == 0 else (2 if k0 == 1 and lvl0 >= 2 else 1)
+		var mm0 := _real_member(r0, used)
+		if not mm0.is_empty():
+			real.append(mm0)
+	if real.size() >= 3:
+		var pw0 = power_bonus
+		for mm in real:
+			pw0 += int(mm["pow"])
+		var lead: String = String(real[0]["name"]).get_slice(" ", 1) if " " in String(real[0]["name"]) else String(real[0]["name"])
+		return {"name": "Takım %s" % lead, "members": real, "power": pw0, "morale": 70, "status": "hazır", "busy": 0.0, "job": {}, "missions": 0}
 	var names = MEMBER_NAMES.duplicate()
 	names.shuffle()
 	var members = []
@@ -756,6 +802,23 @@ func _new_squad(i: int, power_bonus := 0) -> Dictionary:
 
 func _ensure_squads() -> void:
 	var sq: Array = st()["squads"]
+	# eski kayıt / ölen üyeler: takımı gerçek kişilerle yeniden kur (durumu korunur)
+	var CF = LazyFx.g("ClanFolk")
+	for i in sq.size():
+		var s0: Dictionary = sq[i]
+		var bad := false
+		for mm in s0["members"]:
+			if not mm.has("pid"):
+				bad = true
+			else:
+				var pp: Dictionary = CF.rec(Progress.home(), String(mm["cid"])).get("m", {}).get(String(mm["pid"]), {})
+				if pp.is_empty() or pp.get("d", false):
+					bad = true
+		if bad and s0["status"] == "hazır":
+			var nw := _new_squad(i)
+			for kk in ["morale", "missions"]:
+				nw[kk] = s0[kk]
+			sq[i] = nw
 	var want = 4 + int(st()["upg"].get("akademi", 0))
 	while sq.size() < want:
 		sq.append(_new_squad(sq.size()))
@@ -816,6 +879,11 @@ func _finish_job(sq: Dictionary) -> void:
 		if randf() < (0.25 - int(k["upg"].get("hastane", 0)) * 0.07) and (sq["members"] as Array).size() > 2:
 			var who = (sq["members"] as Array).pop_back()
 			lost = " — %s şehit düştü. Adı Anıt Taşı'na yazıldı." % who["name"]
+			if who.has("pid"):   # gerçek kişi: klan kaydından düşer (şehit derdi, yas, nüfus)
+				var CFk = LazyFx.g("ClanFolk")
+				var pp: Dictionary = CFk.rec(Progress.home(), String(who["cid"])).get("m", {}).get(String(who["pid"]), {})
+				if not pp.is_empty():
+					CFk.kill_one(Progress.home(), String(who["cid"]), pp, "%s görevinde şehit düştü" % String(req["title"]))
 		sq["power"] = _sum_pow(sq)
 		Missions._rep(Progress.home(), -3)
 		add_log("✘ %s başarısız: %s%s" % [sq["name"], req["title"], lost])
@@ -858,6 +926,7 @@ func daily_income() -> int:
 		if k["trade"][v]:
 			inc += 3500
 	inc -= (k["squads"] as Array).size() * 600
+	inc += int(k.get("clan_inc", 0))   # klan konularındaki kararlar (dükkân izni, vergi indirimi, maaş...)
 	return inc
 
 
@@ -961,7 +1030,7 @@ func _gen_event() -> void:
 			ev["title"] = "%s ordusu sınırda!" % Game.village(worst).get("name", worst)
 			ev["text"] = "Gerilim savaşa dönüştü. Öncü birlikler köy kapısına ilerliyor."
 	k["events"].append(ev)
-	Hud.msg("Kage masası: yeni olay — %s" % ev["title"], Color(1, 0.8, 0.4))
+	LazyFx.g("KageOffice").event_arrived(ev)   # haberi getiren kişi oyuncuyu bulur; olayı makamda kendisi anlatır
 
 
 func resolve_event(ev_id: int, choice: String) -> String:
@@ -1193,6 +1262,10 @@ func _process(dt: float) -> void:
 	LazyFx.g("ClanPolitics").tick(dt)   # klan bağlılığı, darbe (dünyanın tüm büyük köyleri)
 	LazyFx.g("ClanFolk").tick(dt)       # klan nüfusu: evlilik, doğum, terfi, yaşlılık
 	LazyFx.g("KageSummit").tick(dt)     # dönen Kage Zirvesi (köyler sırayla ev sahibi)
+	LazyFx.g("KageGuard").tick(dt)      # Kage'nin iki koruması (yanından ayrılmaz)
+	Orgs.anbu_call(dt)                  # oyuncu ANBU iken Kage'den özel emir
+	LazyFx.g("PlayerOrg").tick(dt)      # kendi örgütün (amacına göre iş, gelir)
+	LazyFx.g("Renown").tick(dt)         # ün: yolda katılmak isteyen / öldürmeye gelen
 	_raid_tick(dt)
 	_assist_tick(dt)
 	if not is_kage():

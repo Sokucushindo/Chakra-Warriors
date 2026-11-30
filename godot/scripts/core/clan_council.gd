@@ -38,13 +38,14 @@ static func seated(vid: String) -> Array:
 ## Gündem: konsey klanlarının açık dertleri + konseyde oturmayan klanlardan en ağırı + bilinen darbe hazırlığı
 static func agenda(vid: String) -> Array:
 	var out := []
-	for c in seated(vid):
+	var st := seated(vid)   # bir kez (her klan için yeniden hesaplanıyordu: konsey turu 130 ms)
+	for c in st:
 		for e in CI().issues(vid, c):
 			if not e.get("mission", false):
 				out.append({"clan": c, "e": e})
 				break
 	for c in CP().clans_of(vid):
-		if c in seated(vid):
+		if c in st:
 			continue
 		var iss: Array = CI().issues(vid, c).filter(func(e): return not e.get("mission", false))
 		if not iss.is_empty() and out.size() < 4:
@@ -58,7 +59,9 @@ static func tick(vid: String) -> void:
 	if d.get("called", false):
 		return
 	var due: bool = Aging.clock() >= float(d["next"])
-	var urgent: bool = agenda(vid).size() >= 3 or seated(vid).any(func(c): return int(CP().rec(vid, c).get("plot", 0)) == 1 and CP().rec(vid, c).get("watch", false))
+	var urgent := false
+	if not due:   # olağanüstü toplantı denetimi yalnız gerekince (ucuz yol önce)
+		urgent = seated(vid).any(func(c): return int(CP().rec(vid, c).get("plot", 0)) == 1 and CP().rec(vid, c).get("watch", false)) or agenda(vid).size() >= 3
 	if not (due or urgent):
 		return
 	if CP().player_kage_of(vid):
@@ -90,12 +93,7 @@ static func enter_room(vid: String) -> void:
 				door = it
 	if door.is_empty() or Interiors.inst == null:
 		return
-	var d2: Dictionary = door.duplicate()
-	d2["room"] = "konsey"
-	d2["vid"] = vid
-	Interiors.inst.exit()
-	await Game.get_tree().create_timer(1.6).timeout
-	Interiors.inst.enter(d2)
+	Interiors.inst.switch_room("konsey", vid)   # bina içinden: dışarı çıkmadan
 
 ## Masada oturanlar: konsey klanlarının başları (kayıttaki kişi) + iki köy büyüğü
 static func members(vid: String) -> Array:

@@ -1396,7 +1396,8 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	# ---- ANBU karargâhı (uçurumun dibinde, karanlık)
 	var anx = -480.0; var ann = cliff_n - 110.0
 	SpecialBuildings.anbu(b, decor, anx, ann)
-	b.interact(Vector3(anx, _gy(b, anx, ann - 22), ann - 22), 4.0, "enter", "[F] Gir: Anbu Karargâhı", {"room": "secret_hq", "vid": "konoha", "alias": "anbu", "out": _gp(b, anx, ann - 22)})
+	# giriş binanın kendi kapısından (SpecialBuildings.anbu: ön cephe kapısı n-4.15); eskiden surun avlu kapısındaydı (2026-11-30)
+	b.interact(Vector3(anx, _gy(b, anx, ann - 5.2), ann - 5.2), 3.0, "enter", "[F] Gir: Anbu Karargâhı", {"room": "secret_hq", "vid": "konoha", "alias": "anbu", "out": _gp(b, anx, ann - 6.8)})
 	occupied.append([anx, ann + 2, 40, 30, 25.0])
 	# ANBU: kapıda iki nöbetçi, surun çevresinde eşli devriye, avluda tek devriye + kütüğe vuran + hedefe kunai atan
 	# (SpecialBuildings.anbu ölçüleri: sur 72 x 52, merkez n+2; kapı n-24; avlu kütükleri n-16, hedefler n-8)

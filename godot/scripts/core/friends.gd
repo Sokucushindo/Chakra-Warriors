@@ -478,6 +478,7 @@ static func _friend_opts(id: String, v: Node) -> Array:
 			Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "provoke"), [])
 			add_bond(id, -14)})
 	opts.append_array(_romance_opts(id))
+	opts.append_array(LazyFx.g("BeastTransfer").friend_options(id, f))   # mühür kabındaki canavarı içine mühürle
 	if f.get("pupil", false):
 		pass   # öğrencin zaten senin takımın (görevlere PupilSquad ile gelir)
 	elif f.get("party", false):
@@ -965,6 +966,9 @@ static func arch(f: Dictionary) -> Dictionary:
 			a["auto_lv"] = lv
 	a["name"] = "%s (%s)" % [f["name"], rank_label(f)]
 	a["respawn"] = false
+	if f.has("beast"):   # içine canavar mühürlenmiş dost: canavarın chakrası ve teknikleriyle dövüşür
+		a["beast"] = String(f["beast"])
+		lv = maxi(lv, 100)
 	LazyFx.g("Stats").npc_ninja(a, lv)   # tanıdık ninja: ortak eğri
 	if f.has("taught"):   # hocasının öğrettiği teknikler önce
 		var js: Array = (a.get("jutsu", []) as Array).duplicate()
@@ -2174,6 +2178,7 @@ func _act_arrive() -> void:
 			var e = Enemy.new()
 			e.setup(a)
 			e.set_meta("spar", true)
+			e.set_meta("faction", "duel")   # dostça idman: köy yardıma koşmaz, kimse taraf tutmaz (Combat.friendly_bout)
 			get_tree().current_scene.add_child(e)
 			e.global_position = n.global_position
 			e.home = n.global_position

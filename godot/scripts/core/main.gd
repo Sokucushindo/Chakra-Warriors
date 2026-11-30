@@ -729,7 +729,7 @@ func travel_to_map(mx: float, my: float, name: String) -> void:
 	Hud.banner(name, "Işınlanma", Color(0.8, 0.95, 1.0))
 
 
-func fast_travel(vid: String) -> void:
+func fast_travel(vid: String, sub := "Hızlı seyahat") -> void:
 	var v = Game.village(vid)
 	resume()
 	FX.smoke_puff(player.global_position + Vector3.UP, 1.0, 14)
@@ -754,7 +754,7 @@ func fast_travel(vid: String) -> void:
 		loading.queue_free()
 		loading = null
 	player.respawn(Missions.open_ground(Game.from_map(Vector2(v["x"], v["y"] - float(v["r"]) * 0.5)), 60.0) + Vector3.UP * 0.5)   # binaların arasına sıkışmasın
-	Hud.banner(v["name"], "Hızlı seyahat", Color(0.8, 0.95, 1.0))
+	Hud.banner(v["name"], sub, Color(0.8, 0.95, 1.0))
 
 
 var _vram_t := -100.0

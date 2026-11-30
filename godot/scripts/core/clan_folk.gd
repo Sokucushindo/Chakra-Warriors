@@ -64,8 +64,20 @@ static func members(vid: String, clan: String) -> Array:
 
 
 ## Yaşayan nüfus: kayıtlı üyeler + dünyadaki isimli klan ninjaları
+## Kare içi önbellek (2026-11-30 takılma: klan turu her klan için bütün dünya kişilerini tarıyordu, köy turu 0,77 sn donduruyordu)
+static var _cnt := {}
+static var _cnt_f := -1
 static func count(vid: String, clan: String) -> int:
-	return members(vid, clan).size() + named(vid, clan).size()
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return members(vid, clan).size() + named(vid, clan).size()
+	var f := Engine.get_process_frames()
+	if f != _cnt_f:
+		_cnt.clear()
+		_cnt_f = f
+	var k := vid + "|" + clan
+	if not _cnt.has(k):
+		_cnt[k] = members(vid, clan).size() + named(vid, clan).size()
+	return int(_cnt[k])
 
 
 static func named(vid: String, clan: String) -> Array:
@@ -364,6 +376,8 @@ static func make_enemy(vid: String, clan: String, p: Dictionary) -> Enemy:
 	var a: Dictionary = ClanWorld.make_enemy(clan, maxi(8, level_of(p)), {"female": bool(p["f"]), "village": vid})
 	a["name"] = pname(p, clan)
 	a["respawn"] = false
+	if p.has("beast"):   # köyün jinchūriki'si (BeastTransfer): canavarın chakrasıyla dövüşür
+		a["beast"] = String(p["beast"])
 	var e := Enemy.new()
 	e.setup(a)
 	e.set_meta("clan_folk", [vid, clan, String(p["id"])])
@@ -561,13 +575,26 @@ static func _assign_doors(vid: String) -> void:
 	var out := {}
 	var left: Array = all_d.duplicate()
 	if vid == "konoha":
+		# 2026-11-30: dizi içinde "in" araması karesel kalıyordu (ilk turda ~0,8 sn donma) -> dizin kümesiyle tek geçiş
+		var taken := {}
 		for c in ClanWorld.KONOHA_DISTRICT:
 			var dd: Array = ClanWorld.KONOHA_DISTRICT[c]
 			var dc: Vector3 = Game.from_map(Vector2(float(v["x"]), float(v["y"])) + (dd[0] as Vector2))
-			var mine := left.filter(func(q): return Vector2(q.x - dc.x, q.z - dc.z).length() < float(dd[1]) * 1.1)
+			var rr: float = float(dd[1]) * 1.1
+			var mine := []
+			for qi in all_d.size():
+				if taken.has(qi):
+					continue
+				var q: Vector3 = all_d[qi]
+				if Vector2(q.x - dc.x, q.z - dc.z).length() < rr:
+					mine.append(q)
+					taken[qi] = true
 			if not mine.is_empty():
 				out[c] = mine
-				left = left.filter(func(q): return not q in mine)
+		left = []
+		for qi in all_d.size():
+			if not taken.has(qi):
+				left.append(all_d[qi])
 	left.sort_custom(func(a, b): return atan2(a.z - cen.z, a.x - cen.x) < atan2(b.z - cen.z, b.x - cen.x))
 	var rest := clans(vid).filter(func(c): return not out.has(c))
 	var hh := {}

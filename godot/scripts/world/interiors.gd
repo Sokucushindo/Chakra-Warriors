@@ -155,6 +155,32 @@ func exit() -> void:
 	busy = false
 
 
+## Bina içinde oda değiştir (Kage makamı ↔ konsey salonu ↔ zirve salonu): dışarı çıkmadan, aynı kapının üstünde yeni oda
+func switch_room(kind: String, vid: String) -> void:
+	if busy or inside == "":
+		return
+	busy = true
+	Sfx.play("step", Game.player.global_position, 0.8)
+	await _fade(1.0)
+	_clear()
+	var d2: Dictionary = door.duplicate()
+	d2["vid"] = vid
+	var keep: Dictionary = door
+	door = d2
+	_build(kind, int(d2.get("seed", 0)))
+	door = keep   # dışarı çıkış hep binanın gerçek kapısından
+	inside = kind
+	_teleport(origin + Vector3(0, 0.05, -2.4), 0.0)
+	_room_for_cam.call_deferred()
+	title_lbl.text = {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, "%s Kulesi — Kage Ofisi" % Progress.kage_title(vid))
+	await _fade(0.0)
+	var tw = create_tween()
+	tw.tween_property(title_lbl, "modulate:a", 1.0, 0.3)
+	tw.tween_interval(1.4)
+	tw.tween_property(title_lbl, "modulate:a", 0.0, 0.6)
+	busy = false
+
+
 ## Işınlamadan odayı kapat (oyuncu öldü / başka yere taşındı)
 func abort() -> void:
 	var was = inside
@@ -344,7 +370,7 @@ func _spawn_npc(req: Dictionary) -> void:
 		vg.display_override = req["display"]
 	vg.lines_override = req["lines"]
 	for k in req["extra"]:
-		if k in ["council_clan", "council_elder", "summit_kage"]:
+		if k in ["council_clan", "council_elder", "summit_kage", "squad_i"]:
 			vg.set_meta(k, req["extra"][k])   # konsey: toplantı sahnesi bu kişileri bulur
 		elif k != "kage_vid":
 			vg.set(k, req["extra"][k])
@@ -927,9 +953,9 @@ func _kage_office(vid: String) -> void:
 	var player_is_kage = Kage.is_kage() and Progress.home() == vid
 	var kn = kage_name(vid)
 	if player_is_kage:
-		person("keeper", 2.4, D - 2.2, -30.0, "Kıdemli Danışman", ["Masan seni bekliyor, %s-sama." % title, "Konsey raporları masanın sağında.", "Bugün üç diplomatik mektup geldi."])
+		person("keeper", 2.4, D - 2.2, -30.0, "Kıdemli Danışman", ["Masan seni bekliyor, %s-sama." % title, "Konsey raporları masanın sağında.", "Bugün üç diplomatik mektup geldi."], {"look_extra": advisor_look(vid)})
 		act(2.4, D - 2.2, 2.2, "clan_report", "[F] Danışmandan klanların durumunu dinle", {"vid": vid})
-		person("guard", 4.2, D - 3.4, -60.0, "Diplomasi Elçisi", ["Mektuplar mühürlü, yol azığı hazır."], {"look_extra": {"vest": Color(0.38, 0.48, 0.28), "top": Color(0.18, 0.22, 0.3), "pants": Color(0.18, 0.22, 0.3), "top_style": "uzun", "pants_style": "ninja", "band": Color(0.15, 0.22, 0.55), "satchel": true}})
+		person("guard", 4.2, D - 3.4, -60.0, "Diplomasi Elçisi", ["Mektuplar mühürlü, yol azığı hazır."], {"look_extra": envoy_look(vid)})
 		act(4.2, D - 3.4, 1.6, "envoy", "[F] Elçi gönder", {"vid": vid})
 		act(-W * 0.5 + 1.2, 6.0, 1.8, "council_door", "[F] Konsey salonuna geç", {"vid": vid})
 		bx(-W * 0.5 + 0.06, 1.25, 6.0, 0.08, 2.5, 1.6, Color(0.34, 0.22, 0.13))   # konsey salonunun kapısı (yan duvar)
@@ -941,6 +967,28 @@ func _kage_office(vid: String) -> void:
 			var wx: float = (float(wi) - (ws.size() - 1) * 0.5) * 1.7
 			person("guard", wx, D - 8.2, 180.0, "%s" % String(wv["who"]), [String(wv["title"])], {"look_extra": _whole(wv["look"])})   # ayakta bekler (eğilen hareketle yere gömülmüş gibi görünüyordu)
 			act(wx, D - 8.2, 1.4, "petition", "[F] %s ile görüş" % String(wv["who"]), {"vid": vid, "clan": wv["clan"], "iid": wv["iid"], "who": wv["who"]})
+		# olayı getirenler (ikinci sıra), takım liderleri (sol duvar), sorumlular (sağ duvar): masa işleri insanlarla yürür
+		var KO = LazyFx.g("KageOffice")
+		var evs: Array = (Kage.st()["events"] as Array).slice(0, 5)
+		for ei in evs.size():
+			var ev: Dictionary = evs[ei]
+			var rp: Dictionary = KO.reporter(ev)
+			var ex: float = (float(ei) - (evs.size() - 1) * 0.5) * 1.7
+			person("guard", ex, D - 9.8, 180.0, String(rp["who"]), [String(ev["title"])], {"look_extra": rp["look"]})
+			act(ex, D - 9.8, 1.3, "event_talk", "[F] %s ile görüş" % String(rp["who"]), {"eid": int(ev["id"])})
+		var rs: Array = KO.ready_squads().slice(0, 4)
+		for si in rs.size():
+			var sq: Dictionary = Kage.st()["squads"][rs[si]]
+			var sd: float = 8.4 + si * 1.3
+			person("guard", -W * 0.5 + 1.0, sd, 90.0, "%s — %s" % [String(sq["members"][0]["name"]), String(sq["name"])], [], {"look_extra": KO.leader_look(sq), "squad_i": rs[si]})
+			act(-W * 0.5 + 1.0, sd, 0.9, "squad_talk", "[F] %s ile görüş (takım lideri)" % String(sq["members"][0]["name"]), {"i": rs[si]})
+		var di := 0
+		for dk in KO.DEPTS:
+			var dpz: float = 8.0 + di * 1.25
+			var dlk: Dictionary = KO._civ_look({"akademi": "jonin", "hastane": "medic", "savunma": "jonin", "pazar": "merchant", "istihbarat": "jonin"}[dk], vid, di % 2 == 1)
+			person("guard", W * 0.5 - 1.0, dpz, -90.0, String(KO.DEPTS[dk][0]), [], {"look_extra": dlk})
+			act(W * 0.5 - 1.0, dpz, 0.8, "dept_talk", "[F] %s ile görüş" % String(KO.DEPTS[dk][0]), {"id": dk})
+			di += 1
 	else:
 		person("sitter", 0, D - 1.6, 0.0, kn, KAGE_LINES.get(vid, KAGE_LINES["konoha"]), {"look_extra": LazyFx.g("KageAttire").look(vid), "kage_vid": vid})   # koltuğunda oturur
 		if Kage.is_kage() and Progress.home() != vid and vid in LazyFx.g("WorldRelations").GREAT:   # başka köyün Kage'si olarak ziyaret
@@ -951,8 +999,7 @@ func _kage_office(vid: String) -> void:
 		if player_is_kage:
 			act(sx * 4.6, D - 1.2, 2.0, "anbu_report", "[F] ANBU komutanıyla konuş", {"vid": vid})
 		person("guard", sx * 4.6, D - 1.2, sx * 25.0, "ANBU Muhafız", ["...", "%s-sama'nın güvenliği bizden sorulur." % title, "Masaya fazla yaklaşma."],
-			{"look_extra": {"face_style": mk, "facegear": Color(0.96, 0.96, 0.94), "vest": Color(0.62, 0.62, 0.64), "top": Color(0.12, 0.12, 0.15), "top2": Color(0.12, 0.12, 0.15),
-				"pants": Color(0.12, 0.12, 0.15), "top_style": "kolsuz", "band": null}})
+			{"look_extra": anbu_look(mk, absi(hash(vid)) + int(sx + 1.0))})
 	var clerk = "Raporlar sıraya kondu, efendim." if player_is_kage else "%s seni bekliyor; görevleri bizzat dağıtır." % kn
 	person("keeper", 5.6, 4.3, 0.0, "Görev Kayıt Memuru", [clerk, "Raporunu teslim etmeyi unutma.", "Bugün D-rank çok, kediler yine kaçmış..."])
 	if LazyFx.g("KageSummit").here(vid):   # zirve bu köyde: kulenin zirve salonu açık
@@ -1021,6 +1068,7 @@ func _council(vid: String) -> void:
 		bx(sx3 * 1.75, 0.45, kd - 1.6, 0.55, 0.06, 0.55, wood, true)
 	if Kage.is_kage() and Progress.home() == vid:
 		act(0, kd - 0.6, 1.6, "council_seat", "[F] Kage koltuğuna otur", {"vid": vid})
+	act(2.2, 0.9, 1.4, "office_back", "[F] Kage makamına dön", {"vid": vid})
 
 
 ## Zirve salonu (ev sahibi köyün Kage kulesi): köy renklerinde yuvarlak masa, beş Kage koltuğu, her koltuğun arkasında o köyün
@@ -1059,10 +1107,11 @@ func _summit_hall(host: String) -> void:
 	_kj(th[3], Vector3(0, 4.4, D - 0.13), 1.6, acc)
 	for k in 3:
 		lamp(-5.0 + k * 5.0, H - 0.6, c, Color(1.0, 0.94, 0.85), 1.4, 12.0)
-	person("guard", -W * 0.5 + 1.6, 2.0, -40.0, "ANBU Muhafız", ["Zirve süresince salon mühürlüdür."], {"look_extra": {"face_style": "anbu_kedi", "facegear": Color(0.96, 0.96, 0.94), "vest": Color(0.62, 0.62, 0.64), "top": Color(0.12, 0.12, 0.15), "pants": Color(0.12, 0.12, 0.15), "top_style": "kolsuz", "band": null}})
-	person("guard", W * 0.5 - 1.6, 2.0, 40.0, "ANBU Muhafız", ["Kage'lerin güvenliği ev sahibi köyden sorulur."], {"look_extra": {"face_style": "anbu_kurt", "facegear": Color(0.96, 0.96, 0.94), "vest": Color(0.62, 0.62, 0.64), "top": Color(0.12, 0.12, 0.15), "pants": Color(0.12, 0.12, 0.15), "top_style": "kolsuz", "band": null}})
+	person("guard", -W * 0.5 + 1.6, 2.0, -40.0, "ANBU Muhafız", ["Zirve süresince salon mühürlüdür."], {"look_extra": anbu_look("anbu_kedi", absi(hash(host)))})
+	person("guard", W * 0.5 - 1.6, 2.0, 40.0, "ANBU Muhafız", ["Kage'lerin güvenliği ev sahibi köyden sorulur."], {"look_extra": anbu_look("anbu_kurt", absi(hash(host)) + 1)})
 	if LazyFx.g("KageSummit").here(host):
-		_summit_people(c, 4.9, 0.56)
+		_summit_people(c, 4.9, 0.56, [], true)
+	act(2.2, 0.9, 1.4, "office_back", "[F] Kage makamına dön", {"vid": host})
 
 
 ## Zirve masasındaki Kage'ler (SEAT_ORDER sırasıyla); oyuncunun koltuğunda [F] Otur
@@ -1073,18 +1122,140 @@ func _summit_people(c: float, r: float, _seat_top: float, angs := [], guards := 
 	for s in KS.seated():
 		var i: int = order.find(String(s["vid"]))
 		var a = deg_to_rad(float(angs[i])) if not angs.is_empty() else TAU * i / 5.0 + PI
-		if guards:   # her Kage'nin arkasında köyünden iki koruma (kanon: Kage zirveye iki korumayla gelir)
-			for gs in [-1.0, 1.0]:
-				var gx = sin(a) * (r + 1.3) + cos(a) * gs * 0.75
-				var gd = c + cos(a) * (r + 1.3) - sin(a) * gs * 0.75
-				var glk: Dictionary = ClanWorld.clan_look("", "jonin", String(s["vid"]), gs > 0.0, "adult")
-				person("guard", gx, gd, -rad_to_deg(a), Lang.t("%s Muhafız") % LazyFx.g("WorldRelations").vn(String(s["vid"])), ["..."], {"look_extra": _whole(glk)})
-		var x = sin(a) * r
-		var d = c + cos(a) * r
 		if s.get("player", false):
-			act(x, d, 1.5, "summit_seat", "[F] Koltuğuna otur ve zirveyi aç", {"vid": s["vid"]})
+			act(sin(a) * r, c + cos(a) * r, 1.5, "summit_seat", "[F] Koltuğuna otur ve zirveyi aç", {"vid": s["vid"]})
 			continue
-		person("sitter", x, d, -rad_to_deg(a), String(s["who"]), [], {"look_extra": _whole(s["look"]), "summit_kage": s["vid"], "kage_vid": s["vid"]})
+		_summit_one(s, c, r, a, guards)
+
+
+## Bir Kage'yi koltuğuna oturt (arkasında köyünden iki koruma; kanon: Kage zirveye iki korumayla gelir)
+func _summit_one(s: Dictionary, c: float, r: float, a: float, guards: bool) -> void:
+	var vid := String(s["vid"])
+	if guards:
+		for gs in [-1.0, 1.0]:
+			var gx = sin(a) * (r + 1.3) + cos(a) * gs * 0.75
+			var gd = c + cos(a) * (r + 1.3) - sin(a) * gs * 0.75
+			person("guard", gx, gd, -rad_to_deg(a), Lang.t("%s Muhafız") % LazyFx.g("WorldRelations").vn(vid), ["..."], {"look_extra": _whole(_summit_guard_look(vid, gs > 0.0))})
+	person("sitter", sin(a) * r, c + cos(a) * r, -rad_to_deg(a), String(s["who"]), [], {"look_extra": _whole(s["look"]), "summit_kage": vid, "kage_vid": vid})
+
+
+static func _summit_guard_look(vid: String, f: bool) -> Dictionary:
+	return ClanWorld.clan_look("", "jonin", vid, f, "adult")
+
+
+## Zirve salonunda bir koltuğun yeri: [masa merkezi derinliği, yarıçap, açı]
+static func summit_seat(host: String, vid: String) -> Array:
+	var i: int = LazyFx.g("KageSummit").SEAT_ORDER.find(vid)
+	if host == "tetsu":
+		return [24.0 * 0.52, 4.6 + 1.1, deg_to_rad(float(SUMMIT_IRON_ANG[maxi(i, 0)]))]
+	return [19.0 * 0.55, 4.9, TAU * maxi(i, 0) / 5.0 + PI]
+
+
+var arriving := 0   # salona yürüyerek giren Kage sayısı (zirve hepsi oturunca açılır)
+
+
+## Kage zirveye vardı: korumalarıyla salonun kapısından girer, masanın çevresinden dolaşıp koltuğuna oturur
+## (2026-11-30 kullanıcı: "Kage'ler ne ara geldi"; artık salonda gözünün önünde gelirler)
+func summit_arrive(vid: String, host: String) -> void:
+	if room == null or inside == "":
+		return
+	var sp := summit_seat(host, vid)
+	var c: float = sp[0]
+	var r: float = sp[1]
+	var a: float = sp[2]
+	var R2 := r + 2.3   # masanın ve oturan korumaların dışından dolaş
+	var path: Array = [L(0, 0.05, 2.6)]
+	var delta := wrapf(a - PI, -PI, PI)
+	var steps := maxi(1, int(ceil(absf(delta) / 0.4)))
+	for k in steps + 1:
+		var t := PI + delta * float(k) / float(steps)
+		path.append(L(sin(t) * R2, 0.05, c + cos(t) * R2))
+	path.append(L(sin(a) * r, 0.05, c + cos(a) * r))
+	var s := {"vid": vid, "who": Kage.kage_name(vid), "look": LazyFx.g("KageAttire").look(vid)}
+	var room0 := room
+	arriving += 1
+	var ks: Array = []
+	for k in 3:
+		var v := Villager.new()
+		v.role = "walker"
+		v.interior = true
+		v.display_override = String(s["who"]) if k == 0 else Lang.t("%s Muhafız") % LazyFx.g("WorldRelations").vn(vid)
+		v.look_extra = _whole(s["look"]) if k == 0 else _whole(_summit_guard_look(vid, k == 2))
+		v.lines_override = ["..."]
+		room.add_child(v)
+		if k == 0:
+			LazyFx.g("KageAttire").hat(v.model, vid)
+		var p0: Vector3 = L((k - 1) * 0.8, 0.05, 0.9 - (0.0 if k == 0 else 0.9))
+		v.global_position = p0
+		v.home = p0
+		v.goal = path[0]
+		ks.append(v)
+	Sfx.play("step", ks[0].global_position, 0.8)
+	var wi := 0
+	var t0 := 0.0
+	while t0 < 45.0:
+		await get_tree().create_timer(0.25).timeout
+		t0 += 0.25
+		if room != room0 or not is_instance_valid(ks[0]):
+			arriving = maxi(0, arriving - 1)
+			return
+		var kp: Vector3 = ks[0].global_position
+		if Vector2(kp.x - path[wi].x, kp.z - path[wi].z).length() < 0.8:
+			wi += 1
+			if wi >= path.size():
+				break
+		ks[0].goal = path[wi]
+		ks[0].wait = 0.0
+		for k in [1, 2]:   # korumalar Kage'nin bir adım arkasında, iki yanında
+			var bk: Vector3 = (kp - path[maxi(0, wi - 1)])
+			bk.y = 0.0
+			bk = -bk.normalized() if bk.length() > 0.1 else Vector3.BACK
+			ks[k].goal = kp + bk * 1.2 + bk.cross(Vector3.UP) * (0.7 if k == 1 else -0.7)
+			ks[k].wait = 0.0
+	for v in ks:
+		if is_instance_valid(v):
+			v.queue_free()
+	if room == room0:
+		_summit_one(s, c, r, a, true)
+	arriving = maxi(0, arriving - 1)
+
+
+## Kıdemli danışman (kanon: Homura / Koharu gibi köy büyüğü): büyüklerin uzun cübbesi, yaşlı, beyaz saç (gerçek set)
+static func advisor_look(vid: String) -> Dictionary:
+	var base: Dictionary = CharacterModel.default_look()
+	var f: bool = absi(hash(vid + "danisman")) % 2 == 0
+	base["gender"] = "f" if f else "m"
+	base["age"] = "adult"
+	base["face_mark"] = "kırışık"
+	base["years"] = 68.0
+	base["hair"] = Color(0.86, 0.86, 0.88)
+	var lk: Dictionary = LazyFx.g("Outfits").wear_set(base, "set_suna_rojo" if f else "set_nidaime_koromo")
+	lk["band"] = null
+	lk["whole"] = true
+	return lk
+
+
+## Diplomasi elçisi: köyün kendi jōnin takımı (elçiler jōnin'dir)
+static func envoy_look(vid: String) -> Dictionary:
+	var sid: String = {"konoha": "set_jonin", "suna": "set_suna_jonin", "kiri": "set_kiri_jonin", "kumo": "set_kumo_jonin", "iwa": "set_iwa_jonin"}.get(vid, "set_jonin")
+	var base: Dictionary = CharacterModel.default_look()
+	base["gender"] = "m" if absi(hash(vid + "elci")) % 3 else "f"
+	var lk: Dictionary = LazyFx.g("Outfits").wear_set(base, sid)
+	lk["whole"] = true
+	return lk
+
+
+## ANBU muhafız görünüşü: oyundaki gerçek ANBU takımlarından biri (Gear.ANBU_SETS; eski elle yazılmış gri yelek yerine) + maske
+static func anbu_look(mask: String, pick: int) -> Dictionary:
+	var sets: Array = Gear.ANBU_SETS.filter(func(s): return s != "set_anbu_byakue")
+	var base: Dictionary = CharacterModel.default_look()
+	base["gender"] = "f" if pick % 3 == 0 else "m"
+	var lk: Dictionary = LazyFx.g("Outfits").wear_set(base, String(sets[pick % sets.size()]))
+	lk["face_style"] = mask
+	lk["facegear"] = Color(0.96, 0.96, 0.94)
+	lk["band"] = null
+	lk["whole"] = true
+	return lk
 
 
 ## Gerçek kişinin görünüşü olduğu gibi (rol kalıbı — nöbetçi pantolonu, yaşlı kıyafeti — üstüne sızmasın)
@@ -1579,6 +1750,7 @@ func _home(player_home: bool) -> void:
 		act(W * 0.5 - 1.2, 3.0, 1.6, "bed", "[F] Uyu (sabaha kadar, kaydet)")
 		HomeLife.furnish(self, W, D, H)   # eş + ev hayatı sahneleri (mutfak, çift yatak, çocuk futonları)
 		act(-W * 0.5 + 1.2, D - 2.4, 1.4, "home_note", "[F] Masadaki notlara bak")
+		act(-W * 0.5 + 1.2, D - 4.2, 1.2, "org_table", "[F] Örgüt masası")
 		# akademiye başlamamış çocukların evde yaşar (mezun olunca dost kaydına geçip köyde gezerler)
 		var ki = 0
 		for kid in Game.profile.get("children", []):
@@ -1750,6 +1922,16 @@ func _rogue_hideout() -> void:
 		sp(rng.randf_range(-3.5, 3.5), 5.4, rng.randf_range(0.5, 7.5), Vector3(rng.randf_range(1.2, 2.2), 0.8, rng.randf_range(1.2, 2.2)), rock_d, 6)
 	gl("box", 0, 1.8, -0.05, Vector3(4.2, 3.6, 0.05), Color(0.95, 0.9, 0.75))   # dışarıdan gün ışığı
 	act(0, 0.9, 1.8, "exit", "[F] Dışarı çık")
+	act(2.6, 4.0, 1.2, "org_table", "[F] Örgüt masası")
+	# kendi örgütün varsa üyeleri sığınakta (kayıttaki gerçek kişiler)
+	var PO = LazyFx.g("PlayerOrg")
+	if PO.exists():
+		var oms: Array = PO.members().slice(0, 6)
+		for oi in oms.size():
+			var op: Dictionary = oms[oi]
+			var olk: Dictionary = WorldPeople.look_of(op).duplicate()
+			olk["whole"] = true
+			person("guard", -3.0 + (oi % 3) * 3.0, 9.0 + int(oi / 3) * 2.2, 180.0, String(op["name"]), ["..."], {"look_extra": olk})
 	# ---- salon duvarları: kaya yumruları duvarın dışında merkezli (içeri en çok ~1.7 m taşar)
 	for i in 150:
 		var side = -1.0 if i % 2 == 0 else 1.0

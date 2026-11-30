@@ -1,0 +1,28 @@
+extends RefCounted
+## OTOMATİK ÜRETİLDİ: tools/rank_lines_src.py. Köylülerin oyuncuya rütbesine göre sözleri (%s = Kage unvanı).
+const LINES := {
+	"0a": ["Akademi'de ilk yıl mı? Sabırlı ol, hepimiz oradan geçtik.", "Shuriken'i bileğinle değil, omzunla at; babam hep öyle derdi.", "Mezuniyet sınavı ne zaman? Bunshin'i çalışıyor musun?", "Çantan açık kalmış, kalemlerin dökülecek."],
+	"0e": ["Akademi öğrencisi ha... Benim torunum da senin yaşında.", "Derslerine çalış evladım; ninja olmak sabır ister."],
+	"0k": ["Sen de akademidesin, değil mi? Hangi sınıftasın?", "Teneffüste benimle saklambaç oynar mısın?"],
+	"1a": ["Genin-san! İlk görevin nasıl geçti?", "Bizim kedi yine kaçtı... D-rank yazdıracağım, belki sana denk gelir.", "Alın bandın yeni gibi parlıyor; daha yeni mezun oldun herhalde.", "Sensei'n kim? Takımınız iyi anlaşıyor mu?"],
+	"1e": ["Genin olmuşsun ha! Benim zamanımda genin'ler savaşa giderdi.", "Dikkatli ol evlat; ilk görevler sandığın kadar kolay değil."],
+	"1k": ["Vay, gerçek bir ninja! Bana bir jutsu göster!", "Alın koruyucun çok havalı! Ben de bir gün takacağım."],
+	"2a": ["Chūnin-san, sınavı geçtiğini duydum. Tebrikler!", "Yeleğin yakışmış. Takım liderliği zor mu?", "Sınırdaki devriyeler sizin sayenizde huzurlu.", "Chūnin'ler olmasa bu köy bir gün bile dönmezdi."],
+	"2e": ["Bir zamanlar ben de chūnin'dim... dizlerim izin verirdi o zaman.", "Takımını koru evlat; lider, takımından son ayrılan olur."],
+	"2k": ["Chūnin yeleği! Cebinde ne var, kunai mı?", "Annem chūnin'lerin çok güçlü olduğunu söylüyor!"],
+	"3a": ["Jōnin-sama, yine uzun bir göreve mi?", "Öğrencileriniz sizi çok övüyor, Jōnin-sama.", "Geçen haftaki baskında sizi gördüm. Sağ olun.", "Köyün yükünü siz taşıyorsunuz; biraz dinlenin."],
+	"3e": ["Senin gibi jōnin'ler varken bu köy yıkılmaz.", "Savaşı gördüm evlat; barışın kıymetini bil."],
+	"3k": ["Jōnin! Kocaman bir ninja! Takımın var mı?", "Gerçekten Kage ile konuşuyor musun?"],
+	"4a": ["Merhaba.", "Kolay gelsin.", "Bugün hava güzel, değil mi?", "(başıyla selam verir)"],
+	"4e": ["Hm. (başını hafifçe eğer)", "Gençler hep acele içinde..."],
+	"4k": ["Sen de mi ninjasın? Maskesiz ninja mısın?", "Benimle top oynar mısın?"],
+	"5a": ["Kage adayı olduğunuz konuşuluyor, Jōnin-sama.", "Herkes bir sonraki %s'in siz olacağını söylüyor.", "Konsey sizi seçerse köy güvende olur."],
+	"5e": ["Gözlerinde ateş var. Şapka sana yakışacak.", "Bir %s'i yetiştirmek bütün köyü ister."],
+	"5k": ["Sen %s mi olacaksın?! Bana imza verir misin?"],
+	"6a": ["%s-sama! Hoş geldiniz.", "(saygıyla eğilir) %s-sama.", "%s-sama, köyümüz sizinle güvende.", "%s-sama, mahallemizin yolu hâlâ çamur... Bir bakabilir misiniz?", "Oğlum yeni genin oldu, %s-sama. Bir gün sizin takımınızda olmak istiyor.", "Pazardaki fiyatlar arttı, %s-sama; tüccarlar konseyden çekiniyor.", "Geçen ayki festivali unutmadık, %s-sama. Sağ olun.", "%s-sama! Sizi böyle sokakta görmek ne güzel.", "Korumalarınız sizden hiç ayrılmıyor, %s-sama. İyi ki varlar.", "%s-sama, kayadaki yüzünüz çok güzel oymuşlar!"],
+	"6e": ["%s-sama... bu yaşta bir %s görmek nasip oldu.", "(ayağa kalkmaya çalışır) %s-sama!", "Köyün iradesi sizde yaşıyor, %s-sama.", "Ben önceki %s'leri de gördüm. Siz de onlar gibi olun, %s-sama."],
+	"6k": ["%s-sama!! (koşarak gelir)", "Büyüyünce ben de %s olacağım!", "Annee! %s-sama burada!", "%s-sama, şapkanızı bir kez takabilir miyim?"],
+	"bump_low": ["Hey! Dikkat et!", "Ay! Önüne baksana!", "Koşma şurada!", "Ninjalar hep acelede..."],
+	"bump_mid": ["Ah! Pardon, Jōnin-sama.", "Acil bir görev mi? Yol açayım!", "Ay! ...Sorun değil, sorun değil."],
+	"bump_kage": ["A-affedersiniz, %s-sama! Önünüzü kestim!", "%s-sama! Bir sorun mu var? (kenara çekilir)", "Yol açın! %s-sama geçiyor!", "(eğilerek kenara çekilir) Özür dilerim, %s-sama."],
+}

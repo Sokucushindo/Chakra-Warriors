@@ -44,6 +44,9 @@ static func _has(vid: String, c: String, t: String) -> bool:
 	return issues(vid, c).any(func(e): return String(e["t"]) == t)
 
 
+static var _msg_ms := -100000
+
+
 static func _open(vid: String, c: String, t: String, data := {}) -> void:
 	var e := {"id": randi(), "t": t, "since": Aging.clock()}
 	e.merge(data, true)
@@ -52,6 +55,9 @@ static func _open(vid: String, c: String, t: String, data := {}) -> void:
 	_cd(CP().rec(vid, c), t, 1.0)
 	if CP().player_kage_of(vid):
 		Kage.add_log("%s klanı: %s" % [CP().cn(c), title(vid, c, e)])
+		if Time.get_ticks_msec() - _msg_ms < 45000:
+			return   # aynı anda birden çok ulak yürümez (her biri model kurar: takılma); sözcü yine makamda bekler
+		_msg_ms = Time.get_ticks_msec()
 		messenger(vid, c, LazyFx.g("Lang").t("Kage-sama, %s klanı adına geldim: %s. Temsilcimiz makamınızda sizi bekliyor.") % [CP().cn(c), title(vid, c, e)])
 
 
@@ -66,16 +72,19 @@ static func _rep_of(vid: String, c: String) -> String:
 
 
 ## Köydeysen klanın bir üyesi yanına yürüyüp haber verir ve Kage kulesini işaretler (iç mekânda / köy dışında haber kulede bekler)
-static func messenger(vid: String, c: String, msg: String, anbu := false, wp_vid := "") -> void:
+static func messenger(vid: String, c: String, msg: String, anbu := false, wp_vid := "", who := "", look := {}, opts := []) -> void:
 	var pl = Game.player
 	if pl == null or LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) != vid or (Interiors.inst != null and Interiors.inst.inside != ""):
 		return
 	var v := Villager.new()
 	v.role = "walker"
 	var p: Dictionary = {} if anbu else CF().stage_pick(vid, c)
-	if anbu:
+	if who != "":
+		v.display_override = who
+		v.look_extra = look
+	elif anbu:
 		v.display_override = LazyFx.g("Lang").t("ANBU Ulak")
-		v.look_extra = {"face_style": "anbu_kurt", "facegear": Color(0.96, 0.96, 0.94), "vest": Color(0.62, 0.62, 0.64), "top": Color(0.12, 0.12, 0.15), "pants": Color(0.12, 0.12, 0.15), "top_style": "kolsuz", "band": null}
+		v.look_extra = Interiors.anbu_look("anbu_kurt", randi())
 	elif not p.is_empty():
 		v.display_override = CF().pname(p, c)
 		v.look_extra = ClanWorld.clan_look(c, "chunin" if int(p["r"]) > 0 else "civ", vid, bool(p["f"]), Aging.stage(CF().years(p)))
@@ -100,7 +109,7 @@ static func messenger(vid: String, c: String, msg: String, anbu := false, wp_vid
 		v.wait = 0.0
 		if v.global_position.distance_to(Game.player.global_position) < 2.6 and not Hud.dialog_open():
 			v.model.play("talk", 0.2)
-			Hud.dialog(String(v.display), msg, [])
+			Hud.dialog(String(v.display), msg, opts)
 			var tp = office_pos(vid) if wp_vid == "" else null   # zirve daveti: işaret zaten ev sahibi köyde
 			if tp != null:
 				Game.profile["waypoint"] = [tp.x, tp.y, tp.z, LazyFx.g("Lang").t("Kage makamı")]
@@ -174,7 +183,8 @@ static func scan(vid: String, c: String) -> void:
 	var all_m: Array = (CF().rec(vid, c).get("m", {}) as Dictionary).values()
 	# şehitler: son bir yılda yaşlılık dışı ölümler
 	if not _has(vid, c, "sehit") and _cd_ok(r, "sehit"):
-		var fallen := all_m.filter(func(p): return p.get("d", false) and now - float(p.get("dt", -1e9)) < YEAR and not "yaşlılık" in String(p.get("w", "")))
+		var upto := float(r.get("sehit_upto", -1e9))
+		var fallen := all_m.filter(func(p): return p.get("d", false) and now - float(p.get("dt", -1e9)) < YEAR and float(p.get("dt", -1e9)) > upto and not "yaşlılık" in String(p.get("w", "")))
 		if fallen.size() >= 2:
 			_open(vid, c, "sehit", {"n": fallen.size()})
 	# yer darlığı: hane > ev × 1.4
@@ -185,7 +195,7 @@ static func scan(vid: String, c: String) -> void:
 			_open(vid, c, "yer", {"hh": hh, "ev": ev})
 	# yeni klan başı
 	var hd: Dictionary = CF().head(vid, c)
-	if not hd.is_empty() and not _has(vid, c, "bas") and now - float(hd.get("hd_t", -1e9)) < YEAR and not hd.get("hd_ok", false):
+	if not hd.is_empty() and not _has(vid, c, "bas") and now - float(hd.get("hd_t", -1e9)) < YEAR and not hd.get("hd_ok", false) and not hd.get("hd_seen", false):
 		_open(vid, c, "bas", {"who": String(hd["id"])})
 	# göz: dōjutsu klanından düşman elinde ölen
 	if c in DOJUTSU and not _has(vid, c, "goz") and _cd_ok(r, "goz"):
@@ -201,6 +211,11 @@ static func scan(vid: String, c: String) -> void:
 		_open(vid, c, "kan_avi")
 	if vid == "konoha" and c == "uchiha" and CP().pop(vid, "senju") > 0 and not _has(vid, c, "cekisme") and _cd_ok(r, "cekisme") and randf() < 0.12:
 		_open(vid, c, "cekisme")
+	# gündelik konular (80+ çeşit, ClanTopics): klan başına aynı anda bir tane, iki yılda bir aynı konu
+	if not _has(vid, c, "konu") and _cd_ok(r, "konu") and randf() < 0.3:
+		var tid: String = LazyFx.g("ClanTopics").pick(vid, c)
+		if tid != "":
+			_open(vid, c, "konu", {"k": tid})
 	# çözülmeyen dert bağlılığı aşındırır; NPC Kage kendisi karar verir
 	for e in issues(vid, c).duplicate():
 		if CP().player_kage_of(vid):
@@ -212,6 +227,8 @@ static func scan(vid: String, c: String) -> void:
 
 static func title(vid: String, c: String, e: Dictionary) -> String:
 	var L = LazyFx.g("Lang")
+	if String(e["t"]) == "konu":
+		return LazyFx.g("ClanTopics").title(c, String(e.get("k", "")))
 	match String(e["t"]):
 		"sehit": return L.t("Şehitlerimiz (%d üye)") % int(e.get("n", 0))
 		"yer": return L.t("Mahallemiz dar geliyor (%d hane, %d ev)") % [int(e.get("hh", 0)), int(e.get("ev", 0))]
@@ -227,6 +244,8 @@ static func title(vid: String, c: String, e: Dictionary) -> String:
 static func text(vid: String, c: String, e: Dictionary) -> String:
 	var L = LazyFx.g("Lang")
 	var cn: String = CP().cn(c)
+	if String(e["t"]) == "konu":
+		return LazyFx.g("ClanTopics").text(c, String(e.get("k", "")))
 	match String(e["t"]):
 		"sehit": return L.t("Son bir yılda %d üyemiz köy için öldü. Aileleri yasta; klan, fedakârlığının görülmesini istiyor.") % int(e.get("n", 0))
 		"yer": return L.t("%s ailelerinin %d hanesi %d eve sığmaya çalışıyor. Yeni aileler kuruldukça mahalle daralıyor.") % [cn, int(e.get("hh", 0)), int(e.get("ev", 0))]
@@ -246,6 +265,8 @@ static func _who(vid: String, c: String, e: Dictionary) -> String:
 
 ## Seçenekler: [anahtar, etiket]
 static func options(vid: String, c: String, e: Dictionary) -> Array:
+	if String(e["t"]) == "konu":
+		return LazyFx.g("ClanTopics").options(String(e.get("k", "")))
 	match String(e["t"]):
 		"sehit": return [["toren", "Anma töreni düzenle (−5.000)"], ["muaf", "Bir yıl köy savunmasından muaf tut"], ["ret", "Reddet"]]
 		"yer": return [["genislet", "Mahalleyi komşu evlere genişlet"], ["ret", "Yer yok, idare etsinler"]]
@@ -271,6 +292,15 @@ static func resolve(vid: String, c: String, id: int, key: String, by_npc := fals
 	var others: Array = CP().clans_of(vid).filter(func(x): return x != c)
 	var out := ""
 	var close := true
+	if String(e["t"]) == "konu":
+		out = LazyFx.g("ClanTopics").apply(vid, c, String(e.get("k", "")), key, by_npc)
+		if out == "":
+			return ""   # hazine yetmedi: dert açık kalır
+		issues(vid, c).erase(e)
+		_cd(CP().rec(vid, c), "konu", 0.25)   # bir sonraki konu en erken bir mevsim sonra
+		if CP().player_kage_of(vid):
+			Kage.add_log("%s: %s" % [cn, out])
+		return out
 	match [String(e["t"]), key]:
 		["sehit", "toren"]:
 			if not by_npc:
@@ -355,6 +385,16 @@ static func resolve(vid: String, c: String, id: int, key: String, by_npc := fals
 			return ""
 	if close:
 		issues(vid, c).erase(e)
+		# aynı dert hemen geri gelmesin (2026-11-30 "reddetsem de aynı şikâyetle tekrar geliyor"): süre kararın verildiği
+		# andan sayılır; reddedilen dert en erken bir buçuk yıl, karşılanan iki yıl sonra yeniden açılabilir
+		var r0: Dictionary = CP().rec(vid, c)
+		_cd(r0, String(e["t"]), 1.5 if key in ["ret", "yok", "koru", "avla"] else 2.0)
+		if String(e["t"]) == "sehit":
+			r0["sehit_upto"] = Aging.clock()   # bu ölüler konuşuldu: yeni şikâyet yalnız sonraki ölümlerle
+		if String(e["t"]) == "bas":
+			var hd0: Dictionary = CF().head(vid, c)
+			if not hd0.is_empty():
+				hd0["hd_seen"] = true   # tanınsa da tanınmasa da bu baş için bir kez gelir
 	if CP().player_kage_of(vid):
 		Kage.add_log("%s: %s" % [cn, out])
 	return out
@@ -407,6 +447,8 @@ static func on_mission_done(ci: Array) -> void:
 ## Bir kararın oy veren klana etkisi: +1 lehine, −1 aleyhine, 0 etkisiz (konsey oylaması)
 static func stance(vid: String, c: String, e: Dictionary, key: String, voter: String) -> int:
 	var me := voter == c
+	if String(e["t"]) == "konu":
+		return LazyFx.g("ClanTopics").stance(String(e.get("k", "")), key, me)
 	match [String(e["t"]), key]:
 		["sehit", "toren"], ["bas", "tani"], ["goz", "iz"], ["muhur", "kaldir"]:
 			return 1 if me else 0
