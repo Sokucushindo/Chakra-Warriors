@@ -92,6 +92,10 @@ put('14 · Akatsuki & Rogues', 'Your own organization', KG['Your own organizatio
 put('14 · Akatsuki & Rogues', 'Leading the Akatsuki', KG['Leading the Akatsuki'])
 put('15 · Life, Family & Legacy', 'Renown', KG['Renown'])
 put('08 · Tailed Beasts', 'Sealing a tailed beast into someone else', KG['Sealing a tailed beast into someone else'])
+put('14 · Akatsuki & Rogues', 'Kidnapping and rescues', KG['Kidnapping and rescues'])
+put('15 · Life, Family & Legacy', 'Epithets', KG['Epithets'])
+put('14 · Akatsuki & Rogues', 'Akatsuki board', KG['Akatsuki board'])
+put('14 · Akatsuki & Rogues', 'Organization board', KG['Organization board'])
 for t, d in cards_of('paths_en.md'):
     put('09 · Special Paths', t, d)
 for t, d in cards_of('clans_en.md'):

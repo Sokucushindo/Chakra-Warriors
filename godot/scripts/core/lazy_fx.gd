@@ -285,6 +285,8 @@ const PATHS := {
 	"ClanScene": "res://scripts/core/clan_scene.gd",
 	"Epithet": "res://scripts/core/epithet.gd",
 	"Kidnap": "res://scripts/core/kidnap.gd",
+	"AkatsukiPanel": "res://scripts/ui/akatsuki_panel.gd",
+	"OrgPanel": "res://scripts/ui/org_panel.gd",
 	"BeastTransfer": "res://scripts/core/beast_transfer.gd",
 	"PlayerOrg": "res://scripts/core/player_org.gd",
 	"Renown": "res://scripts/core/renown.gd",

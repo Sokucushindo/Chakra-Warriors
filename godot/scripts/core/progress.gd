@@ -894,6 +894,8 @@ func interact(it: Dictionary) -> void:
 			WorldAkatsuki.gate(it)
 		"hideout":
 			WorldAkatsuki.old_hideout()
+		"aka_panel":
+			LazyFx.g("AkatsukiPanel").open()
 		"aka_tag":
 			AkatsukiCave.tear(it)
 		"aka_leader":
@@ -907,10 +909,7 @@ func interact(it: Dictionary) -> void:
 		"council_door":
 			LazyFx.g("ClanCouncil").enter_room(String(it.get("vid", home())))
 		"org_table":
-			if not (LazyFx.g("Kidnap").D()["held"] as Array).is_empty():
-				Hud.dialog(LazyFx.g("Lang").t("Örgüt masası"), LazyFx.g("Lang").t("Ne yapacaksın?"), [{"label": LazyFx.g("Lang").t("Örgüt"), "cb": func(): LazyFx.g("PlayerOrg").table()}] + LazyFx.g("Kidnap").menu_options())
-			else:
-				LazyFx.g("PlayerOrg").table()
+			LazyFx.g("OrgPanel").open()   # örgüt panosu (Akatsuki panosuyla aynı düzen; rehineler de burada)
 		"event_talk":
 			LazyFx.g("KageOffice").event_talk(int(it.get("eid", 0)))
 		"squad_talk":
