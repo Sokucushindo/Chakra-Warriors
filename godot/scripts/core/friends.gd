@@ -559,7 +559,7 @@ static func _gift_dialog(id: String) -> void:
 				f["gift_known"] = idx
 				Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "gift_like", String(g[0])), [])
 				add_bond(id, maxi(1, int((10 if bnd >= 0 else 6) * mult)))
-				f["love"] = mini(100, int(f.get("love", 0)) + int(4 * mult))
+				f["love"] = mini(100, int(f.get("love", 0)) + maxi(5, int(4 * mult)))
 			elif idx == int(f["gift_hate"]):
 				Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "gift_hate", String(g[0])), [])
 				add_bond(id, -4)
@@ -608,6 +608,7 @@ static func _romance_opts(id: String) -> Array:
 				if b < 50:
 					g = int(g / 2)
 				g = int(round(g * (1.0 + LazyFx.g("Stats").skill(pr(), "love"))))   # Sosyal: Çekici / Karizma
+				g = maxi(g, 5)   # 2026-11-30 kullanıcı: "flört gönülü 1-2 geliyor, en az 5 yap"
 				f["love"] = mini(100, love + g)
 				Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "compliment"), [])
 				Hud.msg("Gönül %+d (%d/100)" % [g, f["love"]], Color(1, 0.6, 0.75))
@@ -1901,7 +1902,7 @@ static func on_mission_done(rank: String) -> void:
 			continue
 		add_bond(id, {"D": 2, "C": 3, "B": 4, "A": 6, "S": 8}.get(rank, 3), true)
 		var f: Dictionary = all()[id]
-		f["love"] = mini(100, int(f.get("love", 0)) + 2) if romance_of(id) != "" else int(f.get("love", 0))
+		f["love"] = mini(100, int(f.get("love", 0)) + 5) if romance_of(id) != "" else int(f.get("love", 0))
 	if not party_ids().is_empty():
 		Hud.msg("Takımdaki dostlarla bağınız güçlendi.", Color(0.6, 1.0, 0.75))
 
