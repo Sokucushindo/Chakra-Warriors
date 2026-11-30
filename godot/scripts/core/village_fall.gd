@@ -121,10 +121,11 @@ static func on_kage_killed(vid: String, by_player: bool) -> void:
 	r["kage"] = true
 	r["kills"] = 0
 	r["siege_t"] = Game.now()
+	LazyFx.g("ClanFolk").siege_start(vid)
 	var vn = String(Game.village(vid).get("name", vid))
 	var left = WorldPeople.clans_left(vid)
 	if left > 0:
-		Hud.msg("%s lidersiz kaldı. Klanlarından %d ninja hâlâ ayakta: onlar da düşerse köy tamamen yok olur." % [vn, left], Color(0.95, 0.45, 0.35), 9.0)
+		Hud.msg("%s lidersiz kaldı. Klanları direniyor: bir klan başını ve ninjalarının yarısını kaybedince teslim olur; hepsi dağılırsa köy düşer." % vn, Color(0.95, 0.45, 0.35), 9.0)
 	else:
 		Hud.msg("%s lidersiz kaldı. Köyde %d kişi daha düşerse köy tamamen yok olur." % [vn, NEED], Color(0.95, 0.45, 0.35), 9.0)
 	check(vid)
@@ -140,7 +141,9 @@ static func check(vid: String) -> void:
 		return
 	var had: bool = (WorldPeople.data().get("extinct", {}) as Dictionary).keys().any(func(k): return String(k).ends_with("@" + vid))
 	var left = WorldPeople.clans_left(vid)
-	if left == 0 and (had or int(r.get("kills", 0)) >= NEED):
+	var CF = LazyFx.g("ClanFolk")
+	var disp: bool = CF.clans(vid).any(func(c): return CF.dispersed(vid, c))   # klanlar teslim olup dağıldı
+	if left == 0 and (had or disp or int(r.get("kills", 0)) >= NEED):
 		destroy(vid)
 	elif left > 0 and left in [20, 10, 5, 3, 1] and int(r.get("told", -1)) != left:
 		r["told"] = left
@@ -302,6 +305,7 @@ static func ask_rebuild(vid: String) -> void:
 
 
 static func rebuild(vid: String) -> void:
+	LazyFx.g("ClanFolk").undisperse(vid)
 	Hud.close_dialog()
 	var r = rec(vid)
 	if not bool(r.get("down", false)) or int(Game.profile.get("ryo", 0)) < COST:
@@ -334,6 +338,7 @@ static func rebuild(vid: String) -> void:
 ## Başkasının (NPC) yok ettiği köy, sen kurmazsan zamanla sağ kalanlarca yeniden kurulur (kanon: Pain'den sonra Konoha):
 ## yeni Kage seçilir, köy dışından içine inşa edilir; yeni aileler yerleşir. Kurucu sen değilsin, Kage törenin yok.
 static func _npc_rebuild(vid: String) -> void:
+	LazyFx.g("ClanFolk").undisperse(vid)
 	var r = rec(vid)
 	var vn = String(r.get("old_name", Game.village(vid).get("name", vid)))
 	for z in WorldAssault.D()["ruins"]:
@@ -453,6 +458,7 @@ static func tick(dt: float) -> void:
 		if siege(vid0) and Game.now() - float(D()[vid0].get("siege_t", Game.now())) > SIEGE_HOLD and vid_at(Game.player.global_position, 1.2) != vid0:
 			D()[vid0]["kage"] = false
 			D()[vid0]["kills"] = 0
+			LazyFx.g("ClanFolk").undisperse(vid0)
 			Kage.succeed(vid0, "savaşta öldürüldü")
 	if not any_down():
 		return

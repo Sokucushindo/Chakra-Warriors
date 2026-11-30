@@ -97,6 +97,49 @@ static func change(a: String, b: String, n: int) -> void:
 		D()["pact"].erase(k)
 
 
+# ====================================================================== antlaşmalar (zirvede / yüz yüze imzalanır)
+## Süreli antlaşma: "ateskes" (savaş biter, bir yıl silah yok), "saldirmazlik" (sınır çatışması / kaçırma / casusluk yok).
+## Bozan taraf: karşı köyle ilişki −25, öbür büyük köyler de güvenini yitirir (−8: "sözünü tutmaz").
+const TREATY_LEN := 450.0   # bir yıl (Aging saati)
+static func treaty(a: String, b: String) -> String:
+	var t: Dictionary = (D().get("treaty", {}) as Dictionary).get(key(a, b), {})
+	if t.is_empty() or Aging.clock() > float(t.get("until", 0.0)):
+		return ""
+	return String(t["t"])
+
+
+static func set_treaty(a: String, b: String, what: String, years := 1.0) -> void:
+	if not D().has("treaty"):
+		D()["treaty"] = {}
+	D()["treaty"][key(a, b)] = {"t": what, "until": Aging.clock() + TREATY_LEN * years}
+
+
+## Antlaşmayı bozmak: breaker sözünü çiğner
+static func break_treaty(breaker: String, victim: String) -> void:
+	var t := treaty(breaker, victim)
+	if t == "":
+		return
+	(D()["treaty"] as Dictionary).erase(key(breaker, victim))
+	change(breaker, victim, -25)
+	for o in GREAT:
+		if o != breaker and o != victim:
+			change(breaker, o, -8)
+	var L = LazyFx.g("Lang")
+	_news(L.t("%s, %s ile imzaladığı antlaşmayı bozdu! Diğer köyler artık onun sözüne güvenmiyor.") % [vn(breaker), vn(victim)], Color(1, 0.5, 0.4))
+	if Kage.is_kage() and breaker == Progress.home():
+		Kage.add_log(L.t("Antlaşma bozuldu: %s. Tüm Kage'lerin güveni sarsıldı.") % vn(victim))
+
+
+## Düşmanca olay antlaşmaya takılır mı: antlaşma varken yalnız çok atılgan Kage ara sıra sözünü çiğner
+static func _treaty_blocks(a: String, b: String) -> bool:
+	if treaty(a, b) == "":
+		return false
+	if leader(a).x > 0.3 and randf() < 0.2:
+		break_treaty(a, b)
+		return false
+	return true
+
+
 static func pact(a: String, b: String) -> String:
 	return String(D()["pact"].get(key(a, b), ""))
 
@@ -211,6 +254,11 @@ static func turn() -> void:
 		if int(d["pairs"][k]) > WAR_AT or d["war"].has(k):
 			continue
 		var ab = String(k).split("|")
+		if treaty(ab[0], ab[1]) != "":
+			var br: String = ab[0] if leader(ab[0]).x >= leader(ab[1]).x else ab[1]
+			if leader(br).x < 0.45 or randf() > 0.25:
+				continue   # antlaşma savaşı tutar; yalnız çok atılgan Kage çiğner
+			break_treaty(br, other(String(k), br))
 		if maxf(leader(ab[0]).x, leader(ab[1]).x) > 0.1 or int(d["pairs"][k]) <= -85:
 			declare_war(ab[0], ab[1])
 	Kage.relations_changed.emit()
@@ -244,15 +292,16 @@ static func _event(k: String) -> void:
 		a = b
 		b = t
 	var r = rel(a, b)
+	var calm := treaty(a, b) != ""
 	var la = leader(a)
 	var lb = leader(b)
 	var home = Progress.home()
 	var opts = []   # [ad, ağırlık]
 	if r < 15:
-		opts.append(["sinir", 0.6 + maxf(0.0, la.x) * 1.5 - r / 50.0])
-		opts.append(["casus", 0.8])
+		opts.append(["sinir", (0.6 + maxf(0.0, la.x) * 1.5 - r / 50.0) * (0.15 if calm else 1.0)])
+		opts.append(["casus", 0.8 * (0.15 if calm else 1.0)])
 	if r < 25 and la.x > 0.0 and la.y < 0.2:
-		opts.append(["kacirma", 0.5 + la.x])
+		opts.append(["kacirma", (0.5 + la.x) * (0.15 if calm else 1.0)])
 	if r < 0 and (la.y > 0.0 or lb.y > 0.0):
 		opts.append(["elci", 1.0 + maxf(la.y, lb.y)])
 	if r >= 10:
@@ -273,6 +322,8 @@ static func _event(k: String) -> void:
 		if x <= 0.0:
 			ev = String(o[0])
 			break
+	if ev in ["sinir", "casus", "kacirma"] and _treaty_blocks(a, b):
+		return   # antlaşma: düşmanca olay olmaz (bozan çıkmadıysa)
 	# senin köyün işin içindeyse olay görev panosuna düşer (aynı türden açık ilan varken yenisi asılmaz)
 	if home in [a, b] and (b if a == home else a) in GREAT:
 		var foe = b if a == home else a
@@ -460,18 +511,18 @@ static func _end_war(k: String, why: String, loser := "") -> void:
 	var winner = other(k, loser) if loser != "" else ""
 	var out = []
 	if winner != "":
-		out.append("%s savaşı kazandı" % vn(winner))
+		out.append(Lang.t("%s savaşı kazandı") % vn(winner))
 		if loser in GREAT and winner in GREAT:
-			out.append("%s tazminat ödeyecek" % vn(loser))
+			out.append(Lang.t("%s tazminat ödeyecek") % vn(loser))
 		var fr = String(w.get("front", ""))
 		if fr != "" and fr != winner:
 			var was = sway_of(fr)
 			d["sway"][fr] = winner
 			if was != winner:
-				out.append("%s artık %s hakimiyetinde" % [vn(fr), vn(winner)])
+				out.append(Lang.t("%s artık %s hakimiyetinde") % [vn(fr), vn(winner)])
 		if loser in GREAT and not (Kage.is_kage() and loser == home) and randf() < 0.35:
 			Kage.succeed(loser, "savaşı kaybettiği için şapkasını bıraktı")
-	_news("%s ile %s ateşkes imzaladı: %s%s" % [vn(ab[0]), vn(ab[1]), why, (" " + ", ".join(out) + ".") if not out.is_empty() else ""], Color(0.75, 0.95, 0.75))
+	_news(Lang.t("%s ile %s ateşkes imzaladı: %s%s") % [vn(ab[0]), vn(ab[1]), why, (" " + ", ".join(PackedStringArray(out)) + ".") if not out.is_empty() else ""], Color(0.75, 0.95, 0.75))
 	if home in ab:
 		var won = winner == home
 		var lost = loser == home

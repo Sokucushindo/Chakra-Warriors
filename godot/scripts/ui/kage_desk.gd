@@ -21,7 +21,7 @@ static func open(t := "") -> void:
 	var rail = UI.vbox(10)
 	rail.custom_minimum_size = Vector2(96, 0)
 	root.add_child(rail)
-	for tt in [["gorev", "mission", "Görevler"], ["koy", "village", "Köy"], ["diplomasi", "scroll", "Diplomasi"], ["olay", "info", "Olaylar"], ["klan", "person", "Klanlar"], ["kayit", "book", "Kayıt"]]:
+	for tt in [["gorev", "mission", "Görevler"], ["koy", "village", "Köy"], ["diplomasi", "scroll", "Diplomasi"], ["olay", "info", "Olaylar"], ["kayit", "book", "Kayıt"]]:
 		var b = UI.icon_button(tt[1], tt[2], func():
 			tab = tt[0]
 			open(), 88, tab == tt[0])
@@ -191,7 +191,7 @@ static func _tab_village(v: VBoxContainer) -> void:
 static func _tab_diplo(v: VBoxContainer) -> void:
 	var k = Kage.st()
 	v.add_child(UI.header("DİPLOMASİ", 18))
-	v.add_child(UI.label("İlişki −40'ın altına düşerse o köyün sınır muhafızları düşmanlaşır ve istila riski doğar. 30+ ticaret, 70+ (ve Zirve sonrası) ittifak. Köyler kendi aralarında da anlaşır, çatışır, savaşır.", 14, UI.MUTED))
+	v.add_child(UI.label("Diplomasi masadan yürümez: ağır işler (ateşkes, saldırmazlık, ittifak) öbür Kage'nin kulesinde yüz yüze ya da dönen Kage Zirvesi'nde konuşulur; sıradan işler makamındaki elçiyle gider. Savaş ilanı ANBU komutanından. İlişki −40'ın altında sınır muhafızları düşmanlaşır.", 14, UI.MUTED))
 	for vid in Array((k["rel"] as Dictionary).keys()) + WorldRelations.MINOR:
 		if Game.village(vid).is_empty():
 			continue
@@ -228,21 +228,9 @@ static func _tab_diplo(v: VBoxContainer) -> void:
 		bh.add_child(bar)
 		bh.add_child(UI.label("%+d" % rel, 16, UI.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(bh)
-		var row = UI.hbox(8)
-		var acts = [["hediye", "Hediye gönder (8.000)"], ["ticaret", "Ticaret anlaşması"], ["ittifak", "İttifak teklif et" if vid in WorldRelations.GREAT else "Himaye teklif et"], ["tatbikat", "Sınır tatbikatı"]]
-		if WorldRelations.at_war(Progress.home(), vid):
-			acts = [["hediye", "Hediye gönder (8.000)"], ["baris", "Barış teklif et (20.000)"]]
-		elif rel <= -40:
-			acts.append(["savas", "Savaş ilan et"])
-		for a in acts:
-			var act = a[0]
-			var target = vid
-			row.add_child(UI.button(a[1], func():
-				var r = Kage.diplomacy(target, act)
-				if r != "":
-					Hud.msg(r, Color(1, 0.85, 0.5))
-				open(), 200))
-		cv.add_child(row)
+		var tr_t: String = WorldRelations.treaty(Progress.home(), vid)
+		if tr_t != "":
+			cv.add_child(UI.label(Lang.t("Antlaşma: %s") % Lang.t("Ateşkes" if tr_t == "ateskes" else "Saldırmazlık"), 14, UI.GOOD))
 		v.add_child(card)
 	# dünyada olanlar: öbür köylerin kendi arası
 	var wc = UI.card(UI.LINE)
@@ -344,7 +332,11 @@ static func _tab_clans(v: VBoxContainer) -> void:
 			tags.append("ANBU gözetiminde")
 		if r.get("watch", false) and int(r.get("plot", 0)) == 1:
 			tags.append("DARBE HAZIRLIĞINDA")
-		cv.add_child(UI.label("%s klanı  •  Bağlılık %d  •  %d ninja, Güç %d%s" % [CP.cn(c), rel, CP.members(vid, c).size(), int(CP.power(vid, c)), ("  •  " + ", ".join(PackedStringArray(tags))) if not tags.is_empty() else ""], 17, col, HORIZONTAL_ALIGNMENT_LEFT, true))
+		var CF = LazyFx.g("ClanFolk")
+		var hd: Dictionary = CF.head(vid, c)
+		cv.add_child(UI.label("%s klanı  •  Bağlılık %d  •  Nüfus %d (%d ninja)  •  Güç %d%s" % [CP.cn(c), rel, CP.pop(vid, c), CF.ninjas(vid, c).size() + CP.members(vid, c).size(), int(CP.power(vid, c)), ("  •  " + ", ".join(PackedStringArray(tags))) if not tags.is_empty() else ""], 17, col, HORIZONTAL_ALIGNMENT_LEFT, true))
+		if not hd.is_empty():
+			cv.add_child(UI.label("Klan başı: %s (%d yaşında)" % [CF.pname(hd, c), int(CF.years(hd))], 14, UI.MUTED))
 		var row = UI.hbox(8)
 		var cc: String = c
 		row.add_child(UI.button("Ödenek ver (−8.000)", func():

@@ -1229,6 +1229,8 @@ func _foot_ik(sk: Skeleton3D) -> void:
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(P.x, root_y + 0.6, P.z), Vector3(P.x, root_y - 0.7, P.z), 1, [owner3d.get_rid()])) if space != null else {}
 		if not hit.is_empty():
 			gy = maxf(gy, float(hit["position"].y)) if absf(float(hit["position"].y) - root_y) < 0.6 else gy
+		elif gy < root_y - 0.6:
+			continue   # arazi ayağın çok altında (iç mekân / köprü / çatı) ve ışın yok: zemin bilinmiyor, ayak animasyondaki gibi kalır
 		var dy = clampf(gy - root_y, -0.45, 0.45)
 		if absf(dy) < 0.015:
 			continue

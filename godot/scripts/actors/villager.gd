@@ -656,6 +656,8 @@ func _seat_fix() -> void:
 		return
 	_seat_on = true
 	_seat_frame = Engine.get_physics_frames()
+	if model.overlay:
+		model.overlay.foot_ik = false   # oturan kişide ayak-zemin uydurması yok (koltuktan yere uzanıp kalçayı yukarıda bırakıyordu)
 	var a: float = model.age_scale
 	var hp := _hips_w()
 	if is_nan(_seat_y):
@@ -688,11 +690,13 @@ func _seat_fix() -> void:
 		_stool.visible = true
 	# kalça = oturak + kalça kalınlığı
 	var hr := hp.y - model.global_position.y
-	model.position.y = clampf(_seat_y + 0.07 * a - global_position.y - hr, -0.4, 0.6)
+	model.position.y = clampf(_seat_y + 0.07 * a - global_position.y - hr, -0.8, 0.6)
 
 
 func _unseat() -> void:
 	_seat_on = false
+	if model.overlay:
+		model.overlay.foot_ik = true
 	model.position.y = 0.0
 	if _stool:
 		_stool.visible = false
@@ -771,7 +775,8 @@ func _physics_process(dt: float) -> void:
 				_cycle(dt, ["sit", "sit", "a/Sitting_Talking"], 4.0)
 				_seat_fix()
 			else:
-				model.play("sit", 0.3)
+				# konsey toplantısı: otururken konuşma / onay / itiraz (ClanCouncil verir)
+				model.play(String(get_meta("council_anim")) if has_meta("council_anim") else "sit", 0.3)
 				_seat_fix()
 			return
 		"chat":
@@ -985,7 +990,7 @@ func react(rg: Dictionary) -> void:
 func _greeting() -> String:
 	var rank = int(Game.profile.get("rank", 0))
 	var t = Game.world.env.time_of_day if Game.world else 0.5
-	var hello = "Günaydın" if t < 0.42 else ("İyi akşamlar" if t > 0.72 else "Merhaba")
+	var hello = LazyFx.g("Lang").t("Günaydın" if t < 0.42 else ("İyi akşamlar" if t > 0.72 else "Merhaba"))
 	if Orgs.blood_on():
 		return ["Kaçın!", "O... az önce birini öldürdü!", "Yardım edin!"][randi() % 3]
 	if Orgs.is_rogue():   # kaçak: köy rütbesiyle selam yok — Bingo Kitabı sınıfına göre tedirginlik/korku
@@ -997,20 +1002,45 @@ func _greeting() -> String:
 		if rr == 2:
 			return ["Aranan bir kaçak... başına büyük ödül konmuş.", "Muhafızları mı çağırsam... (fısıltı)"][randi() % 2]
 		return ["Çizik alın bandı... kaçak bir ninja.", "Sorun çıkarma da git, kaçak.", "Hm. Bir nukenin."][randi() % 3]
+	var kt: String = Progress.kage_title(Progress.home())
+	var elder: bool = role == "sitter" or float(look.get("years", 30.0)) >= 60.0
 	if role in ["kid", "ball"]:
-		if rank > 0:
-			return ["Vay, gerçek bir ninja!", "Bana bir jutsu göster!", "Alın koruyucun çok havalı!"][randi() % 3]
-		return "Sen de akademidesin, değil mi?"
+		var kp := {0: ["Sen de akademidesin, değil mi?", "Yarın sınav var, korkuyorum!", "Bana Bunshin öğretir misin?", "Benimle saklambaç oynar mısın?"],
+			1: ["Vay, gerçek bir ninja!", "Alın koruyucun çok havalı!", "Ben de büyüyünce genin olacağım!", "Görevden mi geliyorsun?"],
+			2: ["Chūnin yeleği! Ben de bir gün giyeceğim!", "Bana bir jutsu göster!", "Annem chūnin'ler çok güçlü diyor!"],
+			3: ["Jōnin! Kocaman bir ninja!", "Bir takımın var mı? Hocam olur musun?", "Gerçekten Susanoo gördün mü?"],
+			6: [LazyFx.g("Lang").t("%s-sama!! (koşarak gelir)") % kt, LazyFx.g("Lang").t("Büyüyünce ben de %s olacağım!") % kt, LazyFx.g("Lang").t("Annee! %s-sama burada!") % kt]}
+		var kl: Array = kp.get(mini(rank, 3) if rank != 6 else 6, kp[1]) if rank != 4 and rank != 5 else kp[3]
+		return kl.pick_random()
+	if role == "vendor":
+		var vp := ["Taze mallar, ninja-san! Bir bakın!", LazyFx.g("Lang").t("%s! Bugün indirim var.") % hello, "Görevden yorgun gelmişsiniz; bir çay ikram edeyim mi?", "Kaliteli kunai, ucuz fiyat!"]
+		if rank == 6:
+			vp = [LazyFx.g("Lang").t("%s-sama! Dükkânımı şereflendirdiniz.") % kt, LazyFx.g("Lang").t("%s-sama, sizin için en iyisi!") % kt, LazyFx.g("Lang").t("(eğilir) Hoş geldiniz, %s-sama.") % kt]
+		return vp.pick_random()
+	if elder:
+		var ep := {0: ["Çalışkan ol evladım; akademi zor ama değerli.", LazyFx.g("Lang").t("%s yavrum.") % hello, "Benim zamanımda öğrenciler daha erken kalkardı..."],
+			1: [LazyFx.g("Lang").t("%s Genin-san. Dikkatli ol, görevler sandığın kadar kolay değil.") % hello, "Genin olmuşsun ha! Dedeni hatırladım.", "Hm. Gözlerinde ateş var, genç."],
+			2: [LazyFx.g("Lang").t("%s Chūnin-san. Köyümüzü iyi koru.") % hello, "Chūnin yeleği yakışmış sana.", "Bir zamanlar ben de chūnin'dim... dizlerim izin verirdi."],
+			3: [LazyFx.g("Lang").t("%s Jōnin-sama.") % hello, "Senin gibi jōnin'ler varken bu köy yıkılmaz.", "Savaşı gördüm evlat; barışın kıymetini bil."],
+			6: [LazyFx.g("Lang").t("%s-sama... bu yaşta bir %s görmek nasip oldu.") % [kt, kt], LazyFx.g("Lang").t("(ayağa kalkmaya çalışır) %s-sama!") % kt, LazyFx.g("Lang").t("Köyün iradesi sizde yaşıyor, %s-sama.") % kt]}
+		var el: Array = ep.get(rank, ep[3]) if rank in [0, 1, 2, 3, 6] else [LazyFx.g("Lang").t("%s.") % hello, LazyFx.g("Lang").t("Hm, %s.") % hello, "(başını hafifçe eğer)"]
+		return el.pick_random()
 	match rank:
 		0:
-			return "%s küçük öğrenci, derslerine çalış!" % hello
+			return [LazyFx.g("Lang").t("%s küçük öğrenci, derslerine çalış!") % hello, "Akademi öğrencisi misin? Kolay gelsin.", LazyFx.g("Lang").t("%s! Mezuniyet yakında mı?") % hello, "Bunshin'i çalışıyor musun bakalım?"].pick_random()
 		1:
-			return "%s Genin-san!" % hello
+			return [LazyFx.g("Lang").t("%s Genin-san!") % hello, "Görev dönüşü mü, Genin-san?", LazyFx.g("Lang").t("%s! D-rank'ler bitmiyor, değil mi?") % hello, "Kolay gelsin, genç ninja.", "Kedimiz yine kaçtı... sen bulur musun?"].pick_random()
 		2:
-			return "%s Chunin-san, kolay gelsin." % hello
+			return [LazyFx.g("Lang").t("%s Chunin-san, kolay gelsin.") % hello, "Chūnin-san! Sınavı geçtiğini duydum, tebrikler.", LazyFx.g("Lang").t("%s! Takım liderliği nasıl gidiyor?") % hello, "Chūnin'ler olmasa bu köy ne yapardı."].pick_random()
 		3:
-			return "Jonin-sama! %s." % hello
-	return "...ANBU mu bu? (fısıltı)"
+			return [LazyFx.g("Lang").t("Jonin-sama! %s.") % hello, LazyFx.g("Lang").t("%s Jōnin-sama, yine uzun bir göreve mi?") % hello, "Jōnin-sama, öğrencileriniz sizi çok övüyor.", "(başıyla selam verir) Jōnin-sama."].pick_random()
+		4:   # ANBU gizlidir: köylü tanımaz — sıradan, değişken selam
+			return [LazyFx.g("Lang").t("%s.") % hello, LazyFx.g("Lang").t("%s, kolay gelsin.") % hello, LazyFx.g("Lang").t("%s! Bugün hava güzel.") % hello, "Hm? (başıyla selam verir)"].pick_random()
+		5:
+			return [LazyFx.g("Lang").t("%s, Jōnin-sama.") % hello, "Kage adayı olduğunuz konuşuluyor, Jōnin-sama.", LazyFx.g("Lang").t("%s! Köy sizi konuşuyor.") % hello].pick_random()
+	# köyün Kage'si: unvanıyla, saygıyla
+	return [LazyFx.g("Lang").t("%s-sama! %s.") % [kt, hello], LazyFx.g("Lang").t("%s-sama, köyümüz sizinle güvende.") % kt, LazyFx.g("Lang").t("(saygıyla eğilir) %s-sama.") % kt, LazyFx.g("Lang").t("%s, %s-sama.") % [hello, kt],
+		LazyFx.g("Lang").t("%s-sama, dün konseyde ne karar verildi?") % kt, LazyFx.g("Lang").t("Teşekkürler %s-sama; mahallemiz artık daha huzurlu.") % kt].pick_random()
 
 
 func _call(dt: float, dist: float) -> void:

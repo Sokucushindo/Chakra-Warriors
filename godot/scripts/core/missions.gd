@@ -2352,6 +2352,8 @@ func complete() -> void:
 	_cleanup()
 	Game.profile["active_mission"] = {}
 	Game.profile["missions_done"][m["rank"]] = int(Game.profile["missions_done"].get(m["rank"], 0)) + 1
+	if m.has("clan_issue"):
+		LazyFx.g("ClanIssues").on_mission_done(m["clan_issue"])   # klanın derdi için açılan görev bitti
 	Hud.banner("GÖREV TAMAMLANDI", "%s  (+%d Ryō)" % [m["title"], ryo], Color(0.5, 1, 0.6))
 	LazyFx.g("Friends").on_mission_done(String(m["rank"]))
 	Progress.add_ryo(ryo)

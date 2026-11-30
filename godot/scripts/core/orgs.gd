@@ -961,7 +961,8 @@ func _raid_wave(vid: String, wd: Dictionary) -> void:
 ## Düşen gerçekten ölür (klanı o kadar küçülür). Köyde klan üyesi kalmadıysa bu dalga boş geçer.
 func _raid_clans(vid: String, n: int) -> void:
 	var sg: bool = LazyFx.g("VillageFall").siege(vid)
-	var pool: Array = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and String(p["clan"]) != "" and WorldPeople.alive(p) 		and not WorldPeople.is_rogue(p) and not _on_stage(String(p["id"])) and (sg or not _spared_person(p)))
+	var CI = LazyFx.g("ClanIssues")   # şehitleri yüzünden bir yıl savunmadan muaf tutulan klan çağrılmaz (kuşatma hariç)
+	var pool: Array = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and String(p["clan"]) != "" and WorldPeople.alive(p) 		and not WorldPeople.is_rogue(p) and not _on_stage(String(p["id"])) and (sg or not _spared_person(p)) and (sg or not CI.exempt(vid, String(p["clan"]))))
 	pool.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
 	var per := {}
 	var picked: Array = []
@@ -973,7 +974,22 @@ func _raid_clans(vid: String, n: int) -> void:
 		picked.append(p)
 		if picked.size() >= n:
 			break
-	if picked.is_empty():
+	# isimlilerden sonra kalan yerler klanların kayıtlı ninjalarıyla (gerçek nüfus; ölen kayıtta da ölür) — kalabalık klan önde
+	var CF = LazyFx.g("ClanFolk")
+	var folk: Array = []
+	var fused := {}
+	var order: Array = CF.clans(vid).filter(func(c): return CF.ninjas(vid, c).size() > 0 and (sg or not CI.exempt(vid, c)))
+	var oi := 0
+	while picked.size() + folk.size() < n and not order.is_empty():
+		var c2: String = order[oi % order.size()]
+		var fp: Dictionary = CF.pick_fighter(vid, c2, fused)
+		if fp.is_empty():
+			order.erase(c2)
+			continue
+		folk.append([c2, fp])
+		per[c2] = int(per.get(c2, 0)) + 1
+		oi += 1
+	if picked.is_empty() and folk.is_empty():
 		return
 	var names: Array = per.keys().map(func(c): return String(Data.clans.get(c, {}).get("name", c)))
 	if sg:
@@ -996,6 +1012,17 @@ func _raid_clans(vid: String, n: int) -> void:
 		e.home = q
 		(_raid["nodes"] as Array).append(e)
 		_spawned.append(e)
+		i += 1
+	for fe in folk:
+		var e2: Enemy = CF.make_enemy(vid, String(fe[0]), fe[1])
+		e2.set_meta("village_guard", vid)
+		e2.set_meta("faction", vid)
+		get_tree().current_scene.add_child(e2)
+		var q2 = Missions.open_ground(pp + Vector3(cos(i * 1.3 + 0.6), 0, sin(i * 1.3 + 0.6)) * 24.0, 15.0)
+		e2.global_position = q2
+		e2.home = q2
+		(_raid["nodes"] as Array).append(e2)
+		_spawned.append(e2)
 		i += 1
 
 
