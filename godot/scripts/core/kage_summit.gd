@@ -46,7 +46,7 @@ static func _player_kage() -> bool:
 
 
 # ------------------------------------------------------------------ zamanlama
-static func tick(_dt: float) -> void:
+static func tick(dt: float) -> void:
 	if Game.profile.is_empty() or not WorldPeople.data().get("init", false):
 		return
 	if Kage.is_kage() and not (_dk()["envoys"] as Array).is_empty():
@@ -54,10 +54,14 @@ static func tick(_dt: float) -> void:
 	var d := D()
 	var c: Dictionary = d["cur"]
 	if not c.is_empty():
-		if Aging.clock() > float(c["until"]) and live.is_empty():
+		# oyuncu Kage'yse zirve onsuz başlamaz (2026-11-30 kullanıcı: "sürekli geç kaldın diyor; biz gitmeden başlamasın,
+		# haritada işaretlensin"): süre dolmaz, yeri haritada işaretli kalır, arada hatırlatılır
+		if _player_kage():
+			if live.is_empty():
+				_arrivals()
+				_remind(dt)
+		elif Aging.clock() > float(c["until"]) and live.is_empty():
 			_resolve_without_player()
-		elif live.is_empty() and _player_kage():
-			_arrivals()
 		return
 	if Aging.clock() < float(d["next"]):
 		return
@@ -81,6 +85,8 @@ static func _call() -> void:
 			break
 		d["rot"] = int(d["rot"]) + 1
 	var items := agenda(host)
+	_marked_door = false
+	_rem_t = 300.0
 	d["cur"] = {"host": host, "items": items, "until": Aging.clock() + WAIT, "at": Aging.clock(), "arr": {}, "ann": {}}
 	for v in ms:   # her Kage kendi köyünden yola çıkar, yol süresi kadar sonra varır (ev sahibi zaten evinde)
 		if v != host and not (_player_kage() and v == Progress.home()):
@@ -314,7 +320,7 @@ static func host_door(host: String) -> Dictionary:
 
 
 static func _invite(host: String) -> void:
-	var msg: String = L().t("Kage-sama, Kage Zirvesi bu kez %s'de toplanıyor. Diğer Kage'ler korumalarıyla yola çıktı; gecikirseniz zirve sizsiz yapılır.") % _hn(host)
+	var msg: String = L().t("Kage-sama, Kage Zirvesi bu kez %s'de toplanıyor. Diğer Kage'ler korumalarıyla yola çıktı; siz gelmeden zirve açılmaz. Yeri haritada işaretledim.") % _hn(host)
 	if host == Progress.home():
 		msg = L().t("Kage-sama, Kage Zirvesi'ne bu kez biz ev sahipliği yapıyoruz. Kage'ler korumalarıyla köyümüze geliyor; kulemizdeki zirve salonunda toplanacağız.")
 	_mark(host)
@@ -328,13 +334,45 @@ static func _invite(host: String) -> void:
 	Kage.add_log(L().t("Kage Zirvesi'ne davet: %s.") % _hn(host))
 
 
-## Haritada zirvenin kapısını işaretle (köy yüklü değilse varınca işaretlenir)
+## Haritada zirvenin kapısını işaretle (köy yüklü değilse köyün kendisi; yaklaşınca kapı)
 static func _mark(host: String) -> void:
 	var dr := host_door(host)
+	var p: Vector3
 	if not dr.is_empty():
-		var p: Vector3 = dr["pos"]
-		Game.profile["waypoint"] = [p.x, p.y, p.z, L().t("Kage Zirvesi — %s") % _hn(host)]
-		Game.profile["track"] = "waypoint"
+		p = dr["pos"]
+	else:
+		var v: Dictionary = Game.village(host)
+		if v.is_empty():
+			return
+		p = Game.from_map(Vector2(float(v["x"]), float(v["y"])))
+		p.y = Game.ground_height(p.x, p.z)
+	Game.profile["waypoint"] = [p.x, p.y, p.z, L().t("Kage Zirvesi — %s") % _hn(host)]
+	Game.profile["track"] = "waypoint"
+
+
+static var _rem_t := 0.0
+static var _marked_door := false
+
+
+## Zirve sürerken: işaret yerinde kalsın (köy yaklaşınca kapıya iner), arada hatırlatma
+static func _remind(dt: float) -> void:
+	_rem_t -= dt
+	var host := String(cur()["host"])
+	if in_hall(host):
+		return
+	var wp = Game.profile.get("waypoint")
+	var ours: bool = wp is Array and wp.size() > 3 and String(wp[3]) == L().t("Kage Zirvesi — %s") % _hn(host)
+	if not _marked_door and not host_door(host).is_empty():
+		_marked_door = true
+		if ours or not (wp is Array):
+			_mark(host)
+	if _rem_t > 0.0:
+		return
+	_rem_t = 300.0
+	if not (wp is Array) and Missions.active().is_empty():
+		_mark(host)
+	if host != Progress.home() or LazyFx.g("VillageFall").vid_at(Game.player.global_position, 1.0) != host:
+		Hud.msg(L().t("Kage'ler %s'de zirve için seni bekliyor (haritada işaretli).") % _hn(host), Color(1, 0.85, 0.5), 6.0)
 
 
 # ------------------------------------------------------------------ yolculuk + geliş
@@ -349,7 +387,7 @@ static func journey_options(host: String) -> Array:
 		return []
 	return [{"label": L().t("Korumalarımla yola çıkıyorum"), "cb": func(): depart(host)},
 		{"label": L().t("Kendim giderim (haritada işaretli)"), "cb": func():
-			Hud.msg(L().t("Zirve %s'de. Gecikirsen Kage'ler sensiz karar verir.") % _hn(host), Color(1, 0.85, 0.5), 5.0)}]
+			Hud.msg(L().t("Zirve %s'de; Kage'ler seni bekliyor (haritada işaretli).") % _hn(host), Color(1, 0.85, 0.5), 5.0)}]
 
 
 ## Yol süresi (gün): köyler arası harita uzaklığından

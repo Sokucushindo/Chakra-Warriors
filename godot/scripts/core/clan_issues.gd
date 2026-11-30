@@ -45,9 +45,28 @@ static func _has(vid: String, c: String, t: String) -> bool:
 
 
 static var _msg_ms := -100000
+## Oyuncu Kage'yken dertler arada gelir (2026-11-30 kullanıcı: "tek tek gelsin ya da en çok 3; her çıktığımda biri geliyor"):
+## köyde aynı anda en çok OPEN_MAX bekleyen dert, iki yeni dert arasında en az OPEN_GAP gerçek saniye. Açılamayan dert
+## bekleme süresine girmez; sırası gelince açılır.
+const OPEN_MAX := 3
+const OPEN_GAP := 480.0
+static var _open_ms := {}
+
+
+static func open_count(vid: String) -> int:
+	var n := 0
+	for c in CF().clans(vid):
+		for e in issues(vid, c):
+			if not e.get("mission", false):
+				n += 1
+	return n
 
 
 static func _open(vid: String, c: String, t: String, data := {}) -> void:
+	if CP().player_kage_of(vid):
+		if open_count(vid) + (Kage.st()["events"] as Array).size() >= OPEN_MAX or Time.get_ticks_msec() - int(_open_ms.get(vid, -10000000)) < int(OPEN_GAP * 1000.0):
+			return
+		_open_ms[vid] = Time.get_ticks_msec()
 	var e := {"id": randi(), "t": t, "since": Aging.clock()}
 	e.merge(data, true)
 	e["rep"] = _rep_of(vid, c)
@@ -207,9 +226,9 @@ static func scan(vid: String, c: String) -> void:
 		_open(vid, c, "polis")
 	if vid == "konoha" and c == "hyuga" and not r.get("seal_off", false) and not _has(vid, c, "muhur") and _cd_ok(r, "muhur") and randf() < 0.15:
 		_open(vid, c, "muhur")
-	if vid == "kiri" and c in ["yuki", "kaguya"] and int(r["rel"]) < 10 and not _has(vid, c, "kan_avi") and _cd_ok(r, "kan_avi") and randf() < 0.25:
+	if vid == "kiri" and c in ["yuki", "kaguya"] and int(r["rel"]) < 10 and not r.get("kan_safe", false) and not _has(vid, c, "kan_avi") and _cd_ok(r, "kan_avi") and randf() < 0.25:
 		_open(vid, c, "kan_avi")
-	if vid == "konoha" and c == "uchiha" and CP().pop(vid, "senju") > 0 and not _has(vid, c, "cekisme") and _cd_ok(r, "cekisme") and randf() < 0.12:
+	if vid == "konoha" and c == "uchiha" and CP().pop(vid, "senju") > 0 and not r.get("cekisme_done", false) and not _has(vid, c, "cekisme") and _cd_ok(r, "cekisme") and randf() < 0.12:
 		_open(vid, c, "cekisme")
 	# gündelik konular (80+ çeşit, ClanTopics): klan başına aynı anda bir tane, iki yılda bir aynı konu
 	if not _has(vid, c, "konu") and _cd_ok(r, "konu") and randf() < 0.3:
@@ -338,7 +357,7 @@ static func resolve(vid: String, c: String, id: int, key: String, by_npc := fals
 		["muhur", "kaldir"]:
 			CP().rec(vid, c)["seal_off"] = true
 			CP().change(vid, c, 15)
-			out = L.t("Hyūga yan kolunun kafes mührü kaldırıldı. Ana kol bu kararı güçlükle kabul etti.")
+			out = L.t("Hyūga yan kolunun kafes mührü kaldırıldı. Ana kol bu kararı güçlükle kabul etti; prangadan kurtulan yan kol ninjaları artık tüm güçleriyle dövüşüyor.")
 		["muhur", "koru"]:
 			CP().change(vid, c, -8)
 			out = L.t("Mühür kaldı. Yan kolun öfkesi büyüyor.")
@@ -346,6 +365,7 @@ static func resolve(vid: String, c: String, id: int, key: String, by_npc := fals
 			CP().change(vid, c, 18)
 			for o in others:
 				CP().change(vid, o, -6)
+			CP().rec(vid, c)["kan_safe"] = true
 			out = L.t("%s kan soyu Kage'nin koruması altına alındı.") % cn
 		["kan_avi", "avla"]:
 			var k2: int = CF().kill(vid, c, int(ceil(CF().members(vid, c).size() * 0.3)), "kan soyu avında öldürüldü", false)
@@ -356,6 +376,7 @@ static func resolve(vid: String, c: String, id: int, key: String, by_npc := fals
 		["cekisme", "arabul"]:
 			CP().change(vid, "uchiha", 5)
 			CP().change(vid, "senju", 5)
+			CP().rec(vid, c)["cekisme_done"] = true
 			out = L.t("Kage iki klanın büyüklerini aynı masaya oturttu; gerginlik şimdilik yatıştı.")
 		["cekisme", "uchiha"], ["cekisme", "senju"]:
 			var win: String = key
@@ -388,7 +409,9 @@ static func resolve(vid: String, c: String, id: int, key: String, by_npc := fals
 		# aynı dert hemen geri gelmesin (2026-11-30 "reddetsem de aynı şikâyetle tekrar geliyor"): süre kararın verildiği
 		# andan sayılır; reddedilen dert en erken bir buçuk yıl, karşılanan iki yıl sonra yeniden açılabilir
 		var r0: Dictionary = CP().rec(vid, c)
-		_cd(r0, String(e["t"]), 1.5 if key in ["ret", "yok", "koru", "avla"] else 2.0)
+		# kanon dertleri tek seferlik karar: kabul edilince bir daha açılmaz (bayrak); reddedilirse arada bir (4 yıl) yeniden gelir
+		var canon: bool = String(e["t"]) in ["polis", "muhur", "kan_avi", "cekisme"]
+		_cd(r0, String(e["t"]), (4.0 if canon else 1.5) if key in ["ret", "yok", "koru", "avla", "uchiha", "senju"] else 2.0)
 		if String(e["t"]) == "sehit":
 			r0["sehit_upto"] = Aging.clock()   # bu ölüler konuşuldu: yeni şikâyet yalnız sonraki ölümlerle
 		if String(e["t"]) == "bas":
@@ -397,6 +420,8 @@ static func resolve(vid: String, c: String, id: int, key: String, by_npc := fals
 				hd0["hd_seen"] = true   # tanınsa da tanınmasa da bu baş için bir kez gelir
 	if CP().player_kage_of(vid):
 		Kage.add_log("%s: %s" % [cn, out])
+		if not by_npc:
+			LazyFx.g("ClanScene").on_decision(vid, c, String(e["t"]), key, 0)   # kararın dünyada karşılığı
 	return out
 
 

@@ -834,7 +834,7 @@ func _gen_requests() -> void:
 
 
 func success_chance(squad: Dictionary, req: Dictionary) -> float:
-	var c = 0.5 + (float(squad["power"]) - float(req["diff"])) / (float(req["diff"]) * 1.4)
+	var c = 0.5 + (float(squad["power"]) + LazyFx.g("KageInvest").squad_bonus(Progress.home()) - float(req["diff"])) / (float(req["diff"]) * 1.4)
 	c += (float(squad["morale"]) - 50.0) * 0.003 + int(st()["upg"].get("istihbarat", 0)) * 0.06 + LazyFx.g("Stats").skill(p(), "squad") * 0.5
 	return clampf(c, 0.05, 0.97)
 
@@ -927,6 +927,7 @@ func daily_income() -> int:
 			inc += 3500
 	inc -= (k["squads"] as Array).size() * 600
 	inc += int(k.get("clan_inc", 0))   # klan konularındaki kararlar (dükkân izni, vergi indirimi, maaş...)
+	inc += LazyFx.g("KageInvest").income(Progress.home())   # köy yatırımları (pazar sokağı, han, tema yapıları)
 	return inc
 
 
@@ -1041,6 +1042,10 @@ func resolve_event(ev_id: int, choice: String) -> String:
 			ev = e
 	if ev.is_empty():
 		return ""
+	# para yoksa yapılamaz: olay bekler, hazine dolunca yeniden konuşulur
+	var cost: int = {"mektup": 5000, "festival": 12000, "afet": 15000}.get(String(ev["type"]), 0) if choice == "kabul" else 0
+	if cost > 0 and int(k["funds"]) < cost:
+		return "Hazinede yeterli para yok (%s Ryō gerekiyor, hazinede %s). Karar bekliyor." % [cost, int(k["funds"])]
 	k["events"].erase(ev)
 	var out = ""
 	if String(ev["type"]) == "darbe":
@@ -1263,6 +1268,8 @@ func _process(dt: float) -> void:
 	LazyFx.g("ClanFolk").tick(dt)       # klan nüfusu: evlilik, doğum, terfi, yaşlılık
 	LazyFx.g("KageSummit").tick(dt)     # dönen Kage Zirvesi (köyler sırayla ev sahibi)
 	LazyFx.g("KageGuard").tick(dt)      # Kage'nin iki koruması (yanından ayrılmaz)
+	LazyFx.g("KageInvest").tick(dt)     # köy yatırımlarının yapıları (yüklü köyde)
+	LazyFx.g("ClanScene").tick(dt)      # klan kararlarının dünyadaki sahneleri (tören, takım, devriye...)
 	Orgs.anbu_call(dt)                  # oyuncu ANBU iken Kage'den özel emir
 	LazyFx.g("PlayerOrg").tick(dt)      # kendi örgütün (amacına göre iş, gelir)
 	LazyFx.g("Renown").tick(dt)         # ün: yolda katılmak isteyen / öldürmeye gelen
@@ -1292,8 +1299,13 @@ func _process(dt: float) -> void:
 		k["t"] = 0.0
 		k["day"] = int(k["day"]) + 1
 		k["funds"] = int(k["funds"]) + daily_income()
+		LazyFx.g("KageInvest").day()   # inşaatlar ilerler
 		_gen_requests()
-		if randf() < 0.45 and (k["events"] as Array).size() < 4:
+		# makamda bekleyen (olay habercisi + klan sözcüsü) en çok 3 kişi, yeni olay en erken 3 günde bir (2026-11-30 kullanıcı:
+		# "dışarı adım atıyorum, içeri giriyorum 10 kişi var; tek tek ya da en çok 3, her an gelmesin")
+		var waiting: int = (k["events"] as Array).size() + LazyFx.g("ClanIssues").open_count(Progress.home())
+		if randf() < 0.45 and waiting < 3 and int(k["day"]) - int(k.get("ev_day", -99)) >= 3:
+			k["ev_day"] = int(k["day"])
 			_gen_event()
 		if summit_ready():
 			Hud.msg("Demir Ülkesi'nden davet: Beş Kage Zirvesi! (Kage masası > Olaylar)", Color(1, 0.8, 0.4))

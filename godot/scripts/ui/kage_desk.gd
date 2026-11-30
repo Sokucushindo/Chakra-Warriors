@@ -38,10 +38,10 @@ static func open(t := "") -> void:
 	var kt = Progress.home_info()["kage"]
 	head.add_child(UI.label(Lang.t("影   %s DEFTERİ") % Lang.t(kt).to_upper(), 26, UI.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
 	head.add_child(UI.spacer())
-	head.add_child(UI.icon_label("coin", "%s Ryō" % _num(int(k["funds"])), 18, UI.CREAM))
-	head.add_child(UI.icon_label("hourglass", "Gün %d" % int(k["day"]), 18, UI.CREAM))
-	head.add_child(UI.icon_label("star", "İtibar %d" % Missions.rep(Progress.home()), 18, UI.CREAM))
-	head.add_child(UI.icon_label("chakra", "Gelir %s/gün" % _num(Kage.daily_income()), 16, UI.MUTED))
+	head.add_child(UI.icon_label("coin", Lang.t("%s Ryō") % _num(int(k["funds"])), 18, UI.CREAM))
+	head.add_child(UI.icon_label("hourglass", Lang.t("Gün %d") % int(k["day"]), 18, UI.CREAM))
+	head.add_child(UI.icon_label("star", Lang.t("İtibar %d") % Missions.rep(Progress.home()), 18, UI.CREAM))
+	head.add_child(UI.icon_label("chakra", Lang.t("Gelir %s/gün") % _num(Kage.daily_income()), 16, UI.MUTED))
 	head.add_child(UI.spacer(70, 0, false))
 	v.add_child(head)
 	match tab:
@@ -65,7 +65,22 @@ static func open(t := "") -> void:
 			_tab_clans(v)
 		"kayit":
 			_tab_log(v)
+	_wrap_long(v, head)
 	Menus._close_button(bg, func(): ExamUI._resume())
+
+
+## Uzun yazılar satır kaydırır: tek satırlık uzun açıklama paneli ekrandan geniş olmaya zorluyor, sağdaki Ryō / gün /
+## itibar ekran dışında kalıyordu (2026-11-30 kullanıcı: "ryo kısmı görünmüyor")
+static func _wrap_long(n: Node, head: Node) -> void:
+	for c in n.get_children():
+		if c == head:
+			continue
+		if c is Label and (c as Label).text.length() > 60 and (c as Label).autowrap_mode == TextServer.AUTOWRAP_OFF:
+			(c as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			(c as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if (c as Label).custom_minimum_size.x < 200.0:
+				(c as Label).custom_minimum_size.x = 200.0
+		_wrap_long(c, head)
 
 
 static func _num(n: int) -> String:
@@ -144,7 +159,11 @@ static func _tab_village(v: VBoxContainer) -> void:
 	v.add_child(UI.header("KÖY YATIRIMLARI", 18))
 	v.add_child(UI.label("Her yatırım köyde görünür bir değişiklik yapar (gözcü kuleleri, sancaklar, hastane kanadı, pazar tezgâhları, gözlem direği).", 14, UI.MUTED))
 	var kinc := int(k.get("clan_inc", 0))
-	v.add_child(UI.label(Lang.t("Günlük gelir: %s Ryō (temel 9.000, pazar, ticaret antlaşmaları, takım giderleri, klan kararları %+d).") % [_num(Kage.daily_income()), kinc], 14, UI.CREAM))
+	v.add_child(UI.label(Lang.t("Günlük gelir: %s Ryō (temel 9.000, pazar, ticaret antlaşmaları, takım giderleri, klan kararları %+d, yatırımlar +%s).") % [_num(Kage.daily_income()), kinc, _num(LazyFx.g("KageInvest").income(Progress.home()))], 14, UI.CREAM))
+	v.add_child(UI.button(Lang.t("Yeni yatırım (İmar Sorumlusu)"), func():
+		Menus.clear()
+		ExamUI._resume()
+		LazyFx.g("KageInvest").talk(), 320))
 	var grid = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)

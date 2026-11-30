@@ -169,6 +169,13 @@ func switch_room(kind: String, vid: String) -> void:
 	door = d2
 	_build(kind, int(d2.get("seed", 0)))
 	door = keep   # dışarı çıkış hep binanın gerçek kapısından
+	if kind in ["konsey", "zirve"]:
+		# salonun kapısı makama açılır (2026-11-30 kullanıcı: "konsey salonu direkt dışarı çıkıyor")
+		for it in Interact.items:
+			if it.get("interior", false) and String(it.get("kind", "")) == "exit":
+				it["kind"] = "office_back"
+				it["label"] = Lang.t("[F] Kage makamına dön")
+				it["vid"] = vid
 	inside = kind
 	_teleport(origin + Vector3(0, 0.05, -2.4), 0.0)
 	_room_for_cam.call_deferred()
@@ -392,7 +399,7 @@ func _spawn_npc(req: Dictionary) -> void:
 	if String(vg.role) in PASSIVE_ROLES:
 		return
 	for it in items:
-		if String(it["kind"]) in NOT_PERSON:
+		if String(it["kind"]) in NOT_PERSON or it.get("fixed", false):
 			continue
 		if not it.has("orig_pos"):
 			it["orig_pos"] = it["pos"]
@@ -961,7 +968,8 @@ func _kage_office(vid: String) -> void:
 		bx(-W * 0.5 + 0.06, 1.25, 6.0, 0.08, 2.5, 1.6, Color(0.34, 0.22, 0.13))   # konsey salonunun kapısı (yan duvar)
 		bx(-W * 0.5 + 0.1, 1.25, 6.0, 0.04, 2.3, 1.4, OFFICE.get(vid, OFFICE["konoha"])[2])
 		# klan sözcüleri: derdi olan klanların temsilcileri masanın önünde sıra bekler (kayıttaki gerçek kişiler)
-		var ws: Array = LazyFx.g("ClanIssues").waiting(vid).slice(0, 6)
+		# makamda aynı anda en çok 3 kişi bekler (sözcü + olay habercisi); kalanlar sırayla, biri çözülünce gelir
+		var ws: Array = LazyFx.g("ClanIssues").waiting(vid).slice(0, 3)
 		for wi in ws.size():
 			var wv: Dictionary = ws[wi]
 			var wx: float = (float(wi) - (ws.size() - 1) * 0.5) * 1.7
@@ -969,7 +977,7 @@ func _kage_office(vid: String) -> void:
 			act(wx, D - 8.2, 1.4, "petition", "[F] %s ile görüş" % String(wv["who"]), {"vid": vid, "clan": wv["clan"], "iid": wv["iid"], "who": wv["who"]})
 		# olayı getirenler (ikinci sıra), takım liderleri (sol duvar), sorumlular (sağ duvar): masa işleri insanlarla yürür
 		var KO = LazyFx.g("KageOffice")
-		var evs: Array = (Kage.st()["events"] as Array).slice(0, 5)
+		var evs: Array = (Kage.st()["events"] as Array).slice(0, maxi(0, 3 - ws.size()))
 		for ei in evs.size():
 			var ev: Dictionary = evs[ei]
 			var rp: Dictionary = KO.reporter(ev)
@@ -989,6 +997,9 @@ func _kage_office(vid: String) -> void:
 			person("guard", W * 0.5 - 1.0, dpz, -90.0, String(KO.DEPTS[dk][0]), [], {"look_extra": dlk})
 			act(W * 0.5 - 1.0, dpz, 0.8, "dept_talk", "[F] %s ile görüş" % String(KO.DEPTS[dk][0]), {"id": dk})
 			di += 1
+		# İmar Sorumlusu (Fushin Bugyō): köy yatırımları (KageInvest) — giriş sol köşede, planlar elinde
+		person("guard", -W * 0.5 + 1.2, 2.2, 90.0, "İmar Sorumlusu", [], {"look_extra": KO._civ_look("worker", vid, false)})
+		act(-W * 0.5 + 1.2, 2.2, 1.0, "fushin", "[F] İmar Sorumlusu ile görüş (köy yatırımları)", {"vid": vid})
 	else:
 		person("sitter", 0, D - 1.6, 0.0, kn, KAGE_LINES.get(vid, KAGE_LINES["konoha"]), {"look_extra": LazyFx.g("KageAttire").look(vid), "kage_vid": vid})   # koltuğunda oturur
 		if Kage.is_kage() and Progress.home() != vid and vid in LazyFx.g("WorldRelations").GREAT:   # başka köyün Kage'si olarak ziyaret
@@ -1007,7 +1018,7 @@ func _kage_office(vid: String) -> void:
 		bx(W * 0.5 - 0.06, 1.25, 6.0, 0.08, 2.5, 1.6, Color(0.34, 0.22, 0.13))
 		bx(W * 0.5 - 0.1, 1.25, 6.0, 0.04, 2.3, 1.4, Color(0.95, 0.94, 0.9))
 	var lbl = "[F] Kage masana geç" if player_is_kage else "[F] %s ile konuş (görevler)" % kn
-	act(0, D - 5.2, 2.8, "mission_board", lbl, {"giver": kn, "vid": vid, "kage_office": true})
+	act(0, D - 5.2, 2.8, "mission_board", lbl, {"giver": kn, "vid": vid, "kage_office": true, "fixed": player_is_kage})   # masa yerinde kalır: önündeki sözcü sırasına yapışıp masa açılmaz oluyordu
 
 
 ## Konsey salonu (Kage kulesi): uzun masa, iki yanda klan başlarının sandalyeleri, başta Kage koltuğu, iki köy büyüğü,

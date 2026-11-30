@@ -137,6 +137,63 @@ static func squad_talk(i: int) -> void:
 	Hud.dialog(who, txt, opts)
 
 
+## Kage masasına gerçekten otur (2026-11-30 kullanıcı): koltuğa geçer, oturur, defter açılır; defter kapanınca oturmaya devam,
+## hareket tuşuyla kalkar. Koltuğun oturağı çarpışmalı olduğundan oturuşta fizik durur (kamera _process'te sürer).
+static var seated := false
+const DESK_D := 15.0   # makamın derinliği (Interiors._kage_office D)
+
+
+static func desk_sit(open_desk := true) -> void:
+	var II = Interiors.inst
+	var pl = Game.player
+	if II == null or pl == null or II.inside == "" or seated:
+		return
+	seated = true
+	await II._fade(1.0, 0.25)
+	pl.set_physics_process(false)
+	pl.velocity = Vector3.ZERO
+	pl.global_position = II.L(0.0, 0.0, DESK_D - 1.55)
+	pl.reset_physics_interpolation()
+	pl.yaw = 0.0   # kamera masanın önünden Kage'ye bakar (arkadan bakınca koltuğun arkalığı ekranı kapatıyordu)
+	pl.facing = PI
+	pl.model.transform = Transform3D(Basis(Vector3.UP, pl.facing).scaled(Vector3.ONE * pl.model.age_scale), Vector3.ZERO)
+	pl.model.play("sit", 0.0)
+	# kalça oturağın üstüne (Villager._seat_fix gibi): klip oturunca kalçayı ölç, modeli o kadar kaydır
+	await Game.get_tree().create_timer(0.5).timeout
+	var sk: Skeleton3D = pl.model.skel
+	var hb: int = sk.find_bone("Hips") if sk else -1
+	if hb >= 0:
+		var hy: float = (sk.global_transform * sk.get_bone_global_pose(hb)).origin.y - II.origin.y
+		pl.model.position.y += clampf(0.64 - hy, -0.4, 0.4)   # oturak üstü 0,56 + kalça kemiğinin oturaktan yüksekliği
+	await II._fade(0.0, 0.25)
+	await Game.get_tree().create_timer(0.4).timeout
+	if open_desk and seated:
+		LazyFx.g("KageDesk").open()
+	while seated:
+		await Game.get_tree().create_timer(0.1).timeout
+		if not is_instance_valid(pl) or Interiors.inst == null or Interiors.inst.inside == "":
+			break
+		if Game.paused or Hud.dialog_open():
+			continue
+		pl.model.play("sit", 0.2)
+		if Input.get_vector("left", "right", "back", "forward").length() > 0.3:
+			break
+	stand()
+
+
+static func stand() -> void:
+	seated = false
+	var pl = Game.player
+	if pl == null or not is_instance_valid(pl):
+		return
+	if Interiors.inst != null and Interiors.inst.inside != "":
+		pl.global_position = Interiors.inst.L(1.45, 0.05, DESK_D - 1.7)
+		pl.reset_physics_interpolation()
+	pl.model.position.y = 0.0
+	pl.set_physics_process(true)
+	pl.model.play("idle", 0.25)
+
+
 ## Sorumlu: yatırım isteği
 static func dept_talk(id: String) -> void:
 	var d: Array = DEPTS[id]

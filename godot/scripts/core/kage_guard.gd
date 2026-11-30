@@ -125,6 +125,7 @@ static func _spawn(key: String, at: Vector3) -> Node:
 	e.set_meta("teammate", true)
 	e.set_meta("respawn", false)
 	e.set_meta("kage_guard", true)
+	e.set_meta("on_talk", func(n): LazyFx.g("KageGuard").talk_to(n))
 	Game.get_tree().current_scene.add_child(e)
 	if e.nameplate:
 		e.nameplate.modulate = Color(0.55, 0.85, 1.0)
@@ -144,6 +145,22 @@ static func despawn() -> void:
 	for m in nodes:
 		_free(m)
 	nodes.clear()
+
+
+## Korumayla konuşma (F): yanından ayır
+static func talk_to(n: Node) -> void:
+	var L = LazyFx.g("Lang")
+	var t: String = Progress.kage_title(Progress.home())
+	Hud.dialog(String(n.display_name), L.t(["Emredin, %s-sama.", "Yanınızdayız, %s-sama.", "Bir emriniz mi var, %s-sama?"].pick_random()) % t, [
+		{"label": L.t("Yanımdan ayrılın, köyde kalın"), "cb": func():
+			D()["on"] = false
+			Hud.dialog(String(n.display_name), L.t("Anlaşıldı. Çağırdığınızda yanınızda oluruz (ANBU komutanına söylemeniz yeter)."), [])
+			for m in nodes:
+				var gn = m.get("node")
+				if gn != null and is_instance_valid(gn) and not gn.is_dead():
+					FX.smoke_puff(gn.global_position + Vector3.UP, 0.8, 8)
+			despawn()},
+		{"label": L.t("Devam edin"), "cb": func(): pass}])
 
 
 ## ANBU komutanından: korumaları bırak / geri çağır
