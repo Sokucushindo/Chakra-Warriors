@@ -261,6 +261,14 @@ const PANIM := {
 	"katon_kaen_senpu": {"base": "spin", "pre": 0.35, "post": 0.8, "spin": 720.0, "wind": {"R": [Vector3(-0.3, -0.5, 0.8), Vector3(0.6, 0.7, 0.35), Vector3(0.3, 0.9, 0.3)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0.9, 1.4, 1.4, 1.4, 0.9], "fL": [0, 0, 0, 0, 0]}, "rel": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0]}},
 	"katon_karyu_endan": {"base": "breath", "pre": 0.5, "post": 0.9, "wind": {"R": [Vector3(-0.2, -0.4, 0.9), Vector3(0.5, 0.75, 0.4), Vector3(0.2, 0.95, 0.2)], "L": [Vector3(0.2, -0.4, 0.9), Vector3(-0.5, 0.75, 0.4), Vector3(-0.2, 0.95, 0.2)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": -14.0}, "rel": {"R": [Vector3(-0.3, -0.5, 0.8), Vector3(0.6, 0.7, 0.35), Vector3(0.3, 0.9, 0.3)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0.9, 1.4, 1.4, 1.4, 0.9], "fL": [0, 0, 0, 0, 0], "spine": 28.0, "neck": 16.0}},
 	"katon_karyudan": {"base": "summon", "pre": 0.45, "post": 0.9, "wind": {"R": [Vector3(-0.2, -0.4, 0.9), Vector3(0.5, 0.75, 0.4), Vector3(0.2, 0.95, 0.2)], "L": [Vector3(0.2, -0.4, 0.9), Vector3(-0.5, 0.75, 0.4), Vector3(-0.2, 0.95, 0.2)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9]}, "rel": {"R": [Vector3(-0.2, 0.8, 0.55), Vector3(-0.1, 0.85, 0.5), Vector3(0.0, 0.9, 0.4)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0.6, 0.6, 0.6, 0.6, 0.4], "fL": [0, 0, 0, 0, 0], "spine": -10.0, "neck": -15.0}},
+	"kusakage_happasho": {"base": "rush", "pre": 0.12, "post": 0.4},
+	"tenro_kaken": {"base": "power", "pre": 0.45, "post": 0.4},
+	"katon_goka_tenro": {"base": "palm", "pre": 0.5, "post": 0.7},
+	"kuchiyose_sototo_kaenken": {"base": "summon", "pre": 0.5, "post": 0.6},
+	"tenro_kai": {"base": "seal", "pre": 0.4, "post": 0.4},
+	"katon_enben": {"base": "throw", "pre": 0.25, "post": 0.5},
+	"katon_tenka": {"base": "seal", "pre": 0.35, "post": 0.3},
+	"gokuraku_no_hako": {"base": "summon", "pre": 0.9, "post": 0.8},
 	"katon_tenro": {"base": "sense", "pre": 0.4, "post": 0.6, "wind": {"R": [Vector3(-0.2, -0.4, 0.9), Vector3(0.5, 0.75, 0.4), Vector3(0.2, 0.95, 0.2)], "L": [Vector3(0.2, -0.4, 0.9), Vector3(-0.5, 0.75, 0.4), Vector3(-0.2, 0.95, 0.2)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.6, 0.6, 0.6, 0.6, 0.4], "fL": [0.6, 0.6, 0.6, 0.6, 0.4], "spine": 12.0}},
 	"katon_zukokku": {"base": "breath", "pre": 0.6, "post": 0.9, "wind": {"R": [Vector3(-0.25, -0.55, 0.8), Vector3(0.75, 0.6, 0.25), Vector3(0.5, 0.8, 0.3)], "L": [Vector3(0.25, -0.55, 0.8), Vector3(-0.75, 0.6, 0.25), Vector3(-0.5, 0.8, 0.3)], "fR": [0.9, 1.4, 1.4, 1.4, 0.9], "fL": [0.9, 1.4, 1.4, 1.4, 0.9], "spine": -30.0, "neck": -25.0, "crouch": 0.3}, "rel": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 34.0, "neck": 20.0, "crouch": 0.4}},
 	"kekkai_gama_hyoro": {"base": "summon", "pre": 0.5, "post": 0.8, "wind": {"R": [Vector3(-0.3, -0.5, 0.8), Vector3(0.6, 0.7, 0.35), Vector3(0.3, 0.9, 0.3)], "L": [Vector3(0.2, -0.4, 0.9), Vector3(-0.5, 0.75, 0.4), Vector3(-0.2, 0.95, 0.2)], "fR": [0.9, 1.4, 1.4, 1.4, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9]}, "rel": {"R": [Vector3(-0.15, -0.55, 0.8), Vector3(0.0, -0.85, 0.5), Vector3(0.0, -0.4, 0.9)], "L": [Vector3(0.2, -0.4, 0.9), Vector3(-0.5, 0.75, 0.4), Vector3(-0.2, 0.95, 0.2)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 45.0, "crouch": 0.9}},
@@ -20198,3 +20206,43 @@ func p_kurogane_jigoku(c: Node3D, t: Node3D) -> void:
 ## Jūbi: Keitai Henka — emrindeki On Kuyruk bir form büyür (WorldJubi.form_up)
 func p_jubi_keitai_henka(c: Node3D, _t: Node3D) -> void:
 	WorldJubi.form_up(c)
+
+
+## Tenrō klanı (Mui): hız dizisi + baskı noktası
+func p_kusakage_happasho(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").kusakage_happasho(self, c, t)
+
+
+## Tenrō Kaken: sağ elde alev kılıcı (süreli)
+func p_tenro_kaken(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").tenro_kaken(self, c, t)
+
+
+## Katon: Gōka Tenrō: bütün beden alev, dönüşüm bastırma + Tenrō damgası
+func p_katon_goka_tenro(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").katon_goka_tenro(self, c, t)
+
+
+## Tenrō klanı: Hōzuki Kalesi bekçi köpeği (iki baş, ateş)
+func p_kuchiyose_sototo_kaenken(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").kuchiyose_sototo_kaenken(self, c, t)
+
+
+## Tenrō klanı: Tenrō damgasını / mührü çözme
+func p_tenro_kai(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").tenro_kai(self, c, t)
+
+
+## Tenrō klanı: ateş kırbacı
+func p_katon_enben(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").katon_enben(self, c, t)
+
+
+## Tenrō klanı: mühürle tutuşturma
+func p_katon_tenka(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").katon_tenka(self, c, t)
+
+
+## Tenrō klanı: Gokuraku no Hako (kutu + Satori)
+func p_gokuraku_no_hako(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("TenroClanFX").gokuraku_no_hako(self, c, t)

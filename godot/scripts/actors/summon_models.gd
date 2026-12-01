@@ -64,7 +64,7 @@ static func build(model: String, h: float, length: float) -> Dictionary:
 			_rin_beast(out, model, h)
 		"baku":
 			_baku(out, h)
-		"dog_small", "dog_pack", "wolf_giant", "wolf3_giant", "dog_giant":
+		"dog_small", "dog_pack", "wolf_giant", "wolf3_giant", "dog_giant", "hozuki_hound":
 			_dog(out, model, h)
 		"monkey_small", "monkey_king":
 			_monkey(out, model, h)
@@ -541,6 +541,8 @@ static func _dog_proc(out: Dictionary, model: String, h: float) -> void:
 			_wolf2(out, h, [-0.32, 0.0, 0.32])
 		"dog_giant":
 			_war_hound(out, h)
+		"hozuki_hound":
+			_hozuki_hound(out, h)
 
 
 static func _pug(out: Dictionary, h: float, c: Color, gear: bool) -> void:
@@ -629,6 +631,235 @@ static func _wolf2(out: Dictionary, h: float, heads := [-0.22, 0.22]) -> void:
 		lg.scale = Vector3(1.9, 1.0, 1.7)
 	if out["tail"]:
 		out["tail"].scale = Vector3.ONE * 1.6
+
+
+## Hōzuki Kalesi bekçi köpeği — 2026-12-01 BAŞTAN (kullanıcı: ilk sürüm kötü). Kaynak: Boruto 146 "Executing the Prison Break" kareleri
+## (_tmp/houndref: koşu 80 sn, yandan duruş 183 sn, baş yakın 75/165 sn) + refs/hound/Two-Headed_Guard_Dog.png:
+##  · koyu kızıl-kahve / mor-kahve kürk, karın ve gölge daha koyu; ağır kurt gövdesi: çok derin göğüs, kalın kaslı omuz, sırt kalçaya hafif iner
+##  · İKİ BAŞ omuz hizasında yan yana, KISA KALIN boyunlar; geniş küt kafa, iri küt burun (koyu burun ucu), sivri orta boy kulaklar (aralıklı)
+##  · dar çekik SARI gözler + kalın koyu çatık kaşlar (öfkeli); yüzün alt yarısını kaplayan sırıtış: iki sıra iri üçgen diş; açılınca uzun pembe dil
+##  · kalın gür kuyruk sırtın üstüne S biçiminde kıvrılır; boyun / göğüs / dirseklerde pürüzlü tüy tutamları
+##  · bacaklar iki eklemli (omuz-dirsek / kalça-diz), kalın sütun ön bacaklar, arka bacakta diz kırığı
+## Animasyon "hound" (hound_anim): dörtnala sıçrayış (ön çift / arka çift), omurga esner, başlar BAĞIMSIZ bakar ve ısırır, çeneler açılır.
+const HOUND_FUR := Color(0.47, 0.3, 0.31)
+const HOUND_DARK := Color(0.33, 0.2, 0.23)
+
+static func _hozuki_hound(out: Dictionary, h: float) -> void:
+	out["anim"] = "hound"
+	var c := HOUND_FUR
+	var dk := HOUND_DARK
+	var root: Node3D = out["root"]
+	var fur := func(_t: float, _a: float, d: Vector3) -> Color:
+		return c.lerp(dk, smoothstep(-0.1, -0.8, d.y))   # karın / alt yüz koyu
+	# gövde iki parça (omurga esnesin): göğüs (ön) + kalça (arka); kök: omuz-kalça arası bel
+	var spine := _pivot(root, Vector3(0, h * 0.58, 0))
+	var chest := _pivot(spine, Vector3(0, 0, -h * 0.12))
+	var hips := _pivot(spine, Vector3(0, 0, h * 0.12))
+	var cb := MB.new()
+	Loft.tube(cb, [Vector3(0, -h * 0.02, h * 0.14), Vector3(0, h * 0.02, -h * 0.1), Vector3(0, h * 0.05, -h * 0.36), Vector3(0, h * 0.08, -h * 0.5)],
+		[Vector2(0.286, 0.300) * h, Vector2(0.358, 0.429) * h, Vector2(0.372, 0.472) * h, Vector2(0.286, 0.358) * h], c, 20, 4, true, true, fur)
+	cb.add("sphere", Vector3(0, -h * 0.12, -h * 0.34), Vector3(0.56, 0.5, 0.52) * h, c.lerp(dk, 0.5), Vector3.ZERO, 14)   # derin göğüs
+	for sx in [-1.0, 1.0]:
+		cb.add("sphere", Vector3(sx * h * 0.2, h * 0.03, -h * 0.36), Vector3(0.28, 0.44, 0.4) * h, c, Vector3.ZERO, 12)   # kalın omuz kası
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for i in 12:   # boyun / göğüs pürüzlü tutamlar (kısa, aşağı yatık)
+		var a := rng.randf_range(-2.4, 2.4)
+		var z := rng.randf_range(-h * 0.52, -h * 0.26)
+		var r := h * 0.3
+		BeastRig.claw(cb, Vector3(sin(a) * r, h * 0.02 + cos(a) * r * 1.1, z), Vector3(sin(a) * 0.5, -0.8, -0.3).normalized(), h * rng.randf_range(0.05, 0.08), h * 0.03, c.lerp(dk, rng.randf() * 0.4))
+	_mesh(chest, cb)
+	var hb := MB.new()
+	Loft.tube(hb, [Vector3(0, h * 0.02, -h * 0.14), Vector3(0, h * 0.0, h * 0.1), Vector3(0, -h * 0.02, h * 0.3), Vector3(0, -h * 0.05, h * 0.42)],
+		[Vector2(0.300, 0.315) * h, Vector2(0.286, 0.300) * h, Vector2(0.300, 0.315) * h, Vector2(0.215, 0.229) * h], c, 18, 4, true, true, fur)
+	for sx in [-1.0, 1.0]:
+		hb.add("sphere", Vector3(sx * h * 0.17, h * 0.0, h * 0.28), Vector3(0.26, 0.44, 0.38) * h, c, Vector3.ZERO, 12)   # but kası
+	_mesh(hips, hb)
+	# bacaklar: üst (omuz / kalça pivotu) + alt (dirsek / diz pivotu) + pati
+	var legs := []
+	var lows := []
+	for q in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+		var front: bool = q.z < 0
+		var par: Node3D = chest if front else hips
+		var top := Vector3(q.x * h * 0.19, -h * 0.02, -h * 0.38 if front else h * 0.3)
+		var up := _pivot(par, top)
+		var ub := MB.new()
+		var knee_y := -h * 0.3
+		var kz := h * 0.05 if front else -h * 0.1
+		Loft.tube(ub, [Vector3.ZERO, Vector3(0, knee_y * 0.5, kz * 0.4), Vector3(0, knee_y, kz)], [Vector2(0.162, 0.194) * h, Vector2(0.121, 0.138) * h, Vector2(0.082, 0.089) * h], c, 12, 3, true, true, fur)
+		if front:
+			BeastRig.claw(ub, Vector3(0, knee_y * 0.9, kz + h * 0.06), Vector3(0, -0.7, 0.6), h * 0.06, h * 0.025, c.lerp(dk, 0.3))   # dirsek tutamı
+		_mesh(up, ub)
+		var low := _pivot(up, Vector3(0, knee_y, kz))
+		var lb := MB.new()
+		var foot := Vector3(0, -(h * 0.58 - h * 0.02 + knee_y), -h * 0.02 if front else h * 0.06)
+		Loft.tube(lb, [Vector3.ZERO, foot * 0.55 + Vector3(0, 0, (h * 0.02 if front else h * 0.06)), foot], [Vector2(0.081, 0.090) * h, Vector2(0.060, 0.065) * h, Vector2(0.057, 0.057) * h], c.lerp(dk, 0.25), 12, 3, true, true)
+		lb.add("sphere", foot + Vector3(0, h * 0.02, -h * 0.05), Vector3(0.16, 0.08, 0.2) * h, dk, Vector3.ZERO, 10)   # pati
+		for f in 4:
+			BeastRig.claw(lb, foot + Vector3((f - 1.5) * h * 0.035, 0.0, -h * 0.14), Vector3(0, -0.5, -1), h * 0.05, h * 0.013, Color(0.12, 0.1, 0.1))
+		_mesh(low, lb)
+		legs.append(up)
+		lows.append(low)
+	out["legs"] = legs
+	out["lows"] = lows
+	# kuyruk: 3 halka zincir, kalçadan yukarı ve öne S kıvrımı (gür, kalın)
+	var tail_nodes := []
+	var tp: Node3D = _pivot(hips, Vector3(0, h * 0.08, h * 0.42))
+	var seg_dirs := [Vector3(0, 0.45, 0.9), Vector3(0, 0.85, 0.5), Vector3(0, 1.0, -0.1), Vector3(0, 0.45, -0.9)]
+	var seg_r := [0.1, 0.12, 0.12, 0.1]
+	for k in 4:
+		var d: Vector3 = (seg_dirs[k] as Vector3).normalized()
+		var L: float = h * float([0.26, 0.24, 0.22, 0.22][k])
+		var tb := MB.new()
+		Loft.tube(tb, [Vector3.ZERO, d * L * 0.5, d * L], [Vector2(1.0, 1.0) * h * seg_r[k], Vector2(1.2, 1.2) * h * seg_r[k], Vector2(0.95, 0.95) * h * seg_r[k] * (0.35 if k == 3 else 1.0)], c, 12, 3, true, k == 3, fur)
+		_mesh(tp, tb)
+		tail_nodes.append(tp)
+		tp = _pivot(tp, d * L * 0.96)
+	out["tail"] = tail_nodes[0]
+	out["tail_nodes"] = tail_nodes
+	# iki baş: her biri boyun pivotu (göğüs önü) -> baş -> alt çene pivotu
+	var heads := []
+	var jaws := []
+	var mouths := []
+	for hx in [-0.2, 0.2]:
+		# boyun: göğüs önünden yukarı-öne kalkar (kaynak: başlar gövdenin üstünde, yan yana, birbirine değecek kadar yakın)
+		var neck := _pivot(chest, Vector3(hx * h, h * 0.18, -h * 0.48))
+		var nb := MB.new()
+		Loft.tube(nb, [Vector3(0, -h * 0.04, h * 0.04), Vector3(hx * h * 0.08, h * 0.14, -h * 0.08), Vector3(hx * h * 0.12, h * 0.27, -h * 0.15)], [Vector2(0.16, 0.17) * h, Vector2(0.145, 0.15) * h, Vector2(0.13, 0.13) * h], c, 14, 3, true, false, fur)
+		for i in 5:   # boyun altı pürüzlü tutamlar
+			var a := PI * (0.6 + i * 0.2)
+			BeastRig.claw(nb, Vector3(cos(a) * h * 0.13, h * 0.1 + sin(a) * h * 0.13, -h * 0.06), Vector3(cos(a) * 0.5, -0.8, 0.3).normalized(), h * 0.07, h * 0.03, c.lerp(dk, 0.35))
+		_mesh(neck, nb)
+		var head := _pivot(neck, Vector3(hx * h * 0.12, h * 0.3, -h * 0.17))
+		head.scale = Vector3.ONE * 1.3   # kaynak: başlar gövdeye göre iri
+		var b := MB.new()
+		# yuvarlak geniş kafatası + kısa küt burun (kaynak yakın çekim: kafa iri, burun kısa)
+		b.add("sphere", Vector3(0, h * 0.06, -h * 0.06), Vector3(0.38, 0.32, 0.34) * h, c, Vector3.ZERO, 18)
+		Loft.tube(b, [Vector3(0, h * 0.02, -h * 0.12), Vector3(0, h * 0.0, -h * 0.22), Vector3(0, -h * 0.01, -h * 0.29)], [Vector2(0.15, 0.11) * h, Vector2(0.13, 0.095) * h, Vector2(0.11, 0.08) * h], c, 16, 3, true, true, fur)
+		b.add("sphere", Vector3(0, h * 0.03, -h * 0.305), Vector3(0.11, 0.075, 0.07) * h, Color(0.2, 0.1, 0.11), Vector3.ZERO, 10)   # burun ucu
+		# sırıtış: köşeleri yukarı kalkan geniş koyu dudak hattı + yüzün alt yarısında açık ağız içi + sık iri üst dişler
+		b.add("sphere", Vector3(0, -h * 0.085, -h * 0.17), Vector3(0.32, 0.09, 0.26) * h, Color(0.3, 0.06, 0.09), Vector3(8, 0, 0), 14)
+		var lip := func(u: float) -> Vector3:   # u -1..1 yanaktan yanağa; köşeler yukarı (gülümseme)
+			return Vector3(u * h * 0.17, -h * 0.07 + absf(u) * absf(u) * h * 0.07, -h * 0.29 + absf(u) * h * 0.21)
+		var lpts := []
+		for k in 9:
+			lpts.append(lip.call((k / 8.0) * 2.0 - 1.0) + Vector3(0, h * 0.008, -h * 0.004))
+		Loft.tube(b, lpts, [h * 0.012, h * 0.014, h * 0.014, h * 0.014, h * 0.014, h * 0.014, h * 0.014, h * 0.014, h * 0.012], Color(0.1, 0.05, 0.06), 6, 2, true, true)
+		for k in 15:
+			var u := (k / 14.0) * 2.0 - 1.0
+			var lp: Vector3 = lip.call(u)
+			var ln := (0.085 if absf(u) > 0.2 and absf(u) < 0.75 else 0.065) * h
+			b.add("cone", lp + Vector3(0, -ln * 0.5, 0), Vector3(0.048 * h, ln * 1.2, 0.04 * h), Color(1.0, 0.99, 0.95), Vector3(180, 0, 0), 4)
+		# iri sarı gözler, koyu göz halkası, küçük siyah göz bebeği, çatık kaş
+		for sx in [-1.0, 1.0]:
+			var ep := Vector3(sx * h * 0.095, h * 0.1, -h * 0.19)
+			b.add("sphere", ep + Vector3(0, 0, h * 0.006), Vector3(0.115, 0.095, 0.04) * h, HOUND_DARK.darkened(0.45), Vector3(0, -sx * 15.0, sx * 12.0), 12)   # göz halkası
+			b.add("sphere", ep, Vector3(0.09, 0.075, 0.04) * h, Color(0.99, 0.85, 0.1), Vector3(0, -sx * 15.0, sx * 12.0), 12)
+			b.add("sphere", ep + Vector3(0, 0, -h * 0.016), Vector3(0.025, 0.03, 0.015) * h, Color(0.05, 0.03, 0.03), Vector3.ZERO, 8)
+			b.add("box", ep + Vector3(-sx * h * 0.01, h * 0.055, -h * 0.005), Vector3(0.11, 0.016, 0.03) * h, HOUND_DARK.darkened(0.35), Vector3(0, -sx * 15.0, -sx * 20.0))   # çatık kaş
+			# sivri kulak (aralıklı, dik): koyu iç
+			var e0 := Vector3(sx * h * 0.12, h * 0.19, -h * 0.02)
+			Loft.tube(b, [e0, e0 + Vector3(sx * 0.025, 0.08, 0.01) * h, e0 + Vector3(sx * 0.045, 0.16, 0.02) * h], [Vector2(0.075, 0.025) * h, Vector2(0.045, 0.018) * h, Vector2(0.004, 0.004) * h], [c, c, dk], 8, 2, true, false)
+			b.add("box", e0 + Vector3(sx * 0.02, 0.055, -0.02) * h, Vector3(0.06, 0.07, 0.01) * h, dk.darkened(0.3), Vector3(0, 0, -sx * 10.0))
+			BeastRig.claw(b, Vector3(sx * h * 0.18, -h * 0.0, -h * 0.02), Vector3(sx, -0.5, 0.3), h * 0.09, h * 0.035, c.lerp(dk, 0.3))   # yanak tutamı
+		_mesh(head, b)
+		# alt çene: ayrı pivot (açılır); sık alt dişler + uzun sarkık dil
+		var jaw := _pivot(head, Vector3(0, -h * 0.09, -h * 0.02))
+		var jb := MB.new()
+		Loft.tube(jb, [Vector3(0, -h * 0.0, h * 0.0), Vector3(0, -h * 0.03, -h * 0.13), Vector3(0, -h * 0.025, -h * 0.25)], [Vector2(0.16, 0.045) * h, Vector2(0.13, 0.04) * h, Vector2(0.09, 0.03) * h], c.lerp(dk, 0.3), 14, 3, true, true)
+		jb.add("sphere", Vector3(0, h * 0.0, -h * 0.13), Vector3(0.26, 0.04, 0.22) * h, Color(0.32, 0.06, 0.09), Vector3.ZERO, 12)   # ağız tabanı
+		for k in 13:
+			var u := (k / 12.0) * 2.0 - 1.0
+			var bp := Vector3(u * h * 0.14, h * 0.012 + absf(u) * absf(u) * h * 0.05, -h * 0.25 + absf(u) * h * 0.18)
+			jb.add("cone", bp + Vector3(0, h * 0.035, 0), Vector3(0.042, 0.08, 0.036) * h, Color(1.0, 0.99, 0.95), Vector3.ZERO, 4)
+		Loft.tube(jb, [Vector3(0, h * 0.01, -h * 0.05), Vector3(0, h * 0.0, -h * 0.22), Vector3(h * 0.015, -h * 0.09, -h * 0.29), Vector3(h * 0.015, -h * 0.2, -h * 0.28)],
+			[Vector2(0.06, 0.014) * h, Vector2(0.055, 0.014) * h, Vector2(0.047, 0.011) * h, Vector2(0.033, 0.008) * h], Color(0.88, 0.45, 0.5), 10, 3, true, true)   # sarkık dil
+		_mesh(jaw, jb)
+		heads.append(head)
+		jaws.append(jaw)
+		mouths.append(Vector3(0, -h * 0.08, -h * 0.3))
+	out["necks"] = [heads[0].get_parent(), heads[1].get_parent()]
+	out["heads"] = heads
+	out["jaws"] = jaws
+	out["head"] = heads[0]
+	out["spine"] = spine
+	out["chest"] = chest
+	out["hips"] = hips
+	out["mouth_local"] = mouths[0]
+	out["mouth"] = Vector3(0, h * 0.95, -h * 1.15)
+
+
+## "hound" animasyonu (Summon._animate çağırır): kaynak Boruto 146 koşu karesi — gövde yere eğilip öne uzanır, ön çift bacak birlikte öne,
+## arka çift birlikte itiş (sıçrayışlı dörtnala); omurga esner. Dururken: soluma, iki baş BAĞIMSIZ etrafa bakar, çeneler hafif açık.
+## strike (<0 geri çekiş, >0 atılış): başlar öne atılır, çeneler açılıp kapanır. skill (imza): iki çene ardına kadar açık (ateş).
+static func hound_anim(s: Node3D, parts: Dictionary, dt: float, t: float, moving: bool, strike: float, air: bool, skill: float) -> void:
+	var legs: Array = parts.get("legs", [])
+	var lows: Array = parts.get("lows", [])
+	var k := clampf(dt * 10.0, 0.0, 1.0)
+	var spine: Node3D = parts.get("spine")
+	var chest: Node3D = parts.get("chest")
+	var hips: Node3D = parts.get("hips")
+	var root: Node3D = parts["root"]
+	var h: float = float(s.get("height"))
+	var ph := t * 6.5
+	for i in legs.size():
+		var front: bool = i < 2
+		var off := (0.0 if i % 2 == 0 else 0.35) + (0.0 if front else PI)
+		var ux := 0.0
+		var lx := 0.0
+		if air:
+			ux = -1.0 if front else 0.9
+			lx = 0.3 if front else -0.5
+		elif moving:
+			var w := sin(ph + off)
+			ux = w * (0.85 if front else 0.75)
+			lx = (maxf(0.0, -w) * (0.9 if front else -0.8))   # geri giderken ön bacak bükülür, arka itişte düzelir
+		else:
+			ux = sin(t * 1.1 + i) * 0.03
+		if strike != 0.0 and front:
+			ux += -strike * 0.4
+		(legs[i] as Node3D).rotation.x = lerpf((legs[i] as Node3D).rotation.x, ux, k)
+		if i < lows.size():
+			(lows[i] as Node3D).rotation.x = lerpf((lows[i] as Node3D).rotation.x, lx, k)
+	if spine:
+		var flex := sin(ph * 1.0) * 0.12 if moving else 0.0
+		chest.rotation.x = lerpf(chest.rotation.x, flex + (-0.15 if moving else 0.0) - maxf(strike, 0.0) * 0.12, k)
+		hips.rotation.x = lerpf(hips.rotation.x, -flex, k)
+		spine.position.y = lerpf(spine.position.y, h * 0.58 + (absf(sin(ph)) * h * 0.08 - h * 0.04 if moving else sin(t * 1.7) * h * 0.01), k)
+		root.rotation.x = lerpf(root.rotation.x, (sin(ph) * 0.06 if moving else 0.0), k)
+	var heads: Array = parts.get("heads", [])
+	var necks: Array = parts.get("necks", [])
+	var jaws: Array = parts.get("jaws", [])
+	for i in heads.size():
+		var sd := 1.0 if i == 0 else -1.0
+		var yaw := 0.0
+		var pitch := 0.0
+		var jaw := 0.3 + sin(t * 3.2 + i * 1.7) * 0.06   # kaynak: hep açık ağızla sırıtır, dil sarkar (soluma)
+		if not moving:
+			yaw = sin(t * 0.55 + i * 2.3) * 0.45 + sd * 0.12   # bağımsız etrafa bakış
+			pitch = sin(t * 0.8 + i * 1.1) * 0.12
+		else:
+			pitch = -0.1
+			jaw = 0.25
+		if strike != 0.0:   # iki baş sırayla öne atılıp ısırır
+			var st := strike if i == 0 else strike * 0.7
+			pitch += -st * 0.35
+			jaw = 0.75 if st > 0.15 else (0.05 if st > 0.0 else 0.55)
+		if skill > 0.0:
+			jaw = lerpf(jaw, 0.85, skill)
+			pitch = lerpf(pitch, -0.15, skill)
+			yaw = lerpf(yaw, sd * 0.1, skill)
+		if i < necks.size():
+			(necks[i] as Node3D).rotation.y = lerpf((necks[i] as Node3D).rotation.y, yaw, k)
+			(necks[i] as Node3D).rotation.x = lerpf((necks[i] as Node3D).rotation.x, pitch * 0.6, k)
+		(heads[i] as Node3D).rotation.x = lerpf((heads[i] as Node3D).rotation.x, pitch * 0.4, k)
+		if i < jaws.size():
+			(jaws[i] as Node3D).rotation.x = lerpf((jaws[i] as Node3D).rotation.x, jaw, k)
+	var tails: Array = parts.get("tail_nodes", [])
+	for i in tails.size():
+		var tn: Node3D = tails[i]
+		tn.rotation.z = lerpf(tn.rotation.z, sin(t * (6.0 if moving else 1.6) + i * 0.8) * (0.25 if moving else 0.12), k)
+		tn.rotation.x = lerpf(tn.rotation.x, (0.25 if moving and i == 0 else 0.0) + sin(t * 1.2 + i) * 0.05, k)
 
 
 ## Chikushōdō Çok Başlı Dev Köpek (kanon, Pain): koyu kömür grisi, zırhsız, üç başlı (Cerberus), uzun bacaklı;

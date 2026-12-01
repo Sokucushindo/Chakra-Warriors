@@ -487,6 +487,8 @@ func _eye_buff() -> void:
 		desc.append("dünya yavaşlar (hareketleri okursun)")
 		if r == 5 or l == 5:
 			desc.append("ağır saldırıları da okursun")
+		else:
+			desc.append("ağır saldırı ve jutsularda yarı şans")
 	if r == 2 or l == 2:
 		mods["melee"] = 1.0   # Jūken bonusu melee_bonus() ile uygulanır; açıklamada yazılır
 		desc.append("Jūken yakın dövüş +%25, 360° görüş, düşman chakrası görünür")
@@ -1158,7 +1160,7 @@ static func dodge_for(kind: int, lvl: int) -> float:
 	return 0.0
 
 
-## Ağır saldırıyı okuyabilir mi: yalnız Ebedi Mangekyō (yarı şansla); diğerleri yalnız öngörü anında
+## Ağır saldırıyı tam şansla okur mu: yalnız Ebedi Mangekyō; diğerleri ağırda yarı şans
 func heavy_read() -> bool:
 	return active and (_kind("sag") == 5 or _kind("sol") == 5)
 

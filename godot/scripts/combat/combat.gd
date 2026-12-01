@@ -588,6 +588,10 @@ func hidden_from(viewer: Node, n: Node) -> bool:
 	var q = stealth_of(n)
 	if q <= 0.0:
 		return false
+	if viewer.has_meta("heard"):   # az önce bu gizli saldırgandan darbe yedi: sesten / acıdan yönünü bilir
+		var hd: Array = viewer.get_meta("heard")
+		if hd[0] == n and Game.now() < float(hd[1]):
+			return false
 	var dv = (viewer as Node3D).global_position.distance_to((n as Node3D).global_position)
 	if dv < 2.5:
 		return false
@@ -749,6 +753,8 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 				var d: Vector3 = f.global_position - attacker.global_position
 				d.y = 0
 				inf["dir"] = d.normalized() if d.length() > 0.01 else -attacker.global_transform.basis.z
+			if inf.get("melee", false) and attacker.has_meta("tenro_kaken"):
+				LazyFx.g("TenroClanFX").kaken_on_hit(attacker, f, inf)   # Tenrō Kaken alev kılıcı (oyuncu + NPC)
 			f.take_hit(inf)
 			hits.append(f)
 			if inf.get("melee", false):

@@ -35,7 +35,8 @@ func _ready() -> void:
 	mat.set_shader_parameter("albedo_map", Game.albedo_tex)
 	var vill := []
 	for v in Game.world_info["villages"]:
-		vill.append(Vector4(v["x"], -float(v["y"]), v["r"], v.get("ground", 11)))
+		# Kusa (Kusagakure = "Çimende Saklı Köy"): 16 = uzun çimenli köy (öbek öbek bel hizası çimen; gölgelendirici)
+		vill.append(Vector4(v["x"], -float(v["y"]), v["r"], 16 if String(v["id"]) == "kusa" else v.get("ground", 11)))
 	mat.set_shader_parameter("villages", vill)
 	mat.set_shader_parameter("village_count", vill.size())
 	mat.set_shader_parameter("radius", RADIUS)

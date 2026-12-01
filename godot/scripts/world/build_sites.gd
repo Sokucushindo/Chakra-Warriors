@@ -1223,18 +1223,24 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Kusa")
 	var rng = _rng(8)
 	var r = float(v["r"])
-	for k in 30:
-		var a = rng.randf() * TAU
-		var rr = rng.randf_range(60, r * 0.85)
-		var px = rr * sin(a)
-		var pn = rr * cos(a)
-		var h = rng.randf_range(20, 55)
-		b.cyl(Vector3(px, h * 0.5, pn), h * 0.12, h, Color(0.9, 0.88, 0.8), true, 10)
-		var cap = [Color(0.72, 0.22, 0.17), Color(0.62, 0.3, 0.2), Color(0.8, 0.5, 0.28)][k % 3]   # ref: kırmızı/kahve şapkalar
-		b.dome(Vector3(px, h - 1, pn), h * 0.9, h * 0.25, cap, 14)
-		b.box(Vector3(px, h - 0.6, pn), Vector3(h * 0.8, 0.5, h * 0.8), cap.darkened(0.2))
-		if k % 15 == 14:
-			await _yield()
+	# dev mantar koruları (Narutopedia: Çimen Ülkesi'nde dev mantar ormanları). 2026-12-01: tek tek dizilmiş beyaz boru + düz şemsiye
+	# yerine 9 koru; her koruda bir büyük + 2-4 küçük mantar (kavisli şişkin gövde, etek halkası, yuvarlak kenarlı şapka, solungaç
+	# halkası, kırmızılarda beyaz benek). Şapkanın altı katı disk: üstüne çıkılır, içinden geçilmez.
+	for g in 9:
+		var ga = TAU * g / 9.0 + rng.randf_range(-0.25, 0.25)
+		var gr = rng.randf_range(r * 0.35, r * 0.85)
+		var gx = gr * sin(ga)
+		var gn = gr * cos(ga)
+		var cnt = rng.randi_range(3, 5)
+		for m in cnt:
+			var big = m == 0
+			var h = rng.randf_range(28, 46) if big else rng.randf_range(7, 20)
+			var ma = rng.randf() * TAU
+			var md = 0.0 if big else rng.randf_range(h * 0.6 + 5.0, h * 0.9 + 12.0)
+			_giant_mushroom(b, gx + md * sin(ma), gn + md * cos(ma), h, rng)
+		await _yield()
+		if not is_instance_valid(b.root):
+			return
 	# Kusa hastanesi / meclis (anime ref): beton gri-kahve bloklar, kızıl-kahve kırma çatılar, önde "医" yuvarlak armalı kule,
 	# bloklar arası camlı köprü, kapıda "草隠れ病院" taş levhası
 	var con = Color(0.56, 0.52, 0.46)
@@ -1267,7 +1273,12 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 		var th = rng.randf_range(40, 70)
 		var td = rng.randf_range(9, 15)
 		b.crag(Vector3(tx, -2, tn), td, th, Color(0.48, 0.38, 0.28).darkened(rng.randf() * 0.15), 120 + k, true, rng.randf() * 360.0)
-		b.sphere(Vector3(tx, th + 4, tn), Vector3(td * 3.2, td * 1.6, td * 3.2), Color(0.28, 0.48, 0.24).darkened(rng.randf() * 0.12), 10)
+		var leaf = Color(0.28, 0.48, 0.24).darkened(rng.randf() * 0.12)
+		for q in 7:   # tek top yerine yaprak kümeleri: ortada yüksek, çevrede sarkan
+			var qa = TAU * q / 7.0 + rng.randf() * 0.5
+			var qr = 0.0 if q == 0 else td * rng.randf_range(0.9, 1.5)
+			var qs = td * (1.9 if q == 0 else rng.randf_range(1.2, 1.6))
+			b.sphere(Vector3(tx + qr * sin(qa), th + (6.0 if q == 0 else rng.randf_range(-2.0, 3.0)), tn + qr * cos(qa)), Vector3(qs, qs * 0.62, qs), leaf.lightened(rng.randf() * 0.08), 14)
 		for j in 7:
 			var my = rng.randf_range(4, th * 0.85)
 			var ma = rng.randf() * 360.0
@@ -1280,8 +1291,46 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 			if not is_instance_valid(b.root):
 				return
 	b.interact(Vector3(0, 0, -18), 7, "mission_board", "[F] Kusa Köy Meclisi (görevler)")
-	await _fill(b, r * 0.8, 50, 22, "wood", rng, [], 200)
+	# kapı taş levhaları (ref Kusagakure.png: kapı yanında "草隠れ" yazılı yıpranmış dik taş): her kapının iç yanında
+	for ga in v.get("gates", []):
+		var ar = deg_to_rad(float(ga))
+		var out = Vector2(sin(ar), cos(ar))
+		var side = Vector2(cos(ar), -sin(ar))
+		var sp = out * (r * 0.95 - 16.0) + side * 22.0
+		var yaw = rad_to_deg(ar) + 180.0
+		var stone = Color(0.6, 0.6, 0.57).darkened(rng.randf() * 0.08)
+		b.box(Vector3(sp.x, 0.4, sp.y), Vector3(3.4, 0.8, 2.2), stone.darkened(0.25), yaw)
+		b.box(Vector3(sp.x, 3.6, sp.y), Vector3(2.4, 6.0, 1.2), stone, yaw)
+		var fo = Builder.rot(0, -0.64, yaw)
+		b.kanji(Vector3(sp.x + fo.x, 3.7, sp.y + fo.y), "草\n隠\nれ\nの\n里", 0.95, Color(0.18, 0.17, 0.16), yaw)   # dikey yazı
+	await _fill(b, r * 0.8, 50, 22, "kusa", rng, [], 200)
 	b.finish()
+
+
+## Dev mantar: p taban, h boy. Şişkin taban + tek parça gövde, etek halkası, kubbe şapka + yuvarlak kenar + solungaç diski (katı)
+static func _giant_mushroom(b: Builder, x: float, n: float, h: float, rng: RandomNumberGenerator) -> void:
+	var stem = Color(0.9, 0.86, 0.76).darkened(rng.randf() * 0.08)
+	var caps = [Color(0.72, 0.2, 0.15), Color(0.62, 0.3, 0.18), Color(0.78, 0.48, 0.24), Color(0.55, 0.36, 0.26)]
+	var cap: Color = caps[rng.randi() % caps.size()]
+	var sd = h * 0.11
+	b.sphere(Vector3(x, sd * 0.5, n), Vector3(sd * 2.0, sd * 1.4, sd * 2.0), stem.darkened(0.08), 10, true)   # şişkin taban
+	b.cyl(Vector3(x, h * 0.5, n), sd * 1.1, h, stem, true, 14)   # tek parça gövde (Builder.cyl "top" verilince sivri koni olur)
+	var tx = x
+	var tn = n
+	var cd = h * rng.randf_range(0.85, 1.05)
+	b.cyl(Vector3(tx, h * 0.8, tn), sd * 2.2, 0.5, stem.darkened(0.05), false, 14)                       # etek halkası
+	b.cyl(Vector3(tx, h * 0.8 - 0.6, tn), sd * 1.9, 0.9, stem.darkened(0.12), false, 14)
+	b.cyl(Vector3(tx, h - 0.2, tn), cd * 0.96, 0.6, Color(0.82, 0.72, 0.6), true, 20)                   # solungaç diski (katı)
+	b.cyl(Vector3(tx, h - 0.05, tn), cd * 0.6, 0.3, Color(0.62, 0.5, 0.4), false, 16)
+	b.sphere(Vector3(tx, h + 0.3, tn), Vector3(cd, cd * 0.14, cd), cap.darkened(0.1), 18)               # yuvarlak kenar
+	b.dome(Vector3(tx, h + 0.2, tn), cd * 0.98, cd * 0.32, cap, 18)
+	if cap.r > 0.65 and cap.g < 0.3:   # kırmızı şapka: beyaz benekler
+		for k in int(cd * 0.5):
+			var sa = rng.randf() * TAU
+			var sr = rng.randf_range(0.1, 0.42) * cd
+			var sy = h + 0.2 + cd * 0.32 * sqrt(maxf(0.0, 1.0 - pow(sr / (cd * 0.49), 2.0)))
+			var ss = rng.randf_range(0.04, 0.08) * cd
+			b.sphere(Vector3(tx + sr * sin(sa), sy, tn + sr * cos(sa)), Vector3(ss, ss * 0.35, ss), Color(0.95, 0.93, 0.86), 8)
 
 
 # ------------------------------------------------------------------ Takigakure: göl ortasında dev ağaç, arkada şelaleli uçurumlar

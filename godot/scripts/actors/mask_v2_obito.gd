@@ -1215,10 +1215,13 @@ static func _cap(m, s: String) -> bool:
 		if _cache.size() >= CACHE_MAX:
 			_cache.clear()
 		_cache[key] = e
-	m._mesh_on("Head", e[0], Transform3D(Basis.IDENTITY, org))
+	# 2026-12-01 kullanıcı "kafayı full saran Rinne maskesini küçült": Zentō kaskı göz hizası etrafında daraltılır (burun / çene
+	# taşmasın diye kafanın en uzak noktasına göre şişiyordu)
+	var zb := Basis.from_scale(Vector3(0.96, 0.95, 0.97)) if s == "rinne_kamen_zen" else Basis.IDENTITY
+	m._mesh_on("Head", e[0], Transform3D(zb, org))
 	if s == "rinne_kamen_zen" and e.size() > 2:
 		# kuşağın ensedeki düğümünden sarkan iki uç (ref arkadan1): ikincil hareketli kumaş şerit (alın koruyucusu bağı gibi)
-		var kp: Vector3 = org + (e[2] as Vector3)
+		var kp: Vector3 = org + zb * (e[2] as Vector3)
 		var lav := Color(0.58, 0.52, 0.76)
 		m.dangle_strip("Head", kp + Vector3(-0.012, 0, 0), Vector3(-0.22, -1.0, -0.32), 0.42, 0.042, lav, 0.18, Vector3.RIGHT, 0.003, null, 0.3)
 		m.dangle_strip("Head", kp + Vector3(0.012, 0, 0), Vector3(0.18, -1.0, -0.36), 0.34, 0.04, lav, 0.18, Vector3.RIGHT, 0.003, null, 0.3)

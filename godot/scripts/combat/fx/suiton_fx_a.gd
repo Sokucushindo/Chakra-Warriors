@@ -97,8 +97,12 @@ static func kirigakure_no_jutsu(js, c: Node3D, _t: Node3D) -> void:
 	# ekran pusu yalnız oyuncu sisin İÇİNDEYKEN (eskiden uzaktaki NPC atınca bile tüm ekran beyazlıyor, tekrar atınca hiç kalkmıyordu)
 	_mist_tint_tick(js, pos, r * 1.15, Time.get_ticks_msec() + int(dur * 1000.0), false)
 	for f in js.get_tree().get_nodes_in_group("fighters"):
-		if Combat.hostile(c, f) and f.global_position.distance_to(pos) < r * 1.5 and f.has_method("lose_target"):
+		# kanon: sis chakra yüklüdür — Byakugan / Rinnegan / Tenseigan / Jōgan ve algılayıcı içini görür, Inuzuka koklar; Sharingan göremez
+		var ek = int(f.get_meta("eyes").get("kind", 0)) if f.has_meta("eyes") else 0
+		var sees: bool = ek in [2, 6, 7, 8] or Combat.sensing_r(f) > 0.0 or (f.get("arch") is Dictionary and String(f.arch.get("clan", "")) == "inuzuka")
+		if not sees and Combat.hostile(c, f) and f.global_position.distance_to(pos) < r * 1.5 and f.has_method("lose_target"):
 			f.lose_target(dur * 0.7)
+			f.set_meta("mist_blind", true)
 	if c is Player:
 		Buffs.add("kirigakure", dur, {"stealth": 1.0})
 

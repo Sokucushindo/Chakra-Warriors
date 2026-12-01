@@ -504,7 +504,7 @@ var skill_anim_t = 0.0   # imza tekniği duruşu
 const SKILL_STYLE = {"toad_small": "spit", "toad_mid": "slash", "toad_boss": "slash", "slug_frag": "howl", "slug_acid": "spit", "slug_queen": "rear",
 	"dog_small": "howl", "dog_pack": "pounce", "dog_giant": "pounce", "wolf_giant": "howl", "wolf3_giant": "howl", "cat_small": "pounce", "cat_giant": "howl",
 	"turtle_small": "spin", "turtle_giant": "rear", "weasel_trio": "spin", "salamander": "spit", "spider": "rear", "baku": "howl",
-	"rin_rhino": "charge", "rin_ox": "charge", "rin_panda": "rear", "rin_chameleon": "spit", "rin_dog": "howl", "rin_centipede": "rear", "rin_crab": "spit"}
+	"hozuki_hound": "spit", "rin_rhino": "charge", "rin_ox": "charge", "rin_panda": "rear", "rin_chameleon": "spit", "rin_dog": "howl", "rin_centipede": "rear", "rin_crab": "spit"}
 
 
 ## Vuruş aralığı: küçük çağrı ~2 sn, dev çağrı ~4 sn (eskiden 1.2-3 sn: "her saniye vuruyor")
@@ -569,7 +569,7 @@ func _attack() -> void:
 
 ## İmza teknikleri: her çağrı kendi tekniğini çağrıldıktan hemen sonra (ilk özel bekleme ~1 sn) ve aralıklarla kullanır.
 ## Tekniğin adı ekrana yazılır (oyuncu ne olduğunu görsün)
-const SIG_NAME := {"toad_small": "Suiton: Kurbağa Tükürüğü", "toad_mid": "Dil Kamçısı", "toad_boss": "Suiton: Teppōdama", "snake_swarm": "Sen'ei Jashu",
+const SIG_NAME := {"hozuki_hound": "Sōtō Kaen", "toad_small": "Suiton: Kurbağa Tükürüğü", "toad_mid": "Dil Kamçısı", "toad_boss": "Suiton: Teppōdama", "snake_swarm": "Sen'ei Jashu",
 	"snake_giant": "Yılan Sarması", "snake_boss": "Hükümdarın Sarması", "slug_acid": "Zesshi Nensan (Asit Püskürtme)", "slug_queen": "Bölünme: Şifa Dalgası",
 	"hawk_small": "Keskin Göz", "hawk_mount": "Kanat Fırtınası", "hawk_giant": "Gök Kasırgası", "dog_small": "Ninken Takibi", "dog_pack": "Doton: Ninken Tuzağı",
 	"wolf_giant": "Çift Çene Saldırısı", "dog_giant": "Ninken Isırığı", "baku": "Baku: Her Şeyi Emen Nefes", "monkey_small": "Maymun Atlayışı", "crow_flock": "Karga Yanılsaması", "salamander": "Zehir Sisi",
@@ -585,7 +585,8 @@ func _special() -> void:
 	var role: String = def.get("role", "")
 	var nm = String(def.get("sig_name", SIG_NAME.get(model, "")))
 	if nm != "":
-		Combat.popup_text(global_position + Vector3.UP * (height + 1.2), nm + "!", LazyFx.g("Contracts").DEFS[contract]["color"].lightened(0.35))
+		var sig_col: Color = LazyFx.g("Contracts").DEFS[contract]["color"] if LazyFx.g("Contracts").DEFS.has(contract) else Color(0.8, 0.5, 0.3)
+		Combat.popup_text(global_position + Vector3.UP * (height + 1.2), nm + "!", sig_col.lightened(0.35))
 	var dmg: float = def.get("dmg", 20.0) * 0.6
 	match model:
 		"rin_rhino", "rin_ox":   # Chikushōdō: boynuzlu hücum — öne yıkarak koşar
@@ -668,6 +669,8 @@ func _special() -> void:
 			_gust()
 		"baku":
 			_baku_inhale()
+		"hozuki_hound":
+			LazyFx.g("TenroClanFX").hound_breath(self, tgt, dmg)   # iki ağızdan ateş (kanon)
 		"dog_small":
 			if tgt:   # izini sürüp topuğundan ısırır
 				_mark(tgt, Color(1.0, 0.6, 0.3))
@@ -1509,6 +1512,8 @@ func _animate(dt: float) -> void:
 				n.position.y = (1.5 + sin(anim_t * 2.0 + i) * 0.6) if def.get("fly", false) else 0.0
 				n.rotation.y = sin(anim_t * 1.5 + i * 1.3) * 0.8 * (1.0 - maxf(strike, 0.0))   # teknikte hepsi hedefe dönüp dalar
 				n.rotation.x = lerpf(n.rotation.x, -maxf(strike, 0.0) * 0.6, 0.4)
+		"hound":   # Hōzuki bekçi köpeği (SummonModels.hound_anim)
+			LazyFx.g("SummonModels").hound_anim(self, parts, dt, anim_t, moving, strike, air, skill_anim_t)
 		"spider":
 			for i in parts["legs"].size():
 				var rx = sin(anim_t * (12.0 if moving else 1.3) + i * 0.8) * (0.25 if moving else 0.07)
@@ -1518,7 +1523,7 @@ func _animate(dt: float) -> void:
 					rx = 0.5
 				parts["legs"][i].rotation.x = lerpf(parts["legs"][i].rotation.x, rx, 0.4)
 	# saldırı / teknik: gövde önce geri çekilir, sonra hedefe atılır (hazır model ve yılan gölgelendiricisi kendi hareketini yapar)
-	if parts["anim"] in ["walk", "hop", "biped", "spider", "crawl", "flock"]:
+	if parts["anim"] in ["walk", "hop", "biped", "spider", "crawl", "flock", "hound"]:
 		var fwd = Vector3(-sin(facing), 0, -cos(facing))
 		var reach = strike * height * (0.1 if parts["anim"] == "biped" else 0.2)
 		root.position.x = lerpf(root.position.x, fwd.x * reach, 0.45)

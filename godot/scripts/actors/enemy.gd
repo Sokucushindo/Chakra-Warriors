@@ -1402,11 +1402,12 @@ func _attack(dt: float) -> void:
 		return
 	if not get_meta("swung") and state_t > 0.28 / (1.0 + skill * 0.35):
 		set_meta("swung", true)
-		var pt = global_position + Vector3.UP * 1.1 + face_dir() * (radius + 0.9)
+		var rch: float = buff_mod("reach")   # erim buff'ı oyuncuyla aynı (Tenrō Kaken, Bubun Baika...)
+		var pt = global_position + Vector3.UP * 1.1 + face_dir() * (radius + 0.9 * rch)
 		var heavy = combo_left == 1 and randf() < 0.5
 		var wpn = LazyFx.g("Gear").weapon_of(self)   # oyuncuyla aynı kural: silahın kendi vuruş hasarı
 		var base_hit = float(wpn.get("hit", 4.5)) if wpn.get("style", "fist") != "fist" else 4.5
-		var hits = Combat.hit_sphere(self, pt, 0.9, {"dmg": base_hit * (1.0 if not heavy else 1.8) * power * buff_mod("melee"), "knock": 3.0 if not heavy else 10.0,
+		var hits = Combat.hit_sphere(self, pt, 0.9 * rch, {"dmg": base_hit * (1.0 if not heavy else 1.8) * power * buff_mod("melee"), "knock": 3.0 if not heavy else 10.0,
 			"launch": 0.0 if not heavy else 4.0, "kind": "heavy" if heavy else "light", "hitstop": 0.04, "melee": true})
 		if String(wpn.get("special", "")) == "drain":
 			for h in hits:   # Samehada: vurduğunun chakrasını emer
@@ -1638,6 +1639,12 @@ func threat_color() -> Color:
 func take_hit(info: Dictionary) -> void:
 	if Combat.other_space(self, info):
 		return   # başka uzaydaki saldırganın hasarı geçmez (oyuncuyla aynı)
+	# sis / göz bağı körlüğü: darbeyi yiyen saldırının geldiği yönü sezer (kanon: Kirigakure'de Kakashi sesten / acıdan yönü bulur)
+	if blind_t > 0.0 and has_meta("mist_blind") and info.get("attacker") is Node3D and float(info.get("dmg", 0.0)) > 0.0:
+		blind_t = 0.0
+		remove_meta("mist_blind")
+	if info.get("attacker") is Node3D and float(info.get("dmg", 0.0)) > 0.0:
+		set_meta("heard", [info["attacker"], Game.now() + 2.0])   # gizli saldırgan vurunca 2 sn yeri belli olur (Combat.hidden_from)
 	if has_meta("war_neutral") and info.get("attacker") == Game.player and float(info.get("dmg", 0.0)) > 0.0:
 		# cephede tarafsız oyuncu bu tarafa vurdu: o taraf artık ona da düşman (bütün takım)
 		var ws := String(get_meta("war_side", ""))
@@ -1674,7 +1681,7 @@ func take_hit(info: Dictionary) -> void:
 		if ek in [1, 4, 5]:
 			var ech = Eyes.dodge_for(ek, int(em.get("lvl", 3)))
 			if info.get("kind", "light") == "heavy":
-				ech = ech * 0.5 if ek == 5 else 0.0
+				ech = ech if ek == 5 else ech * 0.5   # oyuncuyla aynı (PlayerModes.on_player_hit)
 			var eatk = info.get("attacker")
 			if ech > 0.0 and randf() < ech and not Combat.caught(self, eatk):
 				global_position += global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0) * 1.6

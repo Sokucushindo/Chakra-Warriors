@@ -22,7 +22,7 @@ func _ready() -> void:
 	Mastery.refresh_level(Game.profile)
 	pl.max_chakra = 99999.0
 	pl.max_hp = 99999.0
-	var at = Missions.open_ground(pl.global_position + Vector3(0, 0, 700.0), 80.0)
+	var at = Missions.open_ground(pl.global_position + Vector3(0, 0, float(OS.get_environment("OFFZ")) if OS.get_environment("OFFZ") != "" else 700.0), 80.0)
 	at.y = Game.ground_height(at.x, at.z) + 0.3
 	var cands = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and int(q["rank"]) >= 1 and String(q.get("clan", "")) in ["", "none"])
 	var cam = Camera3D.new()
@@ -86,6 +86,10 @@ func _ready() -> void:
 		else:
 			pl.combat.begin_cast(jid)
 		var t0 = Time.get_ticks_msec()
+		if OS.get_environment("ATK") != "":   # buff teknikleri (alev kılıç vb.): ardından hedefe yürüyüp yakın dövüş
+			pl.global_position = e.global_position + Vector3(0, 0, 1.6)
+			for ak in 6:
+				get_tree().create_timer(0.6 + ak * 0.32).timeout.connect(func(): if is_instance_valid(pl) and is_instance_valid(e): pl.combat.attack())
 		var times = Array(OS.get_environment("TIMES").split(",", false)).map(func(x): return float(x)) if OS.get_environment("TIMES") != "" else [0.5, 1.2, 2.2]
 		mid += Vector3.UP * float(OS.get_environment("LOOKUP")) if OS.get_environment("LOOKUP") != "" else Vector3.ZERO
 		for an in times:
@@ -104,7 +108,7 @@ func _ready() -> void:
 			cam.current = false
 			pl.cam.current = true
 		await get_tree().create_timer(1.5).timeout
-		print("FXT %s hasar %.0f" % [jid, hp0 - e.hp])
+		print("FXT %s hasar %.0f takim=%s gorunur=%s" % [jid, hp0 - e.hp, e.team, e.visible])
 		e.queue_free()
 		await get_tree().create_timer(1.0).timeout
 	print("FXT BITTI")

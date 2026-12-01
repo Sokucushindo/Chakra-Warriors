@@ -709,7 +709,9 @@ func on_player_hit(info: Dictionary) -> bool:
 		return true
 	var predict = eyes != null and eyes.predict_t > 0.0
 	var heavy_hit = info.get("kind", "light") == "heavy"
-	if eyes and (not heavy_hit or predict or eyes.heavy_read()) and randf() < (0.6 if predict else eyes.dodge_chance() * (0.5 if heavy_hit else 1.0)):
+	# 2026-12-01 ölçüm ("%28 diyor, bir skill bile kaçmadı"): jutsu darbelerinin 2/3'ü ağır, Sharingan / Mangekyō ağırı hiç okumuyordu.
+	# Şimdi ağır darbe / jutsu: Ebedi tam şans, diğerleri yarı şans (düşman da aynı: Enemy.take_hit)
+	if eyes and randf() < (0.6 if predict else eyes.dodge_chance() * (0.5 if heavy_hit and not eyes.heavy_read() else 1.0)):
 		var side = p.global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0)
 		p.global_position += side * 1.6
 		Combat.popup_text(p.global_position + Vector3.UP * 2.2, "Okundu!", Color(1, 0.4, 0.4))

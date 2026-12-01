@@ -205,6 +205,77 @@ static func ame_house(b: Builder, x: float, n: float, wdt: float, dep: float, fl
 	DoorKit.door(b, x + fo.x, n + fo.y, 0.0, yaw, "ame", rng)
 
 
+## ---------------------------------------------------------------- Kusa (ref refs/kusa/Kusagakure.png — anime Kusa hastanesi): yıpranmış bej-gri beton,
+## alçak (1-3 kat) bloklar, kat bantları, açık çerçeveli bölmeli pencereler, kiremit kırmızısı saçaklı çatılar ya da düz çatı + korkuluk;
+## bir kısmında dar kule ve yuvarlak "草" armalı levha. Konoha'nın ahşap kasaba evleri / tuğla kuleleri Kusa'da yok.
+const KUSA_WALL := [Color(0.62, 0.58, 0.5), Color(0.58, 0.55, 0.49), Color(0.66, 0.6, 0.5), Color(0.55, 0.52, 0.47), Color(0.6, 0.54, 0.45)]
+const KUSA_ROOF := [Color(0.5, 0.26, 0.21), Color(0.45, 0.24, 0.2), Color(0.55, 0.3, 0.22), Color(0.4, 0.25, 0.22)]
+static func kusa_house(b: Builder, x: float, n: float, wdt: float, dep: float, floors: int, yaw: float, rng: RandomNumberGenerator) -> void:
+	var c: Color = KUSA_WALL[rng.randi() % KUSA_WALL.size()].darkened(rng.randf_range(0.0, 0.06))
+	var rc: Color = KUSA_ROOF[rng.randi() % KUSA_ROOF.size()]
+	var fl := clampi(floors - 1, 1, 3)
+	var FH := 3.8
+	var hgt := fl * FH + 0.6
+	var bw := wdt * 0.92
+	var bd := dep * 0.9
+	b.box(Vector3(x, 0.3, n), Vector3(bw + 0.4, 0.6, bd + 0.4), c.darkened(0.25), yaw)                 # taş kaide
+	b.box(Vector3(x, hgt * 0.5 + 0.3, n), Vector3(bw, hgt, bd), c, yaw)
+	var frame := c.lightened(0.32)
+	var glass := Color(0.22, 0.28, 0.33)
+	for f in fl:
+		var fy := 0.6 + f * FH
+		if f > 0:
+			b.box(Vector3(x, fy, n), Vector3(bw + 0.25, 0.3, bd + 0.25), c.darkened(0.14), yaw, false)   # kat bandı
+		# ön ve arka yüz pencereleri (kapı ortada, zemin katta kapı yanları)
+		var cnt := maxi(2, int(bw / 3.6))
+		for side in [-1.0, 1.0]:
+			for k in cnt:
+				var lx := -bw * 0.5 + (k + 0.5) * bw / cnt
+				if f == 0 and side < 0.0 and absf(lx) < 1.8:
+					continue
+				var o := Builder.rot(lx, side * (bd * 0.5 + 0.05), yaw)
+				var wy := fy + 2.0
+				b.box(Vector3(x + o.x, wy, n + o.y), Vector3(2.0, 1.7, 0.16), frame, yaw, false)
+				var o2 := Builder.rot(lx, side * (bd * 0.5 + 0.12), yaw)
+				b.box(Vector3(x + o2.x, wy, n + o2.y), Vector3(1.6, 1.32, 0.08), glass, yaw, false)
+				b.box(Vector3(x + o2.x, wy, n + o2.y), Vector3(0.1, 1.32, 0.12), frame, yaw, false)      # bölme kayıtları
+				b.box(Vector3(x + o2.x, wy, n + o2.y), Vector3(1.6, 0.1, 0.12), frame, yaw, false)
+		# yan yüzde tek dar pencere
+		for side in [-1.0, 1.0]:
+			var o := Builder.rot(side * (bw * 0.5 + 0.05), 0.0, yaw)
+			b.box(Vector3(x + o.x, fy + 2.0, n + o.y), Vector3(0.16, 1.5, 1.1), frame, yaw, false)
+	var top := hgt + 0.3
+	if rng.randf() < 0.3:
+		# düz çatı: kalın başlık + alçak korkuluk + su deposu
+		b.box(Vector3(x, top + 0.25, n), Vector3(bw + 0.5, 0.5, bd + 0.5), c.darkened(0.2), yaw, false)
+		for side in [-1.0, 1.0]:
+			var o := Builder.rot(0, side * (bd * 0.5 + 0.1), yaw)
+			b.box(Vector3(x + o.x, top + 0.9, n + o.y), Vector3(bw + 0.4, 0.8, 0.25), c.darkened(0.1), yaw, false)
+		var tk := Builder.rot(bw * 0.25, 0, yaw)
+		b.cyl(Vector3(x + tk.x, top + 1.6, n + tk.y), 1.8, 2.2, Color(0.5, 0.48, 0.44), false, 10)
+	else:
+		# saçaklı kırma çatı: çatı mertekleri boyunca saçak kalınlığı, mahya
+		var rh := minf(bw, bd) * 0.32 + 0.8
+		b.box(Vector3(x, top + 0.12, n), Vector3(bw + 1.6, 0.24, bd + 1.6), rc.darkened(0.25), yaw, false)   # saçak altı
+		b.roof(Vector3(x, top + 0.2, n), Vector3(bw + 1.4, rh, bd + 1.4), rc, yaw)
+	# hastane kulesi: dar yüksek kule, yuvarlak armalı levha
+	if fl >= 2 and rng.randf() < 0.22:
+		var tw := minf(bw * 0.3, 5.0)
+		var to := Builder.rot(-bw * 0.5 + tw * 0.5 + 0.6, -bd * 0.5 - tw * 0.3, yaw)
+		var th := hgt + FH * 1.3
+		b.box(Vector3(x + to.x, th * 0.5, n + to.y), Vector3(tw, th, tw), c.darkened(0.05), yaw)
+		b.roof(Vector3(x + to.x, th, n + to.y), Vector3(tw + 1.0, tw * 0.5, tw + 1.0), rc, yaw)
+		var eo := Builder.rot(-bw * 0.5 + tw * 0.5 + 0.6, -bd * 0.5 - tw * 0.8 - 0.06, yaw)
+		var ey := th - FH * 0.8
+		b.disc(Vector3(x + eo.x, ey, n + eo.y), tw * 0.78, 0.18, Color(0.62, 0.3, 0.22), yaw, 18)
+		var eo2 := Builder.rot(-bw * 0.5 + tw * 0.5 + 0.6, -bd * 0.5 - tw * 0.8 - 0.18, yaw)
+		b.disc(Vector3(x + eo2.x, ey, n + eo2.y), tw * 0.6, 0.12, Color(0.9, 0.87, 0.8), yaw, 18)
+		var eo3 := Builder.rot(-bw * 0.5 + tw * 0.5 + 0.6, -bd * 0.5 - tw * 0.8 - 0.3, yaw)
+		b.kanji(Vector3(x + eo3.x, ey, n + eo3.y), "草", tw * 0.42, Color(0.22, 0.2, 0.18), yaw)
+	var fo := Builder.rot(0, -bd * 0.5 - 0.04, yaw)
+	DoorKit.door(b, x + fo.x, n + fo.y, 0.6, yaw, "kusa", rng)
+
+
 ## ---------------------------------------------------------------- Kumo (referans): kaya sütunları arasında yukarı doğru genişleyen kase biçimli,
 ## yeşilimsi beyaz katlı yapılar (ters kesik koni kademeleri, kenarda korkuluk), bir kısmı mavi kubbeli yuvarlak kule.
 static func kumo_house(b: Builder, x: float, n: float, wdt: float, dep: float, floors: int, yaw: float, rng: RandomNumberGenerator) -> void:

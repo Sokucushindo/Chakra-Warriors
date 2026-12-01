@@ -59,6 +59,12 @@ void vertex() {
 	// 2 orman 4 yağmur 6 pirinç 7 çimen 9 dağ 10 bataklık 11 köy
 	float ok = (b == 2 || b == 4 || b == 6 || b == 7 || b == 10) ? 1.0 : (b == 9 ? 0.5 : 0.0);
 	// köy içinde sadece duvar diplerinde/bahçelerde seyrek öbekler
+	float tall = 1.0;
+	if (b == 16) {   // Kusa: köyün her yeri otlu; dalgalı öbeklerde bel hizasına çıkan uzun çimen
+		ok = 1.0;
+		float tz = vnoise(root.xz * 0.045) * 0.7 + vnoise(root.xz * 0.21) * 0.3;
+		tall = 1.0 + smoothstep(0.48, 0.62, tz) * 1.9;
+	}
 	if (b == 11) ok = step(0.12, hash(floor(root.xz * 0.18)));   // köy: zeminin çoğu otlu, arada az açıklık   // köy: zeminin çoğu otlu (yollar hariç); arada küçük açıklıklar
 	// 13 çöl köyü, 14 taş köy, 15 karlı köy: çimen yok
 	ok *= 1.0 - road;                       // yol / maske
@@ -76,7 +82,7 @@ void vertex() {
 	tip = clamp(VERTEX.y - root.y, 0.0, 1.0);
 	vec3 local = VERTEX - root0;
 	local = vec3(local.x * cos(ang) - local.z * sin(ang), local.y, local.x * sin(ang) + local.z * cos(ang));
-	local *= vec3(hs, hs * hv, hs) * s;
+	local *= vec3(hs, hs * hv * tall, hs) * s;
 	vec3 n0 = NORMAL;
 	wnrm = normalize(vec3(n0.x * cos(ang) - n0.z * sin(ang), n0.y, n0.x * sin(ang) + n0.z * cos(ang)));
 	// rüzgar

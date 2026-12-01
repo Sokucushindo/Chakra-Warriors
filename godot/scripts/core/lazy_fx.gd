@@ -294,6 +294,7 @@ const PATHS := {
 	"Capture": "res://scripts/core/capture.gd",
 	"HozukiCastle": "res://scripts/world/hozuki_castle.gd",
 	"TenroFX": "res://scripts/combat/fx/tenro_fx.gd",
+	"TenroClanFX": "res://scripts/combat/fx/tenro_clan_fx.gd",
 	"OrgPanel": "res://scripts/ui/org_panel.gd",
 	"BeastTransfer": "res://scripts/core/beast_transfer.gd",
 	"PlayerOrg": "res://scripts/core/player_org.gd",

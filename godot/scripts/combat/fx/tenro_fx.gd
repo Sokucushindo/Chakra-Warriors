@@ -136,7 +136,21 @@ static func _sage(t: Node) -> bool:
 
 static func katon_tenro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_mats()
+	# kanon: damgayı vuran istediği an tutuşturur. Damgaladığın hedefe yeniden ya da yakında damgalanacak kimse yokken -> ateşle
+	var mine: Array = []
+	for f in c.get_tree().get_nodes_in_group("fighters"):
+		var rc = f.get_meta("tenro", null)
+		if rc is Dictionary and rc.get("by") == c and pj.live(f):
+			mine.append(f)
 	var tt = pj.tg(c, t, 14.0)
+	if not mine.is_empty() and (tt == null or tt in mine):
+		var fire: Array = [tt] if tt != null else mine
+		for f in fire:
+			ignite(pj, c, f)
+		if c.has_method("face_to"):
+			c.face_to((fire[0] as Node3D).global_position)
+		pj.anim(c, "cast_out", 1.6)
+		return
 	if tt == null or not pj.live(tt):
 		if c is Player:
 			Hud.msg(LazyFx.g("Lang").t("Tenrō: avucunu bastıracak kimse yok (yakın menzil)."), Color(1.0, 0.7, 0.4))
@@ -160,17 +174,13 @@ static func katon_tenro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		if c.global_position.distance_to(tt.global_position) > REACH:
 			return   # kaçtı: avuç boşa
 		var chest: Vector3 = tt.global_position + Vector3.UP * 1.25
-		var fl := _quad(Vector2(2.4, 2.4), _flower_mat)
-		c.get_tree().current_scene.add_child(fl)
-		fl.global_position = chest + (c.global_position - tt.global_position).normalized() * 0.35
-		var tk := [0.0]
-		pj.every(0.5, 0.02, func(_i, _k):
-			tk[0] += 0.02
-			if is_instance_valid(fl):
-				fl.set_instance_shader_parameter("i_t", tk[0] / 0.5)
-				fl.scale = Vector3.ONE * (0.6 + tk[0] * 1.2), func():
-			if is_instance_valid(fl):
-				fl.queue_free())
+		# temas: avuç göğse, Katon alev çiçeği (onaylı Katon dili: ışık topu + dışa açılan kısa topaklar)
+		var host: Node = c.get_tree().current_scene
+		var cp: Vector3 = chest + (c.global_position - tt.global_position).normalized() * 0.35
+		KatonLib.flash_ball(host, cp, 0.5, KatonLib.PAL_FIRE)
+		for k in 6:
+			var dv := Vector3(randf_range(-1, 1), randf_range(-0.3, 1.0), randf_range(-1, 1)).normalized()
+			KatonLib.fire_puff(host, cp, 0.12, 0.35, 0.4, dv * 2.5 + Vector3.UP * 1.2, KatonLib.PAL_FIRE, 1.2, 0.6)
 		Sfx.play("fire", chest, 1.2, 0.7)
 		pj.shake(0.25)
 		var m: float = Jutsu._mult(c) * Jutsu._elem_bonus(c, "katon")
@@ -250,26 +260,19 @@ static func ignite(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 		for q in (rec["node"] as Node).get_children():
 			if q is MeshInstance3D:
 				q.set_instance_shader_parameter("i_glow", 1.0)
-	var flames: Array = []
-	for k in 7:
-		var f := _quad(Vector2(0.7, 1.6) * randf_range(0.8, 1.3), _burst_mat)
-		tt.add_child(f)
-		var a := TAU * k / 7.0
-		f.position = Vector3(cos(a) * 0.22, 0.7 + randf_range(0.0, 0.9), sin(a) * 0.22)
-		f.set_instance_shader_parameter("i_seed", randf() * 10.0)
-		flames.append(f)
+	# içten yanma (Katon dili): bedenin her yanından yükselen alev dilleri + kopan topaklar + Storm patlaması
+	var host: Node = tt.get_tree().current_scene
+	var at: Vector3 = KatonLib.floor_at(tt.global_position)
+	KatonLib.scorch(host, at, 1.6, 3.0)
+	for k in 8:
+		var a := TAU * k / 8.0
+		KatonLib.tongue(host, KatonLib.floor_at(at + Vector3(cos(a), 0, sin(a)) * 0.6), randf_range(2.0, 2.8), 0.6, 1.4, Vector3.UP, Vector3.ZERO, KatonLib.PAL_FIRE, 3, 1.25)
+	for k in 8:
+		KatonLib.fire_puff(host, tt.global_position + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 1.8), randf_range(-0.4, 0.4)), 0.15, 0.45, 0.6, Vector3.UP * 3.0, KatonLib.PAL_FIRE, 1.2, 0.6)
+	KatonLib.fire_burst(host, tt.global_position + Vector3.UP * 1.0, 0.4, 1.5, 0.7, 8, KatonLib.PAL_FIRE)
 	Sfx.play("fire", tt.global_position, 0.7, 1.0)
-	var tk := [0.0]
-	pj.every(1.4, 0.05, func(_i, _k):
-		tk[0] += 0.05
-		for f in flames:
-			if is_instance_valid(f):
-				f.set_instance_shader_parameter("i_t", tk[0] / 1.4), func():
-			for f in flames:
-				if is_instance_valid(f):
-					f.queue_free())
 	var mx: float = float(tt.get("max_hp")) if tt.get("max_hp") != null else 300.0
-	var info: Dictionary = pj.inf(c, "katon_tenro", 1.0, {"attacker": c, "burn": 6.0})
+	var info: Dictionary = pj.inf(c, "katon_tenro", 1.0, {"attacker": c, "burn": 9.0})   # 6 -> 9 sn (2026-12-01 oyuncu: damgayı vurmak riskli, ödül daha büyük olsun)
 	info["dmg"] = mx * 0.35
 	info["hp_cap"] = 0.45
 	if pj.live(c):

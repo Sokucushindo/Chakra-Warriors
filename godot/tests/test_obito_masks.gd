@@ -52,6 +52,13 @@ func _ready() -> void:
 				if (mi == m.body_mesh and OS.get_environment("OBDBG_HIDE") != "face") or (mi == m.face_mi and OS.get_environment("OBDBG_HIDE") != "body"):
 					mi.visible = false
 		m.play("idle")
+		if OS.has_environment("OB_LIST"):
+			var ht: float = (m.skel.global_transform * m.skel.get_bone_global_pose(m.skel.find_bone("Head"))).origin.y
+			for mi in m.find_children("*", "MeshInstance3D", true, false):
+				if mi.is_visible_in_tree() and mi.mesh != null:
+					var ab: AABB = mi.global_transform * mi.get_aabb()
+					if ab.end.y > ht + 0.15:
+						print("OBL %s parent=%s top=%.3f" % [mi.name, mi.get_parent().name, ab.end.y - ht])
 		await get_tree().create_timer(0.6).timeout
 		for pose in (["dur", "kos"] if full else ["dur"]):
 			if pose == "kos":

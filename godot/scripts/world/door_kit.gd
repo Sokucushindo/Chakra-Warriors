@@ -83,6 +83,16 @@ static func door(b: Builder, x: float, n: float, y: float, yaw: float, style: St
 			for k in 5:
 				b.box(at.call(0, 0.35 + k * 0.45, 0.15), Vector3(1.8, 0.05, 0.03), Color(0.32, 0.34, 0.37), yaw, false)
 			b.box(at.call(0, 2.85, 0.5), Vector3(2.6, 0.1, 1.0), IRON, yaw, false, Vector3(-10, 0, 0))
+		"kusa":
+			# Kusa hastanesi kapısı (ref): beton kasa içinde uzun dar koyu kahve kanat, üstte beton saçak, yanda küçük taş levha
+			var con := Color(0.5, 0.47, 0.42)
+			b.box(at.call(0, -0.12, 0.8), Vector3(2.8, 0.24, 1.4), con.darkened(0.15), yaw, false)
+			b.box(at.call(0, 1.45, 0.05), Vector3(2.0, 3.0, 0.16), con, yaw, false)
+			b.box(at.call(0, 1.4, 0.12), Vector3(1.5, 2.7, 0.08), Color(0.36, 0.24, 0.18), yaw, false)
+			b.box(at.call(0.5, 1.35, 0.18), Vector3(0.06, 0.4, 0.06), Color(0.7, 0.66, 0.55), yaw, false)
+			b.box(at.call(0, 3.15, 0.6), Vector3(2.8, 0.18, 1.3), con.darkened(0.1), yaw, false)
+			if rng.randf() < 0.3:
+				b.box(at.call(-1.9, 1.1, 0.4), Vector3(0.7, 2.2, 0.35), Color(0.6, 0.6, 0.57), yaw, false)
 		_:
 			_jp(b, at, yaw, rng, accent)
 

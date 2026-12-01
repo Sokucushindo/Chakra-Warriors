@@ -10,7 +10,7 @@ const EYE_KIND := {"uchiha": 1, "hyuga": 2, "chinoike": 3, "otsutsuki": 2}
 const MAIN_EL := {"uchiha": "katon", "sarutobi": "katon", "hatake": "raiton", "senju": "doton", "uzumaki": "suiton", "yuki": "suiton",
 	"hozuki": "suiton", "hoshigaki": "suiton", "terumi": "suiton", "karatachi": "suiton", "kaguya": "", "fuma": "fuuton", "kazahana": "fuuton",
 	"sabaku": "fuuton", "yotsuki": "raiton", "ikazuchi": "raiton", "kako": "doton", "iwao": "doton", "kamizuru": "doton",
-	"iburi": "katon", "shimura": "fuuton", "tsuchigumo": "doton", "jugo": "doton", "funato": "suiton", "kaminarimon": "raiton", "otsutsuki": "", "namikaze": "fuuton", "yuhi": "", "gekko": "fuuton", "mitarashi": "katon", "shiranui": "katon", "momochi": "suiton", "kurosuki": "raiton", "hagoromo": "fuuton"}
+	"iburi": "katon", "shimura": "fuuton", "tsuchigumo": "doton", "jugo": "doton", "funato": "suiton", "tenro": "katon", "kaminarimon": "raiton", "otsutsuki": "", "namikaze": "fuuton", "yuhi": "", "gekko": "fuuton", "mitarashi": "katon", "shiranui": "katon", "momochi": "suiton", "kurosuki": "raiton", "hagoromo": "fuuton"}
 const GIVEN_M := ["Raito", "Shun", "Haruki", "Daichi", "Kenta", "Riku", "Takumi", "Isamu", "Souta", "Jun", "Asahi", "Kiyoshi", "Tomoya", "Ryūsei",
 	"Gaku", "Hayao", "Kōki", "Masaru", "Seiji", "Tatsuo", "Yūto", "Akihiro", "Benjirō", "Fumio"]
 const GIVEN_F := ["Kaede", "Akane", "Mio", "Yua", "Nao", "Sayuri", "Hikari", "Suzuha", "Yuzuki", "Kotone", "Hotaru", "Midori", "Chiyoko", "Emi",
@@ -20,7 +20,7 @@ const NAMES := {"uchiha": "Uchiha", "hyuga": "Hyūga", "nara": "Nara", "akimichi
 	"hatake": "Hatake", "chinoike": "Chinoike", "hoshigaki": "Hoshigaki", "kurama": "Kurama", "fuma": "Fūma", "kamizuru": "Kamizuru",
 	"sabaku": "Sabaku", "shirogane": "Shirogane", "hoki": "Hōki", "kazahana": "Kazahana", "terumi": "Terumi", "karatachi": "Karatachi",
 	"yotsuki": "Yotsuki", "ikazuchi": "Ikazuchi", "kako": "Kako", "bakuha": "Bakuha", "iwao": "Iwao",
-	"iburi": "Iburi", "shimura": "Shimura", "tsuchigumo": "Tsuchigumo", "jugo": "Jūgo", "funato": "Funato", "kaminarimon": "Kaminarimon", "otsutsuki": "Ōtsutsuki", "namikaze": "Namikaze", "yuhi": "Yūhi", "gekko": "Gekkō", "mitarashi": "Mitarashi", "shiranui": "Shiranui", "momochi": "Momochi", "kurosuki": "Kurosuki", "hagoromo": "Hagoromo"}
+	"iburi": "Iburi", "shimura": "Shimura", "tsuchigumo": "Tsuchigumo", "jugo": "Jūgo", "funato": "Funato", "tenro": "Tenrō", "kaminarimon": "Kaminarimon", "otsutsuki": "Ōtsutsuki", "namikaze": "Namikaze", "yuhi": "Yūhi", "gekko": "Gekkō", "mitarashi": "Mitarashi", "shiranui": "Shiranui", "momochi": "Momochi", "kurosuki": "Kurosuki", "hagoromo": "Hagoromo"}
 ## Klan görünümü: saç rengi/stili, üst, özel işaretler (anime arketipleri; kanon karakter kopyası değil)
 const LOOK := {
 	"uchiha": {"hair": [Color(0.05, 0.05, 0.08)], "hs": ["diken", "dağınık", "uzun", "kakul", "atkuyruğu"], "top": Color(0.12, 0.14, 0.24), "top_style": "yakali"},
@@ -66,6 +66,7 @@ const LOOK := {
 	"tsuchigumo": {"hair": [Color(0.4, 0.25, 0.45), Color(0.12, 0.1, 0.12)], "hs": ["uzun", "orgu"], "top": Color(0.3, 0.22, 0.35)},
 	"jugo": {"hair": [Color(0.95, 0.55, 0.2)], "hs": ["diken", "dağınık"], "top": Color(0.85, 0.85, 0.8), "size": 1.15},
 	"funato": {"hair": [Color(0.15, 0.3, 0.45), Color(0.85, 0.85, 0.8)], "hs": ["dağınık", "kısa"], "top": Color(0.2, 0.35, 0.5), "top_style": "tek_kol"},
+	"tenro": {"hair": [Color(0.14, 0.12, 0.1), Color(0.3, 0.24, 0.18)], "hs": ["atkuyruğu", "kısa"], "top": Color(0.36, 0.38, 0.3), "top_style": "yakali"},
 	"otsutsuki": {"hair": [Color(0.95, 0.95, 0.97)], "hs": ["uzun", "geriye"], "top": Color(0.95, 0.94, 0.9), "top_style": "kimono"},
 	"kaminarimon": {"hair": [Color(0.95, 0.85, 0.35), Color(0.15, 0.15, 0.18)], "hs": ["kirpik", "diken"], "top": Color(0.2, 0.2, 0.25), "top_style": "ceket"},
 }
@@ -104,6 +105,7 @@ const LORE := {
 	"tsuchigumo": ["İpeğim çelikten sağlam. Ağıma takılan kurtulamaz.", "Atalarımızın yasak tekniği bir köyü siler. Mühürlü dursun."],
 	"jugo": ["Doğa enerjisi damarlarımda kaynıyor. Öfkelenirsem... uzak dur.", "Lanet mühürlerin kaynağı bizim kanımızdır."],
 	"funato": ["Deniz bizi doğurdu, deniz bizi korur. Dalgayı ben çağırırım.", "Zincirli kancam en hızlı gemiyi bile durdurur."],
+	"tenro": ["Göğsündeki damga benden uzaklaşırsan seni içeriden yakar.", "Masumiyetin beni ilgilendirmez; köyün suçlu dediyse zindan senindir."],
 	"otsutsuki": ["Biz bu dünyaya ait değiliz. Chakranın kendisi bizden doğdu.", "Kül kemiklerim dokunduğunu toza çevirir."],
 	"kaminarimon": ["Şimşeği bir raya koyarsan kunai ses hızını aşar.", "Kara şimşek ailemizin sırrı. Görmeden çarpar."],
 }
@@ -158,7 +160,7 @@ const CLAN_LEARN := {"kaguya": ["kg:shikotsumyaku"], "senju": ["kg:mokuton"], "t
 	"namikaze": ["path:hiraishin"], "mitarashi": ["path:yilan"]}
 ## Kanonda o klanın ninjasının imza teknikleri (başka yoldan da öğrenilebilir)
 const CLAN_SIGNATURE := {"momochi": ["kirigakure_no_jutsu", "sairento_kiringu", "suiro_no_jutsu", "suiton_suiryuudan", "suiton_daibakufu_no_jutsu", "hisenken"],
-	"gekko": ["mikazuki_no_mai", "toton_jutsu"]}
+	"gekko": ["mikazuki_no_mai", "toton_jutsu"], "tenro": ["katon_tenro", "katon_onidoro"]}
 
 
 ## Kazekage ailesi üç ayrı soy (anime: üçü ayrı kişi, kimse hepsini kullanmaz): Kum (Gaara, Shukaku kumu — Jiton değil),
