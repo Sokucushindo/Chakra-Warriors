@@ -11,6 +11,7 @@ const STYLE := {
 	"kiri": {"wall": Color(0.62, 0.68, 0.72), "roof": Color(0.3, 0.42, 0.55), "accent": Color(0.25, 0.45, 0.65), "label": "Kiri"},
 	"kumo": {"wall": Color(0.88, 0.88, 0.86), "roof": Color(0.35, 0.5, 0.7), "accent": Color(0.85, 0.75, 0.3), "label": "Kumo"},
 	"iwa": {"wall": Color(0.62, 0.52, 0.42), "roof": Color(0.5, 0.28, 0.22), "accent": Color(0.6, 0.3, 0.2), "label": "Iwa"},
+	"kusa": {"wall": Color(0.62, 0.58, 0.5), "roof": Color(0.5, 0.26, 0.21), "accent": Color(0.33, 0.5, 0.28), "label": "Kusa"},
 }
 
 
@@ -20,7 +21,7 @@ static func build_all(parent: Node3D) -> void:
 	w.name = "BountyBoards"
 	w.parent3d = parent
 	parent.add_child(w)
-	for vid in ["konoha", "suna", "kiri", "kumo", "iwa"]:
+	for vid in ["konoha", "suna", "kiri", "kumo", "iwa", "kusa"]:
 		var v = Game.village(vid)
 		if v.is_empty():
 			continue
@@ -30,7 +31,8 @@ static func build_all(parent: Node3D) -> void:
 
 ## Önemli yapılar köyün içine DAĞITILIR (tek yerleşkede kümelenmez): her biri kendi açısında ve uzaklığında, kapı yollarından
 ## uzak, birbirinden en az MIN_SEP m. Konumlar köy kimliğiyle tohumlanır (her açılışta aynı). Evler her yapının çevresine girmez.
-const INSIDE := ["suna", "kiri", "kumo", "iwa"]
+const INSIDE := ["suna", "kiri", "kumo", "iwa", "kusa"]
+const MINOR := ["kusa"]   # küçük köy: hastane köyün kendi binasında, Chūnin sınavı stadyumu / kulesi yok
 const MIN_SEP := 110.0
 ## yapı -> evlerin girmeyeceği yarıçap (avlu ve çevresi dahil)
 const CLEAR := {"stadium": 92.0, "academy": 62.0, "training": 34.0, "lookout": 24.0, "hospital": 34.0, "anbu": 40.0}
@@ -238,7 +240,7 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 	var arng = RandomNumberGenerator.new()
 	arng.seed = hash(v["id"] + "_akademi")
 	AcademyGrounds.dress(b, 0.0, -6.5, 30.0, 44.0, arng, {"vid": v["id"], "climate": {"suna": "desert", "iwa": "dry", "kumo": "dry"}.get(v["id"], "green"),
-		"flag": acc, "roof": roof, "bw": 28.0, "scale": 0.6, "flag_kanji": {"suna": "砂", "kiri": "霧", "kumo": "雲", "iwa": "岩"}.get(v["id"], "忍")})
+		"flag": acc, "roof": roof, "bw": 28.0, "scale": 0.6, "flag_kanji": {"suna": "砂", "kiri": "霧", "kumo": "雲", "iwa": "岩", "kusa": "草"}.get(v["id"], "忍")})
 	for i in 4:
 		b.lantern(-12 + i * 8, -12)
 	# arka bahçe: antrenman köşesi + öğrenci bahçesi (iklime göre); köy evleri yerleşkenin CLEAR çemberinin dışında kalır
@@ -269,11 +271,14 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 		b.box(Vector3(cos(a) * 6.6, 41.8, sin(a) * 6.6), Vector3(1.2, 1.2, 1.2), roof.darkened(0.2), rad_to_deg(a), true)
 	b.interact(Vector3(0, 41.3, 0), 8, "lookout", "[F] Köyü seyret (kayıt)")
 	b.finish()
+	var minor: bool = String(v["id"]) in MINOR
 	# --- hastane
-	p = sites["hospital"]
+	p = sites["hospital"]   # küçük köyde boş kalır (hastane köyün kendi binasında)
 	base = Game.terrain_height(p.x, -p.y)
 	b = Builder.new(parent, p.x, p.y, base, "Story_%s_hastane" % v["id"])
-	if v["id"] == "suna":
+	if minor:
+		pass
+	elif v["id"] == "suna":
 		_suna_hospital(b, vn)   # animedeki Suna hastanesi: üst üste kerpiç silindir kule
 	else:
 		b.box(Vector3(0, 0.5, 0), Vector3(18, 3.0, 12), wall.darkened(0.25))
@@ -297,6 +302,13 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 		GardenKit.build(b, {"vid": v["id"], "name": "hastane", "x": 0.0, "n": 5.5, "w": 17.0, "side": 5.0, "doors": [Vector2(4.5, 0.0)],
 			"d0": 2.0, "dmax": 20.0, "style": "hospital", "limit": [Vector2.ZERO, float(CLEAR["hospital"]) - 10.0], "min_d": 5.0})
 	b.finish()
+	if minor:   # küçük köy: stadyum / sınav kulesi yok; gizli birlik karargâhı (Kusa: Tenrō-shū) var
+		p = sites["anbu"]
+		base = Game.terrain_height(p.x, -p.y)
+		b = Builder.new(parent, p.x, p.y, base, "Story_%s_anbu" % v["id"])
+		SecretUnits.build_hq(b, String(v["id"]), 0.0, 0.0, 0.0)
+		b.finish()
+		return
 	# --- Chūnin Sınavı final stadyumu (köyün renginde)
 	p = sites["stadium"]
 	base = Game.terrain_height(p.x, -p.y)

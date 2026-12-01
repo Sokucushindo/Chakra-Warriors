@@ -32,7 +32,7 @@ static func D() -> Dictionary:
 ## Köyün klanları: kanon listesi (ClanFolk.POP, gerçek nüfus) — yok olmuşlar hariç (all=true: onlar da)
 static func clans_of(vid: String, all := false) -> Array:
 	var CF = LazyFx.g("ClanFolk")
-	return CF.clans(vid).filter(func(c): return all or CF.count(vid, c) > 0)
+	return CF.clans(vid).filter(func(c): return not CF.is_fam(c) and (all or CF.count(vid, c) > 0))   # aileler siyasette yok
 
 
 static func rec(vid: String, clan: String) -> Dictionary:

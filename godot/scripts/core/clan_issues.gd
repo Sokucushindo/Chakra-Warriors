@@ -56,6 +56,8 @@ static var _open_ms := {}
 static func open_count(vid: String) -> int:
 	var n := 0
 	for c in CF().clans(vid):
+		if CF().is_fam(c):
+			continue
 		for e in issues(vid, c):
 			if not e.get("mission", false):
 				n += 1

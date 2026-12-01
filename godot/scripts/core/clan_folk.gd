@@ -12,6 +12,7 @@ const POP := {
 		"fuma": 59, "mitarashi": 59, "iburi": 58, "senju": 57, "uzumaki": 57, "gekko": 57, "shiranui": 57, "yuhi": 55, "kurama": 54,
 		"shimura": 54, "hatake": 52, "tsuchigumo": 52, "namikaze": 51},
 	"suna": {"sabaku": 77, "shirogane": 53},
+	"kusa": {"tenro": 48},
 	"kiri": {"funato": 90, "terumi": 69, "karatachi": 68, "hozuki": 64, "hoshigaki": 62, "momochi": 58, "hagoromo": 57, "kurosuki": 55,
 		"kaguya": 52, "yuki": 52},
 	"kumo": {"yotsuki": 90, "fuma": 59, "chinoike": 52},
@@ -37,11 +38,82 @@ static func D() -> Dictionary:
 	return Game.profile["clan_folk"]
 
 
-## Köyün klan nüfus tablosu: kanon listesi (POP) + oyunda köy değiştiren klanlar (Kage'nin sığınma teklifi: KageOrders)
+## AİLELER (2026-12-01 kullanıcı: "ahali az olan köylere klan yerine aileler, özelliği olmasına gerek yok, nüfus bilgisi olsun
+## boş görünmesin"): köyün toplam nüfusu FOLK_TOTAL'a (kanonda sayı yok: animedeki büyüklük ölçeği) klan nüfusuyla ulaşmazsa
+## açık sıradan soyadlı ailelerle kapanır. Soyadı köy + dünya tohumundan (VillageFall'ın yeni aile adı üreticisi). Aile = kayıt
+## sisteminde bir birim (ev, sokakta görünen sakin, yaşlanma, doğum, savunma); klan tekniği / görünüşü / siyaseti (konsey, dert, darbe) YOK.
+const FOLK_TOTAL := {"suna": 600, "kiri": 700, "kumo": 600, "iwa": 600, "ame": 300, "kusa": 160, "taki": 140, "oto": 80, "yu": 150,
+	"shimo": 120, "tani": 100, "nami": 180, "tetsu": 160}
+
+
+static func is_fam(c: String) -> bool:
+	return c.begins_with("fam_")
+
+
+static func fam_name(c: String) -> String:
+	return String(Game.profile.get("folk_fam_n", {}).get(c, c.substr(4).capitalize()))
+
+
+static func fam_map(vid: String) -> Dictionary:
+	if Game.profile.is_empty() or not FOLK_TOTAL.has(vid):
+		return {}
+	if not Game.profile.has("folk_fam"):
+		Game.profile["folk_fam"] = {}
+		Game.profile["folk_fam_n"] = {}
+	var fm: Dictionary = Game.profile["folk_fam"]
+	if fm.has(vid):
+		return fm[vid]
+	var have := 0
+	for c in POP.get(vid, {}):
+		have += int(POP[vid][c])
+	var left: int = int(FOLK_TOTAL[vid]) - have
+	var out := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("fam|%s|%s" % [vid, String(Game.profile.get("world_seed", Game.profile.get("created", "cw")))])
+	var VF = LazyFx.g("VillageFall")
+	var taken := {}
+	for c in Data.clans:
+		taken[String(Data.clans[c].get("name", c)).to_lower()] = true
+	for k in Game.profile["folk_fam_n"]:
+		taken[String(Game.profile["folk_fam_n"][k]).to_lower()] = true
+	var guard := 0
+	while left >= 6 and guard < 400:
+		guard += 1
+		var nm: String = String(VF.PRE[rng.randi() % VF.PRE.size()]) + String(VF.SUF[rng.randi() % VF.SUF.size()])
+		if taken.has(nm.to_lower()) or nm.ends_with("kage") or nm.ends_with("hime"):   # "Kazekage" / "-hime" (prenses) soyadı olmaz
+			continue
+		taken[nm.to_lower()] = true
+		var n: int = mini(left, rng.randi_range(8, 26))
+		if left - n < 6:
+			n = left
+		var key := "fam_" + nm.to_lower()
+		out[key] = n
+		Game.profile["folk_fam_n"][key] = nm
+		left -= n
+	fm[vid] = out
+	return out
+
+
+## Köyün toplam yaşayan nüfusu ve aile sayısı (klanlar + aileler)
+static func village_pop(vid: String) -> Dictionary:
+	var tot := 0
+	var fam := 0
+	var famp := 0
+	for c in pop_map(vid):
+		var n := count(vid, c)
+		tot += n
+		if is_fam(c):
+			fam += 1
+			famp += n
+	return {"total": tot, "families": fam, "family_pop": famp, "clan_pop": tot - famp}
+
+
+## Köyün klan nüfus tablosu: kanon listesi (POP) + aileler + oyunda köy değiştiren klanlar (Kage'nin sığınma teklifi: KageOrders)
 static func pop_map(vid: String) -> Dictionary:
 	var m: Dictionary = POP.get(vid, {}).duplicate()
 	if Game.profile.is_empty():
 		return m
+	m.merge(fam_map(vid))
 	var mv: Dictionary = Game.profile.get("clan_moves", {})
 	for c in mv:
 		var fr := String(mv[c][0])
@@ -125,7 +197,7 @@ static func years(p: Dictionary) -> float:
 
 
 static func pname(p: Dictionary, clan: String) -> String:
-	return "%s %s" % [ClanWorld.clan_name(clan), String(p["g"])]
+	return "%s %s" % [fam_name(clan) if is_fam(clan) else ClanWorld.clan_name(clan), String(p["g"])]
 
 
 static func ninjas(vid: String, clan: String) -> Array:

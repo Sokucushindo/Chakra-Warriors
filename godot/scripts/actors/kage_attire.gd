@@ -6,7 +6,7 @@ extends RefCounted
 const KANJI := {"konoha": "火", "suna": "風", "kiri": "水", "kumo": "雷", "iwa": "土"}
 const PB = preload("res://scripts/actors/head_v2_b.gd")
 const COLOR := {"konoha": Color(0.8, 0.14, 0.12), "suna": Color(0.16, 0.45, 0.38), "kiri": Color(0.18, 0.38, 0.75),
-	"kumo": Color(0.95, 0.78, 0.16), "iwa": Color(0.5, 0.3, 0.2)}
+	"kumo": Color(0.95, 0.78, 0.16), "iwa": Color(0.5, 0.3, 0.2), "kusa": Color(0.3, 0.46, 0.26)}
 ## Kage kişilikleri (kanon dışı): saç, sakal, yaş havası
 const PERSONA := {
 	"konoha": {"gender": "m", "hair": Color(0.82, 0.82, 0.84), "hair_style": "geriye", "beard": true, "skin": Color(0.95, 0.8, 0.66)},
@@ -14,6 +14,7 @@ const PERSONA := {
 	"kiri": {"gender": "f", "hair": Color(0.2, 0.25, 0.45), "hair_style": "uzun", "beard": false, "skin": Color(0.97, 0.86, 0.78)},
 	"kumo": {"gender": "m", "hair": Color(0.92, 0.9, 0.82), "hair_style": "diken", "beard": true, "skin": Color(0.55, 0.38, 0.27)},
 	"iwa": {"gender": "m", "hair": Color(0.7, 0.7, 0.72), "hair_style": "topuz", "beard": true, "skin": Color(0.92, 0.76, 0.62)},
+	"kusa": {"gender": "m", "hair": Color(0.32, 0.3, 0.26), "hair_style": "geriye", "beard": true, "skin": Color(0.9, 0.74, 0.6)},
 }
 
 
@@ -36,6 +37,8 @@ static func look(vid: String) -> Dictionary:
 ## Şapka: model iskeletinin kafasına takılır
 static func hat(model: Node, vid: String) -> void:
 	if model == null or not model.has_method("_mesh_on"):
+		return
+	if vid == "kusa":   # küçük köyün lideri Osa: Kage şapkası yok
 		return
 	if true:   # her köy/eşya yeni tek parça örtülü şapka (eski 5 şeritli yol parçalı görünüyordu); tanımsız köy kendi rengi/kanjisi ya da Konoha
 		_hat_striker(model, vid)

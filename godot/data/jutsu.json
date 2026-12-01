@@ -41315,7 +41315,7 @@
   "natures": [],
   "level": 30,
   "rank": 2,
-  "desc": "Gözün takip edemeyeceği hızda açık el, yumruk ve tekmelerden oluşan dokuz darbelik dizi; son darbe boyundaki baskı noktasına iner ve rakibi bayıltır. Saf taijutsu, Mui'nin dövüş tarzı.",
+  "desc": "Kalabalığın arasından kısa yan adımlarla süzülüp çevrendeki düşmanlara tek tek hızlı avuç, yumruk ve tekmeler indirirsin; vurulan geriye uçar. Son darbe dik bir açık avuçla göğse iner, rakibi uzağa savurur ve baskı noktasından bayıltır. Saf taijutsu, Mui'nin dövüş tarzı.",
   "canon_rank": "B",
   "tier": 3,
   "dmg_k": 1.0,
@@ -41336,7 +41336,7 @@
   "name": "Tenrō Kaken",
   "name_en": "Heavenly Prison Fire Sword",
   "cost": 40,
-  "cd": 90.0,
+  "cd": 30.0,
   "element": "katon",
   "elements": [
    "katon"
@@ -41346,12 +41346,12 @@
   ],
   "level": 45,
   "rank": 3,
-  "desc": "Sağ elinde büyük bir alev yükselir ve kılıç biçimini alır. 12 saniye boyunca yakın dövüşün daha uzağa erişir ve daha sert vurur; alev kılıç korumayı deler, saplanan alev alır. Çok uzun bekleme süresi.",
+  "desc": "Uzattığın avucun çevresinde mavi chakra girdabı döner, halkalar avucun önünde iri bir alev kütlesine dönüşüp ileri uzanan bir alev bıçağı olur. Rakibe atılıp bıçağı göğsüne saplarsın: korumayı deler, alev sırtından fışkırır ve bedenini sarar, ardından yanan rakibi uzağa savurursun.",
   "canon_rank": "A",
   "tier": 4,
   "dmg_k": 1.0,
   "category": "ninjutsu",
-  "shape": "buff",
+  "shape": "melee",
   "range": "Short",
   "meaning": "Göksel Zindan Alev Kılıcı"
  },

@@ -1262,6 +1262,7 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 	b.disc(Vector3(2, 17, -6.1), 4.4, 0.3, Color(0.92, 0.9, 0.84), 0, 20)
 	b.kanji(Vector3(2, 17, -6.4), "医", 3.4, Color(0.2, 0.18, 0.16), 0)
 	b.box(Vector3(2, 4, -5.7), Vector3(2.6, 8, 0.3), Color(0.4, 0.26, 0.2), 0, false)   # uzun dar kapı
+	b.interact(Vector3(2, 0, -7.5), 4, "enter", "[F] Gir: Kusagakure Hastanesi", {"room": "hospital", "vid": "kusa", "out": b.w(Vector3(2, 0, -10.0))})
 	b.box(Vector3(-6, 2.6, -14), Vector3(2.6, 5.2, 1.0), Color(0.6, 0.6, 0.58), 0)      # taş levha
 	b.kanji(Vector3(-6, 3.4, -14.6), "草隠れ", 0.9, Color(0.2, 0.2, 0.2), 0)
 	# dev ağaç gövdeleri + gövdeye raf gibi yapışmış kırmızı mantarlar (ref)
@@ -1290,7 +1291,8 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 			await _yield()
 			if not is_instance_valid(b.root):
 				return
-	b.interact(Vector3(0, 0, -18), 7, "mission_board", "[F] Kusa Köy Meclisi (görevler)")
+	# köy meclisi = Kusa no Osa'nın ofisi (büyük köylerin Kage ofisi gibi: görevler + oyuncu lider olunca köy yönetimi)
+	LazyFx.g("KageHall").door(b, 0.0, -18.0, 0.0, "kusa", "[F] Gir: Kusa Köy Meclisi (görevler, köy yönetimi)", 7.0)
 	# kapı taş levhaları (ref Kusagakure.png: kapı yanında "草隠れ" yazılı yıpranmış dik taş): her kapının iç yanında
 	for ga in v.get("gates", []):
 		var ar = deg_to_rad(float(ga))

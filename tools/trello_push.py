@@ -81,6 +81,10 @@ put('17 · Tips & FAQ', 'Body is spent (forbidden power costs)', G['Body Is Spen
 put('04 · Jutsu & Chakra', 'Summons — giving orders (J / U) and riding', G['Summons — Giving Orders'])
 put('07 · Eyes (Dōjutsu)', 'Six Paths of Pain (Pein Rikudō)', G['Six Paths of Pain (Pein Rikudō)'])
 put('14 · Akatsuki & Rogues', 'Rogue ninja — how villages react', G['Rogue Ninja — How Villages React'])
+put('14 · Akatsuki & Rogues', 'Captured — prison and escape', G['Captured — Prison and Escape'])
+put('14 · Akatsuki & Rogues', 'Hōzuki Castle', G['Hōzuki Castle'])
+put('17 · Tips & FAQ', 'Ninja tools — equipping and the [T] rotation', G['Ninja Tools — Equipping and the [T] Rotation'])
+put('17 · Tips & FAQ', 'Branch running', G['Branch Running'])
 KG = dict(cards_of('kage_en.md'))
 put('13 · Villages, Kage & Wars', '', KG['Being Kage'], update_title='Being Kage')
 put('13 · Villages, Kage & Wars', 'Village investments', KG['Village investments'])
@@ -96,6 +100,7 @@ put('14 · Akatsuki & Rogues', 'Kidnapping and rescues', KG['Kidnapping and resc
 put('15 · Life, Family & Legacy', 'Epithets', KG['Epithets'])
 put('14 · Akatsuki & Rogues', 'Akatsuki board', KG['Akatsuki board'])
 put('14 · Akatsuki & Rogues', 'Organization board', KG['Organization board'])
+put('13 · Villages, Kage & Wars', 'War weariness and votes of confidence', KG['War weariness and votes of confidence'])
 for t, d in cards_of('paths_en.md'):
     put('09 · Special Paths', t, d)
 for t, d in cards_of('clans_en.md'):

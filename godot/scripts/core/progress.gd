@@ -9,6 +9,7 @@ const HOME_VILLAGES := {
 	"suna": {"kage": "Kazekage", "s1": "Takeru-sensei", "s2": "Saji-sensei", "band": Color(0.42, 0.33, 0.22), "vest": Color(0.72, 0.62, 0.45), "element": "fuuton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
 	"kiri": {"kage": "Mizukage", "s1": "Nagisa-sensei", "s2": "Shiozaki-sensei", "band": Color(0.2, 0.26, 0.38), "vest": Color(0.42, 0.5, 0.45), "element": "suiton", "lookout": "Sis Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
 	"kumo": {"kage": "Raikage", "s1": "Raizo-sensei", "s2": "Kumoji-sensei", "band": Color(0.12, 0.12, 0.14), "vest": Color(0.85, 0.85, 0.82), "element": "raiton", "lookout": "Bulut Kayası", "dir": "köyün içindeki Akademi yerleşkesi"},
+	"kusa": {"kage": "Kusa no Osa", "s1": "Kayano-sensei", "s2": "Kusamaru-sensei", "band": Color(0.3, 0.38, 0.26), "vest": Color(0.44, 0.48, 0.36), "element": "katon", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
 	"iwa": {"kage": "Tsuchikage", "s1": "Ganseki-sensei", "s2": "Tsuchiya-sensei", "band": Color(0.45, 0.18, 0.15), "vest": Color(0.55, 0.25, 0.2), "element": "doton", "lookout": "Taş Kule", "dir": "köyün içindeki Akademi yerleşkesi"},
 }
 
@@ -1145,6 +1146,10 @@ func _hospital_pos() -> Vector3:
 		var q = Game.from_map(Vector2(float(v["x"]) + 545.0, float(v["y"]) + 230.0 - 33.0))
 		q.y = Game.ground_height(q.x, q.z) + 0.5
 		return q
+	if home() == "kusa":   # Kusa hastanesi köy merkezinde (BuildSites.kusa, kapı yerel n -7.5)
+		var kq = Game.from_map(Vector2(float(v["x"]) + 2.0, float(v["y"]) - 10.0))
+		kq.y = Game.ground_height(kq.x, kq.z) + 0.5
+		return kq
 	if LazyFx.g("BuildVillageStory").STYLE.has(home()):
 		var hp: Vector2 = LazyFx.g("BuildVillageStory")._sites(v)["hospital"]
 		var q = Game.from_map(hp) + Vector3(0, 0, 11.0)   # kapı yerel -z'de (dünya +z), 11 m önü

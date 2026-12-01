@@ -37,6 +37,8 @@ Talk to the **Head of Public Works** in your office (or use the button in the le
 - The site is chosen carefully: near a road but not on it, on flat open ground, away from houses and trees.
 - First a **construction site** with scaffolding appears, then the finished building in **your village's own style**. It's marked on the map with **◆**.
 - Buildings belong to the village and stay even if the Kage changes.
+- **Squad pay:** squads waiting in the village cost 600 Ryō a day, squads on a mission 1,500 — and a finished mission brings 30% of its pay into the treasury, so keeping squads busy is the main income.
+- **Treasury short?** The Head of Public Works also lets you put **your own money** into the village treasury — up to **5,000 Ryō per day**.
 
 ---
 
@@ -207,3 +209,17 @@ The **[F] Organization table** in your home (back-left corner, next to your note
   - Beast hunters: pick the hunt target with ◀ ▶.
   - Revolution: a power bar against what's needed, and **Give the attack order**.
 - **Hostages:** if you kidnapped someone, their card offers a ransom, interrogation, persuasion or release.
+
+---
+
+## CARD: War weariness and votes of confidence
+
+Every great village keeps track of how tired its people are of war (0-100). It rises with every battle turn and every ninja lost, and slowly fades in peace. The Kage ledger's Village tab shows it.
+
+- **Clans remember their dead:** when a clan loses a ninja in the war, its loyalty to the Kage drops (and low loyalty can end in a coup).
+- **Orphans:** children who lose both parents become the village's responsibility — 150 Ryō a day each from the treasury.
+- **45 — protests:** crowds gather in front of the Kage tower, shops close, taxes drop (−15%).
+- **70 — migration:** young families move to villages that are at peace (taxes −30%).
+- **65 and losing the war — vote of confidence:** the council demands it. You can sue for peace (the village counts as having lost), go to the vote and try to win wavering clans over (your renown helps), or resign. Lose the vote and you lose the hat.
+- **Other Kage face the same:** a losing, war-weary village may replace its Kage or sue for peace on its own.
+

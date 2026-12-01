@@ -320,6 +320,9 @@ static func grass_mask(b: Builder, cx: float, n0: float, n1: float, hw: float) -
 static func door(b: Builder, x: float, n: float, y: float, vid: String, label: String, radius := 5.0) -> void:
 	var wp = b.w(Vector3(x, 0, n))
 	wp.y = maxf(Game.terrain_height(wp.x, wp.z), b.origin.y + y) + 0.4
+	for it in Interact.items:   # köy yeniden kurulunca aynı kapı ikinci kez eklenmesin
+		if String(it.get("room", "")) == "kage" and String(it.get("vid", "")) == vid and (it["pos"] as Vector3).distance_to(wp) < 1.0:
+			return
 	Interact.add({"pos": wp, "radius": radius, "kind": "enter", "label": label, "room": "kage", "vid": vid, "alias": "mission_board", "out": wp})
 
 

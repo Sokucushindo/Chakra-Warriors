@@ -36,7 +36,7 @@ static func open(t := "") -> void:
 	panel.add_child(v)
 	var head = UI.hbox(18)
 	var kt = Progress.home_info()["kage"]
-	head.add_child(UI.label(Lang.t("影   %s DEFTERİ") % Lang.t(kt).to_upper(), 26, UI.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+	head.add_child(UI.label(Lang.t("影   %s DEFTERİ").replace("影", "長" if Progress.home() == "kusa" else "影") % Lang.t(kt).to_upper(), 26, UI.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
 	head.add_child(UI.spacer())
 	head.add_child(UI.icon_label("coin", Lang.t("%s Ryō") % _num(int(k["funds"])), 18, UI.CREAM))
 	head.add_child(UI.icon_label("hourglass", Lang.t("Gün %d") % int(k["day"]), 18, UI.CREAM))
@@ -297,6 +297,8 @@ static func _tab_clans(v: VBoxContainer) -> void:
 	v.add_child(UI.label("Klanların sana bağlılığı. Bağlılığı çok düşen klan gizlice darbe hazırlar; yalnız ANBU gözetimindeki klanın planını önceden öğrenirsin. Konseyde en çok altı klan oturur.", 14, UI.MUTED))
 	var sc = Menus._scroll(v, 1100, 560)
 	var cs: Array = CP.clans_of(vid)
+	var vp: Dictionary = LazyFx.g("ClanFolk").village_pop(vid)   # köy nüfusu: klanlar + sıradan aileler
+	sc.add_child(UI.label(Lang.t("Köy nüfusu %d  •  klanlar %d  •  %d aile %d kişi") % [int(vp["total"]), int(vp["clan_pop"]), int(vp["families"]), int(vp["family_pop"])], 16, UI.GOLD))
 	if cs.is_empty():
 		sc.add_child(UI.label("Köyünde klan yok.", 15, UI.MUTED))
 	for c in cs:

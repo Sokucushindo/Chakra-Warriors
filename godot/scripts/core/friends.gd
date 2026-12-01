@@ -2116,6 +2116,7 @@ func _act_arrive() -> void:
 	Game.profile.erase("waypoint")
 	match String(act["kind"]):
 		"meal", "date", "sake":
+			var seated_pair := false
 			if int(pr().get("ryo", 0)) < 150 and act["kind"] != "date":
 				_act_end("Kesende para kalmamış...")
 				return
@@ -2134,6 +2135,7 @@ func _act_arrive() -> void:
 				n.reparent(Interiors.inst.room)
 				n.global_position = Game.player.global_position + fw * 1.6
 				Interiors.inst.npcs.append(n)
+				seated_pair = Interiors.inst.seat_pair(n)   # odanın gerçek oturaklarına (karşılıklı bank / yan yana)
 			elif String(d["type"]) == "ramen":
 				var seats: Array = d["it"].get("seats", [])
 				Progress._sit_at(seats)
@@ -2154,7 +2156,8 @@ func _act_arrive() -> void:
 			n.eat_mode = true
 			n.fixed_face = true
 			var to_p = Game.player.global_position - n.global_position
-			n.facing = Game.player.facing if String(d["type"]) == "ramen" else atan2(-to_p.x, -to_p.z)
+			if not seated_pair:
+				n.facing = Game.player.facing if String(d["type"]) == "ramen" else atan2(-to_p.x, -to_p.z)
 			n.stand_face = n.facing
 			if n.model:
 				n.model.rotation.y = n.facing

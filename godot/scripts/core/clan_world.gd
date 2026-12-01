@@ -202,6 +202,8 @@ static func clan_jutsu_ids(clan: String, line := "") -> Array:
 
 
 static func clan_name(c: String) -> String:
+	if c.begins_with("fam_"):
+		return LazyFx.g("ClanFolk").fam_name(c)   # köyün sıradan ailesi
 	return NAMES.get(c, String(Data.clans.get(c, {}).get("name", c.capitalize())))
 
 
@@ -561,8 +563,11 @@ func _clans_of(vid: String) -> Array:
 	if LazyFx.g("VillageFall").rebuilt(vid):
 		return out   # yeniden kurulan köye eski klanlar dönmez (yeni aileler: LazyFx.g("VillageFall").new_surname)
 	var CF = LazyFx.g("ClanFolk")
-	if CF.POP.has(vid):   # büyük köy: gerçek nüfus kaydındaki klanlar (dağılan / tükenen yok)
+	if CF.POP.has(vid):   # büyük köy: gerçek nüfus kaydındaki klanlar + aileler (dağılan / tükenen yok)
 		return CF.clans(vid).filter(func(c): return CF.members(vid, c).size() > 0 and not CF.dispersed(vid, c))
+	for c in CF.fam_map(vid):   # klanı az / olmayan köyün aileleri
+		if CF.members(vid, c).size() > 0 and not CF.dispersed(vid, c):
+			out.append(c)
 	for c in Data.clans:
 		if c == "none" or c in Progress.UNPLAYABLE_CLANS:
 			continue   # Ōtsutsuki köylerde yaşamaz: yalnız Bingo Kitabı'nda
@@ -647,7 +652,9 @@ func _groups_of(v: Dictionary) -> Array:
 ## Mahallede aynı anda görünen sakin sayısı: klanın gerçek nüfusuna göre (Uchiha 230 -> 10, 50'lik klan -> 3)
 func _resident_n(vid: String, c: String) -> int:
 	var CF = LazyFx.g("ClanFolk")
-	if CF.POP.has(vid):
+	if CF.pop_map(vid).has(c):
+		if CF.is_fam(c):
+			return clampi(int(CF.members(vid, c).size() / 8), 1, 3)   # aile: 1-3 sakin (köy dolu görünsün, kalabalık olmasın)
 		return clampi(int(CF.members(vid, c).size() / (int(OS.get_environment("RESD")) if OS.get_environment("RESD") != "" else 12)), 3, int(OS.get_environment("RESN")) if OS.get_environment("RESN") != "" else 20)   # ölçüm: 19 sakinde FPS 58 (10 sakinde 59)
 	return 6 if KONOHA_DISTRICT.has(c) and vid == "konoha" else 3
 

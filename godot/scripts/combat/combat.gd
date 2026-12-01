@@ -578,12 +578,103 @@ func sensing_r(n: Node) -> float:
 	return float(n.get_meta("sense_r", 0.0))
 
 
+## KUSAGAKURE ("Çimende Saklı Köy", 2026-12-01): Kusa'nın uzun çimen öbeklerinde (çimen gölgelendiricisiyle AYNI gürültü:
+## shaders/grass.gdshader b == 16) duran kişi 7 m'den uzaktan görülmez. Saldırınca / az önce vurduysa (heard) görünür; Byakugan / Rinnegan /
+## Tenseigan / Jōgan, algılayıcı ve Inuzuka (koku) görür. Oyuncu ve NPC aynı kural.
+static func _ghash(p: Vector2) -> float:
+	var p3 := Vector3(p.x, p.y, p.x) * 0.1031
+	p3 = Vector3(p3.x - floorf(p3.x), p3.y - floorf(p3.y), p3.z - floorf(p3.z))
+	var d := p3.dot(Vector3(p3.y, p3.z, p3.x) + Vector3.ONE * 33.33)
+	p3 += Vector3.ONE * d
+	var r := (p3.x + p3.y) * p3.z
+	return r - floorf(r)
+
+
+static func _gnoise(p: Vector2) -> float:
+	var i := Vector2(floorf(p.x), floorf(p.y))
+	var f := p - i
+	var u := f * f * (Vector2(3, 3) - 2.0 * f)
+	return lerpf(lerpf(_ghash(i), _ghash(i + Vector2(1, 0)), u.x), lerpf(_ghash(i + Vector2(0, 1)), _ghash(i + Vector2(1, 1)), u.x), u.y)
+
+
+func tall_grass_at(p: Vector3) -> bool:
+	var v: Dictionary = Game.village("kusa")
+	if v.is_empty():
+		return false
+	var xz := Vector2(p.x, p.z)
+	if xz.distance_to(Vector2(float(v["x"]), -float(v["y"]))) > float(v["r"]) * 0.95:
+		return false
+	if Game.road_dist(p.x, p.z) < 3.5:
+		return false   # yol / meydan: çimen yok
+	if _on_lane(xz):
+		return false   # ev tabanı / bahçe yolu / meydan maskesi (gölgelendirici road_tex G-R): çimen çizilmez
+	var tz := _gnoise(xz * 0.045) * 0.7 + _gnoise(xz * 0.21) * 0.3
+	return tz > 0.55   # gölgelendiricide uzun çimen smoothstep(0.48, 0.62) — yarı boydan uzun olan kısım
+
+
+## RoadMap.lanes (ev tabanı, bahçe yolu, meydan; dünya xz) 16 m hücrelere bölünmüş önbellek; şerit sayısı değişince yeniden kurulur
+var _lane_grid := {}
+var _lane_n := -1
+func _on_lane(xz: Vector2) -> bool:
+	var RM = load("res://scripts/world/road_map.gd")
+	var ls: Array = RM.lanes
+	if ls.size() != _lane_n:
+		_lane_n = ls.size()
+		_lane_grid.clear()
+		for ln in ls:
+			var a: Vector2 = ln[0]
+			var e: Vector2 = ln[1]
+			var hw: float = float(ln[2]) + 0.8
+			var x0 := int(floorf((minf(a.x, e.x) - hw) / 16.0)); var x1 := int(floorf((maxf(a.x, e.x) + hw) / 16.0))
+			var z0 := int(floorf((minf(a.y, e.y) - hw) / 16.0)); var z1 := int(floorf((maxf(a.y, e.y) + hw) / 16.0))
+			for gx in range(x0, x1 + 1):
+				for gz in range(z0, z1 + 1):
+					var key := Vector2i(gx, gz)
+					if not _lane_grid.has(key):
+						_lane_grid[key] = []
+					_lane_grid[key].append(ln)
+	var cell: Array = _lane_grid.get(Vector2i(int(floorf(xz.x / 16.0)), int(floorf(xz.y / 16.0))), [])
+	for ln in cell:
+		var a: Vector2 = ln[0]
+		var e: Vector2 = ln[1]
+		var ab := e - a
+		var t := clampf((xz - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if xz.distance_to(a + ab * t) < float(ln[2]) + 0.8:
+			return true
+	return false
+
+
+func _grass_hidden(viewer: Node, n: Node) -> bool:
+	if not (n is Node3D) or not (viewer is Node3D) or not tall_grass_at((n as Node3D).global_position):
+		return false
+	if (viewer as Node3D).global_position.distance_to((n as Node3D).global_position) < 7.0:
+		return false
+	if viewer.has_meta("heard"):
+		var hd: Array = viewer.get_meta("heard")
+		if hd[0] == n and Game.now() < float(hd[1]):
+			return false
+	if n is Player:
+		var pc = n.get("combat")
+		if pc != null and String(pc.action) in ["attack", "cast", "throw"]:
+			return false
+	elif "state" in n and String(n.state) in ["attack", "cast", "throw"]:
+		return false
+	var ek = int(viewer.get_meta("eyes").get("kind", 0)) if viewer.has_meta("eyes") else 0
+	if ek in [2, 6, 7, 8] or sensing_r(viewer) > 0.0:
+		return false
+	if viewer.get("arch") is Dictionary and String(viewer.arch.get("clan", "")) == "inuzuka":
+		return false
+	return true
+
+
 func hidden_from(viewer: Node, n: Node) -> bool:
 	if viewer == null or n == null or not is_instance_valid(viewer) or not is_instance_valid(n):
 		return false
 	if n == Game.player and viewer != n and Cheats.on("invis"):
 		return true   # hile: düşmanlara görünmez
 	if get_tree().has_group("kemuri_bulut") and load("res://scripts/combat/fx/kemuridama_fx.gd").veiled(viewer, n):
+		return true
+	if _grass_hidden(viewer, n):
 		return true
 	var q = stealth_of(n)
 	if q <= 0.0:
@@ -753,8 +844,6 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 				var d: Vector3 = f.global_position - attacker.global_position
 				d.y = 0
 				inf["dir"] = d.normalized() if d.length() > 0.01 else -attacker.global_transform.basis.z
-			if inf.get("melee", false) and attacker.has_meta("tenro_kaken"):
-				LazyFx.g("TenroClanFX").kaken_on_hit(attacker, f, inf)   # Tenrō Kaken alev kılıcı (oyuncu + NPC)
 			f.take_hit(inf)
 			hits.append(f)
 			if inf.get("melee", false):
@@ -896,7 +985,13 @@ func hitstop(t: float) -> void:
 	Engine.time_scale = 0.05
 
 
+var _grass_t := 0.0
 func _process(_dt: float) -> void:
+	_grass_t -= _dt
+	if _grass_t <= 0.0:
+		_grass_t = 0.5
+		if Game.player != null and is_instance_valid(Game.player) and tall_grass_at(Game.player.global_position):
+			Buffs.add("cimen_gizli", 0.7, {"_name": "Çimende Gizli", "_desc": "uzun çimende 7 m ötesinden görülmezsin"})
 	if hitstop_until > 0 and Time.get_ticks_msec() >= hitstop_until:
 		hitstop_until = 0
 		Engine.time_scale = base_time_scale

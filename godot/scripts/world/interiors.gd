@@ -19,6 +19,7 @@ var room: Node3D
 var door := {}
 var items: Array = []
 var npcs: Array = []
+var pair_seats: Array = []   # arkadaşla oturulacak boş oturak çiftleri: {a, fa, b, fb} (dünya konumu, yön radyan)
 var fade: ColorRect
 var title_lbl: Label
 var origin := Vector3.ZERO
@@ -122,7 +123,7 @@ func enter(it: Dictionary) -> void:
 	_rain(false)
 	title_lbl.text = Lang.t(TITLES.get(kind, "İç Mekân"))   # İngilizce oyunda oda başlığı Türkçe kalıyordu
 	if kind in ["hokage", "kage"]:
-		title_lbl.text = Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(String(it.get("vid", "konoha")))
+		title_lbl.text = Lang.t("Kusa Köy Meclisi — Osa'nın Ofisi") if String(it.get("vid", "")) == "kusa" else Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(String(it.get("vid", "konoha")))
 	elif kind == "hospital" and it.has("vid"):
 		title_lbl.text = Lang.t("%s Hastanesi") % String(Game.village(String(it["vid"])).get("name", "Konoha"))
 	elif kind == "academy":
@@ -182,7 +183,7 @@ func switch_room(kind: String, vid: String) -> void:
 	inside = kind
 	_teleport(origin + Vector3(0, 0.05, -2.4), 0.0)
 	_room_for_cam.call_deferred()
-	title_lbl.text = {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(vid))
+	title_lbl.text = {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, (Lang.t("Kusa Köy Meclisi — Osa'nın Ofisi") if vid == "kusa" else Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(vid)))
 	await _fade(0.0)
 	var tw = create_tween()
 	tw.tween_property(title_lbl, "modulate:a", 1.0, 0.3)
@@ -226,8 +227,33 @@ func _rain(on: bool) -> void:
 		Game.world.env.snow.visible = on
 
 
+## Arkadaşla oturma (2026-12-01 Discord: oyuncu ve arkadaş odanın ortasında yere gömülü oturuyordu): odanın kayıtlı boş oturak
+## çiftinden kapıya en yakını; oyuncu a'ya, arkadaş b'ye oturur. Çift yoksa false (çağıran eski yerleşimi kullanır).
+func seat_pair(n: Node3D) -> bool:
+	var pl = Game.player
+	if pair_seats.is_empty() or pl == null:
+		return false
+	var best: Dictionary = pair_seats[0]
+	for ps in pair_seats:
+		if (ps["a"] as Vector3).distance_to(pl.global_position) < (best["a"] as Vector3).distance_to(pl.global_position):
+			best = ps
+	pair_seats.erase(best)
+	pl.global_position = best["a"]
+	pl.velocity = Vector3.ZERO
+	pl.reset_physics_interpolation()
+	pl.facing = float(best["fa"])
+	pl.model.rotation.y = pl.facing
+	if n != null and is_instance_valid(n):
+		n.global_position = best["b"]
+		n.facing = float(best["fb"])
+		if n.get("model"):
+			n.model.rotation.y = n.facing
+	return true
+
+
 func _clear() -> void:
 	_bounds_ok = false
+	pair_seats.clear()
 	_safe.clear()
 	_prev.clear()
 	for it in items:
@@ -792,6 +818,8 @@ const ACADEMY := {
 		"lines": ["Sis gözünü kör eder; duyuların keskin olsun.", "Kanlı Sis günleri geride kaldı. Burada birbirimizi koruruz.", "Su, en sert taşı bile deler."]},
 	"kumo": {"wall": Color(0.95, 0.95, 0.93), "floor": Color(0.5, 0.5, 0.54), "acc": Color(0.92, 0.74, 0.14), "kanji": "雷", "board": Color(0.12, 0.14, 0.18),
 		"lines": ["Önce beden! Yüz şınav, sonra mühürler!", "Yıldırım tereddüt etmez — sen de etme.", "Disiplin, gücün yarısıdır."]},
+	"kusa": {"wall": Color(0.82, 0.8, 0.72), "floor": Color(0.5, 0.42, 0.32), "acc": Color(0.3, 0.48, 0.26), "kanji": "草", "board": Color(0.16, 0.22, 0.17),
+		"lines": ["Kusa küçük bir köy; o yüzden her birinizin ağırlığı büyük.", "Çimen eğilir ama kırılmaz. Sen de öyle ol.", "Büyük köyleri izleriz, onları okuruz; kimse bizi okuyamaz."]},
 	"iwa": {"wall": Color(0.7, 0.6, 0.48), "floor": Color(0.42, 0.33, 0.26), "acc": Color(0.58, 0.22, 0.15), "kanji": "土", "board": Color(0.2, 0.17, 0.15),
 		"lines": ["Taş sabırlıdır; sen de sabırlı ol.", "Sağlam temel, sağlam ninja.", "Dağ eğilmez — Iwa da eğilmez."]},
 }
@@ -818,11 +846,11 @@ func _academy(vid := "konoha") -> void:
 		bx(x, 1.6, D - 0.1, 0.45, 0.04, 0.01, Color(0.92, 0.92, 0.9))
 	bx(0, 3.15, D - 0.06, 2.4, 0.9, 0.04, acc)
 	bx(0, 0.5, D - 2.0, 1.8, 1.0, 0.7, wood.darkened(0.1), true)
-	# öğrenci sıraları
-	for row in 3:
-		for col in 3:
-			var x = -3.8 + col * 3.8
-			var d = 4.0 + row * 2.4
+	# öğrenci sıraları: iki yan sütun, ortada kapıdan öğretmen masasına boş koridor (2026-12-01 Discord: giren oyuncu ortadaki sıranın içinde kalıyordu)
+	for row in 4:
+		for col in 2:
+			var x = -3.4 + col * 6.8
+			var d = 3.6 + row * 2.3
 			bx(x, 0.75, d + 0.35, 2.6, 0.06, 0.5, wood.lightened(0.1))
 			bx(x, 0.38, d + 0.35, 2.4, 0.7, 0.05, wood)
 			bench(x, d - 0.15, 2.4)
@@ -867,10 +895,12 @@ func _academy(vid := "konoha") -> void:
 	lamp(0, H - 0.5, 4.0, Color(1.0, 0.92, 0.8), 1.4, 11.0)
 	lamp(0, H - 0.5, 11.0, Color(1.0, 0.92, 0.8), 1.4, 11.0)
 	var hi: Dictionary = Progress.HOME_VILLAGES.get(vid, Progress.HOME_VILLAGES["konoha"])
-	person("teacher", 0, D - 1.2, 0.0, String(hi["s1"]), th["lines"])
+	# hocalar sabit (2026-12-01 Discord: ikisi birbirinin ve duvarın içinden geçerek dolaşıyordu): ana hoca masanın arkasında oturur,
+	# yardımcı hoca masanın yanında ayakta durur
+	person("sitter", 0, D - 1.2, 0.0, String(hi["s1"]), th["lines"])
 	act(0, D - 2.9, 2.2, "academy", "[F] Akademi hocasıyla konuş")
-	act(-4.2, D - 1.6, 1.8, "trainer", "[F] Yardımcı hoca: temel teknikler", {"kinds": ["academy", "taijutsu", "genjutsu"], "title": "Akademi Yardımcı Hocası"})
-	person("teacher", -4.2, D - 1.0, 0.0, "Yardımcı Hoca", ["Temel teknikleri öğrenmeden ileri gidemezsin.", "Kawarimi, Henge, Bunshin: üç temel!"], {"wander_r": 0.6})
+	act(2.3, D - 2.8, 1.8, "trainer", "[F] Yardımcı hoca: temel teknikler", {"kinds": ["academy", "taijutsu", "genjutsu"], "title": "Akademi Yardımcı Hocası"})
+	person("teacher", 2.3, D - 1.7, 0.0, "Yardımcı Hoca", ["Temel teknikleri öğrenmeden ileri gidemezsin.", "Kawarimi, Henge, Bunshin: üç temel!"], {"stay": true})
 
 
 ## Köy temaları: [duvar, zemin, vurgu, kanji, gök (pencere), çatı silueti]
@@ -880,6 +910,7 @@ const OFFICE := {
 	"kiri": [Color(0.82, 0.86, 0.88), Color(0.36, 0.4, 0.44), Color(0.18, 0.38, 0.72), "水", Color(0.72, 0.82, 0.9), Color(0.42, 0.5, 0.56)],
 	"kumo": [Color(0.95, 0.95, 0.93), Color(0.48, 0.48, 0.52), Color(0.92, 0.74, 0.14), "雷", Color(0.62, 0.78, 0.98), Color(0.5, 0.52, 0.58)],
 	"iwa": [Color(0.72, 0.62, 0.5), Color(0.42, 0.32, 0.25), Color(0.58, 0.22, 0.15), "土", Color(0.95, 0.75, 0.55), Color(0.48, 0.38, 0.3)],
+	"kusa": [Color(0.82, 0.8, 0.72), Color(0.46, 0.36, 0.26), Color(0.3, 0.46, 0.26), "草", Color(0.8, 0.92, 0.7), Color(0.4, 0.46, 0.34)],
 }
 const KAGE_LINES := {
 	"konoha": ["Ateşin İradesi bu köyün her taşında yaşar.", "Bir ninjanın değeri, koruduğu insanlarla ölçülür.", "Kayadaki yüzlere bak... onlar da senin gibi başladı."],
@@ -887,6 +918,7 @@ const KAGE_LINES := {
 	"kiri": ["Sis, gerçeği saklar ama yok etmez.", "Kanlı Sis günleri geride kaldı. Artık köyü birlikte kuruyoruz.", "Suyun sabrını öğren; taşı bile deler."],
 	"kumo": ["Bulutların üstünde güç, disiplinle kazanılır!", "Yıldırım tek seferde düşer — sen de öyle hareket et.", "Bu köyde zayıflığa yer yok, ama yoldaşa hep yer var."],
 	"iwa": ["Taş sabırlıdır; sen de sabırlı ol.", "Dağ rüzgârla eğilmez, Iwa da baskıyla.", "Sağlam temel, sağlam ninja."],
+	"kusa": ["Küçük köy büyük köylerin arasında ancak gözünü açık tutarak yaşar.", "Hōzuki Kalesi'nin anahtarı bizde; bu bir yük, ayrıcalık değil.", "Çimen eğilir ama kökü yerinde kalır."],
 }
 
 
@@ -942,7 +974,7 @@ func _kage_office(vid: String) -> void:
 		bx(sx * 7.6, 0.55, D - 0.15, 1.5, 0.1, 0.1, gold)
 		bx(sx * 7.6, 2.7, D - 0.15, 0.9, 3.2, 0.01, acc.lightened(0.12))
 		_kj(kj, Vector3(sx * 7.6, 3.3, D - 0.17), 0.8, Color(0.98, 0.95, 0.88))
-		_kj("影", Vector3(sx * 7.6, 2.2, D - 0.17), 0.65, Color(0.98, 0.95, 0.88))
+		_kj("長" if vid == "kusa" else "影", Vector3(sx * 7.6, 2.2, D - 0.17), 0.65, Color(0.98, 0.95, 0.88))   # küçük köyün lideri Kage değil Osa (長)
 	# --- masa: geniş, köy renginde ön panel; kâğıt yığınları, mühür, mürekkep, fırça, lamba
 	# masa oturan Kage'ye göre (2026-11-30: 1,1 m yükseklikte ayaktaki Kage yere gömülmüş gibi görünüyordu)
 	var dd = D - 3.0
@@ -1721,10 +1753,14 @@ func _bbq() -> void:
 			for sx in [-1.0, 1.0]:
 				bench(x, d + sx * 0.95, 1.6)
 			_smoke(x, 0.9, d)
-			if rng.randf() < 0.7:
+			var c1 := rng.randf() < 0.7
+			var c2 := rng.randf() < 0.5
+			if c1:
 				person("customer", x - 0.4, d - 0.95, 0.0, "", [], {"eat_mode": true})
-			if rng.randf() < 0.5:
+			if c2:
 				person("customer", x + 0.4, d + 0.95, 180.0, "", [], {"eat_mode": true})
+			if not c1 and not c2:   # boş masa: karşılıklı iki bank (arkadaşla yemek)
+				pair_seats.append({"a": L(x - 0.3, 0.05, d - 0.95), "fa": PI, "b": L(x + 0.3, 0.05, d + 0.95), "fb": 0.0})
 	# mutfak tezgâhı + davul fenerler
 	counter(0, D - 1.0, 6.0, Color(0.4, 0.26, 0.15))
 	for k in 4:
@@ -2357,6 +2393,8 @@ func _teahouse() -> void:
 		bench(2.8, d, 1.8)
 		if rng.randf() < 0.6:
 			person("customer", 2.8, d - 0.35, 0.0, "", [], {"eat_mode": true})
+		else:   # boş bank: yan yana iki yer (arkadaşla çay)
+			pair_seats.append({"a": L(2.4, 0.05, d - 0.35), "fa": PI, "b": L(3.2, 0.05, d - 0.35), "fb": PI})
 	paper_lantern(-2.8, H - 0.6, 3.0, Color(1.0, 0.75, 0.5))
 	paper_lantern(2.8, H - 0.6, 5.0, Color(1.0, 0.75, 0.5))
 	scroll(-3.5, 1.8, D - 0.05, 0.0, Color(0.95, 0.9, 0.8))

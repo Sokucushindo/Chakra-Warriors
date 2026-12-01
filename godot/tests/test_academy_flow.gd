@@ -30,7 +30,12 @@ func _ready() -> void:
 	Exams.on_technique("bunshin_no_jutsu")
 	Exams.on_technique("henge")
 	await get_tree().create_timer(5.0).timeout   # kunai fırlatılır
-	Exams.on_technique("kawarimi")
+	var kt := 0.0   # 3 atış: kunai havadayken yer değiştir
+	while Exams.cur == "academy_kawarimi" and kt < 20.0:
+		if Exams.data.get("flying", false):
+			Exams.on_technique("kawarimi")
+		await get_tree().create_timer(0.1).timeout
+		kt += 0.1
 	print("FLOW after kawarimi cur=%s" % Exams.cur)
 	await get_tree().create_timer(4.0).timeout
 	print("FLOW cur=%s inside='%s'" % [Exams.cur, Interiors.inst.inside])
@@ -40,7 +45,7 @@ func _ready() -> void:
 		pl.global_position = d.global_position + Vector3(0, 0, 1.2)
 		await get_tree().create_timer(0.1).timeout
 		for k in 4:
-			Combat.hit_sphere(pl, d.global_position + Vector3.UP, 1.0, {"dmg": 40.0, "kind": "light", "dir": Vector3.FORWARD})
+			Combat.hit_sphere(pl, d.global_position + Vector3.UP, 1.0, {"dmg": 40.0, "kind": "light", "tool": "kunai", "dir": Vector3.FORWARD})
 		await get_tree().create_timer(0.1).timeout
 	await get_tree().create_timer(1.0).timeout
 	print("FLOW done cur='%s' passed=%s broken=%s" % [Exams.cur, Exams.flags().get("academy_passed", false), Exams.data.get("broken", "-")])

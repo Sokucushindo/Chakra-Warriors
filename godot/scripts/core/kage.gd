@@ -1030,6 +1030,9 @@ func _gen_event() -> void:
 			worst = v   # antlaşmalı / müttefik köy istila etmez
 	if worst != "":
 		types.append("istila")
+	# açıkta bekleyen aynı türden olay varken ikincisi gelmez (12 günde iki ayrı "Bahar Festivali" bekliyordu); mektup farklı köylerden olabilir
+	var open_t := (k["events"] as Array).map(func(e): return String(e.get("type", "")))
+	types = types.filter(func(x): return x == "mektup" or not x in open_t)
 	var t = types.pick_random()
 	var ev = {"id": randi(), "type": t}
 	match t:
@@ -1042,7 +1045,7 @@ func _gen_event() -> void:
 			ev["title"] = "Bahar Festivali"
 			ev["text"] = "Halk festival istiyor. Masrafı köy karşılarsa moral ve itibar artar."
 		"afet":
-			ev["title"] = ["Sel baskını", "Orman yangını", "Kum fırtınası"].pick_random()
+			ev["title"] = (["Kum fırtınası", "Sel baskını"] if Progress.home() == "suna" else ["Sel baskını", "Orman yangını"]).pick_random()   # kum fırtınası yalnız çölde
 			ev["text"] = "Mahalleler zarar gördü. Yardım ekibi ve para gerekiyor."
 		"baskin":
 			ev["title"] = "Mezraya haydut baskını"

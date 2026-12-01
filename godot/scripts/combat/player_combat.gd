@@ -186,6 +186,7 @@ func _break_henge() -> void:
 
 
 func attack() -> void:
+	p.fight_until = maxf(float(p.fight_until), Game.now() + 5.0)   # savaş duruşu düz vuruşta da açılır (2026-12-01: yalnız darbe alınca açılıyordu)
 	_break_henge()
 	_quick_draw()
 	if action == "attack":
@@ -1323,6 +1324,8 @@ func _do_chakra_dash(dt: float) -> bool:
 
 # ------------------------------------------------------------------ jutsu
 func begin_cast(jid: String) -> void:
+	if jid != "henge":
+		p.fight_until = maxf(float(p.fight_until), Game.now() + 5.0)   # teknik kullanınca da savaş duruşu
 	if LazyFx.g("SpecialSlots").cast(p, jid):   # göz / kuyruklu canavar tekniği (slotta)
 		return
 	if jid != "henge":
