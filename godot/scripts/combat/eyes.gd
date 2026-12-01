@@ -454,7 +454,8 @@ func _eye_closeup(kind: int) -> void:
 		cam.fov = lerpf(40.0, 30.0, k)
 	place.call(0.0)
 	cam.current = true
-	p.input_locked = maxf(p.input_locked, 1.15)
+	var hold := 0.85 if kind == 4 else 0.35   # Mangekyō: desenin dönerek oturması yakında izlenir
+	p.input_locked = maxf(p.input_locked, 0.8 + hold)
 	var col = Color(1, 0.12, 0.1) if kind != 6 else Color(0.7, 0.55, 1.0)
 	var tw = cam.create_tween()
 	tw.tween_method(place, 0.0, 1.0, 0.7)
@@ -463,7 +464,7 @@ func _eye_closeup(kind: int) -> void:
 		FX.ring(ef[0], col, 0.35, 0.25, false, -ef[1])
 		if Game.world:
 			Game.world.env.shake = maxf(Game.world.env.shake, 0.4))
-	tw.tween_method(func(_t: float): place.call(1.0), 0.0, 1.0, 0.35)   # beklerken de gözü izler
+	tw.tween_method(func(_t: float): place.call(1.0), 0.0, 1.0, hold)   # beklerken de gözü izler
 	tw.tween_callback(func():
 		if is_instance_valid(p) and p.cam:
 			p.cam.current = true
@@ -521,6 +522,7 @@ func open_ms() -> void:
 	Hud.msg("MANGEKYŌ SHARINGAN%s%s" % [("  —  " + ", ".join(sk)) if not sk.is_empty() else "", "" if _ems() else "   (açık kaldıkça gözün kararır — V: kapat)"], Color(1, 0.3, 0.3), 5.0)
 	_eye_buff()
 	refresh_visual()
+	p.model.play_ms_morph(1.4)   # animedeki gibi: tomoe hızlanarak döner, desen dönerek açılıp oturur
 
 
 ## Mangekyō'yu kapatıp 3 tomoe Sharingan'da kal (göz açık kalır; Mangekyō teknikleri/Susanoo kapanır)

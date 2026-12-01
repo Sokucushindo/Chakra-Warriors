@@ -28,19 +28,26 @@ static func center_of(k: String) -> Vector3:
 	var vb: Dictionary = Game.village(ab[1])
 	if vf.is_empty() or va.is_empty() or vb.is_empty():
 		return Vector3.INF
-	var pf := Game.from_map(Vector2(float(vf["x"]), float(vf["y"])))
-	var mid := (Game.from_map(Vector2(float(va["x"]), float(va["y"]))) + Game.from_map(Vector2(float(vb["x"]), float(vb["y"])))) * 0.5
-	var out := mid - pf
-	out.y = 0.0
-	out = out.normalized() if out.length() > 1.0 else Vector3.FORWARD
-	var c := Missions.open_ground(pf + out * OUT, 60.0)
+	# harita biriminde: cephe köyünün merkezinden iki savaşan köyün ortasına doğru, köyün SINIRININ dışına (eskiden 230 m: Taki /
+	# Oto gibi geniş köylerde kamplar evlerin arasına kuruluyordu)
+	var mf := Vector2(float(vf["x"]), float(vf["y"]))
+	var mmid := (Vector2(float(va["x"]), float(va["y"])) + Vector2(float(vb["x"]), float(vb["y"]))) * 0.5
+	var dir := (mmid - mf).normalized() if mmid.distance_to(mf) > 1.0 else Vector2(0, 1)
+	var dist := float(vf.get("r", 100.0)) * 1.6 + 60.0
+	var c := Game.from_map(mf + dir * dist)
+	for i in 8:   # hâlâ bir köyün içindeyse dışarı it
+		if String(LazyFx.g("VillageFall").vid_at(c, 1.15)) == "":
+			break
+		dist += float(vf.get("r", 100.0)) * 0.3 + 40.0
+		c = Game.from_map(mf + dir * dist)
+	c = Missions.open_ground(c, 60.0)
 	c.y = Game.ground_height(c.x, c.z)
 	return c
 
 
-const ENABLED := false   # 2026-12-01: yarım (çatışma başlamıyor, tarafsız oyuncu hasar alıyor) — düzeltilene kadar kapalı
+static var enabled := true   # testte kapatılabilir; 2026-12-01 doğrulandı: çatışma, ölü sayımı, takviye, tarafsız oyuncuya dokunulmaz
 static func tick(dt: float) -> void:
-	if not ENABLED:
+	if not enabled:
 		return
 	_t -= dt
 	if _t > 0.0 or Game.player == null or Game.profile.is_empty():

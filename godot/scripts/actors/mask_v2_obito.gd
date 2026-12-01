@@ -717,7 +717,14 @@ static func _tobi(m, kind := "tobi") -> bool:
 		if _cache.size() >= CACHE_MAX:
 			_cache.clear()
 		_cache[key] = e
-	m._mesh_on("Head", e[0], Transform3D(Basis.IDENTITY, org))
+	# Rinne: 2026-12-01 kullanıcı "çok büyük, küçült": boy %14, en %5 küçük; alt kenar çenede kalır (tepe aşağı iner)
+	var bs := Basis.IDENTITY
+	var off := Vector3.ZERO
+	if kind.begins_with("rinne"):
+		bs = Basis.from_scale(Vector3(0.95, 0.86, 1.0))
+		var bot: float = (e[0] as Mesh).get_aabb().position.y
+		off = Vector3(0, (1.0 - 0.86) * bot * 0.15, 0)   # göz delikleri gözde kalsın (büyük kaydırma delikleri gözün altına indiriyordu)
+	m._mesh_on("Head", e[0], Transform3D(bs, org + off))
 	# saç: tepe ve ense açık (ref); yalnız maskenin önüne düşen perçem kesilir
 	m.hair_mask_plane(Vector3(0, 0, 1), org + Vector3(0, 0, float(e[1])))
 	return true

@@ -214,7 +214,7 @@ void fragment() {
 						vec4 mb = eye_side > 0.0 ? ms_l_b : ms_r_b;
 						vec3 base = (eye_side > 0.0 ? ms_col_l : ms_col_r).rgb;
 						col = mix(base, base * 0.55, smoothstep(0.55, 1.0, r));
-						if (ms_ink(q, ma, mb, TIME) > 0.5) col = vec3(0.02);
+						if (ms_any(q, ma, mb, TIME) > 0.5) col = vec3(0.02);
 					}
 				}
 				c = vec4(mix(col, c.rgb, smoothstep(0.92, 1.0, r) * 0.5), 1.0);

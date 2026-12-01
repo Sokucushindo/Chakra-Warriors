@@ -1,63 +1,51 @@
 extends Node
+## Kage hazinesi 15 gün: MODE=idle (hiç ilgilenmez) / active (her gün hazır takımları en iyi işe yollar) / spend (active + olaylara para)
 var main: Node
-func _w(t: float) -> void:
-	await get_tree().create_timer(t).timeout
+
+
 func _ready() -> void:
 	await get_tree().process_frame
-	main.creator_state = {"slot": 96, "name": "Test", "gender": "m", "clan": "none", "village": "konoha", "element": "katon", "hair_style": "diken", "hair": Color(0.1, 0.1, 0.1), "top": Color(0.2, 0.2, 0.3), "bottom": Color(0.1, 0.15, 0.3), "skin": Color(0.9, 0.75, 0.6), "eye": Color(0.2, 0.2, 0.2), "age": "adult"}
+	main.creator_state = {"slot": 3, "name": "Test", "gender": "m", "clan": "none", "element": "katon", "village": "konoha", "hair_style": "diken", "hair": Color(0.1, 0.1, 0.12), "top": Color(0.2, 0.2, 0.3), "pants": Color(0.15, 0.15, 0.17), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.2, 0.2), "age": "adult"}
 	main._start_new_game()
-	await _w(6.0)
-	while main.loading != null:
-		await _w(0.5)
+	while main.get("loading") != null:
+		await get_tree().create_timer(0.5).timeout
 	Hud.close_dialog()
 	Game.profile["rank"] = 6
-	var KI = LazyFx.g("KageInvest")
-	var k = Kage.st()
-	Kage._ensure_squads()
-	print("TR takım=", (k["squads"] as Array).size(), " günlük net (yatırımsız)=", Kage.daily_income())
-	k["funds"] = 500000
-	main.player.respawn(Kage.desk_pos() if Kage.has_method("desk_pos") else main.player.global_position)
-	KI.order("konoha", "ichiba", "test")
-	Hud.close_dialog()
-	KI.order("konoha", "ryokan", "test")
-	Hud.close_dialog()
-	for i in 4:
-		KI.day()
-	Hud.close_dialog()
-	print("TR iki yatırım sonrası net=", Kage.daily_income(), " gelir=", KI.income("konoha"), " bakım=", KI.upkeep("konoha"))
-	KI.upgrade("konoha", "ichiba", "test")
-	print("TR geliştirme: ", Hud.last_dialog.substr(0, 90))
-	Hud.close_dialog()
-	for i in 4:
-		KI.day()
-	Hud.close_dialog()
-	print("TR ichiba kademe=", KI.lvl("konoha", "ichiba"), " net=", Kage.daily_income())
-	KI.upgrade("konoha", "ichiba", "test")
-	Hud.close_dialog()
-	for i in 5:
-		KI.day()
-	Hud.close_dialog()
-	print("TR ichiba kademe=", KI.lvl("konoha", "ichiba"), " net=", Kage.daily_income())
-	# görev payı
-	var sq: Dictionary = k["squads"][0]
-	sq["job"] = {"rank": "S", "title": "test", "pay": 160000, "diff": 1, "days": 1}
-	var f0 := int(k["funds"])
-	Kage._finish_job(sq)
-	print("TR S görevi hazineye=", int(k["funds"]) - f0)
-	# yatırım görüntüsü
-	var wp: Vector3 = KI.world_pos("konoha", "ichiba")
-	main.player.respawn(wp + Vector3(0, 2, 0))
-	await _w(5.0)
-	KI.refresh("konoha")
-	await _w(3.0)
-	var cam := Camera3D.new()
-	main.add_child(cam)
-	cam.global_position = wp + Vector3(18, 12, 18)
-	cam.look_at(wp + Vector3(0, 2, 0))
-	cam.current = true
-	Hud.show_game_hud(false)
-	await _w(2.0)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("D:/Naruto 3D Game/_tmp/tr_ichiba3.png")
-	Game.delete_slot(96); Game.profile = {}
+	var K = Kage
+	var k = K.st()
+	K._ensure_squads()
+	K._gen_requests()
+	for mode in ["idle", "active", "spend"]:
+		k["funds"] = 60000
+		k["events"] = []
+		for sq in k["squads"]:
+			sq["status"] = "hazır"; sq["busy"] = 0.0; sq["morale"] = 60
+		var line := []
+		var spent := 0
+		var earned := 0
+		for day in 15:
+			if mode != "idle":
+				for i in (k["squads"] as Array).size():
+					var sq = k["squads"][i]
+					if sq["status"] != "hazır":
+						continue
+					var best = null
+					var bv := -1.0
+					for r in k["requests"]:
+						var v: float = float(r["pay"]) * K.success_chance(sq, r) / float(r["days"])
+						if v > bv:
+							bv = v; best = r
+					if best != null:
+						K.assign(i, int(best["id"]))
+			var f0 := int(k["funds"])
+			for s in 24:   # bir gün 240 sn: 10 sn'lik adımlarla
+				K._process(K.DAY_LEN / 24.0)
+			earned += int(k["funds"]) - f0
+			if mode == "spend":
+				for ev in (k["events"] as Array).duplicate():
+					var before := int(k["funds"])
+					K.resolve_event(int(ev["id"]), "kabul")
+					spent += before - int(k["funds"])
+			line.append(int(k["funds"]))
+		print("TR %s gelir/gun=%d gunluk taban=%d harcanan=%d hazine: %s" % [mode, earned / 15, K.daily_income(), spent, str(line)])
 	get_tree().quit()

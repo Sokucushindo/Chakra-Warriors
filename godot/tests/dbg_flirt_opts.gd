@@ -17,4 +17,6 @@ func _ready() -> void:
 	for case in [["normal", 0.0, 0.0], ["away+cd", now + 600.0, now - 60.0]]:
 		f["away"] = case[1]; f["last_flirt"] = case[2]; f["last_walk"] = case[2]
 		print("CASE ", case[0], " ", Friends._romance_opts(id).map(func(o): return o["label"]))
+	f["romance"] = "sevgili"; f["since"] = now - 300.0; f["love"] = 70; f["away"] = 0.0; f["last_flirt"] = 0.0; f["last_walk"] = now - 60.0
+	print("CASE sevgili ", Friends._romance_opts(id).map(func(o): return o["label"]))
 	get_tree().quit()

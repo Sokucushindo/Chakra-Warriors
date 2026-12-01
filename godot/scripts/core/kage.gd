@@ -16,6 +16,7 @@ const RANK_PAY := {"D": 4000, "C": 12000, "B": 30000, "A": 70000, "S": 160000}
 const VILLAGE_CUT := 0.3
 ## Takım başına günlük maaş (eskiden 600) ve yatırımların bakımı (KageInvest.upkeep): hazine artık kendiliğinden dolmaz
 const SQUAD_WAGE := 1500
+const IDLE_WAGE := 600
 const UPGRADES := {
 	"akademi": ["Akademi", "Her seviye yeni bir genin takımı ve daha güçlü mezunlar.", "book"],
 	"hastane": ["Hastane", "Yaralı takımlar daha hızlı iyileşir, görevlerde ölüm riski azalır.", "heart"],
@@ -940,7 +941,10 @@ func daily_income() -> int:
 	for v in k.get("trade", {}):
 		if k["trade"][v]:
 			inc += 1500
-	inc -= (k["squads"] as Array).size() * SQUAD_WAGE
+	# görevdeki takım tam maaş, köyde bekleyen IDLE_WAGE (2026-12-01 ölçüm: 4 takım boşta günde −3.000, ilgilenmeyen Kage borca giriyordu;
+	# görevden dönen takımlar zaten hazineye pay getiriyor) — tests/dbg_treasury.gd
+	for sq0 in k["squads"]:
+		inc -= SQUAD_WAGE if String(sq0.get("status", "")) == "görevde" else IDLE_WAGE
 	inc -= LazyFx.g("KageInvest").upkeep(Progress.home())   # binaların bakımı
 	inc += int(k.get("clan_inc", 0))   # klan konularındaki kararlar (dükkân izni, vergi indirimi, maaş...)
 	inc += LazyFx.g("KageInvest").income(Progress.home())   # köy yatırımları (pazar sokağı, han, tema yapıları)

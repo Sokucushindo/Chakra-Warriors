@@ -6,7 +6,8 @@ const Kit = preload("res://scripts/actors/head_kit.gd")
 
 const STYLES := ["akatsuki", "han", "teuchi", "miğfer", "kabuto", "samuray_s", "samuray_k",
 	"tetsu_kabuto", "tsuno_kabuto", "daimyo_kanmuri", "kozan_kabuto"]
-const HIDE_HAIR := ["akatsuki", "han", "kabuto", "miğfer", "tetsu_kabuto", "tsuno_kabuto", "daimyo_kanmuri"]
+const HIDE_HAIR := ["kabuto",   # akatsuki / han çıkarıldı (2026-12-01): kenarın altında kel kafa görünüyordu; saç koni maskesiyle kalır
+	"miğfer", "tetsu_kabuto", "tsuno_kabuto", "daimyo_kanmuri"]
 
 const GOLD := Color(0.86, 0.68, 0.27)
 const BRASS := Color(0.68, 0.52, 0.24)
@@ -429,7 +430,8 @@ static func _akatsuki(m, col: Color) -> void:
 	_straw(mb, c, R, H, col, Color(0.12, 0.1, 0.1), 1.05, 22, 4)
 	_ring_band(mb, f, by0 + 0.03, by0 - 0.008, 0.008, _flat(Color(0.13, 0.11, 0.1)), 32, 1)
 	_put(m, mb)
-	m.hair_mask_plane(Vector3.UP, Vector3(0, by0 + 0.01, 0))
+	# saç şapkanın altında kafatası tepesine dek görünür; yalnız koninin dışına taşan kısım gizlenir (Kage şapkası yöntemi)
+	m.hair_mask_cone(c + Vector3(0, H, 0), R, H, by0 + 0.01, 0.01)
 	# kâğıt şeritler (shide): bitişik, boyları farklı, önde yüz için aralık
 	var nst := 30
 	var a0 := deg_to_rad(36.0)
@@ -515,7 +517,8 @@ static func _han(m, col: Color) -> void:
 		_tube(mb, _cr([Vector3(hc.x + s * hw * 0.56, by0 - 0.03, hc.z - 0.005), Vector3(hc.x + s * hw * 0.54, hc.y - 0.075, hc.z + 0.03), Vector3(hc.x + s * hw * 0.3, chin.y + 0.002, hc.z + 0.055), chin], 4),
 			0.012, 0.012, _flat(col.darkened(0.14)), 5, 0.3, false)
 	_put(m, mb)
-	m.hair_mask_plane(Vector3.UP, Vector3(0, by0 + 0.01, 0))
+	# saç şapkanın altında kafatası tepesine dek görünür; yalnız koninin dışına taşan kısım gizlenir (Kage şapkası yöntemi)
+	m.hair_mask_cone(c + Vector3(0, H, 0), R, H, by0 + 0.01, 0.01)
 	# yanlardan ve arkadan inen tek parça kumaş
 	var top := c + Vector3(0, -0.012, 0)
 	var r_in := hw * 0.64

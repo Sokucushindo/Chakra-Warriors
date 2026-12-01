@@ -13612,6 +13612,25 @@ static func symbol_texture(village: String, slashed := false) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Mangekyō / Ebedi Mangekyō açılışı: göz gölgelendiricisindeki geçiş (mangekyo.gdshaderinc ms_any) 0 -> 1 oynar, sonra düz desen
+func play_ms_morph(dur := 1.4) -> void:
+	var mats: Array = []
+	for m in [eye_mat, sclera_mat]:
+		if m != null and not m in mats:
+			mats.append(m)
+	if mats.is_empty():
+		return
+	var setv = func(v: float) -> void:
+		for m in mats:
+			if is_instance_valid(m):
+				m.set_shader_parameter("ms_morph", v)
+	setv.call(0.002)
+	var tw := create_tween()
+	tw.set_ignore_time_scale(true)   # Sharingan dünyayı yavaşlatır; açılış gerçek sürede oynar
+	tw.tween_method(setv, 0.002, 0.998, dur).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(setv.bind(0.0))
+
+
 func set_eye_color(c: Color) -> void:
 	if eye_mat:
 		eye_mat.set_shader_parameter("eye_color", c)

@@ -105,6 +105,14 @@ func _ready() -> void:
 			await _w(0.3)
 			await _shot("3_giris_%d" % shot)
 			shot += 1
+		if OS.get_environment("EXIT") == "1" and t >= 12.0 and t < 12.4:
+			Interiors.inst.exit()
+			await _w(1.5)
+			print("SA cikis denemesi: oda=", Interiors.inst.inside, " toplanti=", not KS.live.is_empty())
+			Interiors.inst.abort()   # ışınlanma gibi zorla çıkış: salon silinir
+			await _w(8.0)
+			print("SA zorla cikis sonrasi: toplanti=", not KS.live.is_empty(), " zirve acik=", not KS.cur().is_empty())
+			break
 		if Hud.dialog_open() and not Hud.last_options.is_empty():
 			var nn: Array = (KS.live.get("nodes", {}) as Dictionary).keys()
 			print("SA madde (%.0f sn) toplantıdaki Kage=%s: %s" % [t, nn, Hud.last_dialog.replace("\n", " ").substr(0, 90)])

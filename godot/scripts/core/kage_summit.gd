@@ -50,6 +50,8 @@ static func _player_kage() -> bool:
 static func tick(dt: float) -> void:
 	if Game.profile.is_empty() or not WorldPeople.data().get("init", false):
 		return
+	if not live.is_empty() and Game.player != null:
+		Game.player.input_locked = maxf(Game.player.input_locked, 0.25)   # toplantıda yerinde oturur (salonda dolaşıp çıkamaz)
 	if Kage.is_kage() and not (_dk()["envoys"] as Array).is_empty():
 		_envoy_tick()
 	var d := D()
@@ -667,17 +669,17 @@ static func open_meeting(room: Node) -> void:
 			c["arr"][v] = Aging.clock()
 			c["ann"][v] = true
 			Interiors.inst.summit_arrive(v, host)
-			await room.get_tree().create_timer(3.0).timeout
+			await Game.get_tree().create_timer(3.0).timeout
 	var tw := 0.0
 	while Interiors.inst != null and Interiors.inst.arriving > 0 and tw < 60.0:
-		await room.get_tree().create_timer(0.3).timeout
+		await Game.get_tree().create_timer(0.3).timeout
 		tw += 0.3
-	await room.get_tree().create_timer(1.0).timeout   # oturanlar kuyruktan doğsun
+	await Game.get_tree().create_timer(1.0).timeout   # oturanlar kuyruktan doğsun
 	if not is_instance_valid(room):
 		live = {}
 		return
 	var nodes := {}
-	for n in room.get_tree().get_nodes_in_group("talkers"):
+	for n in Game.get_tree().get_nodes_in_group("talkers"):
 		if n.has_meta("summit_kage"):
 			nodes[String(n.get_meta("summit_kage"))] = n
 	live = {"nodes": nodes}
@@ -685,12 +687,16 @@ static func open_meeting(room: Node) -> void:
 	var hn = nodes.get(host)
 	var chair = hn if hn != null else (nodes.values()[0] if not nodes.is_empty() else null)
 	_say(chair, L().t("Kage Zirvesi açıldı. Gündemde %d madde var.") % (c["items"] as Array).size() if host != home else "")
-	await room.get_tree().create_timer(2.2).timeout
+	await Game.get_tree().create_timer(2.2).timeout
+	if _gone(room):
+		return
 	await _player_motion(c, room)   # oyuncu da gündeme madde sunar (2026-11-30 kullanıcı: "biz niye hiçbir şey sunamıyoruz")
 	var results := []
 	var raid_at: int = 0 if (c["items"] as Array).size() <= 1 else 1   # baskın ilk maddeden sonra (kanon: Sasuke toplantının ortasında)
 	var raided := false
 	for i in (c["items"] as Array).size():
+		if _gone(room):
+			return
 		if i == raid_at and not raided and randf() < raid_chance():
 			raided = true
 			var ok: bool = await _raid(room, host)
@@ -705,10 +711,24 @@ static func open_meeting(room: Node) -> void:
 	WR()._news(L().t("Kage Zirvesi (%s) sona erdi: %s") % [_hn(host), " ".join(PackedStringArray(results))], Color(0.8, 0.95, 1.0))
 	if host != home and host in WR().GREAT:
 		WR().change(home, host, 3)   # ayağına giden konuk: ev sahibi memnun
-	await room.get_tree().create_timer(2.0).timeout
+	await Game.get_tree().create_timer(2.0).timeout
 	_anim_all("sit")
 	live = {}
 	_close()
+
+
+## Salon toplantı sürerken yok olduysa (ışınlanma, ölüm): toplantı sessizce kapanır (eskiden silinmiş salona erişip oyun çöküyordu)
+static func _gone(room: Node) -> bool:
+	if is_instance_valid(room) and room.is_inside_tree():
+		return false
+	live = {}
+	_close()
+	return true
+
+
+## Toplantı sürüyor mu (salon kapısı kilitli: Interiors.exit)
+static func meeting_live() -> bool:
+	return not live.is_empty()
 
 
 static func _item(it: Dictionary, room: Node) -> String:
@@ -734,12 +754,12 @@ static func _item(it: Dictionary, room: Node) -> String:
 		done[0] = true
 		done[1] = true
 		Hud.dialog(String(Game.profile.get("name", "")), txt, [])
-		await room.get_tree().create_timer(4.0).timeout
+		await Game.get_tree().create_timer(4.0).timeout
 		Hud.close_dialog()
 	else:
 		Hud.dialog(who, txt, opts)
 	while not done[0]:
-		await room.get_tree().create_timer(0.2).timeout
+		await Game.get_tree().create_timer(0.2).timeout
 		if not Hud.dialog_open() and not done[0]:
 			Hud.dialog(who, txt, opts)
 	var votes := {home: bool(done[1])}
@@ -752,7 +772,7 @@ static func _item(it: Dictionary, room: Node) -> String:
 		_anim(nodes.get(v), "yes" if votes[v] else "no")
 		if not votes[v]:
 			_say(nodes.get(v), L().t("Kabul etmiyorum."))
-	await room.get_tree().create_timer(1.6).timeout
+	await Game.get_tree().create_timer(1.6).timeout
 	# oyuncunun tavrı taraflarca hatırlanır
 	if not party and b != "":
 		var d := 2 if done[1] else -3
@@ -760,7 +780,7 @@ static func _item(it: Dictionary, room: Node) -> String:
 			WR().change(home, x, d if it["t"] in ["ateskes", "saldirmazlik", "ittifak", "ticaret"] else 0)
 	var r := _apply(String(cur()["host"]), it, votes)
 	Hud.dialog(L().t("Kage Zirvesi"), r, [])
-	await room.get_tree().create_timer(2.4).timeout
+	await Game.get_tree().create_timer(2.4).timeout
 	Hud.close_dialog()
 	_anim_all("sit")
 	return r
@@ -830,7 +850,7 @@ static func _raid(room: Node, host: String) -> bool:
 	Game.player.input_locked = 0.0
 	var tw := 0.0
 	while is_instance_valid(e) and not e.dead and tw < 150.0 and is_instance_valid(room) and Interiors.inst != null and Interiors.inst.inside == "zirve" and not Game.player.is_dead():
-		await room.get_tree().create_timer(0.5).timeout
+		await Game.get_tree().create_timer(0.5).timeout
 		tw += 0.5
 	var won: bool = not is_instance_valid(e) or e.dead
 	if is_instance_valid(e) and not e.dead:
@@ -842,7 +862,7 @@ static func _raid(room: Node, host: String) -> bool:
 		Hud.banner(L().t("SALDIRI PÜSKÜRTÜLDÜ"), L().t("%s yenildi. Kage'ler sana minnettar; zirve sürüyor.") % nm, Color(0.6, 0.9, 0.6))
 		Kage.add_log(L().t("Kage Zirvesi'ni basan %s'yi püskürttün.") % nm)
 		if is_instance_valid(room):
-			await room.get_tree().create_timer(2.5).timeout
+			await Game.get_tree().create_timer(2.5).timeout
 		_anim_all("sit")
 		return true
 	for v in members():
@@ -867,7 +887,7 @@ static func _player_motion(c: Dictionary, room: Node) -> void:
 		var q: String = L().t("Gündeme bir madde sunmak ister misin, %s-sama?") % Progress.kage_title(home) if added == 0 else L().t("Başka bir madde?")
 		Hud.dialog(L().t("Kage Zirvesi"), q, opts)
 		while ch[0] == "" and is_instance_valid(room):
-			await room.get_tree().create_timer(0.2).timeout
+			await Game.get_tree().create_timer(0.2).timeout
 			if not Hud.dialog_open() and ch[0] == "":
 				Hud.dialog(L().t("Kage Zirvesi"), q, opts)
 		if ch[0] == "-" or ch[0] == "":

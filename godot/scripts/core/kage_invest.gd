@@ -158,7 +158,7 @@ static func talk() -> void:
 			continue
 		lines.append(L().t("%s: inşaatta, %d gün kaldı") % [P[k]["name"], int(r["left"])] if String(r["state"]) == "insaat" else L().t("%s (%d. kademe): günlük +%d Ryō, bakım −%d") % [P[k]["name"], lvl(vid, k), inc_of(k, lvl(vid, k)), int(float(P[k]["cost"]) * 0.015 * lvl(vid, k))])
 	var kst: Dictionary = Kage.st()
-	var txt: String = L().t("Köyün yatırımları, Kage-sama. Hazinede %d Ryō var; köyün günlük net geliri %d Ryō (takım maaşları −%d, bina bakımı −%d dahil).") % [int(kst["funds"]), Kage.daily_income(), (kst["squads"] as Array).size() * Kage.SQUAD_WAGE, upkeep(vid)]
+	var txt: String = L().t("Köyün yatırımları, Kage-sama. Hazinede %d Ryō var; köyün günlük net geliri %d Ryō (takım maaşları −%d, bina bakımı −%d dahil).") % [int(kst["funds"]), Kage.daily_income(), (kst["squads"] as Array).reduce(func(acc, q): return acc + (Kage.SQUAD_WAGE if String(q.get("status", "")) == "görevde" else Kage.IDLE_WAGE), 0), upkeep(vid)]
 	if not lines.is_empty():
 		txt += "\n" + "\n".join(PackedStringArray(lines))
 	var opts := []

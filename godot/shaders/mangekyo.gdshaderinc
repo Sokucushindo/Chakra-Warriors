@@ -231,3 +231,27 @@ float ms_ink(vec2 q, vec4 a, vec4 b, float t) {
 	ink = max(ink, step(r, inner * 0.45));  // göz bebeği
 	return b.z > 0.5 ? 1.0 - ink : ink;
 }
+
+// Mangekyō / Ebedi Mangekyō açılışı (animedeki gibi): 3 tomoe giderek hızlanarak döner, ardından desen merkezden dışa açılır
+// ve dönerek yavaşlayıp yerine oturur. ms_morph: 0 kapalı (düz desen), 0..1 geçiş (CharacterModel.play_ms_morph)
+uniform float ms_morph = 0.0;
+float ms_any(vec2 q, vec4 a, vec4 b, float t) {
+	if (ms_morph <= 0.001 || ms_morph >= 0.999) return ms_ink(q, a, b, t);
+	float m = ms_morph;
+	float r = length(q);
+	float reveal = smoothstep(0.42, 1.0, m) * 1.15;          // desen yarıçapı (merkezden dışa)
+	// desen: açılırken hızlı döner, sonra yavaşlayıp oturur
+	float u = clamp((m - 0.42) / 0.58, 0.0, 1.0);
+	float rot = (1.0 - u) * (1.0 - u) * 9.0;
+	vec2 qr = vec2(q.x * cos(rot) - q.y * sin(rot), q.x * sin(rot) + q.y * cos(rot));
+	if (r < reveal) return ms_ink(qr, a, b, t);
+	// tomoe: hızlanarak dönen üç virgül (desen dışa yayıldıkça dış halkada kalanlar)
+	float spin = t * 0.6 + m * m * 42.0;
+	float ink = 0.0;
+	for (int k = 0; k < 3; k++) {
+		if (tomoe_ink(q, spin + float(k) * 6.2831 / 3.0)) ink = 1.0;
+	}
+	if (abs(r - 0.55) < 0.03) ink = max(ink, 0.6);   // tomoe halkası
+	return ink;
+}
+

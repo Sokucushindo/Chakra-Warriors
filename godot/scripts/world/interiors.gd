@@ -138,6 +138,9 @@ func enter(it: Dictionary) -> void:
 func exit() -> void:
 	if busy or inside == "":
 		return
+	if inside in ["zirve", "summit"] and LazyFx.g("KageSummit").meeting_live():
+		Hud.msg(Lang.t("Zirve sürüyor: toplantı bitmeden salondan çıkamazsın."), Color(1, 0.8, 0.5), 3.0)
+		return   # 2026-12-01 Discord: toplantı bitmeden çıkınca oyun çöküyordu
 	busy = true
 	await _fade(1.0)
 	_clear()

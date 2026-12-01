@@ -27,6 +27,7 @@ func _ready() -> void:
 	# ---- cephe (oyuncu tarafı)
 	var WR = WorldRelations
 	var WFr = LazyFx.g("WarFront")
+	WFr.enabled = true
 	WR.declare_war("konoha", "iwa")
 	var k = WR.key("konoha", "iwa")
 	var cpos: Vector3 = WFr.center_of(k)
@@ -44,11 +45,28 @@ func _ready() -> void:
 	cam.look_at(cpos)
 	await get_tree().create_timer(0.3).timeout
 	await main.shot("cephe_1")
-	await get_tree().create_timer(20.0).timeout
+	for t5 in 4:
+		await get_tree().create_timer(5.0).timeout
+		for side in WFr.cur.get("nodes", {}):
+			for e in WFr.cur["nodes"][side]:
+				if is_instance_valid(e):
+					print("WF iz t=%d %s can %.0f/%.0f durum=%s hedef=%s uzak=%.0f takim=%s" % [t5 * 5 + 5, side, e.hp, e.max_hp, e.state, (String(e.target.display_name) if e.target is Enemy else ("oyuncu" if e.target == pl else "yok")) if e.target != null and is_instance_valid(e.target) else "yok", e.global_position.distance_to(cpos), e.team])
 	cam.global_position = cpos + Vector3(-25, 9, 20)
 	cam.look_at(cpos + Vector3(0, 1, 0))
 	await get_tree().create_timer(0.2).timeout
 	await main.shot("cephe_2")
+	var victim = null
+	for e in WFr.cur["nodes"]["iwa"]:
+		if is_instance_valid(e) and not e.dead:
+			victim = e
+	var killer = WFr.cur["nodes"]["konoha"][0]
+	if victim != null:
+		victim.take_hit({"dmg": 999999.0, "attacker": killer, "kind": "heavy"})
+	await get_tree().create_timer(1.5).timeout
+	var vp = WorldPeople.get_p(String(victim.arch.get("world_person", ""))) if victim != null and is_instance_valid(victim) else {}
+	print("WF zorla olum: kisi yasiyor=", WorldPeople.alive(vp) if not vp.is_empty() else "?", " sayim=", WR.D()["war"].get(k, {}).get("dead", {}), " iwa yorgunluk=", LazyFx.g("WarHome").weary("iwa"))
+	await get_tree().create_timer(40.0).timeout
+	print("WF takviye: iwa sahada=", WFr.cur.get("nodes", {}).get("iwa", []).size(), " gonderilen=", WFr.cur.get("sent", {}))
 	var dead = WR.D()["war"].get(k, {}).get("dead", {})
 	print("WF 26 sn sonra: konoha=", WFr.cur.get("nodes", {}).get("konoha", []).size(), " iwa=", WFr.cur.get("nodes", {}).get("iwa", []).size(), " gonderilen=", WFr.cur.get("sent", {}), " olu=", dead, " oyuncu can=", int(pl.hp), " yorgunluk=", LazyFx.g("WarHome").weary("konoha"))
 	# ---- tarafsız cephe
@@ -59,7 +77,16 @@ func _ready() -> void:
 	var c2: Vector3 = WFr.center_of(k2)
 	pl.respawn(c2 + Vector3(0, 0, 8))
 	pl.hp = 99999.0
-	await get_tree().create_timer(15.0).timeout
+	var hp_last: float = pl.hp
+	for t6 in 30:
+		await get_tree().create_timer(0.5).timeout
+		if pl.hp < hp_last - 1.0:
+			var near := []
+			for f in get_tree().get_nodes_in_group("fighters"):
+				if f is Enemy and not f.dead and f.global_position.distance_to(pl.global_position) < 40.0:
+					near.append("%s(%s,%s,hedef=%s,meta_n=%s)" % [f.display_name, f.team, f.get_meta("faction", ""), "oyuncu" if f.target == pl else "-", f.has_meta("war_neutral")])
+			print("WF hasar -%.0f yakin=%s" % [hp_last - pl.hp, str(near)])
+		hp_last = pl.hp
 	var att := 0
 	for side in WFr.cur.get("nodes", {}):
 		for e in WFr.cur["nodes"][side]:

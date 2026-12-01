@@ -640,8 +640,9 @@ static func _romance_opts(id: String) -> Array:
 			Hud.dialog(String(f["name"]), LazyFx.g("Lang").t("%s ile birlikteyken flört ilerlemez. Ondan ayrılmak istiyor musun?") % pn, [
 				{"label": LazyFx.g("Lang").t("%s'ye ayrılmak istediğini haber gönder") % pn, "cb": func(): break_up(pid, true)},
 				{"label": LazyFx.g("Lang").t("Vazgeç"), "cb": func(): pass}])})
-	if rm in ["", "flört"] and not taken:
-		# flört: gönül ölçeği (ayrı) iltifat ve gece yürüyüşüyle dolar; bağ tek başına yetmez
+	if rm in ["", "flört", "sevgili"] and not taken:
+		# flört ve sevgili: gönül ölçeği (ayrı) iltifat ve gece yürüyüşüyle dolar; bağ tek başına yetmez (2026-12-01 Discord: sevgili
+		# olunca ♡ seçenekleri kayboluyordu, evlilik için gönül 85'e çıkmanın tek yolu 20 dk'da bir randevuydu)
 		var fl_left = 600.0 - (now - float(f.get("last_flirt", 0.0)))
 		if fl_left > 0.0:   # bekleme süresinde seçenek kaybolmaz, kalan süreyi söyler
 			opts.append({"label": LazyFx.g("Lang").t("İltifat et ♡ (%d dk sonra)") % ceili(fl_left / 60.0), "cb": func():
@@ -689,7 +690,7 @@ static func _romance_opts(id: String) -> Array:
 			else:
 				opts.append({"label": "Çıkma teklifi (henüz değil: %s)" % ", ".join(need), "cb": func():
 					Hud.msg("Önce aranızdaki bağı ve gönlü büyüt: iltifat, gece yürüyüşü, sevdiği hediye, birlikte görev.", Color(1, 0.75, 0.8))})
-	elif rm == "sevgili":
+	if rm == "sevgili":
 		var dating = now - float(f.get("since", now))
 		var need2 = []
 		if love < 85:
@@ -708,8 +709,12 @@ static func _romance_opts(id: String) -> Array:
 		else:
 			opts.append({"label": "Evlilik (henüz değil: %s)" % ", ".join(need2), "cb": func():
 				Hud.msg("Evlilik için sevgili olarak zaman geçirin; gönül ve bağ 85'e ulaşsın.", Color(1, 0.75, 0.8))})
-		if now - float(f.get("last_walk", 0.0)) >= 1200.0:
+		var dt_left = 1200.0 - (now - float(f.get("last_walk", 0.0)))
+		if dt_left <= 0.0:
 			opts.append({"label": "Randevuya çıkalım ♡", "cb": func(): begin_activity(id, "date")})
+		else:   # bekleme süresinde kaybolmaz, kalan süreyi söyler
+			opts.append({"label": LazyFx.g("Lang").t("Randevu ♡ (%d dk sonra)") % ceili(dt_left / 60.0), "cb": func():
+				Hud.msg("Yakın zamanda birlikte vakit geçirdiniz; biraz zaman geçsin.", Color(1, 0.75, 0.8))})
 		opts.append({"label": "Ayrıl", "cb": func(): break_up(id, false)})
 	elif rm == "eş":
 		opts.append_array(HomeLife.spouse_opts(id))
