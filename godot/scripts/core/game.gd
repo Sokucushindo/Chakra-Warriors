@@ -1362,11 +1362,21 @@ func delete_slot(slot: int) -> void:
 		DirAccess.remove_absolute(p)
 
 
+## Kayda yazılan konum: iç mekândaysa (oda dünyanın üstünde kurulur, yüklemede yoktur) kapının dışı — eskiden Hokage
+## binasında kaydedip yükleyen gökte doğuyordu
+func _save_pos() -> Array:
+	var p: Vector3 = player.global_position
+	if Interiors.inst != null and Interiors.inst.inside != "" and not Interiors.inst.door.is_empty():
+		var d: Dictionary = Interiors.inst.door
+		p = Interiors.inst._exit_floor(d.get("out", d["pos"]))
+	return [p.x, p.y + 0.5, p.z]
+
+
 func save_game() -> void:
 	if profile.is_empty():
 		return
 	if player:
-		profile["pos"] = [player.global_position.x, player.global_position.y + 0.5, player.global_position.z]
+		profile["pos"] = _save_pos()
 	if world and world.has_method("get_time_of_day"):
 		profile["time"] = world.get_time_of_day()
 	profile["saved_at"] = Time.get_datetime_string_from_system(false, true)
@@ -1386,7 +1396,7 @@ func save_game_async() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	if player:
-		profile["pos"] = [player.global_position.x, player.global_position.y + 0.5, player.global_position.z]
+		profile["pos"] = _save_pos()
 	if world and world.has_method("get_time_of_day"):
 		profile["time"] = world.get_time_of_day()
 	profile["saved_at"] = Time.get_datetime_string_from_system(false, true)

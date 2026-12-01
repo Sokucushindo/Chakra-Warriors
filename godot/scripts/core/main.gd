@@ -612,7 +612,7 @@ func _route(e: InputEvent) -> void:
 		var i = tools.find(Game.profile.get("throw_sel", "kunai"))
 		for k in tools.size():
 			i = (i + 1) % tools.size()
-			if int(Game.profile["inventory"].get(tools[i], 0)) > 0:   # sahip olunan (bir kez alınmış) aletler
+			if PlayerCombat.tool_on(tools[i]):   # sahip olunan ve envanterde çıkarılmamış aletler
 				break
 		Game.profile["throw_sel"] = tools[i]
 	elif e.is_action_pressed("salve"):
@@ -721,6 +721,12 @@ func use_item(id: String) -> void:
 
 ## Haritadaki bir bölgeye / yere ışınlanma (ülke merkezi, önemli yer): açık zemine iner
 func travel_to_map(mx: float, my: float, name: String) -> void:
+	# hedef bir köyün içindeyse (Demir Ülkesi merkezi = Demir Kalesi) köy yüklenmeden inilirse yapılar oyuncunun
+	# üstüne kurulup onu gömüyordu: köy ışınlanması gibi yüklemeyi bekle, köyün kenarına in
+	for v in Game.world_info.get("villages", []):
+		if String(v["id"]) != "konoha" and Vector2(mx, my).distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v["r"]):
+			fast_travel(String(v["id"]), "Işınlanma", name)
+			return
 	resume()
 	FX.smoke_puff(player.global_position + Vector3.UP, 1.0, 14)
 	var q = Missions.open_ground(Game.from_map(Vector2(mx, my)), 80.0)
@@ -729,7 +735,7 @@ func travel_to_map(mx: float, my: float, name: String) -> void:
 	Hud.banner(name, "Işınlanma", Color(0.8, 0.95, 1.0))
 
 
-func fast_travel(vid: String, sub := "Hızlı seyahat") -> void:
+func fast_travel(vid: String, sub := "Hızlı seyahat", title := "") -> void:
 	var v = Game.village(vid)
 	resume()
 	FX.smoke_puff(player.global_position + Vector3.UP, 1.0, 14)
@@ -754,7 +760,7 @@ func fast_travel(vid: String, sub := "Hızlı seyahat") -> void:
 		loading.queue_free()
 		loading = null
 	player.respawn(Missions.open_ground(Game.from_map(Vector2(v["x"], v["y"] - float(v["r"]) * 0.5)), 60.0) + Vector3.UP * 0.5)   # binaların arasına sıkışmasın
-	Hud.banner(v["name"], sub, Color(0.8, 0.95, 1.0))
+	Hud.banner(title if title != "" else v["name"], sub, Color(0.8, 0.95, 1.0))
 
 
 var _vram_t := -100.0

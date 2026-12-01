@@ -502,7 +502,7 @@ func run(it: Dictionary) -> void:
 					await _act_back(it)
 				_:
 					await _act_take(it)
-			Hud.float_text("+1 %s" % String(it.get("item", "")), Color(0.6, 1, 0.6))
+			Hud.float_text("+1 %s" % LazyFx.g("Lang").t(String(it.get("item", ""))), Color(0.6, 1, 0.6))
 		"spot":
 			await _act_spot(it)
 		"flame":
@@ -2758,7 +2758,11 @@ static func item_act(name: String) -> String:
 
 
 static func item_label(name: String) -> String:
-	return "[F] %s %s" % [name.capitalize(), {"cut": "kes", "back": "sırtla", "take": "al"}[item_act(name)]]
+	# eşya adı ve fiil çevrilir (İngilizce oyunda "kâğıt fener al" kalıyordu)
+	var L = LazyFx.g("Lang")
+	var nm: String = L.t(name).capitalize()
+	var vb: String = L.t({"cut": "kes", "back": "sırtla", "take": "al"}[item_act(name)])
+	return ("[F] %s %s" % [vb, nm.to_lower()]) if L.is_en() else ("[F] %s %s" % [nm, vb])   # İngilizcede fiil önce
 
 
 func _build_item(root: Node3D, name: String, rng: RandomNumberGenerator) -> void:

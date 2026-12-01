@@ -338,6 +338,7 @@ static func _close() -> void:
 
 # ------------------------------------------------------------------ davet
 static func host_door(host: String) -> Dictionary:
+	var best := {}
 	for it in Interact.items:
 		if String(it.get("kind", "")) != "enter":
 			continue
@@ -349,8 +350,11 @@ static func host_door(host: String) -> Dictionary:
 		if room.begins_with("kage") or room == "hokage":
 			var v: Dictionary = Game.village(host)
 			if not v.is_empty() and Game.to_map(it["pos"]).distance_to(Vector2(v["x"], v["y"])) < float(v["r"]):
-				return it
-	return {}
+				# köyde birden çok Kage kapısı varsa yürüyerek ulaşılanı (en alçak): Iwa'da ilk kapı 50 m yukarıdaki kule
+				# kapısıydı, ok oraya gösteriyordu; meydandaki yer kapısı aynı ofise girer
+				if best.is_empty() or float(it["pos"].y) < float(best["pos"].y):
+					best = it
+	return best
 
 
 static func _invite(host: String) -> void:

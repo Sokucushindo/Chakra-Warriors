@@ -626,22 +626,23 @@ func _lesson_menu() -> void:
 		if why == "":
 			opts.append({"label": "%s [%s]" % [String(j["name"]), String(j.get("canon_rank", "?"))], "tip": String(j.get("desc", "")), "cb": func(): _teach(jid)})
 		else:
-			locked.append("%s — %s" % [String(j["name"]).split(" (")[0], why])
+			locked.append("%s — %s" % [String(j["name"]).split(" (")[0], Progress.reason_text(why)])
 	if opts.is_empty() and locked.is_empty():
-		Hud.dialog(who, "Bildiğim her şeyi sana öğrettim. Gerisi senin yolun; kendi tekniğini kendin bul.", [])
+		Hud.dialog(who, LazyFx.g("Lang").t("Bildiğim her şeyi sana öğrettim. Gerisi senin yolun; kendi tekniğini kendin bul."), [])
 		return
-	var txt = "Klanımın ya da kanımın sırları değil, kendi emeğimle edindiğim teknikler bunlar. Hangisini göstermemi istersin?"
+	var L = LazyFx.g("Lang")
+	var txt: String = L.t("Klanımın ya da kanımın sırları değil, kendi emeğimle edindiğim teknikler bunlar. Hangisini göstermemi istersin?")
 	if lessons_left() <= 0:
-		txt = "Önce bir görev daha bitirelim. Sahada ne öğrendiğini görmeden yeni teknik vermem."
+		txt = L.t("Önce bir görev daha bitirelim. Sahada ne öğrendiğini görmeden yeni teknik vermem.")
 		opts.clear()
 	if not locked.is_empty():
 		txt += "
 
-Henüz hazır değilsin:
+" + L.t("Henüz hazır değilsin:") + "
 " + "
-".join(locked.slice(0, 5)) + ("
-... ve %d teknik daha" % (locked.size() - 5) if locked.size() > 5 else "")
-	opts.append({"label": "Sonra", "cb": func(): pass})
+".join(locked.slice(0, 5)) + (("
+" + L.t("... ve %d teknik daha")) % (locked.size() - 5) if locked.size() > 5 else "")
+	opts.append({"label": L.t("Sonra"), "cb": func(): pass})
 	Hud.dialog(who, txt, opts)
 
 

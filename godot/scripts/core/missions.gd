@@ -758,7 +758,7 @@ func _from_spec(here: String, sp: Dictionary) -> Dictionary:
 			var g = {"enemy": sp["ge"], "n": int(sp.get("gn", 2)), "ename": en} if sp.has("ge") else {}
 			var g_at = _near_spot(area, 10, 25) if pk in ["hamlet", "inn", "shrine", "dock", "onsen"] else _inside(here, 0.2, 0.6)
 			steps = [{"kind": "talk", "at": g_at, "npc": giver, "text": "%s ile konuş." % giver["name"], "say": sp.get("s1", "")},
-				{"kind": "collect", "at": area, "item": sp["item"], "n": int(sp["n"]), "spread": 30, "guard": g, "text": "%s topla (%d)." % [String(sp["item"]).capitalize(), int(sp["n"])]},
+				{"kind": "collect", "at": area, "item": sp["item"], "n": int(sp["n"]), "spread": 30, "guard": g, "text": Lang.t("%s topla (%d).") % [Lang.t(String(sp["item"])).capitalize(), int(sp["n"])]},
 				{"kind": "talk", "npc_id": "veren", "text": "%s'e götür." % giver["name"], "say": sp.get("s2", "")}]
 		"defend":
 			var dk = _place_kind("%s %s" % [sp.get("t", ""), sp.get("b", "")])
@@ -825,7 +825,7 @@ func _from_spec(here: String, sp: Dictionary) -> Dictionary:
 		"stealth":
 			var camp = _spot(here, 250, 700)
 			steps = [{"kind": "goto", "at": _near_spot(camp, 70, 90), "r": 10.0, "name": "Hedef Yakını", "night": true, "text": "Gece olunca hedefin yakınına git."},
-				{"kind": "stealth", "at": camp, "enemy": e, "ename": en, "n": 4, "goal": String(sp.get("item", "belge")).capitalize(), "text": "Fark edilmeden %s al [F]." % sp.get("item", "belgeyi")},
+				{"kind": "stealth", "at": camp, "enemy": e, "ename": en, "n": 4, "goal": Lang.t(String(sp.get("item", "belge"))).capitalize(), "text": Lang.t("Fark edilmeden %s al [F].") % Lang.t(String(sp.get("item", "belgeyi")))},
 				{"kind": "goto", "at": _inside(here, 0.0, 0.25), "r": 18.0, "name": "Köy", "text": "Köye dön."}]
 	if steps.is_empty():
 		_gen_site = {}

@@ -576,8 +576,10 @@ static func _romance_opts(id: String) -> Array:
 	var opts = []
 	if f.has("kin"):
 		return opts   # kendi ailen
-	if String(f["look"].get("gender", "m")) == player_gender() or not available(f):
+	if String(f["look"].get("gender", "m")) == player_gender():
 		return opts
+	if String(f.get("status", "")) != "" and not available(f):
+		return opts   # öldü / hapiste / kaçak; yanında konuştuğun kişi kısa "köy dışında" süresindeyse bile flört açık (eskiden tüm ♡ seçenekleri kayboluyordu)
 	if f.get("pupil", false) or int(f.get("rank", 0)) == 0:
 		return opts   # genin (çocuk) ve öğrencin: flört yok
 	# niyet en baştan seçilir: flört (başkasıyla evlenmez, hemen flört aşaması) ya da sadece arkadaş
@@ -599,9 +601,16 @@ static func _romance_opts(id: String) -> Array:
 	var love = int(f.get("love", 0))
 	var now = Time.get_unix_time_from_system()
 	var taken = all().keys().any(func(k): return k != id and romance_of(k) in ["sevgili", "eş"])
+	if rm == "flört" and taken:
+		opts.append({"label": "Flört (başka biriyle birliktesin)", "cb": func():
+			Hud.msg("Başka biriyle birlikteyken flört ilerlemez.", Color(1, 0.75, 0.8))})
 	if rm in ["", "flört"] and not taken:
 		# flört: gönül ölçeği (ayrı) iltifat ve gece yürüyüşüyle dolar; bağ tek başına yetmez
-		if now - float(f.get("last_flirt", 0.0)) >= 600.0:
+		var fl_left = 600.0 - (now - float(f.get("last_flirt", 0.0)))
+		if fl_left > 0.0:   # bekleme süresinde seçenek kaybolmaz, kalan süreyi söyler
+			opts.append({"label": LazyFx.g("Lang").t("İltifat et ♡ (%d dk sonra)") % ceili(fl_left / 60.0), "cb": func():
+				Hud.msg("Az önce iltifat ettin; biraz zaman geçsin.", Color(1, 0.75, 0.8))})
+		else:
 			opts.append({"label": "İltifat et ♡", "cb": func():
 				f["last_flirt"] = Time.get_unix_time_from_system()
 				var g = {"gururlu": 9, "utangaç": 7, "sıcakkanlı": 6, "neşeli": 5, "ciddi": 3, "alaycı": 1}.get(String(f.get("trait", "")), 4)
@@ -614,9 +623,16 @@ static func _romance_opts(id: String) -> Array:
 				Hud.msg("Gönül %+d (%d/100)" % [g, f["love"]], Color(1, 0.6, 0.75))
 				_flirt_stage(id)})
 		var night = Game.world and (Game.world.env.time_of_day < 0.24 or Game.world.env.time_of_day > 0.78)
-		if b >= 50 and now - float(f.get("last_walk", 0.0)) >= 1200.0:
-			if night:
+		if b >= 50:
+			var wk_left = 1200.0 - (now - float(f.get("last_walk", 0.0)))
+			if wk_left > 0.0:
+				opts.append({"label": LazyFx.g("Lang").t("Ay ışığında yürüyüş ♡ (%d dk sonra)") % ceili(wk_left / 60.0), "cb": func():
+					Hud.msg("Yakın zamanda birlikte yürüdünüz; biraz zaman geçsin.", Color(1, 0.75, 0.8))})
+			elif night:
 				opts.append({"label": "Ay ışığında yürüyüşe çıkalım ♡", "cb": func(): begin_activity(id, "walk")})
+			else:
+				opts.append({"label": "Ay ışığında yürüyüş ♡ (gece olmalı)", "cb": func():
+					Hud.msg("Ay ışığında yürüyüş için gece olmasını bekle.", Color(1, 0.75, 0.8))})
 		if rm == "flört":
 			var need = []
 			if love < 60:

@@ -453,7 +453,8 @@ func _elem_color() -> Color:
 func _on_seal(idx: int) -> void:
 	var sname: String = seals[idx]
 	var info: Dictionary = SEALS.get(sname, {})
-	Sfx.play("seal", f.global_position, 1.0 + idx * 0.05, 0.7 if is_player else 0.4)
+	# her mühürde bir el çırpışı (kullanıcının "Naruto hand seals" sesinden kesilen üç çırpış: hand_seal_v0..2); mühür sayısı kadar ses
+	Sfx.play("hand_seal", f.global_position, 1.0 + (idx % 3) * 0.03, 0.85 if is_player else 0.45)
 	# KURAL (2026-11-16): mühürde / son mühürde ORTAK görsel yok (eskiden her jutsuda aynı kıvılcım + içe çöken halka);
 	# hazırlığın görüneni tekniğin kendi kodunda
 	var _u = info

@@ -382,15 +382,15 @@ static func lines(p: Dictionary, act: String, mate := {}) -> Array:
 				var tie = tie_of(p, mate)
 				var mn = _first(String(mate["name"]))
 				if tie == "rakibi":
-					o.append("%s rakibim. Onu geçmeden bu sahadan çıkmam." % mn)
+					o.append(LazyFx.g("Lang").t("%s rakibim. Onu geçmeden bu sahadan çıkmam.") % mn)
 				elif tie == "hocası":
-					o.append("%s-sensei bugün beni yine yere serdi. Bir gün ben sereceğim." % mn)
+					o.append(LazyFx.g("Lang").t("%s-sensei bugün beni yine yere serdi. Bir gün ben sereceğim.") % mn)
 				elif tie == "öğrencisi":
-					o.append("%s öğrencim. Hızlı öğreniyor; ona belli etmiyorum." % mn)
+					o.append(LazyFx.g("Lang").t("%s öğrencim. Hızlı öğreniyor; ona belli etmiyorum.") % mn)
 				else:
-					o.append("%s ile çalışıyoruz. O bırakmadan ben bırakmam." % mn)
+					o.append(LazyFx.g("Lang").t("%s ile çalışıyoruz. O bırakmadan ben bırakmam.") % mn)
 			if rk < 3:
-				o.append("%s olmadan durmak yok. Daha çok yolum var." % WorldPeople.RANK_NAMES[rk + 1])
+				o.append(LazyFx.g("Lang").t("%s olmadan durmak yok. Daha çok yolum var.") % WorldPeople.RANK_NAMES[rk + 1])
 			else:
 				o.append("Rütbe insanı korumaz. Her gün baştan çalışırım.")
 		"nobet":
@@ -414,7 +414,7 @@ static func lines(p: Dictionary, act: String, mate := {}) -> Array:
 	var run = run_of(p)
 	if not run.is_empty():
 		o.clear()
-		o.append("%s-rütbe görevdeyiz: %s." % [String(run["rank"]), String(run["what"])])
+		o.append(LazyFx.g("Lang").t("%s-rütbe görevdeyiz: %s.") % [String(run["rank"]), String(run["what"])])
 	for l in LazyFx.g("WorldKin").lines_of(p):
 		if not String(l).begins_with("Köy bugün sakin"):
 			o.append(l)
@@ -425,19 +425,23 @@ static func lines(p: Dictionary, act: String, mate := {}) -> Array:
 		var dead = not WorldPeople.alive(q)
 		match String(b[1]):
 			"hocası":
-				o.append(("%s-sensei artık yok. Öğrettikleri bende yaşıyor." if dead else "Hocam %s-sensei. Ne biliyorsam ondan.") % qn)
+				o.append((LazyFx.g("Lang").t("%s-sensei artık yok. Öğrettikleri bende yaşıyor.") if dead else LazyFx.g("Lang").t("Hocam %s-sensei. Ne biliyorsam ondan.")) % qn)
 			"öğrencisi":
-				o.append(("%s öğrencimdi. Onu koruyamadım." if dead else "%s öğrencim; %s. Göz kulak oluyorum.") % ([qn] if dead else [qn, WorldPeople.RANK_NAMES[clampi(int(q["rank"]), 0, 3)].to_lower()]))
+				o.append((LazyFx.g("Lang").t("%s öğrencimdi. Onu koruyamadım.") if dead else LazyFx.g("Lang").t("%s öğrencim; %s. Göz kulak oluyorum.")) % ([qn] if dead else [qn, WorldPeople.RANK_NAMES[clampi(int(q["rank"]), 0, 3)].to_lower()]))
 			"rakibi":
 				if not dead:
-					o.append(("%s benden önce terfi etti. Uzun sürmeyecek." if p.get("behind", false) else "%s ile aramızda bitmeyen bir yarış var.") % qn)
+					o.append((LazyFx.g("Lang").t("%s benden önce terfi etti. Uzun sürmeyecek.") if p.get("behind", false) else LazyFx.g("Lang").t("%s ile aramızda bitmeyen bir yarış var.")) % qn)
 			_:
 				if not dead:
-					o.append("%s ile kaç göreve çıktık saymadım. Sırtımı ona emanet ederim." % qn)
+					o.append(LazyFx.g("Lang").t("%s ile kaç göreve çıktık saymadım. Sırtımı ona emanet ederim.") % qn)
 	var lg: Array = p.get("log", [])
 	if not lg.is_empty():
-		o.append("Geçenlerde: %s." % String(lg[-1]).trim_suffix("."))
-	return o
+		# hayat kaydındaki olay Türkçe yazılır: çevirisi yoksa İngilizce oyunda gösterilmez (yarım Türkçe cümle olmasın)
+		var ev := String(lg[-1]).trim_suffix(".")
+		var evt: String = LazyFx.g("Lang").t(ev)
+		if not (LazyFx.g("Lang").is_en() and evt == ev):
+			o.append(LazyFx.g("Lang").t("Geçenlerde: %s.") % evt)
+	return o.map(func(x): return LazyFx.g("Lang").t(String(x)))   # düz cümleler de çevrilir (İngilizce oyunda Türkçe kalıyordu)
 
 
 # ====================================================================== kişilik + hedef

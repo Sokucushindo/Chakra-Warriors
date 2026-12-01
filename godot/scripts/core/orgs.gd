@@ -945,6 +945,8 @@ func _village_arch(vid: String, i: int, outfit := "chunin") -> Dictionary:
 ## Kaçağı yalnız gerçek dostları korur (Arkadaş ve üstü, yakınlık 30+). Eskiden bir kez konuşulan (tanıdık) her köy ninjası
 ## "dost" sayılıp alarmda saldırmıyor, [F] ile tanışma konuşması açılıyordu (2026-11-27, kullanıcı: "adamlar yanımdan geçip gidiyor")
 static func _spared(v: Node) -> bool:
+	if v.has_meta("no_hunt"):
+		return true   # sahnesi olan nöbetçi / mahkûm (Hōzuki avlusu): kaçağı görünce av ninjasına dönüşmez, kendi akışı var
 	var id = String(v.get_meta("friend_id", ""))
 	if id == "":
 		return false

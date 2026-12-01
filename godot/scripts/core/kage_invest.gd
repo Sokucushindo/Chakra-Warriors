@@ -177,7 +177,60 @@ static func talk() -> void:
 		opts.append({"label": L().t("Geliştir: %s → %d. kademe (%d Ryō, günlük +%d)") % [P[k]["name"], lv2 + 1, up_cost(k, lv2), inc_of(k, lv2 + 1) - inc_of(k, lv2)], "cb": func(): upgrade(vid, uk, who)})
 	if opts.is_empty():
 		txt += "\n" + L().t("Şimdilik yapılacak her şey yapıldı.")
+	opts.append({"label": L().t("Kendi cebinden hazineye koy (bugün en çok %d Ryō daha)") % deposit_left(), "cb": func(): deposit_menu(who)})
 	Hud.dialog(who, txt, opts)
+
+
+## Kage kendi cebinden hazineye para koyar; oyun günü başına en çok DEP_CAP (2026-12-01 kullanıcı: "abartı koyamasın, günde 5 k max")
+const DEP_CAP := 5000
+const GAME_DAY := 1200.0   # Aging saati: bir oyun günü (yıl = 2 gün)
+
+
+static func deposit_left() -> int:
+	var kst: Dictionary = Kage.st()
+	var day := int(Aging.clock() / GAME_DAY)
+	if int(kst.get("dep_day", -1)) != day:
+		return DEP_CAP
+	return maxi(0, DEP_CAP - int(kst.get("dep_amt", 0)))
+
+
+static func deposit_menu(who: String) -> void:
+	var left := deposit_left()
+	var ryo := int(Game.profile.get("ryo", 0))
+	if left <= 0:
+		Hud.dialog(who, L().t("Bugün hazineye yeterince koydunuz, Kage-sama. Yarın yine konuşalım."), [])
+		return
+	var opts := []
+	var last := -1
+	for amt in [1000, 2500, 5000]:
+		var a: int = mini(amt, left)
+		if a <= 0 or a == last:
+			continue
+		last = a
+		var aa := a
+		opts.append({"label": L().t("%d Ryō koy") % aa, "cb": func(): _deposit(who, aa)})
+	opts.append({"label": L().t("Vazgeç"), "cb": func(): pass})
+	Hud.dialog(who, L().t("Cebinizde %d Ryō var. Hazineye bugün en çok %d Ryō daha koyabilirsiniz.") % [ryo, left], opts)
+
+
+static func _deposit(who: String, amt: int) -> void:
+	var kst: Dictionary = Kage.st()
+	if int(Game.profile.get("ryo", 0)) < amt:
+		Hud.dialog(who, L().t("Cebinizde o kadar para yok, Kage-sama."), [])
+		return
+	amt = mini(amt, deposit_left())
+	if amt <= 0:
+		return
+	var day := int(Aging.clock() / GAME_DAY)
+	if int(kst.get("dep_day", -1)) != day:
+		kst["dep_day"] = day
+		kst["dep_amt"] = 0
+	kst["dep_amt"] = int(kst["dep_amt"]) + amt
+	Progress.add_ryo(-amt)
+	kst["funds"] = int(kst["funds"]) + amt
+	Sfx.play("coin")
+	Kage.add_log(L().t("Kage kendi cebinden hazineye %d Ryō koydu.") % amt)
+	Hud.dialog(who, L().t("%d Ryō hazineye geçti. Hazinede artık %d Ryō var.") % [amt, int(kst["funds"])], [])
 
 
 static func order(vid: String, pid: String, who: String) -> void:

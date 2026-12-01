@@ -17,6 +17,9 @@ const UNITS := {
 		"wall": Color(0.46, 0.4, 0.34), "roof": Color(0.42, 0.18, 0.14), "acc": Color(0.6, 0.22, 0.15), "vest": Color(0.62, 0.2, 0.15), "cloth": Color(0.26, 0.22, 0.2)},
 	"ame": {"name": "Kirisame Butai", "kanji": "霧雨", "full": "Amegakure Kirisame Butai (Çisenti Birliği)", "mask": ["anbu_kus"],
 		"wall": Color(0.28, 0.3, 0.33), "roof": Color(0.18, 0.2, 0.22), "acc": Color(0.45, 0.4, 0.62), "vest": Color(0.4, 0.42, 0.48), "cloth": Color(0.2, 0.2, 0.24)},
+	# Kusagakure: Hōzuki-jō efendilerinin (Mui'nin klanı, Katon: Tenrō) Çimen Ülkesi'ni gözeten birliği (2026-12-01, kullanıcı isteği)
+	"kusa": {"name": "Tenrō-shū", "kanji": "天牢衆", "full": "Kusagakure Tenrō-shū (Göksel Zindan Birliği)", "mask": ["anbu_kedi", "anbu_kus"],
+		"wall": Color(0.36, 0.4, 0.3), "roof": Color(0.2, 0.26, 0.18), "acc": Color(0.75, 0.3, 0.12), "vest": Color(0.42, 0.5, 0.34), "cloth": Color(0.16, 0.2, 0.14)},
 }
 
 

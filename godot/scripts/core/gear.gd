@@ -1581,6 +1581,9 @@ static func ensure(p: Dictionary) -> void:
 	# silahsız başlanır (kunai silah dükkânında); Shiranui ailesi senbon iğneleriyle (Genma)
 	if String(p.get("clan", "")) == "shiranui":
 		grant(p, "senbon", "sag")
+		grant(p, "amagasa")   # ikinci aile silahı: senbon şemsiyesi (çantada; isteyen Ekipman'dan onu kuşanır)
+		p["flags"] = p.get("flags", {})
+		p["flags"]["shiranui_kasa"] = true
 	# Hatake: Hakkō Chakura Tō aile yadigârı (kanon: Sakumo'dan Kakashi'ye) — başlangıçta verilir, dükkânda satılmaz
 	if String(p.get("clan", "")) == "hatake":
 		grant(p, "hakko_chakura_to", "sag")

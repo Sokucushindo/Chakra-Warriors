@@ -401,8 +401,29 @@ func can_learn(jid: String) -> String:
 	return ""
 
 
+## can_learn sebebinin oyuncuya görünen hâli: sebep Türkçe üretilir (başka sistemler bu metne bakar), çeviri gösterirken kalıptan
+## yapılır ("Güç 40 gerekli" -> "Güç %d gerekli" kalıbı -> İngilizce). Kalıp tanınmazsa olduğu gibi.
+const REASON_PAT := [["Güç ", " gerekli", "Güç %d gerekli", true], ["", " rütbesi gerekli", "%s rütbesi gerekli", false], ["", " doğası gerekli", "%s doğası gerekli", false],
+	["Kekkei genkai gerekli: ", "", "Kekkei genkai gerekli: %s", false], ["", " gözü gerekir", "%s gözü gerekir", false], ["Klan tekniği (", ")", "Klan tekniği (%s)", false],
+	["", " Mangekyō'su gerekir", "%s Mangekyō'su gerekir", false], ["", " ele geçirilince öğrenilir", "%s ele geçirilince öğrenilir", false],
+	["", " jinchūriki'si olmalısın", "%s jinchūriki'si olmalısın", false], ["Efsane Yolu: ", " ustası öğretir", "Efsane Yolu: %s ustası öğretir", false],
+	["Göz tekniği (", ", sağ/sol göz yuvası)", "Göz tekniği (%s, sağ/sol göz yuvası)", false], ["", " gerekli", "%s gerekli", false]]
+func reason_text(why: String) -> String:
+	var L = LazyFx.g("Lang")
+	var t: String = L.t(why)
+	if t != why or not L.is_en():
+		return t
+	for pt in REASON_PAT:
+		var a := String(pt[0])
+		var b := String(pt[1])
+		if why.begins_with(a) and why.ends_with(b) and why.length() > a.length() + b.length():
+			var mid := why.substr(a.length(), why.length() - a.length() - b.length())
+			return L.t(String(pt[2])) % (int(mid) if bool(pt[3]) else L.t(mid))
+	return why
+
+
 ## Eğitmen seçenekleri: kinds = ["konoha", "jonin", "taijutsu", ...] -> Hud.dialog seçenekleri
-func trainer_options(kinds: Array, max_n := 8) -> Array:
+func trainer_options(kinds: Array, max_n := 8, own := "") -> Array:
 	var pr = p()
 	var list = []
 	for jid in Data.jutsu.keys():
@@ -415,7 +436,14 @@ func trainer_options(kinds: Array, max_n := 8) -> Array:
 		if can_learn(jid) != "":
 			continue
 		list.append(jid)
-	list.sort_custom(func(a, b): return int(Data.jutsu[a].get("level", 1)) < int(Data.jutsu[b].get("level", 1)))
+	# köyün kendi teknikleri önce (ör. Kusagakure'nin Katon: Onidōrō'su: 8'lik listede temel tekniklerin arkasında kalıyordu)
+	var ownk := "trainer:" + own
+	list.sort_custom(func(a, b):
+		var oa: bool = own != "" and String(Data.jutsu[a].get("learn", "")) == ownk
+		var ob: bool = own != "" and String(Data.jutsu[b].get("learn", "")) == ownk
+		if oa != ob:
+			return oa
+		return int(Data.jutsu[a].get("level", 1)) < int(Data.jutsu[b].get("level", 1)))
 	var opts = []
 	for jid in list.slice(0, max_n):
 		var j: Dictionary = Data.jutsu[jid]
@@ -430,7 +458,7 @@ func village_trainer_options(vid: String) -> Array:
 	var kinds = [vid, "taijutsu", "genjutsu", "academy"]
 	if int(p().get("rank", 0)) >= 2:
 		kinds.append_array(["jonin", "fuin"])
-	return trainer_options(kinds)
+	return trainer_options(kinds, 8, vid)
 
 
 ## Parşömenlerde yalnız temel beş element jutsusu satılır; klan, kekkei genkai, yol ve karakter imza teknikleri
@@ -561,6 +589,14 @@ func clan_starter_kit(pr: Dictionary) -> void:
 		if str(pr.get("clan", "")) == "senju" and not "shodai_kubikazari" in LazyFx.g("Gear").owned_ids(pr):
 			LazyFx.g("Gear").grant(pr, "shodai_kubikazari")
 			Hud.msg("Aile yadigârı: İlk Hokage'nin kolyesi  [Tab > Ekipman]", Color(0.7, 0.95, 0.9), 6.0)
+	if String(pr.get("clan", "")) == "shiranui" and not pr.get("flags", {}).get("shiranui_kasa", false):
+		# eski kayıtlardaki Shiranui'ye de senbon şemsiyesi (Amagasa) verilir: senbonla ikisinden birini seçer
+		if not pr.has("flags"):
+			pr["flags"] = {}
+		pr["flags"]["shiranui_kasa"] = true
+		if not "amagasa" in LazyFx.g("Gear").owned_ids(pr):
+			LazyFx.g("Gear").grant(pr, "amagasa")
+			Hud.msg("Aile silahı: Amagasa (senbon şemsiyesi) çantanda — senbon ya da şemsiye, istediğini kuşan  [Tab > Ekipman]", Color(0.7, 0.95, 0.9), 7.0)
 	if pr.get("flags", {}).get("clan_kit", false):
 		return
 	if not pr.has("flags"):
@@ -754,6 +790,8 @@ func on_player_died() -> void:
 	if Game.has_meta("arena"):   # arena deneme sürümü: ölüm yok, raunt biter
 		Game.get_meta("arena").player_down()
 		return
+	# yakalanma kararı en başta: aşağıda av-ninjaları "ölü sanıp" siliniyor, sonra seni yenen kimse kalmıyordu
+	var cap_vid: String = LazyFx.g("Capture").should_capture()
 	LazyFx.g("PathJutsu").ura_shisho_trigger(Game.player)   # Danzō'nun ölüm mührü: çevredekileri de götürür
 	LazyFx.g("Journal").on_player_defeated()   # seni yenen kişi rakibin olur; bir gün geri döner
 	# sınavda ölen elenir: sınav o an biter (Chūnin her aşaması, takım sınavı)
@@ -797,6 +835,10 @@ func on_player_died() -> void:
 					mn.to_main_menu()
 				Game.delete_slot(slot_i)
 			DeathScene.start(over, func(): Hud.banner("OYUN BİTTİ", "%s öldü. Yolunu devralacak kimse yok; hikâyesi burada sona erdi." % old_name, Color(0.9, 0.3, 0.3)))
+		return
+	# kaçak, yasanın adamına yenildiyse ihtimalle yakalanır: zincir, müsadere, hapishaneye taşıma (Capture)
+	if cap_vid != "":
+		DeathScene.start(func(): LazyFx.g("Capture").begin(cap_vid), func(): Hud.banner(LazyFx.g("Lang").t("YENİLDİN"), LazyFx.g("Lang").t("Karanlığın içinde zincir sesleri duyuyorsun..."), Color(0.9, 0.3, 0.3)))
 		return
 	# ölüm ara sahnesi (sendeleme -> diz çökme -> yığılma -> karanlık); yeniden doğuş karanlıkta olur
 	var wake = func():
@@ -896,6 +938,20 @@ func interact(it: Dictionary) -> void:
 			WorldAkatsuki.old_hideout()
 		"aka_panel":
 			LazyFx.g("AkatsukiPanel").open()
+		"confiscated_bag":
+			LazyFx.g("Capture").take_bag()
+		"evidence_store":
+			LazyFx.g("Capture").take_evidence(it)
+		"prison_sleep":
+			LazyFx.g("Capture").sleep()
+		"prison_guard":
+			LazyFx.g("Capture").guard_talk()
+		"prison_escape":
+			LazyFx.g("Capture").escape_try()
+		"prison_yard":
+			LazyFx.g("Capture").yard_go()
+		"hozuki_gate":
+			Hud.msg(LazyFx.g("Lang").t("Hōzuki-jō'nun demir kapısı kapalı. Buraya ancak zincirle girilir."), Color(0.85, 0.7, 0.6), 5.0)
 		"gedo_summon":
 			AkatsukiCave.summon(Interiors.inst)
 		"aka_tag":

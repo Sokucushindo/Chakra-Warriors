@@ -333,7 +333,7 @@ func setup(a: Dictionary) -> void:
 		add_to_group("senju_bearers")
 	# Shiranui (Genma'nın ailesi) senbon iğneleriyle savaşır — oyuncunun başlangıç silahıyla aynı (AI eşitliği)
 	if String(a.get("clan", "")) == "shiranui" and look is Dictionary and String(look.get("weapon_r", "") if look.get("weapon_r") != null else "") == "":
-		look["weapon_r"] = "senbon"
+		look["weapon_r"] = "amagasa" if absi(hash(String(a.get("name", "")))) % 3 == 0 else "senbon"   # her üç Shiranui'den biri senbon şemsiyesini seçer (oyuncunun iki aile silahıyla aynı)
 	# Uchiha gunbai taşıyorsa ailenin yelpazesi görünür (oyuncunun yadigârıyla aynı)
 	if String(a.get("clan", "")) == "uchiha" and look is Dictionary and String(look.get("weapon_r", "") if look.get("weapon_r") != null else "") == "gunbai":
 		look["weapon_skin_r"] = "uchiha_gunbai"

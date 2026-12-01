@@ -69,6 +69,7 @@ func _process(dt: float) -> void:
 	world_tick()
 	LazyFx.g("WorldKin").world_tick(TICK)
 	LazyFx.g("WorldAmbition").world_tick()   # güce takmış kişiler hedeflerine doğru adım atar
+	LazyFx.g("Capture").npc_tick()   # hapisteki kaçaklar: kaçış / kurtarılma / ölüm (oyuncunun hücresiyle aynı kurallar)
 
 
 # ------------------------------------------------------------------ nüfus
@@ -283,6 +284,12 @@ static func _learn(p: Dictionary) -> void:
 		for id in Enemy.auto_jutsu("rogue", String(el), lv).slice(0, 2):
 			if not id in js:
 				js.append(id)
+	# köyünün eğitmeninin öğrettiği, kendi doğasına uyan teknikler (oyuncuyla aynı kaynak; ör. Kusagakure'nin Katon: Onidōrō'su)
+	var vt := "trainer:" + String(p.get("village", ""))
+	var vpool: Array = _pool([vt], cap).filter(func(id): return (Data.jutsu[id].get("elements", []) as Array).all(func(e): return e in p["els"]))
+	for id in vpool.slice(0, 1 + int(int(p["rank"]) >= 2)):
+		if not id in js:
+			js.append(id)
 	# gözün kendi teknikleri (Mangekyō: Amaterasu/Kamui/Tsukuyomi..., EMS, Rinnegan, Byakugan)
 	var ek = int((p.get("eye", [0, 0]) as Array)[0])
 	var eye_tags = {1: ["eye:sharingan"], 2: ["eye:byakugan"], 4: ["eye:sharingan", "eye:mangekyo"], 5: ["eye:sharingan", "eye:mangekyo", "eye:ems"], 6: ["eye:rinnegan"]}.get(ek, [])
@@ -477,6 +484,9 @@ static func _rogue_life(p: Dictionary, r: float) -> void:
 		var e4 = bingo_of(p)
 		if not e4.is_empty():
 			_sync_bingo(p, e4)
+	elif r < 0.58 and r >= 0.55 and randf() < clampf(1.2 - float(p["level"]) / 150.0, 0.15, 0.9):
+		# uzakta da av ninjaları peşinde: zayıf kaçak daha kolay yakalanır (oyuncunun gördüğü dövüşteki kural)
+		LazyFx.g("Capture").npc_jail(p, LazyFx.g("Capture")._npc_where(p, false), "Av ninjalarınca yakalandı")
 	elif r < 0.55:
 		_learn(p)
 		var e2 = bingo_of(p)
@@ -685,7 +695,7 @@ static func bingo_from_world(vid := "", force := true) -> Dictionary:
 		return {}
 	for id in all():
 		var p: Dictionary = all()[id]
-		if is_rogue(p) and alive(p) and bingo_of(p).is_empty() and (vid == "" or String(p["village"]) == vid):
+		if is_rogue(p) and alive(p) and not p.has("jailed") and bingo_of(p).is_empty() and (vid == "" or String(p["village"]) == vid):
 			var e = make_bingo(p)
 			Missions._bingo()["list"].append(e)
 			return e
@@ -892,6 +902,12 @@ static func on_enemy_died(e: Node, info: Dictionary) -> void:
 	var by_player = info.get("attacker") == Game.player
 	if by_player:
 		p["slain_by_player"] = true
+	elif is_rogue(p):
+		# AI eşitliği: oyuncu gibi kaçak NPC de yasanın adamına yenilince çoğu zaman yakalanır, hapse götürülür
+		var where = LazyFx.g("Capture").npc_capture_where(p, info.get("attacker"))
+		if where != "":
+			LazyFx.g("Capture").npc_jail(p, where, "Av ninjalarına yenilip yakalandı")
+			return
 	_die(p, "%s ile savaşırken öldü" % (String(Game.profile.get("name", "bir ninja")) if by_player else "düşmanları"))
 	var b = bingo_of(p)
 	if not b.is_empty():

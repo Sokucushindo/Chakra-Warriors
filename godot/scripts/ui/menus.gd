@@ -997,7 +997,7 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 					state["skin"] = ClanWorld.HOSHIGAKI_SKINS[0]
 				swatches.call("Ten", "skin", ClanWorld.HOSHIGAKI_SKINS)
 			else:
-				var skins := [Color(0.98, 0.88, 0.8), Color(0.96, 0.8, 0.66), Color(0.86, 0.68, 0.52), Color(0.68, 0.5, 0.36), Color(0.5, 0.36, 0.26)]
+				var skins := [Color(0.98, 0.88, 0.8), Color(0.96, 0.8, 0.66), Color(0.86, 0.68, 0.52), Color(0.68, 0.5, 0.36), Color(0.5, 0.36, 0.26), Color(0.37, 0.25, 0.18), Color(0.25, 0.17, 0.12)]   # iki koyu ten (2026-12-01)
 				if ClanWorld.HOSHIGAKI_SKINS.has(state["skin"]):
 					state["skin"] = skins[1]   # Hoshigaki'den başka klana geçince mavi ten kalıyordu
 				swatches.call("Ten", "skin", skins)
@@ -2582,9 +2582,33 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 			var on: bool = pr["throw_sel"] == sel["id"]
 			var b = LazyFx.g("UI").primary("Kuşanıldı" if on else LazyFx.g("Lang").t("Kuşan [%s]") % Keys.name("throw"), func():
 				pr["throw_sel"] = sel["id"]
+				pr["tool_off"] = Array(pr.get("tool_off", [])).filter(func(t): return t != sel["id"])
 				ninja_menu(main, "inv"), 380, "check" if on else "kunai")
 			b.disabled = on
 			dv.add_child(b)
+			# [T] döngüsünden çıkar / geri ekle (başlangıç kunai / shuriken dahil)
+			var off: bool = sel["id"] in pr.get("tool_off", [])
+			dv.add_child(LazyFx.g("UI").button(LazyFx.g("Lang").t("Çıkarıldı — [%s] döngüsüne ekle") % Keys.name("tool_next") if off else LazyFx.g("Lang").t("Çıkar ([%s] döngüsünden)") % Keys.name("tool_next"), func():
+				var lst: Array = Array(pr.get("tool_off", []))
+				if off:
+					lst.erase(sel["id"])
+					pr["tool_off"] = lst
+				else:
+					var rest := 0
+					for t in pr.get("inventory", {}):
+						if String(Data.items.get(t, {}).get("kind", "")) == "throw" and t != sel["id"] and PlayerCombat.tool_on(t):
+							rest += 1
+					if rest == 0:
+						Hud.msg("En az bir alet kuşanılı kalmalı.", Color(1, 0.75, 0.5))
+						return
+					lst.append(sel["id"])
+					pr["tool_off"] = lst
+					if pr["throw_sel"] == sel["id"]:   # kuşanılı olan çıkarıldı: döngüdeki sıradakine geç
+						for t in pr.get("inventory", {}):
+							if String(Data.items.get(t, {}).get("kind", "")) == "throw" and PlayerCombat.tool_on(t):
+								pr["throw_sel"] = t
+								break
+				ninja_menu(main, "inv"), 380, "swap"))
 		elif sel["kind"] == "use":
 			dv.add_child(LazyFx.g("UI").primary("Kullan", func():
 				main.use_item(sel["id"])

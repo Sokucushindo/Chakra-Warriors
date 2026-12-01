@@ -1237,6 +1237,11 @@ static func tool_owned(id: String) -> bool:
 	return int(Game.profile.get("inventory", {}).get(id, 0)) > 0
 
 
+## alet [T] döngüsünde mi: sahip olunan ve envanterden çıkarılmamış
+static func tool_on(id: String) -> bool:
+	return tool_owned(id) and not (id in Game.profile.get("tool_off", []))
+
+
 func throw_tool() -> void:
 	_break_henge()
 	var sel_u = str(Game.profile.get("throw_sel", "kunai"))

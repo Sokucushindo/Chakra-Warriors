@@ -1196,6 +1196,7 @@ func _buy(id: String, title: String, items: Array) -> void:
 			Progress.add_ryo(-LazyFx.g("Stats").price(int(it["price"])))
 			Game.profile["inventory"][id] = 1
 			Game.profile["throw_sel"] = id
+			Game.profile["tool_off"] = Array(Game.profile.get("tool_off", [])).filter(func(t): return t != id)
 			Sfx.play("coin")
 			msg("%s alındı — artık sınırsız! [R] fırlat, [T] değiştir." % it["name"], Color(0.6, 1, 0.6))
 		else:

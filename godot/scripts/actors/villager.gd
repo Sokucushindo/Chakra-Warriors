@@ -1239,7 +1239,14 @@ func _new_goal() -> void:
 			elif not cands.is_empty():
 				goal = cands[0]
 			else:
-				goal = home
+				# yakında sokak noktası yok: hedef "ev" oluyordu, zaten evinde durduğu için sonsuza dek yerinde kalıyordu
+				# (2026-12-01 kullanıcı: "sokaktaki NPC'ler bazen öylesine hareketsiz duruyor") -> çevresinde açık bir noktaya yürür
+				var ls: Array = []
+				for k in 6:
+					var a := randf() * TAU
+					ls.append(home + Vector3(cos(a), 0, sin(a)) * randf_range(6.0, 16.0))
+				var lq = LazyFx.g("NpcNav").pick_clear(self, ls)
+				goal = lq if lq != null else home + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
 			wait = randf_range(0.5, 6.0) if role == "walker" else randf_range(0.0, 1.0)
 	_claim(goal)
 	LazyFx.g("NpcNav").reset(self)

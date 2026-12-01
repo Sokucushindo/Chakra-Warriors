@@ -11,7 +11,7 @@ const TITLES := {
 	"academy": "Ninja Akademisi", "hokage": "Hokage Kulesi — Görev Ofisi", "weapon_shop": "Silah Dükkânı",
 	"pharmacy": "Eczane", "scrolls": "Parşömenci", "contract_hall": "Sözleşme Ustası — Kuchiyose Salonu", "chunin_hall": "Merkez Kule — Ön Eleme Salonu", "secret_hq": "Gizli Birlik Karargâhı", "tailor": "Terzi", "bbq": "Yakiniku Restoranı", "hospital": "Konoha Hastanesi",
 	"home_player": "Senin Evin", "home": "Bir Ev", "teahouse": "Dango ve Çay Evi", "inn": "Han (Ryokan)",
-	"summit": "Demir Kalesi — Beş Kage Zirve Salonu", "naka_shrine": "Naka Tapınağı", "rogue_hideout": "Kaçak Sığınağı", "akatsuki_cave": "Akatsuki Mağarası", "snake_lab": "Yer Altı Laboratuvarı", "lair_cave": "Kaçakların Sığınağı", "lair_lab": "Gizli Deney İni",
+	"summit": "Demir Kalesi — Beş Kage Zirve Salonu", "naka_shrine": "Naka Tapınağı", "rogue_hideout": "Kaçak Sığınağı", "prison_cell": "Hapishane Hücresi", "akatsuki_cave": "Akatsuki Mağarası", "snake_lab": "Yer Altı Laboratuvarı", "lair_cave": "Kaçakların Sığınağı", "lair_lab": "Gizli Deney İni",
 }
 
 var inside := ""
@@ -756,6 +756,7 @@ func _build(kind: String, seed: int) -> void:
 		"naka_shrine": _naka_shrine()
 		"rogue_hideout": _rogue_hideout()
 		"akatsuki_cave": AkatsukiCave.interior(self)
+		"prison_cell": LazyFx.g("Capture").build_cell(self)
 		"snake_lab": _snake_lab()
 		"creator": _creator_room(String(door.get("vid", "konoha")))
 		"lair_cave": _lair(false)
@@ -1257,15 +1258,32 @@ func summit_arrive(vid: String, host: String) -> void:
 	Sfx.play("step", ks[0].global_position, 0.8)
 	var wi := 0
 	var t0 := 0.0
-	while t0 < 45.0:
+	var best_d := INF
+	var best_t := 0.0
+	while t0 < 30.0:
 		await get_tree().create_timer(0.25).timeout
 		t0 += 0.25
 		if room != room0 or not is_instance_valid(ks[0]):
 			arriving = maxi(0, arriving - 1)
 			return
 		var kp: Vector3 = ks[0].global_position
-		if Vector2(kp.x - path[wi].x, kp.z - path[wi].z).length() < 0.8:
+		var dd := Vector2(kp.x - path[wi].x, kp.z - path[wi].z).length()
+		if dd < best_d - 0.25:
+			best_d = dd
+			best_t = t0
+		elif t0 - best_t > 1.5:
+			# takıldı (masa / koltuk / koruma köşesi): ara noktaya geç, korumalar arkasında (eskiden 45 sn duvara yürüyordu,
+			# zirve başlamıyordu)
+			ks[0].global_position = path[wi]
+			for k in [1, 2]:
+				if is_instance_valid(ks[k]):
+					ks[k].global_position = path[wi] + (path[maxi(0, wi - 1)] - path[wi]).normalized() * 1.1 + Vector3((k * 2 - 3) * 0.6, 0, 0)
+			kp = path[wi]
+			dd = 0.0
+		if dd < 0.8:
 			wi += 1
+			best_d = INF
+			best_t = t0
 			if wi >= path.size():
 				break
 		ks[0].goal = path[wi]

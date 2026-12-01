@@ -587,15 +587,16 @@ const PANIM := {
 	"kagemane_kage_shibari_no_jutsu": {"base": "seal", "pre": 0.4, "post": 0.8, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.9, 1.4, 1.4, 1.4, 0.9], "fL": [0.9, 1.4, 1.4, 1.4, 0.9]}, "rel": {"R": [Vector3(-0.85, -0.45, 0.1), Vector3(-0.9, -0.3, 0.2), Vector3(-0.9, -0.2, 0.3)], "L": [Vector3(0.85, -0.45, 0.1), Vector3(0.9, -0.3, 0.2), Vector3(0.9, -0.2, 0.3)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3], "spine": 25.0, "crouch": 0.5}},
 	"shinranshin_no_jutsu": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
 	"meiton_kyuin": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_fukibari": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_senbon_ame": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_tenketsu_bari": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_kasumi_bari": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_kage_bari": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_kagenui_bari": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_mahi_bari": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_senbon_ogi": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
-	"shiranui_kuchibari_kaeshi": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
+	"shiranui_fukibari": {"base": "seal", "pre": 0.28, "post": 0.3, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.2, -0.97, 0.05), Vector3(-0.1, -0.95, 0.25), Vector3(0.0, -1.0, 0.1)], "L": [Vector3(0.2, -0.97, 0.05), Vector3(0.1, -0.95, 0.25), Vector3(-0.0, -1.0, 0.1)], "fR": [0.6, 0.7, 0.8, 0.9, 0.4], "fL": [0.6, 0.7, 0.8, 0.9, 0.4], "spine": -8.0, "neck": -18.0}, "rel": {"R": [Vector3(-0.2, -0.97, 0.05), Vector3(-0.1, -0.95, 0.25), Vector3(0.0, -1.0, 0.1)], "L": [Vector3(0.2, -0.97, 0.05), Vector3(0.1, -0.95, 0.25), Vector3(-0.0, -1.0, 0.1)], "fR": [0.6, 0.7, 0.8, 0.9, 0.4], "fL": [0.6, 0.7, 0.8, 0.9, 0.4], "spine": 10.0, "neck": 20.0}},
+	"shiranui_senbon_ame": {"base": "throw", "pre": 0.36, "post": 0.45, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.35, -0.8, -0.45), Vector3(-0.1, -0.9, -0.4), Vector3(0.0, -1.0, -0.1)], "L": [Vector3(0.3, -0.6, 0.7), Vector3(-0.2, 0.1, 0.95), Vector3(-0.1, 0.4, 0.9)], "fR": [1.45, 1.45, 1.45, 1.45, 0.9], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 18.0, "crouch": 0.4}, "rel": {"R": [Vector3(-0.15, 0.98, 0.1), Vector3(-0.05, 0.95, 0.3), Vector3(0.0, 0.9, 0.4)], "L": [Vector3(0.35, -0.85, -0.3), Vector3(0.1, -0.9, -0.3), Vector3(0.0, -1.0, -0.1)], "fR": [0.0, 0.0, 0.0, 0.0, 0.0], "fL": [1.45, 1.45, 1.45, 1.45, 0.9], "spine": -12.0, "neck": -30.0}},
+	"shiranui_tenketsu_bari": {"base": "seal", "pre": 0.4, "post": 0.35, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.35, -0.1, 0.93), Vector3(0.25, 0.4, 0.88), Vector3(0.1, 0.25, 0.96)], "L": [Vector3(0.25, -0.85, 0.45), Vector3(-0.7, 0.25, 0.65), Vector3(-0.5, 0.4, 0.75)], "fR": [0.1, 0.1, 1.5, 1.5, 1.0], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 4.0, "neck": 8.0}, "rel": {"R": [Vector3(-0.05, 0.1, 1.0), Vector3(0.0, 0.08, 1.0), Vector3(0.0, 0.05, 1.0)], "L": [Vector3(0.35, -0.6, -0.7), Vector3(0.1, -0.7, -0.7), Vector3(0.0, -0.9, -0.3)], "fR": [0.1, 0.1, 1.5, 1.5, 1.0], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 8.0, "hips_yaw": -12.0}},
+	"shiranui_kasumi_bari": {"base": "throw", "pre": 0.3, "post": 0.4, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.9, -0.1, -0.4), Vector3(-0.8, 0.1, -0.55), Vector3(-0.6, 0.1, -0.75)], "L": [Vector3(0.5, -0.4, 0.75), Vector3(0.2, 0.0, 0.97), Vector3(0.1, 0.2, 0.97)], "fR": [1.45, 1.45, 1.45, 1.45, 0.9], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": -4.0, "hips_yaw": 38.0, "crouch": 0.3}, "rel": {"R": [Vector3(0.3, -0.1, 0.95), Vector3(0.7, -0.05, 0.7), Vector3(0.85, 0.0, 0.5)], "L": [Vector3(0.5, -0.7, -0.5), Vector3(0.2, -0.8, -0.5), Vector3(0.0, -1.0, -0.2)], "fR": [0.0, 0.0, 0.0, 0.0, 0.0], "fL": [1.45, 1.45, 1.45, 1.45, 0.9], "spine": 12.0, "hips_yaw": -32.0, "crouch": 0.35}},
+	"shiranui_kage_bari": {"base": "throw", "pre": 0.26, "post": 0.3, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.6, 0.5, -0.6), Vector3(-0.1, 0.95, 0.2), Vector3(0.0, 0.9, 0.4)], "L": [Vector3(0.2, 0.0, 0.98), Vector3(0.05, 0.05, 1.0), Vector3(0.0, 0.1, 1.0)], "fR": [0.1, 0.1, 1.5, 1.5, 1.0], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": -6.0, "hips_yaw": 22.0}, "rel": {"R": [Vector3(-0.1, 0.0, 1.0), Vector3(0.0, -0.1, 1.0), Vector3(0.0, -0.2, 0.98)], "L": [Vector3(0.35, -0.6, -0.7), Vector3(0.1, -0.7, -0.7), Vector3(0.0, -0.9, -0.3)], "fR": [0.0, 0.0, 0.0, 0.0, 0.0], "fL": [1.45, 1.45, 1.45, 1.45, 0.9], "spine": 18.0, "hips_yaw": -20.0}},
+	"shiranui_kagenui_bari": {"base": "ground", "pre": 0.32, "post": 0.45, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.25, -0.9, -0.35), Vector3(-0.1, -0.85, -0.5), Vector3(0.0, -0.9, -0.4)], "L": [Vector3(0.45, -0.5, 0.75), Vector3(0.2, -0.3, 0.93), Vector3(0.0, -0.2, 0.98)], "fR": [1.45, 1.45, 1.45, 1.45, 0.9], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 30.0, "neck": -12.0, "crouch": 0.6}, "rel": {"R": [Vector3(-0.15, -0.6, 0.8), Vector3(0.0, -0.5, 0.87), Vector3(0.0, -0.6, 0.8)], "L": [Vector3(0.6, -0.6, -0.4), Vector3(0.3, -0.8, -0.4), Vector3(0.0, -1.0, -0.1)], "fR": [0.0, 0.0, 0.0, 0.0, 0.0], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 42.0, "neck": -26.0, "crouch": 0.8}},
+	"shiranui_mahi_bari": {"base": "seal", "pre": 0.3, "post": 0.3, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.25, -0.85, 0.45), Vector3(0.7, 0.4, 0.6), Vector3(0.5, 0.6, 0.6)], "L": [Vector3(0.25, -0.85, 0.45), Vector3(-0.6, 0.3, 0.75), Vector3(-0.3, 0.4, 0.85)], "fR": [0.0, 1.5, 1.5, 1.5, 0.4], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 10.0, "neck": 6.0}, "rel": {"R": [Vector3(-0.5, -0.3, 0.8), Vector3(-0.6, 0.0, 0.8), Vector3(-0.8, 0.1, 0.6)], "L": [Vector3(0.25, -0.85, 0.45), Vector3(-0.4, -0.2, 0.9), Vector3(-0.2, 0.0, 0.98)], "fR": [0.0, 1.5, 1.5, 1.5, 0.4], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 4.0, "hips_yaw": 16.0}},
+	"shiranui_senbon_ogi": {"base": "two_palm", "pre": 0.3, "post": 0.4, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.25, -0.6, 0.75), Vector3(0.7, 0.2, 0.7), Vector3(0.6, 0.4, 0.7)], "L": [Vector3(0.25, -0.6, 0.75), Vector3(-0.7, 0.2, 0.7), Vector3(-0.6, 0.4, 0.7)], "fR": [1.45, 1.45, 1.45, 1.45, 0.9], "fL": [1.45, 1.45, 1.45, 1.45, 0.9], "spine": -14.0, "neck": -6.0, "crouch": 0.25}, "rel": {"R": [Vector3(-0.75, -0.05, 0.65), Vector3(-0.85, 0.05, 0.5), Vector3(-0.9, 0.1, 0.4)], "L": [Vector3(0.75, -0.05, 0.65), Vector3(0.85, 0.05, 0.5), Vector3(0.9, 0.1, 0.4)], "fR": [0.0, 0.0, 0.0, 0.0, 0.0], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 12.0, "neck": 4.0}},
+	"shiranui_senbon_shigure": {"base": "throw", "pre": 0.42, "post": 0.5, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.35, -0.85, -0.35), Vector3(-0.1, -0.9, -0.4), Vector3(0.0, -1.0, -0.2)], "L": [Vector3(0.35, -0.85, -0.35), Vector3(0.1, -0.9, -0.4), Vector3(0.0, -1.0, -0.2)], "fR": [1.45, 1.45, 1.45, 1.45, 0.9], "fL": [1.45, 1.45, 1.45, 1.45, 0.9], "spine": 24.0, "neck": -8.0, "crouch": 0.55}, "rel": {"R": [Vector3(-0.45, 0.88, 0.15), Vector3(-0.35, 0.9, 0.25), Vector3(-0.3, 0.9, 0.3)], "L": [Vector3(0.45, 0.88, 0.15), Vector3(0.35, 0.9, 0.25), Vector3(0.3, 0.9, 0.3)], "fR": [0.0, 0.0, 0.0, 0.0, 0.0], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": -14.0, "neck": -32.0}},
+	"shiranui_kuchibari_kaeshi": {"base": "seal", "pre": 0.22, "post": 0.5, "clip": "idle", "wclip": "idle", "wind": {"R": [Vector3(-0.3, -0.75, 0.55), Vector3(0.6, 0.6, 0.5), Vector3(0.4, 0.8, 0.4)], "L": [Vector3(0.3, -0.5, 0.8), Vector3(-0.1, 0.3, 0.95), Vector3(0.0, 0.6, 0.8)], "fR": [1.0, 1.4, 1.4, 1.4, 0.7], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 10.0, "crouch": 0.35}, "rel": {"R": [Vector3(-0.3, -0.75, 0.55), Vector3(0.6, 0.6, 0.5), Vector3(0.4, 0.8, 0.4)], "L": [Vector3(0.3, -0.5, 0.8), Vector3(-0.1, 0.3, 0.95), Vector3(0.0, 0.6, 0.8)], "fR": [1.0, 1.4, 1.4, 1.4, 0.7], "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "spine": 14.0, "neck": 4.0, "crouch": 0.45}},
 	"hagoromo_usho_kou": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
 	"hagoromo_hane_shuriken": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
 	"hagoromo_hane_goromo": {"base": "seal", "pre": 0.4, "post": 0.5, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3]}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 6.0}},
@@ -4757,7 +4758,7 @@ func p_katon_karyudan(c: Node3D, t: Node3D) -> void:
 
 ## Büyük Ateş Cennet Hapsi: hedefin çevresinde alev parmaklıkları yükselir — kafeste yanar
 func p_katon_tenro(c: Node3D, t: Node3D) -> void:
-	LazyFx.g("KatonFXA").katon_tenro(self, c, t)
+	LazyFx.g("TenroFX").katon_tenro(self, c, t)   # kanon işleyiş (2026-12-01): avuçla damga, chakra mührü, menzil dışı içten yanma
 
 
 ## Akıllı Çalışma: ağızdan devasa alev patlaması — önündeki her şey ateş topunun içinde kalır
@@ -7033,6 +7034,11 @@ func p_kinkoju_no_fuda(c: Node3D, t: Node3D) -> void:
 
 
 ## Kendi Yaşamıyla Yeniden Doğuş: yerde yeşil çakra halkaları, avuçlarda mavi ışık — kullanıcı can verir, tamamen yenilenir ve kalkan kazanır
+## Katon: Onidōrō (Demon Lantern; Kusagakure, Blood Prison): KatonFXOni
+func p_katon_onidoro(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("KatonFXOni").katon_onidoro(self, c, t)
+
+
 func p_kisho_tensei(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("KinjutsuFXA").kisho_tensei(self, c, _t)
 
@@ -19577,20 +19583,39 @@ func p_fuma_kaeshi_fusha(c: Node3D, t: Node3D) -> void:
 ## kanondaki kullanımlarından türetildi: isabetli atış, tenketsu noktasına batırma (Haku), ağızdan fırlatma (Genma), felç.
 
 ## Tek senbon iğnesi: ince uzun çelik (uç -Z)
-func _senbon_node() -> Node3D:
+func _senbon_node(col := Color(0.8, 0.82, 0.86)) -> Node3D:
 	var n = Node3D.new()
 	var b = MB.new()
-	b.add("cyl", Vector3(0, 0, 0), Vector3(0.014, 0.5, 0.014), Color(0.8, 0.82, 0.86), Vector3(90, 0, 0), 4)
-	b.add("cone", Vector3(0, 0, -0.27), Vector3(0.016, 0.05, 0.016), Color(0.9, 0.92, 0.95), Vector3(-90, 0, 0), 4)
+	b.add("cyl", Vector3(0, 0, 0), Vector3(0.014, 0.5, 0.014), col, Vector3(90, 0, 0), 4)
+	b.add("cone", Vector3(0, 0, -0.27), Vector3(0.016, 0.05, 0.016), col.lightened(0.15), Vector3(-90, 0, 0), 4)
 	n.add_child(mesh_of(b))
 	return n
+
+
+## Senbon parıltısı: elden çıkarken iğne hattında bir an yanan ince çelik çizgi (Shiranui'nin kendi izi; ortak rüzgâr izi değil)
+func _senbon_glint(from: Vector3, dir: Vector3, col := Color(0.92, 0.95, 1.0)) -> void:
+	var b = MB.new()
+	b.add("box", Vector3(0, 0, -1.2), Vector3(0.008, 0.008, 2.4), col)
+	var mi = mesh_of(b)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(col.r, col.g, col.b, 0.7)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_add(mi, from)
+	if dir.length() > 0.01:
+		mi.look_at(from + dir, Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.RIGHT)
+	var tw = mi.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.14)
+	tw.tween_callback(mi.queue_free)
 
 
 ## Senbon atışı: hızlı, ince iz; on_hit isteğe bağlı
 func _senbon_shot(c: Node3D, from: Vector3, dir: Vector3, info: Dictionary, homing: Node3D = null, on_hit := Callable(), speed := 60.0) -> Projectile:
 	var pr = shot(c, from, dir, speed, _senbon_node(), info, homing, false, 1.0, on_hit)
 	pr.radius = 0.25
-	WindFX.streak(func(u: float) -> Vector3: return from + dir * u * 3.0, 0.1, 0.02, Color(0.9, 0.93, 1.0, 0.6), 0.0, 4)
+	_senbon_glint(from, dir)
 	return pr
 
 
@@ -19622,6 +19647,15 @@ func p_shiranui_senbon_ame(c: Node3D, t: Node3D) -> void:
 	var at: Vector3 = gp(tt.global_position if tt else c.global_position + d * 9.0)
 	var R = 3.0
 	Sfx.play("whoosh", c.global_position, 1.6)
+	var hp0: Vector3 = hand_pos(c)
+	for q in 9:   # avuçtan göğe savrulan iğneler: yükselir, tepe noktasında kaybolur, sonra yağar
+		var up = _senbon_node()
+		scene_add(up, hp0)
+		var top: Vector3 = at.lerp(hp0, 0.5) + Vector3(randf_range(-1.5, 1.5), 9.0 + randf_range(0.0, 2.0), randf_range(-1.5, 1.5))
+		up.look_at(top, Vector3.RIGHT)
+		var twu = up.create_tween()
+		twu.tween_property(up, "global_position", top, 0.45 + q * 0.02).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		twu.tween_callback(up.queue_free)
 	every(0.8, 0.04, func(i, _k):
 		if i < 5:
 			return
@@ -19681,7 +19715,8 @@ func p_shiranui_kage_bari(c: Node3D, t: Node3D) -> void:
 	after(0.04, func():
 		var cc = cw.get_ref()
 		if cc != null and live(cc):
-			_senbon_shot(cc, from - dir * 0.3, dir, inf(cc, id, 0.9, {"knock": 1.0, "kind": "heavy", "bleed": 2.0, "hitstop": 0.05, "pierce_guard": true}), tt))
+			var pr2 = shot(cc, from - dir * 0.3, dir, 60.0, _senbon_node(Color(0.12, 0.12, 0.15)), inf(cc, id, 0.9, {"knock": 1.0, "kind": "heavy", "bleed": 2.0, "hitstop": 0.05, "pierce_guard": true}), tt, false, 1.0)
+			pr2.radius = 0.25)   # gölge iğne: koyu, parıltısız (ilkinin arkasında görünmez)
 	Sfx.play("throw_kunai", from, 1.9)
 
 
@@ -19698,6 +19733,23 @@ func p_shiranui_kagenui_bari(c: Node3D, t: Node3D) -> void:
 	var cw = weakref(c)
 	var tw = weakref(tt)
 	var at: Vector3 = gp(tt.global_position)
+	var shade = MeshInstance3D.new()   # çivilenen gölge: hedefin ayak dibinde koyu, iğnelerin gerdiği leke
+	var sq = QuadMesh.new()
+	sq.size = Vector2(1.3, 1.7)
+	sq.orientation = PlaneMesh.FACE_Y
+	shade.mesh = sq
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_color = Color(0.02, 0.02, 0.04, 0.55)
+	shade.material_override = sm
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_add(shade, at + Vector3.UP * 0.03)
+	shade.rotation.y = atan2(d.x, d.z)
+	var tws = shade.create_tween()
+	tws.tween_interval(1.8)
+	tws.tween_property(sm, "albedo_color:a", 0.0, 0.3)
+	tws.tween_callback(shade.queue_free)
 	for k in 6:   # ayak dibine eğik saplanan iğneler
 		var a = k * TAU / 6.0
 		var p: Vector3 = at + Vector3(cos(a), 0, sin(a)) * 0.45
@@ -19753,6 +19805,11 @@ func p_shiranui_senbon_ogi(c: Node3D, t: Node3D) -> void:
 ## düşürür, her birine atana bir iğneyle karşılık verirsin
 func p_shiranui_kuchibari_kaeshi(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("WeaponFX").shiranui_kuchibari_kaeshi(self, c, _t)
+
+
+## Shiranui Hiden: Senbon Shigure* — S sınıfı: göğe savrulan yüzlerce iğne yağar, saplanır, Kaplan mührüyle kalkıp düşmanı çiviler
+func p_shiranui_senbon_shigure(c: Node3D, t: Node3D) -> void:
+	load("res://scripts/combat/fx/shiranui_fx_s.gd").cast(self, c, t)
 
 
 # ───────────────────────── Hagoromo (Savaşan Devletler savaşçı soyu) ─────────────────────────
