@@ -273,6 +273,7 @@ func _load_world() -> void:
 		patches.append({"id": pd["id"], "x0": float(pd["x0"]), "z0": -float(pd["y1"]), "size": float(pd["size"]), "n": n,
 			"res": float(pd["res"]), "fade": float(pd["fade"]), "data": pb.to_float32_array(),
 			"tex": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, pb))})
+	patches.append(_hozuki_patch())   # Hōzuki-jō gölü: arazi gerçekten göl yatağı gibi çöker (su ovanın altında, kıyı doğal)
 	_default_gates()
 	for rl in JSON.parse_string(FileAccess.get_file_as_string("res://data/world/roads.json")):
 		var pts := PackedVector2Array()
@@ -301,6 +302,44 @@ func _load_world() -> void:
 ## Godot dünya koordinatı -> harita (x doğu, y kuzey)
 func to_map(p: Vector3) -> Vector2:
 	return Vector2(p.x, -p.z)
+
+
+## Hōzuki-jō göl yatağı (4. arazi yaması, açılışta hesaplanır): gölün içi kıyıdan yumuşakça iner, ortası derin. Su yüzeyi
+## kıyı halkasının en alçak zemininin 1.2 m altında (eskiden halkanın en YÜKSEK zemininin üstündeydi: su ovanın üstünde havada
+## bir levha gibi duruyor, kıyı kayaları ve göl dibi havada kalıyordu — 2026-12-01 kullanıcı).
+var hozuki_water := 0.0
+func _hozuki_patch() -> Dictionary:
+	var H = load("res://scripts/world/hozuki_castle.gd")
+	var c := from_map(H.MAP)
+	var R: float = H.LAKE_R
+	var size := (R + 60.0) * 2.0
+	var pres := 2.0
+	var n := int(size / pres) + 2
+	var px0 := c.x - size * 0.5
+	var pz0 := c.z - size * 0.5
+	var lo := 1e9
+	for k in 48:
+		var a := TAU * k / 48.0
+		lo = minf(lo, terrain_height(c.x + cos(a) * (R + 6.0), c.z + sin(a) * (R + 6.0)))
+	hozuki_water = lo - 1.2
+	var data := PackedFloat32Array()
+	data.resize(n * n)
+	for iz in n:
+		for ix in n:
+			var x := px0 + (ix + 0.5) * pres
+			var z := pz0 + (iz + 0.5) * pres
+			var r := Vector2(x - c.x, z - c.z).length()
+			var base := terrain_height(x, z)
+			var h := base
+			if r < R - 2.0:
+				h = hozuki_water - lerpf(1.2, 6.0, smoothstep(R - 2.0, R - 32.0, r))
+			elif r < R + 2.0:   # kıyı seti: suyun kenarı zeminle kesişir (su levhasının kenarı havada görünmesin)
+				h = lerpf(hozuki_water - 1.2, hozuki_water + 0.5, smoothstep(R - 2.0, R + 2.0, r))
+			elif r < R + 26.0:
+				h = lerpf(hozuki_water + 0.5, maxf(base, hozuki_water + 0.5), smoothstep(R + 2.0, R + 26.0, r))
+			data[iz * n + ix] = h
+	return {"id": "hozuki", "x0": px0, "z0": pz0, "size": size, "n": n, "res": pres, "fade": 16.0, "data": data,
+		"tex": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, data.to_byte_array()))}
 
 
 func from_map(m: Vector2, h: float = NAN) -> Vector3:
@@ -735,7 +774,7 @@ func setup_height_material(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("detail_max", detail_max)
 	var rects := []
 	var infos := []
-	for k in 3:
+	for k in 4:
 		if k < patches.size():
 			var pt: Dictionary = patches[k]
 			mat.set_shader_parameter("patch%d" % k, pt["tex"])

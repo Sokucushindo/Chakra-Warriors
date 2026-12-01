@@ -11082,10 +11082,10 @@ func _attachments() -> void:
 ## Silah kını yeri: pouch = kunai çantası/kılıfı (görünmez), hip = sol kalçada kınlı kılıç (çapraz çekiş),
 ## back = sırtta çapraz (dev kılıçlar, sopalar), low_back = belin arkasında yatay, belt = yan kalçada asılı
 const SHEATH_OF := {"blade": "pouch", "dual": "pouch", "claw": "pouch", "sickle": "belt", "sword": "hip", "heavy": "back", "staff": "back", "chain": "belt", "fan": "back"}
-const SHEATH_ID := {"chakra_oltasi": "back", "ryujin": "belt", "kuwa": "back", "naitosodo": "belt", "hono_ken": "back", "gariando": "back", "ei_yumi": "pouch", "ei_yumi_yay": "back", "igne_tufegi": "belt", "dako": "back", "kunai_hasshaki": "back", "flail": "belt", "kusari_fubo": "belt", "cift_tirpan": "back", "kunai_to": "back", "yumi": "pouch", "sapan": "pouch", "yumi_yay": "back", "sapan_catal": "belt", "arbalet": "back", "fukiya": "back", "temari_ogi": "back", "mateki": "belt", "raijin": "belt", "tanto": "low_back", "ikiz_hancer": "low_back", "tonfa": "belt", "bashosen": "back", "yagura_sopa": "back", "kama": "back", "sai": "belt", "kiba": "back", "nodachi": "back", "kusanagi": "hip", "hiraishin_kunai": "belt", "kusarigama": "back", "fuma_shuriken": "back", "kyodai_shuriken": "back", "fuma_makimono": "back"}
+const SHEATH_ID := {"chakra_oltasi": "back", "ryujin": "belt", "kuwa": "back", "naitosodo": "belt", "hono_ken": "back", "gariando": "back", "ei_yumi": "pouch", "ei_yumi_yay": "back", "igne_tufegi": "belt", "dako": "back", "kunai_hasshaki": "back", "flail": "belt", "kusari_fubo": "belt", "cift_tirpan": "back", "kunai_to": "back", "yumi": "pouch", "sapan": "pouch", "yumi_yay": "back", "sapan_catal": "belt", "arbalet": "back", "fukiya": "back", "temari_ogi": "back", "mateki": "belt", "raijin": "belt", "tanto": "low_back", "ikiz_hancer": "low_back", "tonfa": "belt", "bashosen": "back", "yagura_sopa": "back", "kama": "back", "sai": "belt", "kiba": "back", "nodachi": "back", "kusanagi": "hip", "chokuto": "low_back", "hiraishin_kunai": "belt", "kusarigama": "back", "fuma_shuriken": "back", "kyodai_shuriken": "back", "fuma_makimono": "back"}
 ## Kınlı kılıçlar: [kın başı z, kın ucu z, kalınlık, genişlik] (silah uzayında, kabza 0, namlu +Z)
 const SAYA := {"kurosawa": [0.085, 1.1, 0.044, 0.062], "katana": [0.075, 0.84, 0.042, 0.06], "kokuto": [0.075, 0.84, 0.042, 0.06], "wakizashi": [0.05, 0.6, 0.04, 0.055], "nodachi": [0.1, 1.38, 0.05, 0.11],
-	"tanto": [0.06, 0.4, 0.045, 0.045], "chokuto": [0.13, 0.9, 0.05, 0.05]}
+	"tanto": [0.06, 0.4, 0.045, 0.045], "chokuto": [0.09, 1.02, 0.042, 0.052]}
 const BackV2 = preload("res://scripts/actors/back_v2.gd")
 const SetV2 = preload("res://scripts/actors/set_v2.gd")
 const SHEATH_DUR := 0.42
@@ -11438,7 +11438,14 @@ func _sheath_holder(kind: String, side: String, id: String, node: Node3D) -> Nod
 		"low_back":
 			var hp = _grest(skel.find_bone("Hips")).origin
 			var b = _frame(Vector3(-sx, 0.12, 0.0), Vector3(0, 0, -1))
-			xf = Transform3D(b, hp + Vector3(0, 0.12, -0.17) - b.z * mid)
+			var lz := -0.17
+			if id == "chokuto":
+				# uzun kın: belin arka yüzüne yasla (sabit -0.17 m'de sırtla kın arasında boşluk kalıyordu, 2026-12-01 kullanıcı)
+				var bz2 = _back_z(hp.y + 0.12)
+				if bz2 < 0.0:
+					var pad2 = 0.02 + (0.025 if look.get("vest") != null else 0.0) + (0.04 if look.get("outer_style") != null else 0.0)
+					lz = bz2 - pad2 - float(SAYA[id][2]) * 0.5
+			xf = Transform3D(b, hp + Vector3(0, 0.12, lz) - b.z * mid)
 		_ when id == "tonfa":
 			# tonfa: uzun gövde silah uzayında -x boyunca -> gövde uyluk boyunca aşağı sarkar, yan kabza öne bakar
 			var hp = _grest(skel.find_bone("Hips")).origin
@@ -11513,8 +11520,8 @@ func _sheath_holder(kind: String, side: String, id: String, node: Node3D) -> Nod
 	if SAYA.has(id):
 		var s: Array = SAYA[id]
 		var m = MB.new()
-		var lacq = Color(0.09, 0.08, 0.1)
-		var gold = Color(0.72, 0.58, 0.3)
+		var lacq = Color(0.09, 0.08, 0.1) if id != "chokuto" else Color(0.55, 0.08, 0.07)   # chokutō: kaynakta kırmızı saya
+		var gold = Color(0.72, 0.58, 0.3) if id != "chokuto" else Color(0.66, 0.47, 0.24)
 		var ln: float = s[1] - s[0]
 		if id == "kurosawa":   # namlunun eğrisini izleyen kına (düz silindirden namlu yandan taşıyordu)
 			load("res://scripts/combat/fx/kurosawa_fx.gd").build_saya(m)
@@ -13169,10 +13176,7 @@ static func weapon_mesh(id: String) -> ArrayMesh:
 			b.add("box", Vector3(0, 0.012, 0.42), Vector3(0.012, 0.007, 0.8), Color(0.97, 0.98, 1.0))
 			b.add("cone", Vector3(0, 0, 0.85), Vector3(0.01, 0.07, 0.032), silv, Vector3(90, 0, 0), 4)
 		"chokuto":
-			b.add("cyl", Vector3(0, 0, -0.08), Vector3(0.032, 0.22, 0.032), Color(0.85, 0.85, 0.85), Vector3(90, 0, 0), 8)
-			b.add("box", Vector3(0, 0, 0.04), Vector3(0.05, 0.05, 0.02), dark)
-			b.add("box", Vector3(0, 0, 0.5), Vector3(0.012, 0.03, 0.88), Color(0.85, 0.87, 0.9))
-			b.add("cone", Vector3(0, 0, 0.97), Vector3(0.012, 0.06, 0.03), Color(0.85, 0.87, 0.9), Vector3(90, 0, 0), 4)
+			load("res://scripts/combat/fx/chokuto_model.gd").build(b)   # 2026-12-01: Sasuke'nin savaş sonrası kılıcı (refs/chokuto)
 		"raijin":
 			# Raijin no Ken (kaynak raijinornek.png): yalnız kabza — koyu gri-mor sap, ucunda yarıklı halka topuz, kısa bilezik,
 			# kabzanın önünde yana kıvrılan hilal kanca muhafız. Ağız: kabzadan çıkan uzun sarı-yeşil ışın (ayrı parlayan düğüm).
@@ -13869,7 +13873,7 @@ func _update_shk(dt: float) -> void:
 
 
 ## anahtar animasyonlu silahlar: [tutuş kaydırma (yumruk sap boyunca ileri), iz başı z, iz ucu z, elden uca boy]
-const KEY_WEAPON := {"ryujin": [0.0, 0.14, 0.98, 1.0], "kuwa": [0.0, 0.8, 1.1, 1.13], "naitosodo": [0.0, 0.15, 0.7, 0.72], "hono_ken": [0.0, 0.2, 1.1, 1.17], "gariando": [0.0, 0.2, 1.0, 1.06], "kajiki_mori": [0.0, 0.95, 1.9, 1.95], "igne_tufegi": [0.0, 0.3, 0.45, 0.47], "dako": [0.0, 0.5, 1.3, 1.4], "jidanda": [0.0, 0.7, 1.6, 1.65], "kunai_hasshaki": [0.0, 0.2, 0.62, 0.66], "cift_tirpan": [0.0, 0.9, 1.5, 1.55], "katoringu": [0.0, 0.9, 1.3, 1.34], "nunoboko": [0.0, 0.5, 2.35, 2.45], "natato": [0.0, 0.3, 1.42, 1.45], "kunai_to": [0.0, 0.1, 1.02, 1.05], "kaeri_yari": [0.0, 0.5, 1.44, 1.46], "ono": [0.0, 0.5, 1.5, 1.55], "katar": [0.0, 0.1, 0.44, 0.44], "amagasa": [0.0, 0.5, 1.0, 1.05], "sasumata": [0.0, 1.25, 1.85, 1.9], "konbo": [0.0, 0.35, 0.95, 0.98], "kanabo": [0.0, 0.6, 1.36, 1.4], "fukiya": [0.1, 0.5, 0.72, 0.72], "shakujo": [0.0, 0.7, 1.2, 1.24], "temari_ogi": [0.0, 0.3, 1.4, 1.45], "kokuto": [0.0, 0.2, 0.8, 0.82], "shichiseiken": [0.0, 0.25, 1.3, 1.35], "johyo": [0.0, 0.05, 0.25, 0.26], "nunchaku": [0.0, 0.0, 0.28, 0.3], "mizrak": [0.0, 0.5, 1.45, 1.48], "kamci": [0.0, 0.0, 0.22, 0.24], "sansetsukon": [0.0, 0.0, 0.62, 0.64], "samehada": [0.58, 0.45, 1.9, 1.95], "gunbai": [0.0, 0.85, 2.3, 2.4], "kunai": [0.0, 0.08, 0.3, 0.3], "raijin": [0.0, 0.1, 1.5, 1.5], "uc_tirpan": [0.0, 1.1, 1.95, 1.92], "shibuki": [0.0, 0.45, 1.3, 1.45], "kabutowari": [0.0, 0.3, 0.82, 0.85], "ruzgar_bicak": [0.0, 0.1, 0.6, 0.62], "hiraishin_kunai": [0.0, 0.14, 0.47, 0.48], "homatsu_kiseru": [0.1, 0.02, 0.13, 0.14], "kusanagi": [0.0, 0.21, 1.08, 1.09], "kusarigama": [0.0, 0.3, 0.8, 0.85], "fuma_shuriken": [0.0, 0.05, 0.6, 0.62], "kyodai_shuriken": [0.0, 0.1, 1.3, 1.3], "fuma_makimono": [0.0, 0.05, 0.25, 0.26], "nuibari": [0.0, 0.1, 1.62, 1.62], "savas_cekici": [0.0, 1.1, 1.58, 1.58], "zincirli_kunai": [0.0, 0.06, 0.38, 0.38], "bashosen": [0.0, 0.55, 1.4, 1.45], "kubikiribocho": [0.0, 0.3, 1.9, 1.9], "yagura_sopa": [0.0, 0.87, 1.77, 1.8], "kongo_asa": [0.0, 0.6, 1.25, 1.26], "yelpaze": [0.0, 0.2, 0.6, 0.62], "kama": [0.0, 1.0, 1.62, 1.64], "pence": [0.0, 0.1, 0.48, 0.48], "senbon": [0.0, 0.05, 0.22, 0.22], "hiramekarei": [0.0, 0.3, 1.3, 1.33], "bo": [0.0, 0.4, 0.95, 0.95], "kiba": [0.0, 0.2, 1.11, 1.15]}   # uzunluklar silahın kendi ölçeğiyle çarpılır
+const KEY_WEAPON := {"ryujin": [0.0, 0.14, 0.98, 1.0], "kuwa": [0.0, 0.8, 1.1, 1.13], "naitosodo": [0.0, 0.15, 0.7, 0.72], "hono_ken": [0.0, 0.2, 1.1, 1.17], "gariando": [0.0, 0.2, 1.0, 1.06], "kajiki_mori": [0.0, 0.95, 1.9, 1.95], "igne_tufegi": [0.0, 0.3, 0.45, 0.47], "dako": [0.0, 0.5, 1.3, 1.4], "jidanda": [0.0, 0.7, 1.6, 1.65], "kunai_hasshaki": [0.0, 0.2, 0.62, 0.66], "cift_tirpan": [0.0, 0.9, 1.5, 1.55], "katoringu": [0.0, 0.9, 1.3, 1.34], "nunoboko": [0.0, 0.5, 2.35, 2.45], "natato": [0.0, 0.3, 1.42, 1.45], "kunai_to": [0.0, 0.1, 1.02, 1.05], "kaeri_yari": [0.0, 0.5, 1.44, 1.46], "ono": [0.0, 0.5, 1.5, 1.55], "katar": [0.0, 0.1, 0.44, 0.44], "amagasa": [0.0, 0.5, 1.0, 1.05], "sasumata": [0.0, 1.25, 1.85, 1.9], "konbo": [0.0, 0.35, 0.95, 0.98], "kanabo": [0.0, 0.6, 1.36, 1.4], "fukiya": [0.1, 0.5, 0.72, 0.72], "shakujo": [0.0, 0.7, 1.2, 1.24], "temari_ogi": [0.0, 0.3, 1.4, 1.45], "kokuto": [0.0, 0.2, 0.8, 0.82], "shichiseiken": [0.0, 0.25, 1.3, 1.35], "johyo": [0.0, 0.05, 0.25, 0.26], "nunchaku": [0.0, 0.0, 0.28, 0.3], "mizrak": [0.0, 0.5, 1.45, 1.48], "kamci": [0.0, 0.0, 0.22, 0.24], "sansetsukon": [0.0, 0.0, 0.62, 0.64], "samehada": [0.58, 0.45, 1.9, 1.95], "gunbai": [0.0, 0.85, 2.3, 2.4], "kunai": [0.0, 0.08, 0.3, 0.3], "raijin": [0.0, 0.1, 1.5, 1.5], "uc_tirpan": [0.0, 1.1, 1.95, 1.92], "shibuki": [0.0, 0.45, 1.3, 1.45], "kabutowari": [0.0, 0.3, 0.82, 0.85], "ruzgar_bicak": [0.0, 0.1, 0.6, 0.62], "hiraishin_kunai": [0.0, 0.14, 0.47, 0.48], "homatsu_kiseru": [0.1, 0.02, 0.13, 0.14], "kusanagi": [0.0, 0.21, 1.08, 1.09], "chokuto": [0.0, 0.14, 1.0, 1.0], "kusarigama": [0.0, 0.3, 0.8, 0.85], "fuma_shuriken": [0.0, 0.05, 0.6, 0.62], "kyodai_shuriken": [0.0, 0.1, 1.3, 1.3], "fuma_makimono": [0.0, 0.05, 0.25, 0.26], "nuibari": [0.0, 0.1, 1.62, 1.62], "savas_cekici": [0.0, 1.1, 1.58, 1.58], "zincirli_kunai": [0.0, 0.06, 0.38, 0.38], "bashosen": [0.0, 0.55, 1.4, 1.45], "kubikiribocho": [0.0, 0.3, 1.9, 1.9], "yagura_sopa": [0.0, 0.87, 1.77, 1.8], "kongo_asa": [0.0, 0.6, 1.25, 1.26], "yelpaze": [0.0, 0.2, 0.6, 0.62], "kama": [0.0, 1.0, 1.62, 1.64], "pence": [0.0, 0.1, 0.48, 0.48], "senbon": [0.0, 0.05, 0.22, 0.22], "hiramekarei": [0.0, 0.3, 1.3, 1.33], "bo": [0.0, 0.4, 0.95, 0.95], "kiba": [0.0, 0.2, 1.11, 1.15]}   # uzunluklar silahın kendi ölçeğiyle çarpılır
 
 
 static var _kp_cache := {}

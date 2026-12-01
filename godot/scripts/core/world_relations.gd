@@ -215,6 +215,7 @@ static func leader(v: String) -> Vector2:
 static func tick(dt: float) -> void:
 	if Game.profile.is_empty() or not WorldPeople.data().get("init", false):
 		return
+	LazyFx.g("WarFront").tick(dt)   # cephe: oyuncu yaklaşınca kamplar + gerçek çatışma
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -224,6 +225,7 @@ static func tick(dt: float) -> void:
 
 static func turn() -> void:
 	var d = D()
+	LazyFx.g("WarHome").peace_turn()   # barıştaki köylerde savaş yorgunluğu söner
 	# 1) Kage'lerin mizacı ilişkiyi yavaşça kendi yönüne çeker; anlaşmalar ilişkiyi tutar
 	for k in d["pairs"]:
 		var ab = String(k).split("|")
@@ -545,6 +547,9 @@ static func _war_turn(k: String) -> void:
 	var ab = k.split("|")
 	var a: String = ab[0]
 	var b: String = ab[1]
+	LazyFx.g("WarHome").war_turn(k, a, b, int(w["turns"]))   # halk bunalır: protesto, göç, güven oyu (barış da çıkabilir)
+	if not d["war"].has(k):
+		return
 	# ateşkes: ağır kayıp, temkinli / sıcak liderler, uzun savaş
 	var da = int((w["dead"] as Dictionary).get(a, 0))
 	var db = int((w["dead"] as Dictionary).get(b, 0))
@@ -611,9 +616,11 @@ static func battle(a: String, b: String, bonus := {}) -> Dictionary:
 	var dead = []
 	for i in mini(ls.size(), randi_range(1, 2)):
 		WorldPeople._die(ls[i], "%s–%s savaşında, %s cephesinde düştü" % [vn(a), vn(b), place])
+		LazyFx.g("WarHome").on_war_dead(ls[i], lose)   # klanı kırılır, çocukları yetim kalabilir
 		dead.append(String(ls[i]["name"]))
 	if randf() < 0.4:
 		WorldPeople._die(ws[0], "%s–%s savaşında, %s cephesinde düştü" % [vn(a), vn(b), place])
+		LazyFx.g("WarHome").on_war_dead(ws[0], win)
 		_add_dead(k, win, 1)
 	_add_dead(k, lose, dead.size())
 	for p in ws:

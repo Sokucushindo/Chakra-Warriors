@@ -944,6 +944,7 @@ func daily_income() -> int:
 	inc -= LazyFx.g("KageInvest").upkeep(Progress.home())   # binaların bakımı
 	inc += int(k.get("clan_inc", 0))   # klan konularındaki kararlar (dükkân izni, vergi indirimi, maaş...)
 	inc += LazyFx.g("KageInvest").income(Progress.home())   # köy yatırımları (pazar sokağı, han, tema yapıları)
+	inc += LazyFx.g("WarHome").income_mod(Progress.home(), inc)   # savaşın yükü: yetim bakımı, protestoda kapanan dükkânlar
 	return inc
 
 

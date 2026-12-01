@@ -880,6 +880,24 @@ func _patrol(dt: float) -> void:
 	model.play("walk", 0.2)
 
 
+## Güç farkı: hedeften çok güçlü ninja "saldırgan" olur (0 eşit/zayıf, 1 = 40+ Güç üstün). Kaçıp vurana (kite) nefes
+## aldırmaz: daha yakından ve daha sık atılır, kaçanı hızlı kovalar, jutsu arası kısalır. Hedef oyuncu ya da NPC fark etmez.
+## (2026-12-01 Discord: Güç 45 genin, Güç 90 düşmanı kaçıp vurarak öldürüyordu.) Genel formül değil: yalnız kovalama davranışı.
+var _gap_v := 0.0
+var _gap_t := 0.0
+func _gap() -> float:
+	var nowg := Game.now()
+	if nowg < _gap_t:
+		return _gap_v
+	_gap_t = nowg + 1.0
+	_gap_v = 0.0
+	if target == null or not is_instance_valid(target) or not _is_ninja():
+		return 0.0
+	var tl := float(Mastery.power(Game.profile)) if target == Game.player else float(target.get("level") if target.get("level") != null else level)
+	_gap_v = clampf((float(level) - tl - 10.0) / 30.0, 0.0, 1.0)
+	return _gap_v
+
+
 var _mincost: Array = []
 var _mincost_t := 0.0
 func _chase(dt: float) -> void:
@@ -906,8 +924,10 @@ func _chase(dt: float) -> void:
 		_climb_leap(minf(up_dy, 40.0))
 		return
 	# hedef uzaklaşıyorsa ninja sıçrayışıyla kovala (oyuncu Ctrl ile kaçınca hiç yetişemiyorlardı)
-	if d > 16.0 and leap_cd <= 0.0 and _is_ninja() and global_position.y - Game.ground_height(global_position.x, global_position.z) < 0.5:
+	var gap := _gap()
+	if d > lerpf(16.0, 8.0, gap) and leap_cd <= 0.0 and _is_ninja() and global_position.y - Game.ground_height(global_position.x, global_position.z) < 0.5:
 		_ninja_leap(v.normalized(), d)
+		leap_cd /= 1.0 + gap * 1.5   # çok güçlü: sıçrayış arası kısalır, kaçanın peşini bırakmaz
 		return
 	# chakrası biten jutsucu: araya mesafe koyup chakra toplar (oyuncuyla aynı kural); dibindeyse önce geri sıçrar
 	if chg_cd <= 0.0 and _is_ninja() and not has_status("sealed"):
@@ -931,7 +951,7 @@ func _chase(dt: float) -> void:
 	var far_ok = (d > 4.0 or elevated) and d < 100.0   # oyuncuyla aynı uzak menzil çarpanı (eskiden 42 m)   # yüksekteki hedefe dibinden de atar
 	var near_ok = d <= 4.0 and not jl.is_empty() and randf() < (0.55 if (has_meta("kage_of") or has_meta("elite_boss")) else 1.0)   # jutsusu olan ninja dibinde de jutsu atar
 	if (far_ok or near_ok) and ranged_cd <= 0.0 and randf() < 0.8:
-		ranged_cd = randf_range(1.6, 3.2) / (float(arch["aggr"]) * (1.0 + skill))   # usta ninja daha sık jutsu atar
+		ranged_cd = randf_range(1.6, 3.2) / (float(arch["aggr"]) * (1.0 + skill) * (1.0 + gap * 0.6))   # usta ninja daha sık jutsu atar; çok güçlüsü nefes aldırmaz
 		# her jutsu oyuncudakiyle aynı bekleme süresine tabi (aynı dalga jutsusu 15 sn'de 6 kez gelmez)
 		var nowj = Game.now()
 		var ready = jl.filter(func(id): return nowj >= float(jcd.get(id, 0.0)))
@@ -979,7 +999,7 @@ func _chase(dt: float) -> void:
 			_jhold = 0.0
 			var ca = CastAnim.play(self, pick, -1.0)   # mühür + atma koreografisi: oyuncuyla aynı süre (mühür sayısı ve ustalık)
 			cast_release = clampf(ca.release_t, 0.45, 2.6)
-			jgap = nowj + cast_release + randf_range(2.5, 4.0) / (1.0 + skill * 1.5)   # usta ninja mühürü hızlı dizer: Güç 30 1.7-2.8 sn, Güç 80 1.3-2.1 sn
+			jgap = nowj + cast_release + randf_range(2.5, 4.0) / (1.0 + skill * 1.5 + gap)   # usta ninja mühürü hızlı dizer: Güç 30 1.7-2.8 sn, Güç 80 1.3-2.1 sn
 			set_meta("cast_id", pick)
 			state = "cast"
 			Jutsu.jutsu_prep.emit(self, pick, cast_release)
@@ -1013,9 +1033,11 @@ func _chase(dt: float) -> void:
 	if d > stop_d:
 		# yakın dövüş sırası yoksa etrafında dolaş
 		var sp: float = arch["speed"]
+		if gap > 0.0 and d > 5.0:
+			sp *= 1.0 + gap * 0.35   # çok güçlü: kaçanı hızlı kovalar
 		var dir = v.normalized()
 		# orta mesafeden atılma (usta ve saldırgan düşmanlar)
-		if stop_d < 3.0 and d > 3.5 and d < 11.0 and attack_cd <= 0.0 and (has_token or _tok_count() < _max_tokens()) and randf() < dt * (1.0 + skill * 3.0) * arch["aggr"]:   # uzakçı tarz atılmaz
+		if stop_d < 3.0 and d > 3.5 and d < 11.0 + gap * 4.0 and attack_cd <= 0.0 and (has_token or _tok_count() < _max_tokens()) and randf() < dt * (1.0 + skill * 3.0 + gap * 4.0) * arch["aggr"]:   # uzakçı tarz atılmaz
 			_lunge()
 			return
 		var side_s = 1.0 if int(get_instance_id()) % 2 == 0 else -1.0
@@ -1616,6 +1638,12 @@ func threat_color() -> Color:
 func take_hit(info: Dictionary) -> void:
 	if Combat.other_space(self, info):
 		return   # başka uzaydaki saldırganın hasarı geçmez (oyuncuyla aynı)
+	if has_meta("war_neutral") and info.get("attacker") == Game.player and float(info.get("dmg", 0.0)) > 0.0:
+		# cephede tarafsız oyuncu bu tarafa vurdu: o taraf artık ona da düşman (bütün takım)
+		var ws := String(get_meta("war_side", ""))
+		for e2 in get_tree().get_nodes_in_group("fighters"):
+			if e2 is Enemy and String(e2.get_meta("war_side", "")) == ws:
+				e2.remove_meta("war_neutral")
 	if sub_inv > 0.0 and not dead:
 		return   # Kawarimi anı: darbe kütüğe gider
 	# hazır Kawarimi (jutsu yuvası; oyuncuyla aynı — Player.take_hit): bloktan önce gelir, darbeyi kütük alır, saldıranın

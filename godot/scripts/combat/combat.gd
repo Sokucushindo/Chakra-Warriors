@@ -681,6 +681,8 @@ func hostile(a: Node, b: Node) -> bool:
 	var ta = a.get("team"); var tb = b.get("team")
 	if ta == null or tb == null:
 		return false
+	if (a == Game.player and b.has_meta("war_neutral")) or (b == Game.player and a.has_meta("war_neutral")):
+		return false   # cephede tarafsız oyuncuya iki taraf da dokunmaz (WarFront; vurursan döner: Enemy.take_hit)
 	if tb == "dummy" or ta == "dummy":
 		return ta != tb
 	if ta == "enemy" and tb == "enemy":
@@ -698,6 +700,8 @@ func faction_hostile(fa: String, fb: String) -> bool:
 		return true
 	if (fa in LAW and fb in ["rogue", "akatsuki"]) or (fb in LAW and fa in ["rogue", "akatsuki"]):
 		return true
+	if WorldRelations.at_war(fa, fb):
+		return true   # savaştaki iki köyün ninjaları karşılaştıkları her yerde dövüşür (cephe: WarFront)
 	return false
 
 

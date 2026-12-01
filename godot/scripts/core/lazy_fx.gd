@@ -289,6 +289,8 @@ const PATHS := {
 	"AkatsukiPanel": "res://scripts/ui/akatsuki_panel.gd",
 	"AkaRecruit": "res://scripts/core/aka_recruit.gd",
 	"KageOrders": "res://scripts/core/kage_orders.gd",
+	"WarHome": "res://scripts/core/war_home.gd",
+	"WarFront": "res://scripts/core/war_front.gd",
 	"Capture": "res://scripts/core/capture.gd",
 	"HozukiCastle": "res://scripts/world/hozuki_castle.gd",
 	"TenroFX": "res://scripts/combat/fx/tenro_fx.gd",

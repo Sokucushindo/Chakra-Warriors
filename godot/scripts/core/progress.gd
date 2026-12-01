@@ -481,6 +481,7 @@ static func scroll_sellable(jid: String) -> bool:
 ## Parşömeni olmayan genel element teknikleri (yalnız köy eğitmeni öğretiyordu; dükkânda hiç çıkmıyordu: Katon'da 44 teknikten
 ## yalnız 4'ünün parşömeni vardı). Göz / sennin / bijū / sözleşme / yol / yasak teknikler buraya girmez, kendi yollarıyla öğrenilir.
 const SCROLL_TRAINERS := ["konoha", "kiri", "suna", "iwa", "kumo"]
+const SCROLL_EXTRA := ["katon_onidoro"]   # köy dışı eğitmen tekniği ama parşömencide de satılır (2026-12-01 kullanıcı: Onidōrō Katon parşömenlerinde)
 func _ensure_scroll_items() -> void:
 	var have = {}
 	for iid in Data.items:
@@ -491,7 +492,7 @@ func _ensure_scroll_items() -> void:
 			continue
 		var j: Dictionary = Data.jutsu[jid]
 		var lp = String(j.get("learn", ""))
-		if (lp == "scroll" or lp.begins_with("trainer:") and lp.substr(8) in SCROLL_TRAINERS) and scroll_sellable(jid):
+		if (lp == "scroll" or lp.begins_with("trainer:") and lp.substr(8) in SCROLL_TRAINERS or jid in SCROLL_EXTRA) and scroll_sellable(jid):
 			Data.items["scroll_" + jid] = {"name": LazyFx.g("Lang").t("Parşömen: %s" % String(j["name"])), "kind": "scroll", "jutsu": jid, "_auto": true,
 				"price": [200, 200, 400, 800, 1600, 3000][clampi(int(j.get("tier", 2)), 0, 5)], "desc": String(j.get("desc", ""))}
 

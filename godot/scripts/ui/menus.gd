@@ -1294,6 +1294,14 @@ static func _friends_card(main: Node, left: Control) -> void:
 				ninja_menu(main, "relations"), 260, "person"))
 		else:
 			fv.add_child(LazyFx.g("UI").label("Takıma katılması için bağ %d olmalı: köyde rastlayınca sohbet et, hediye ver, dostça düello yap." % LazyFx.g("Friends").JOIN_BOND, 13, LazyFx.g("UI").MUTED))
+	# sevgiliyse: uzaktan da ayrılabilirsin (yanında olmasa bile; flörtü başka biriyle sürdürebilmek için)
+	if LazyFx.g("Friends").romance_of(id) == "sevgili":
+		fv.add_child(LazyFx.g("UI").button(LazyFx.g("Lang").t("Ayrıl (haber gönder)"), func():
+			Hud.dialog(LazyFx.g("Lang").t("Ayrıl"), LazyFx.g("Lang").t("%s ile ayrılmak istediğine emin misin?") % String(f["name"]), [
+				{"label": LazyFx.g("Lang").t("Evet, ayrıl"), "cb": func():
+					LazyFx.g("Friends").break_up(id, true)
+					ninja_menu(main, "relations")},
+				{"label": LazyFx.g("Lang").t("Vazgeç"), "cb": func(): pass}]), 260, "person"))
 	# Unut: ilişkiler listesinden kaldır (onay ister; eş, öğrenci ve takım hocası unutulmaz)
 	fv.add_child(LazyFx.g("UI").button("Unut", func():
 		var why = LazyFx.g("Friends").forget_block(id)

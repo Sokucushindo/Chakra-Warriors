@@ -16,6 +16,7 @@ const TABLE := {
 	"hiraishin_kunai": [preload("res://scripts/combat/hiraishin_anim.gd"), 1.0],
 	"homatsu_kiseru": [preload("res://scripts/combat/kiseru_anim.gd"), 1.0],
 	"kusanagi": [preload("res://scripts/combat/kusanagi_anim.gd"), 1.0],
+	"chokuto": [preload("res://scripts/combat/chokuto_anim.gd"), 1.0],   # Sasuke'nin savaş sonrası kılıcı: kendi kombosu
 	"kusarigama": [preload("res://scripts/combat/kusarigama_anim.gd"), 1.0],
 	"fuma_shuriken": [preload("res://scripts/combat/fuma_anim.gd"), 1.0],
 	"kyodai_shuriken": [preload("res://scripts/combat/kyodai_anim.gd"), 0.95],
@@ -169,7 +170,7 @@ const TABLE := {
 const RANGED := ["ei_yumi", "igne_tufegi", "kunai_hasshaki", "enmaku_kote", "shinobigote", "katoringu", "fuma_shuriken", "kyodai_shuriken", "fuma_makimono", "senbon", "mateki", "yumi", "arbalet", "fukiya", "sapan", "bilek_senbon"]   # mateki: genjutsu flütü, uzakta durup çalar
 ## silah ağırlığı (0 hafif .. 1 ağır): kol/silah yaylanması (PoseOverlay.key_mass) — ağır silah gecikip taşar
 const MASS := {"temari_ogi": 0.65, "uc_tirpan": 1.0, "samehada": 0.9, "kabutowari": 0.9, "shibuki": 0.85, "gunbai": 0.8, "raijin": 0.35, "kunai": 0.1,
-	"yumi": 0.12, "arbalet": 0.5, "fukiya": 0.06, "sapan": 0.05, "bilek_senbon": 0.08, "kyomei_supika": 0.3, "amagasa": 0.18, "sasumata": 0.45, "konbo": 0.92, "kanabo": 1.0, "ono": 0.88, "tate": 0.3, "katar": 0.12, "natato": 0.9, "oni_kote": 0.6, "kunai_to": 0.3, "kaeri_yari": 0.12, "kusari_fundo": 0.22, "kurosawa": 0.32, "tekko": 0.18, "shinobigote": 0.1, "katoringu": 0.8, "nunoboko": 0.5, "flail": 0.7, "kusari_fubo": 0.25, "cift_tirpan": 0.55, "nester": 0.04, "kunai_hasshaki": 0.42, "enmaku_kote": 0.15, "igne_tufegi": 0.12, "dako": 0.25, "tsurukame": 0.5, "jidanda": 0.95, "hasami_kote": 0.72, "soha_kote": 0.16, "doriru_ude": 0.95, "kajiki_mori": 0.5, "ei_yumi": 0.15, "hono_ken": 0.62, "gariando": 0.34, "fujaku": 0.14, "kuwa": 0.6, "naitosodo": 0.25, "hiraki_tate": 0.2, "nobi_ude": 0.55, "sekka_kote": 0.25, "tenro_doriru": 0.7, "ryujin": 0.25, "jo": 0.25, "chakra_oltasi": 0.1, "shakujo": 0.55, "sai": 0.2, "chakra_bicak": 0.25, "ruzgar_bicak": 0.1, "hiraishin_kunai": 0.15, "homatsu_kiseru": 0.3, "kusanagi": 0.35, "kusarigama": 0.55, "fuma_shuriken": 0.4, "kyodai_shuriken": 1.0, "fuma_makimono": 0.15, "nuibari": 0.25, "savas_cekici": 1.0, "zincirli_kunai": 0.3, "tonfa": 0.3, "bashosen": 0.35, "kubikiribocho": 0.95, "yagura_sopa": 0.4, "yelpaze": 0.6, "kongo_asa": 0.45, "kama": 0.75, "pence": 0.15, "senbon": 0.05, "hiramekarei": 0.7, "bo": 0.35, "kiba": 0.25, "nanato": 0.3, "kokuto": 0.3, "shichiseiken": 0.75, "johyo": 0.2, "nunchaku": 0.15, "mizrak": 0.4, "kamci": 0.12, "sansetsukon": 0.35, "tanto": 0.1, "hakko_chakura_to": 0.08, "mateki": 0.06, "wakizashi": 0.25, "nodachi": 0.7, "musta": 0.15, "raikage_kote": 0.15,
+	"yumi": 0.12, "arbalet": 0.5, "fukiya": 0.06, "sapan": 0.05, "bilek_senbon": 0.08, "kyomei_supika": 0.3, "amagasa": 0.18, "sasumata": 0.45, "konbo": 0.92, "kanabo": 1.0, "ono": 0.88, "tate": 0.3, "katar": 0.12, "natato": 0.9, "oni_kote": 0.6, "kunai_to": 0.3, "kaeri_yari": 0.12, "kusari_fundo": 0.22, "kurosawa": 0.32, "tekko": 0.18, "shinobigote": 0.1, "katoringu": 0.8, "nunoboko": 0.5, "flail": 0.7, "kusari_fubo": 0.25, "cift_tirpan": 0.55, "nester": 0.04, "kunai_hasshaki": 0.42, "enmaku_kote": 0.15, "igne_tufegi": 0.12, "dako": 0.25, "tsurukame": 0.5, "jidanda": 0.95, "hasami_kote": 0.72, "soha_kote": 0.16, "doriru_ude": 0.95, "kajiki_mori": 0.5, "ei_yumi": 0.15, "hono_ken": 0.62, "gariando": 0.34, "fujaku": 0.14, "kuwa": 0.6, "naitosodo": 0.25, "hiraki_tate": 0.2, "nobi_ude": 0.55, "sekka_kote": 0.25, "tenro_doriru": 0.7, "ryujin": 0.25, "jo": 0.25, "chakra_oltasi": 0.1, "shakujo": 0.55, "sai": 0.2, "chakra_bicak": 0.25, "ruzgar_bicak": 0.1, "hiraishin_kunai": 0.15, "homatsu_kiseru": 0.3, "kusanagi": 0.35, "chokuto": 0.35, "kusarigama": 0.55, "fuma_shuriken": 0.4, "kyodai_shuriken": 1.0, "fuma_makimono": 0.15, "nuibari": 0.25, "savas_cekici": 1.0, "zincirli_kunai": 0.3, "tonfa": 0.3, "bashosen": 0.35, "kubikiribocho": 0.95, "yagura_sopa": 0.4, "yelpaze": 0.6, "kongo_asa": 0.45, "kama": 0.75, "pence": 0.15, "senbon": 0.05, "hiramekarei": 0.7, "bo": 0.35, "kiba": 0.25, "nanato": 0.3, "kokuto": 0.3, "shichiseiken": 0.75, "johyo": 0.2, "nunchaku": 0.15, "mizrak": 0.4, "kamci": 0.12, "sansetsukon": 0.35, "tanto": 0.1, "hakko_chakura_to": 0.08, "mateki": 0.06, "wakizashi": 0.25, "nodachi": 0.7, "musta": 0.15, "raikage_kote": 0.15,
 	"style_juken": 0.08, "style_akimichi": 0.65, "style_inuzuka": 0.12, "style_kaguya": 0.2,
 	"style_uchiha": 0.1, "style_hozuki": 0.3, "style_aburame": 0.05, "style_jugo": 0.7,
 	"style_yuki": 0.05, "style_sabaku": 0.05, "style_jubi": 0.05, "style_sakin": 0.05, "style_satetsu": 0.05, "style_uzumaki": 0.1, "style_yotsuki": 0.3, "style_kamizuru": 0.05, "style_iburi": 0.05, "style_kurosuki": 0.15, "style_senju": 0.45, "style_sarutobi": 0.12, "style_hatake": 0.1, "style_nara": 0.05, "style_kapi": 0.15, "style_kil": 0.05, "style_akasuna": 0.05, "style_kagit": 0.05, "style_sumi": 0.05, "style_yilan": 0.1, "style_gama": 0.2, "style_chidori": 0.1, "style_hiraishin": 0.05, "style_rinnegan": 0.1, "style_tip": 0.12, "style_kakuzu": 0.3, "style_jashin": 0.5, "style_hachibi": 0.35, "style_silah": 0.1, "style_jin_shukaku": 0.5, "style_jin_matatabi": 0.15, "style_jin_isobu": 0.3, "style_jin_son_goku": 0.45, "style_jin_kokuo": 0.3, "style_jin_saiken": 0.1, "style_jin_chomei": 0.1, "style_jin_gyuki": 0.4, "style_jin_kurama": 0.3,
@@ -1107,6 +1108,14 @@ static func mods(id: String, i: int) -> Dictionary:
 				4: m.merge({"lunge_mul": 0.0, "knock": 0.5})
 				5: m.merge({"lunge_mul": 0.0, "knock": 0.0})
 			return m
+		"chokuto":
+			var m = {"lunge_mul": 1.0}
+			match i:
+				1: m.merge({"knock": 3.0, "lunge_mul": 1.2})
+				2: m.merge({"lunge_mul": 3.2, "knock": 7.0, "stun": 0.3, "reach_add": 0.4})   # Tobi Tsuki: uçarak uzun saplama
+				3: m.merge({"lunge_mul": 0.3, "knock": 1.0})                             # Kasumi Gari: yerinde çift süpürme
+				4: m.merge({"lunge_mul": 0.6, "knock": 5.0, "heavy": true})              # Shiden Wari
+			return m
 		"homatsu_kiseru":
 			# kabarcıklar asıl hasarı verir (on_strike); yakın vuruş yalnız boru darbesi
 			var m = {"lunge_mul": 0.0}
@@ -1804,6 +1813,8 @@ static func on_strike(id: String, i: int, who: Node3D, dmg: float) -> void:
 					Sfx.play("zap", c, 1.2, 0.7)
 				5:   # Iai Senkō: hedefin içinden şimşek gibi geçer; kılıç kına girerken kesik gecikmeli açılır
 					_kusa_iai(who, dmg)
+		"chokuto":
+			_chok_strike(who, i, dmg, f)
 		"homatsu_kiseru":
 			_kiseru_strike(who, i, dmg)
 		"hiraishin_kunai":
@@ -7877,3 +7888,32 @@ static func _kg_style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vec
 						br5.global_position = hand
 					Combat.hit_zone(who, who.global_position, f, 9.0 if paid5 else 5.0, 18.0, 3.0, _kinfo(dmg, 2.0 if paid5 else 1.0, {"element": "mokuton", "knock": 14.0, "launch": 3.0, "kind": "heavy"}))
 					_shake(who, 0.5)
+
+
+## Kusanagi Tarzı Chokutō vuruşları: Sasuke'nin Boruto dönemi mor Chidori akışı (Kusanagi'nin mavi şimşeğinden ayrı)
+const CHOK_C := Color(0.72, 0.5, 1.0)
+static func _chok_strike(who: Node3D, i: int, dmg: float, f: Vector3) -> void:
+	var wn = _weapon_node(who)
+	var root: Vector3 = wn.to_global(Vector3(0, 0, 0.14)) if wn != null else who.global_position + Vector3.UP * 1.1 + f * 0.4
+	var tip: Vector3 = wn.to_global(Vector3(0, 0, 1.0)) if wn != null else who.global_position + Vector3.UP * 1.2 + f * 1.3
+	match i:
+		0, 1, 3:   # ağız boyunca ince mor akım
+			VFX.bolt(root, tip, CHOK_C, 0.1, 0.1, 2)
+		2:   # Tobi Tsuki: arkada mor iz, uçta delici akım
+			VFX.bolt(who.global_position + Vector3.UP - f * 3.0, who.global_position + Vector3.UP, CHOK_C, 0.16, 0.18, 3)
+			VFX.bolt(root, tip + f * 0.6, CHOK_C, 0.14, 0.16, 3)
+		4:   # Shiden Wari: akım kılıçtan yere boşalır, önde düz bir hat boyunca ileri yarılır; hattaki herkes uyuşur
+			var c: Vector3 = who.global_position
+			VFX.bolt(tip + Vector3.UP * 0.3, Vector3(tip.x, Game.ground_height(tip.x, tip.z) + 0.05, tip.z), CHOK_C, 0.2, 0.25, 3)
+			for k in 5:
+				var a: Vector3 = c + f * (1.6 + k * 1.5)
+				a.y = Game.ground_height(a.x, a.z) + 0.1
+				var bnext: Vector3 = c + f * (3.1 + k * 1.5)
+				bnext.y = Game.ground_height(bnext.x, bnext.z) + 0.1
+				who.get_tree().create_timer(0.04 * k).timeout.connect(func():
+					if not is_instance_valid(who):
+						return
+					VFX.bolt(a, bnext, CHOK_C, 0.18, 0.22, 2)
+					Combat.hit_sphere(who, a + Vector3.UP * 0.8, 1.4, {"dmg": dmg * 0.35, "knock": 2.0, "stun": 0.5, "kind": "light", "hitstop": 0.03, "melee": false}))
+			Sfx.play("zap", c + f * 3.0, 1.1, 0.8)
+			_shake(who, 0.45)

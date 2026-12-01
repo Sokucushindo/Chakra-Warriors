@@ -160,6 +160,10 @@ static func _tab_village(v: VBoxContainer) -> void:
 	v.add_child(UI.label("Her yatırım köyde görünür bir değişiklik yapar (gözcü kuleleri, sancaklar, hastane kanadı, pazar tezgâhları, gözlem direği).", 14, UI.MUTED))
 	var kinc := int(k.get("clan_inc", 0))
 	v.add_child(UI.label(Lang.t("Günlük gelir: %s Ryō (temel 9.000, pazar, ticaret antlaşmaları, takım giderleri, klan kararları %+d, yatırımlar +%s).") % [_num(Kage.daily_income()), kinc, _num(LazyFx.g("KageInvest").income(Progress.home()))], 14, UI.CREAM))
+	var WH = LazyFx.g("WarHome")
+	var hv := Progress.home()
+	if WH.weary(hv) > 0.5 or WH.orphans(hv) > 0:   # savaşın köydeki bedeli (WarHome)
+		v.add_child(UI.label(Lang.t("Savaş yorgunluğu %d/100 (45: protesto, 65: güven oyu, 70: göç) · yetim %d (günlük bakım −%d Ryō) · göç eden %d") % [int(WH.weary(hv)), WH.orphans(hv), WH.orphans(hv) * WH.ORPHAN_COST, int(WH.rec(hv)["mig"])], 14, UI.BAD if WH.weary(hv) >= 45.0 else UI.MUTED))
 	v.add_child(UI.button(Lang.t("Yeni yatırım (İmar Sorumlusu)"), func():
 		Menus.clear()
 		ExamUI._resume()

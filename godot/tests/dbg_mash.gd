@@ -77,7 +77,7 @@ func _ready() -> void:
 		e = Enemy.new()
 		e.setup(a)
 		get_tree().current_scene.add_child(e)
-	e.global_position = Missions.open_ground(pl.global_position + pl.face_dir() * 6.0, 10.0)
+	e.global_position = Missions.open_ground(pl.global_position + pl.face_dir() * (float(OS.get_environment("START")) if OS.get_environment("START") != "" else 6.0), 10.0)
 	e.home = e.global_position
 	print("MASH oyuncu Guc %d can %.0f vurus carpani %.2f | dusman Guc %d can %.0f guc %.2f" % [Mastery.power(Game.profile), pl.hp, Stats.melee_mult(Game.profile), elv, e.max_hp, e.power])
 	print("MASH dusman: %s jutsulari=%s" % [e.display_name, str(e.arch.get("jutsu", []))])
@@ -112,6 +112,10 @@ func _ready() -> void:
 	var php: float = pl.hp
 	var shots := 0
 	var ehp: float = e.hp
+	var kite_run := 0.0
+	var near_t := 0.0
+	var taken := 0.0
+	var dealt_k := 0.0
 	print("MASH kullanilabilir jutsu: %d  %s" % [ids.size(), str(ids)])
 	while t < 60.0 and is_instance_valid(e) and not e.dead and not pl.is_dead():
 		await get_tree().create_timer(0.1).timeout
@@ -119,7 +123,36 @@ func _ready() -> void:
 		var dir = e.global_position - pl.global_position
 		dir.y = 0
 		pl.facing = atan2(-dir.x, -dir.z)
-		if mode == "jutsu":
+		if mode == "kite":
+			# kaçıp vur (Discord şikâyeti): düşman 8 m'ye girince gerçek tuşlarla kaçar (ileri + ninja koşusu), açılınca döner,
+			# hazır jutsuyu ya da aleti atar
+			var dl: float = dir.length()
+			if dl < 8.0:
+				kite_run += 0.1
+				var away = -dir.normalized()
+				pl.yaw = rad_to_deg(atan2(-away.x, -away.z))
+				Input.action_press("forward")
+				Input.action_press("dash")
+				if OS.get_environment("LEAP") == "1" and pl.is_on_floor() and randf() < 0.5:   # Ctrl süper sıçrayış (asıl kaçış)
+					Input.action_press("leap")
+					await get_tree().process_frame
+					await get_tree().process_frame
+					Input.action_release("leap")
+			else:
+				Input.action_release("forward")
+				Input.action_release("dash")
+				pl.yaw = rad_to_deg(atan2(-dir.x, -dir.z))
+				var pc2 = pl.combat
+				if String(pc2.action) == "":
+					var rdy2 = ids.filter(func(k): return float(pc2.cooldowns.get(k, 0.0)) <= 0.0 and pl.chakra >= PlayerCombat.cast_cost(Data.jutsu[k]))
+					if not rdy2.is_empty():
+						pc2.begin_cast(rdy2.pick_random())
+						casts += 1
+					else:
+						pc2.throw_tool()
+			if dl < 3.0:
+				near_t += 0.1
+		elif mode == "jutsu":
 			# oyunun gerçek atış yolu: mühür / hazırlık / toparlanma süresi, bekleme süresi, chakra bedeli, ustalık şartı hepsi oyundaki gibi
 			var pc = pl.combat
 			if String(pc.action) == "":
@@ -144,6 +177,7 @@ func _ready() -> void:
 			print("MASH     dusman -%.0f (son teknik=%s) durumlar=%s" % [ehp - e.hp, str(pl.get_meta("jid", "")), str(e.statuses.keys())])
 		ehp = e.hp if is_instance_valid(e) else 0.0
 		if pl.hp < php - 0.5:
+			taken += php - pl.hp
 			hit_t = t
 			print("MASH     oyuncu -%.0f (dusman durum=%s teknik=%s uzaklik=%.0f) oyuncu durum=%s" % [php - pl.hp, e.state, str(e.get_meta("cast_id", "")), dir.length(), str(pl.statuses.keys())])
 		php = pl.hp
@@ -169,6 +203,7 @@ func _ready() -> void:
 		if t - last >= 3.0:
 			last = t
 			print("MASH t=%.0f dusman can %.0f%% durum=%s uzaklik=%.0f hedef=%s chakra=%.0f durumlar=%s | oyuncu can %.0f%% | atis %d bozulan %d" % [t, 100.0 * e.hp / e.max_hp, e.state, dir.length(), e.target != null and is_instance_valid(e.target), e.chakra, str(e.statuses.keys() if e.get("statuses") != null else []), 100.0 * pl.hp / Stats.max_hp(Game.profile), casts, fails])
+	print("KITE kacis_suresi=%.1f dusman_dibinde(<3m)=%.1f sn verilen=%.0f alinan=%.0f oyuncu_can_max=%.0f dusman_can_max=%.0f" % [kite_run, near_t, (hp0 - e.hp) if is_instance_valid(e) else hp0, taken, Stats.max_hp(Game.profile), e.max_hp if is_instance_valid(e) else 0.0])
 	print("MASH bitis t=%.1f dusman_oldu=%s oyuncu_oldu=%s dusman can %.0f%% oyuncu can %.0f%%" % [t, not is_instance_valid(e) or e.dead, pl.is_dead(), (100.0 * e.hp / e.max_hp if is_instance_valid(e) else 0.0), 100.0 * pl.hp / Stats.max_hp(Game.profile)])
 	print("MASH dusmanin gecirdigi sure (sn): %s" % str(states))
 	get_tree().quit()

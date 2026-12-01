@@ -569,6 +569,38 @@ static func _gift_dialog(id: String) -> void:
 	Hud.dialog(String(f["name"]), "(Hangi hediyeyi vereceksin? Her hediyeden sonra bir süre beklemelisin.)", opts)
 
 
+## Şu an birlikte olduğun kişi (sevgili / eş; bu kişi hariç). Ölen sevgilinin bağı kendiliğinden çözülür
+## (2026-12-01 Discord: listede görünmeyen eski bir sevgili yüzünden flört hep "başka biriyle birliktesin" diyordu)
+static func partner_id(except := "") -> String:
+	for k in all():
+		if k == except or not romance_of(k) in ["sevgili", "eş"]:
+			continue
+		var st := String(all()[k].get("status", ""))
+		if st in ["öldü", "dead"]:
+			if romance_of(k) == "sevgili":
+				all()[k]["romance"] = ""
+			continue
+		return String(k)
+	return ""
+
+
+## Sevgiliden ayrıl: yüz yüze ya da (uzaktaysa) haber göndererek. Eşten ayrılık burada değil (evlilik ayrı)
+static func break_up(id: String, by_letter: bool) -> void:
+	if not all().has(id) or romance_of(id) != "sevgili":
+		if all().has(id) and romance_of(id) == "eş":
+			Hud.msg(LazyFx.g("Lang").t("Eşinden böyle ayrılamazsın."), Color(1, 0.7, 0.5))
+		return
+	var f: Dictionary = all()[id]
+	f["romance"] = ""
+	f["love"] = int(int(f.get("love", 0)) / 3)
+	log_event(f, "Ondan ayrıldın" if not by_letter else "Ondan haber göndererek ayrıldın")
+	if by_letter:
+		Hud.msg(LazyFx.g("Lang").t("%s'ye ayrılmak istediğini bildirdin. Artık birlikte değilsiniz.") % String(f["name"]), Color(1, 0.75, 0.8), 5.0)
+	else:
+		Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "breakup"), [])
+	add_bond(id, -40 if not by_letter else -50)
+
+
 ## Karşı cinsle aşk: bağ 60+ çıkma teklifi, sevgiliyken 80+ evlilik, evliyken çocuk (eşin klanıyla melez)
 static func _romance_opts(id: String) -> Array:
 	var f: Dictionary = all()[id]
@@ -600,10 +632,14 @@ static func _romance_opts(id: String) -> Array:
 	var rm = romance_of(id)
 	var love = int(f.get("love", 0))
 	var now = Time.get_unix_time_from_system()
-	var taken = all().keys().any(func(k): return k != id and romance_of(k) in ["sevgili", "eş"])
-	if rm == "flört" and taken:
-		opts.append({"label": "Flört (başka biriyle birliktesin)", "cb": func():
-			Hud.msg("Başka biriyle birlikteyken flört ilerlemez.", Color(1, 0.75, 0.8))})
+	var pid := partner_id(id)
+	var taken = pid != ""
+	if rm in ["", "flört"] and taken:
+		var pn := String(all()[pid]["name"])
+		opts.append({"label": LazyFx.g("Lang").t("Flört (%s ile birliktesin)") % pn, "cb": func():
+			Hud.dialog(String(f["name"]), LazyFx.g("Lang").t("%s ile birlikteyken flört ilerlemez. Ondan ayrılmak istiyor musun?") % pn, [
+				{"label": LazyFx.g("Lang").t("%s'ye ayrılmak istediğini haber gönder") % pn, "cb": func(): break_up(pid, true)},
+				{"label": LazyFx.g("Lang").t("Vazgeç"), "cb": func(): pass}])})
 	if rm in ["", "flört"] and not taken:
 		# flört: gönül ölçeği (ayrı) iltifat ve gece yürüyüşüyle dolar; bağ tek başına yetmez
 		var fl_left = 600.0 - (now - float(f.get("last_flirt", 0.0)))
@@ -674,12 +710,7 @@ static func _romance_opts(id: String) -> Array:
 				Hud.msg("Evlilik için sevgili olarak zaman geçirin; gönül ve bağ 85'e ulaşsın.", Color(1, 0.75, 0.8))})
 		if now - float(f.get("last_walk", 0.0)) >= 1200.0:
 			opts.append({"label": "Randevuya çıkalım ♡", "cb": func(): begin_activity(id, "date")})
-		opts.append({"label": "Ayrıl", "cb": func():
-			f["romance"] = ""
-			f["love"] = int(love / 3)
-			log_event(f, "Ondan ayrıldın")
-			Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "breakup"), [])
-			add_bond(id, -40)})
+		opts.append({"label": "Ayrıl", "cb": func(): break_up(id, false)})
 	elif rm == "eş":
 		opts.append_array(HomeLife.spouse_opts(id))
 		var due = float(pr().get("baby_due", 0.0))

@@ -712,6 +712,12 @@ func _ground_air_move(dt: float) -> void:
 				velocity.y = minf(velocity.y, -6.0)
 				grounded = false
 			break
+	# havada bir dala yandan / alttan çarpınca: dala yapış (chakra ayakları; üstüne düşen normal yürür)
+	if not grounded and wall_cd <= 0.0 and not swimming and not cam_giant:
+		for i in get_slide_collision_count():
+			var lcol = get_slide_collision(i)
+			if lcol.get_normal().y < 0.55 and _limb_try(lcol.get_collider(), lcol.get_collider_shape_index(), lcol.get_position()):
+				return
 	# dik arazi (uçurum) = duvar: üstüne ışınlanma yok; içine doğru koşuyorsan duvar koşusuna geç
 	var steep_n = _steep_block(pre_pos)
 	if steep_n != Vector3.ZERO and wall_cd <= 0.0 and not swimming and not cam_giant and wish.dot(-steep_n) > 0.35:
@@ -1084,6 +1090,9 @@ func _wall_tall(n: Vector3) -> bool:
 
 
 func _wall_move(dt: float) -> void:
+	if limb_on:
+		_limb_move(dt)
+		return
 	if terrain_wall:
 		_terrain_wall_move(dt)
 		return
@@ -1126,6 +1135,10 @@ func _wall_move(dt: float) -> void:
 	else:
 		wall_stall = 0.0
 	if wall_stall > 0.12:
+		for i in get_slide_collision_count():   # tepedeki engel bir dalsa: altına yapış, dal boyunca koşmaya geç
+			var sc = get_slide_collision(i)
+			if sc.get_normal().y < -0.3 and _limb_try(sc.get_collider(), sc.get_collider_shape_index(), sc.get_position()):
+				return
 		var ledge = _find_ledge(n, true)
 		if ledge != null:
 			_start_mantle(ledge, n)
@@ -1170,6 +1183,8 @@ func _wall_move(dt: float) -> void:
 		_leave_wall()
 		return
 	var hn: Vector3 = hit["normal"]
+	if hn.y < -0.3 and not has_meta("train_top") and _limb_try(hit.get("collider"), int(hit.get("shape", -1)), hit["position"]):
+		return   # dalın altına vardın: chakra ayaklarıyla dala geç (ters asılı koşu)
 	if hn.y < -0.3 and not has_meta("train_top"):   # eğitimde gövde boyunca dalların altından geçilir (4.5 m'de ilk dal)
 		# yüzey sarkmaya döndü (saçak altı, eğik plaka): ters dönüp yapışmak yerine duvardan ayrıl; hemen yeniden
 		# yapışmasın (ileri basılıyken bırak-yapış döngüsünde 1.5-4 sn asılı kalıyordu, ölçüm 2026-11-16)
@@ -1195,6 +1210,122 @@ func _wall_move(dt: float) -> void:
 	model.global_transform = Transform3D(basis.scaled(Vector3.ONE * model.age_scale), center - wall_n * (radius - 0.02))
 	model.play("run" if move.length() > 0.5 else "idle", 0.12, clampf(move.length() / 10.0, 0.6, 1.5))
 	model.overlay.set_pose("ninja_run", 1.0 if move.length() > 0.5 else 0.0)
+
+
+# ------------------------------------------------------------------ dal koşusu (chakra ayakları)
+## Kanon ağaç yürüyüşü: chakrayı ayak tabanında toplayıp dalın her yanında, altında ters asılı bile koşulur. Dal = ağacın
+## kendi dal kapsülü (Vegetation, "limb" metası): ileri/geri dal boyunca, sağ/sol dalın çevresinde. Gövde ucunda gövdede
+## duvar koşusuna, dal ucunda ileri sıçrayışa geçer; zıplayınca yüzeyden fırlar; chakra biterse düşer.
+var limb_on := false
+var limb_a := Vector3.ZERO      # gövde tarafı uç (dünya)
+var limb_u := Vector3.UP        # dal ekseni (gövdeden uca)
+var limb_len := 1.0
+var limb_r := 0.3
+var limb_t := 0.0               # eksen boyunca (m)
+var limb_tree := Vector3.ZERO   # ağacın kökü (gövde ekseni)
+var limb_fwd := Vector3.FORWARD
+
+
+func _limb_try(body, shape_idx: int, at: Vector3) -> bool:
+	if body == null or not (body is CollisionObject3D) or shape_idx < 0 or has_meta("train_top"):
+		return false
+	var owner_id: int = (body as CollisionObject3D).shape_find_owner(shape_idx)
+	if owner_id < 0:
+		return false
+	var cs = (body as CollisionObject3D).shape_owner_get_owner(owner_id)
+	if not (cs is CollisionShape3D) or not cs.has_meta("limb") or not (cs.shape is CapsuleShape3D) or cs.disabled:
+		return false
+	var cap: CapsuleShape3D = cs.shape
+	var gx: Transform3D = cs.global_transform
+	var u: Vector3 = gx.basis.y.normalized()
+	var half: float = maxf(0.05, cap.height * 0.5 - cap.radius)
+	var p0: Vector3 = gx.origin - u * half
+	var p1: Vector3 = gx.origin + u * half
+	if absf(u.y) > 0.8 or minf(p0.y, p1.y) - Game.ground_height(gx.origin.x, gx.origin.z) < 2.0:
+		return false   # dik dal (gövde gibi: duvar koşusu yeter) ya da yere yakın kök
+	var root: Vector3 = (body as Node3D).global_position
+	if Vector2(p1.x - root.x, p1.z - root.z).length() < Vector2(p0.x - root.x, p0.z - root.z).length():
+		var sw := p0
+		p0 = p1
+		p1 = sw
+		u = -u
+	limb_a = p0
+	limb_u = u
+	limb_len = p0.distance_to(p1)
+	limb_r = cap.radius
+	limb_tree = root
+	limb_t = clampf((at - p0).dot(u), 0.0, limb_len)
+	var axis_p: Vector3 = p0 + u * limb_t
+	var nrm: Vector3 = at - axis_p
+	nrm -= u * nrm.dot(u)
+	nrm = nrm.normalized() if nrm.length() > 0.01 else Vector3.DOWN
+	_enter_wall(nrm, false)
+	limb_on = true
+	limb_fwd = u
+	Sfx.play("land", global_position, 1.3, 0.5)
+	return true
+
+
+func _limb_move(dt: float) -> void:
+	if combat:
+		combat.climb_tick(dt)
+	chakra -= 1.2 * dt   # ayak tabanında chakra: dalda durmak suyun üstünde durmak kadar ister
+	LazyFx.g("Mastery").gain(Game.profile, "chakra", dt * 0.02)
+	if chakra <= 0.0:
+		chakra = 0.0
+		Hud.msg("Chakra tükendi: ayakların daldan kaydı.", Color(1, 0.6, 0.5), 2.5)
+		velocity = wall_n * 2.0
+		_leave_wall()
+		wall_cd = 0.8
+		return
+	var nrm: Vector3 = wall_n
+	var wish = wish_dir()
+	var spd = WALL_SPEED * (1.4 if Input.is_action_pressed("dash") else 1.0) * (1.0 + LazyFx.g("Stats").skill(Game.profile, "wall_run"))
+	if wall_boost_t > 0.0:   # Ctrl: dal boyunca chakra atılımı
+		wall_boost_t -= dt
+		spd *= 2.3
+		if wish.length() < 0.2:
+			wish = limb_fwd
+	if combat and combat.action == "charge":
+		wish = Vector3.ZERO
+	var uh := Vector3(limb_u.x, 0, limb_u.z)
+	uh = uh.normalized() if uh.length() > 0.05 else limb_u
+	var along: float = wish.dot(uh)
+	var sideax: Vector3 = limb_u.cross(Vector3.UP)
+	sideax = sideax.normalized() if sideax.length() > 0.05 else Vector3.RIGHT
+	var around: float = wish.dot(sideax)
+	limb_t += along * spd * dt
+	nrm = nrm.rotated(limb_u, around * spd * 0.5 * dt / (limb_r + 0.5)).normalized()   # çevresinde dönüş: kalın dalda yarım tur ~0.7 sn
+	if limb_t < 0.0:
+		# gövdeye vardın: gövdede duvar koşusuna geç
+		var tn := global_position - limb_tree
+		tn.y = 0.0
+		_leave_wall()
+		if tn.length() > 0.05:
+			_enter_wall(tn.normalized(), false)
+		return
+	if limb_t > limb_len:
+		# dalın ucu: ileri sıçra (ağaçtan ağaca)
+		velocity = uh * 16.0 + Vector3.UP * 8.0
+		model.play("jump", 0.05, 1.4, true)
+		_leave_wall()
+		wall_cd = 0.4
+		return
+	wall_n = nrm
+	var feet: Vector3 = limb_a + limb_u * limb_t + nrm * limb_r
+	# gövde (kapsül + kamera) karakterin ortasında: ayaklar dalda, beden normal yönünde
+	global_position = feet + nrm * 0.9 - Vector3.UP * 0.9
+	velocity = Vector3.ZERO
+	var mv: Vector3 = uh * along + sideax * around
+	if mv.length() > 0.15:
+		limb_fwd = (mv - nrm * mv.dot(nrm)).normalized()
+	var fwd: Vector3 = limb_fwd - nrm * limb_fwd.dot(nrm)
+	fwd = fwd.normalized() if fwd.length() > 0.05 else limb_u
+	var right: Vector3 = fwd.cross(nrm).normalized()
+	model.global_transform = Transform3D(Basis(right, nrm, -fwd).scaled(Vector3.ONE * model.age_scale), feet)
+	var moving: bool = wish.length() > 0.2
+	model.play("run" if moving else "idle", 0.12, clampf(spd / 10.0, 0.6, 1.5) if moving else 1.0)
+	model.overlay.set_pose("ninja_run", 1.0 if moving else 0.0)
 
 
 ## Duvarda Ctrl: chakra patlamasıyla duvar boyunca hızlı atılım (Striker)
@@ -1291,6 +1422,7 @@ func _leave_wall() -> void:
 		LazyFx.g("PathJutsu").climb_mark(self, wall_n)
 	wall_stall = 0.0
 	terrain_wall = false
+	limb_on = false
 	wall_n = Vector3.ZERO
 	wall_cd = 0.25
 	model.transform = Transform3D(Basis(Vector3.UP, facing).scaled(Vector3.ONE * model.age_scale), Vector3.ZERO)
