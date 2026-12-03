@@ -1686,7 +1686,7 @@ func fxf(x: float, y: float, d: float, yaw := 0.0) -> Transform3D:
 ## Yuvarlak duvar halkası (silindir binalar): merkez (cx, cd), R yarıçap, y0'dan h yüksekliğinde; skip: [[açı°, yarım genişlik°]]
 ## açıklıkları (θ: (x, d) = (cos, sin), 270° = ön kapı). Her panel: sıva + alt lambri + lambri başlığı; win: her ikinci panelde
 ## pencere (ışıklı cam + ahşap kasa + kayıt + pervaz).
-func ring_wall(cx: float, cd: float, R: float, y0: float, h: float, plaster: Color, wain: Color, frame: Color, skip := [], win := true, win_every := 2) -> void:
+func ring_wall(cx: float, cd: float, R: float, y0: float, h: float, plaster: Color, wain: Color, frame: Color, skip := [], win := true, win_every := 2, nowin := []) -> void:
 	var N := 44
 	for i in N:
 		var th := TAU * (i + 0.5) / N
@@ -1704,6 +1704,9 @@ func ring_wall(cx: float, cd: float, R: float, y0: float, h: float, plaster: Col
 		var ix := cx + cos(th) * (R - 0.17)
 		var idd := cd + sin(th) * (R - 0.17)
 		var is_win := win and i % win_every == 0
+		for s2 in nowin:   # pano / dolap asılan duvar parçası: pencere yok
+			if absf(wrapf(deg - float(s2[0]), -180.0, 180.0)) < float(s2[1]):
+				is_win = false
 		if not is_win:
 			bx(px, y0 + h * 0.5, pd, w, h, 0.3, plaster, true, Vector3(0, yaw, 0))
 		else:   # pencereli panel: alt + üst sıva, iki yan söve; açıklık gerçek (dışarıda manzara), çarpışma tam panel
@@ -1724,6 +1727,100 @@ func ring_wall(cx: float, cd: float, R: float, y0: float, h: float, plaster: Col
 				bx(cx + cos(th) * (R - 0.19), y0 + 1.4 + q * 1.6, cd + sin(th) * (R - 0.19), gw + 0.14, 0.08, 0.07, frame, false, Vector3(0, yaw, 0))
 			bx(cx + cos(th) * (R - 0.19), y0 + 2.2, cd + sin(th) * (R - 0.19), 0.05, 1.6, 0.06, frame, false, Vector3(0, yaw, 0))   # orta kayıt
 			bx(cx + cos(th) * (R - 0.3), y0 + 1.34, cd + sin(th) * (R - 0.3), gw + 0.2, 0.05, 0.22, frame.lightened(0.05), false, Vector3(0, yaw, 0))   # pervaz
+
+
+## Halka duvardaki kemerli kapının çevresini doldurur (2026-12-03 kullanıcı duzelt2: kapı boşluğu panel sınırına göre açıldığından
+## kemere göre kaymıştı, kemerin üstü tavana kadar açıktı). ring_wall'un atladığı panellerin gerçek kenarları bulunur; kemer ayağından
+## kenara yan dolgu, kemer eğrisinin üstünden tavana dikey şeritler (omuz dolgusu), hepsi kemerle aynı çerçevede.
+## Kemer ölçüleri Furni.arch ile aynı (w, h, t, d, pointed).
+func arch_wall_fill(cx: float, cd: float, R: float, y0: float, hh: float, deg: float, half: float, w: float, h: float, t: float, col: Color, N := 44) -> void:
+	var a := deg_to_rad(deg)
+	var xf := Transform3D(Basis(Vector3.UP, a + PI * 0.5), L(cx + cos(a) * R, y0, cd + sin(a) * R))
+	var inv := xf.affine_inverse()
+	var lo := 999.0
+	var hi := -999.0
+	for i in N:
+		var th := 360.0 * (i + 0.5) / N
+		var rel := wrapf(th - deg, -180.0, 180.0)
+		if absf(rel) < half:
+			lo = minf(lo, rel - 180.0 / N)
+			hi = maxf(hi, rel + 180.0 / N)
+	if lo > hi:
+		return
+	var xs := []
+	for e in [lo, hi]:
+		var ph := deg_to_rad(deg + e)
+		xs.append((inv * L(cx + cos(ph) * R, y0, cd + sin(ph) * R)).x)
+	var x_min: float = minf(xs[0], xs[1]) - 0.05
+	var x_max: float = maxf(xs[0], xs[1]) + 0.05
+	var ow := w * 0.5 + t   # kemer ayağının dış kenarı
+	var th_d := 0.26        # halka paneliyle aynı kalınlıkta, biraz ince (yüzler panelin içinde kalsın)
+	var bas := xf.basis
+	for side in [[x_min, -ow], [ow, x_max]]:
+		var sw: float = side[1] - side[0]
+		if sw > 0.02:
+			var cxl: float = (side[0] + side[1]) * 0.5
+			mb.add_bevel(xf * Vector3(cxl, hh * 0.5, 0), Vector3(sw, hh, th_d), 0.0, col, bas)
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = Vector3(sw, hh, th_d)
+			cs.shape = sh
+			cs.transform = Transform3D(bas, xf * Vector3(cxl, hh * 0.5, 0))
+			body.add_child(cs)
+	# omuz + üst: kemer dış eğrisinin üstünden tavana (Furni.arch sivri eğrisi: y = h + sin*rr*0.75 + 0.35*w*sin²)
+	var rr := w * 0.5 + t * 0.5
+	var ro := rr + t * 0.5
+	var M := 16
+	for k in M:
+		var x0 := -ow + 2.0 * ow * float(k) / M
+		var x1 := -ow + 2.0 * ow * float(k + 1) / M
+		var yb := 0.0
+		for xx in [x0, x1]:   # şeridin iki ucundaki eğrinin en yükseği (boşluk kalmasın)
+			var c: float = clampf(xx / ro, -1.0, 1.0)
+			var s := sqrt(1.0 - c * c)
+			yb = maxf(yb, h + s * ro * 0.75 + 0.35 * w * s * s)
+		yb -= 0.08
+		if yb < hh - 0.02:
+			mb.add_bevel(xf * Vector3((x0 + x1) * 0.5, (yb + hh) * 0.5, 0), Vector3(x1 - x0 + 0.01, hh - yb, th_d), 0.0, col, bas)
+
+
+## Halka duvardaki düz kasalı kapının (door_frame) çevresini doldurur: atlanan panellerin gerçek kenarlarından kasaya kadar yanlar +
+## kasanın üstünden tavana (2026-12-03 kullanıcı kapibozuk: Kiri 2. kat halka kapılarında kasa ile duvar arası boşluk)
+func ring_door_fill(cx: float, cd: float, R: float, y0: float, hh: float, deg: float, half: float, w: float, h: float, col: Color, N := 44) -> void:
+	var a := deg_to_rad(deg)
+	var xf := Transform3D(Basis(Vector3.UP, a + PI * 0.5), L(cx + cos(a) * R, y0, cd + sin(a) * R))
+	var inv := xf.affine_inverse()
+	var lo := 999.0
+	var hi := -999.0
+	for i in N:
+		var rel := wrapf(360.0 * (i + 0.5) / N - deg, -180.0, 180.0)
+		if absf(rel) < half:
+			lo = minf(lo, rel - 180.0 / N)
+			hi = maxf(hi, rel + 180.0 / N)
+	if lo > hi:
+		return
+	var xs := []
+	for e in [lo, hi]:
+		var ph := deg_to_rad(deg + e)
+		xs.append((inv * L(cx + cos(ph) * R, y0, cd + sin(ph) * R)).x)
+	var x_min: float = minf(xs[0], xs[1]) - 0.05
+	var x_max: float = maxf(xs[0], xs[1]) + 0.05
+	var ow := w * 0.5 + 0.12
+	var th_d := 0.26
+	for side in [[x_min, -ow], [ow, x_max]]:
+		var sw: float = side[1] - side[0]
+		if sw > 0.02:
+			var c := xf * Vector3((side[0] + side[1]) * 0.5, hh * 0.5, 0)
+			mb.add_bevel(c, Vector3(sw, hh, th_d), 0.0, col, xf.basis)
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = Vector3(sw, hh, th_d)
+			cs.shape = sh
+			cs.transform = Transform3D(xf.basis, c)
+			body.add_child(cs)
+	var y_top := h + 0.1
+	if y_top < hh:
+		mb.add_bevel(xf * Vector3((x_min + x_max) * 0.5, (y_top + hh) * 0.5, 0), Vector3(x_max - x_min, hh - y_top, th_d), 0.0, col, xf.basis)
 
 
 ## Yalnız çarpışma, döndürülmüş kutu (görünür parçası ayrı çizilen açıklıklı duvar)
@@ -1862,6 +1959,7 @@ func _konoha_tower(vid: String) -> void:
 	rc.y = Game.terrain_height(rc.x, rc.z)
 	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 35.0, 26.0)   # ufuk üst kat göz hizasında: alttan şehir yüksekten görünür
 	ring_wall(0, C, R, 0.0, FH, plaster, wain, dark, [[270.0, 7.0]])
+	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, plaster)   # giriş kapısı çevresindeki aralık (2026-12-03 kullanıcı: her kulede)
 	ring_wall(0, C, R, FH, FH, plaster, wain, dark)
 	ring_wall(0, C, R, FH * 2.0, FH, plaster, wain, dark, [[90.0, 5.0]])
 	bx(0, FH * 3.0 + 0.1, C, R * 2.0, 0.2, R * 2.0, plaster.darkened(0.12), true)   # tavan
@@ -2115,7 +2213,7 @@ func _konoha_tower(vid: String) -> void:
 		person("keeper", sx3 * 2.0, 29.0, 0.0, "ANBU Muhafız", ["Hokage-sama içeride. Saygılı ol.", "...", "Masaya fazla yaklaşma."], {"y": Y2, "look_extra": _no_weapon(LazyFx.g("SecretUnits").look(vid, int(sx3 + 1.0)))})
 	F.potted(mb, fxf(4.2, Y2, 28.0), 1.6, Color(0.42, 0.46, 0.52), "leafy", 51)
 	F.andon(mb, glow_mb, fxf(3.4, Y2, 27.6), 1.1)
-	door_frame(0.0, R * 2.0 - 0.1, true, 2.6, 3.0, Y2, dark, red.darkened(0.2))
+	door_frame(0.0, R * 2.0 - 0.1, true, 1.8, 2.4, Y2, dark, red.darkened(0.2))   # makamın kapı boşluğuyla aynı ölçü
 	wall_sign(0.0, Y2 + 3.5, R * 2.0 - 0.32, 0.0, "火影", Color(0.95, 0.92, 0.85), red, 0.32)
 	# danışmanlar odası (x -15..-5): kilim üstünde alçak masa, minderler, yere oturan iki danışman, parşömen, dolap, andon
 	F.rug(mb, fxf(-10.0, Y2, 23.5), 3.6, 4.6, Color(0.3, 0.26, 0.2), Color(0.78, 0.66, 0.42))
@@ -2183,8 +2281,10 @@ func spiral_stair(cx: float, cd: float, y0: float, rise: float, turns: float, r_
 		var a := deg_to_rad(a0) + da * (k + 0.5)
 		var y := y0 + step_h * (k + 1)
 		var bas := Basis(Vector3.UP, a + PI)
-		mb.add_bevel(L(cx + cos(a) * rm, y - 0.05, cd + sin(a) * rm), Vector3(r_out - r_in, 0.1, rm * da * 1.12), 0.02, stone.lightened(0.04 * (k % 2)), bas)
-		mb.add_bevel(L(cx + cos(a) * rm, y - 0.05 - step_h * 0.5, cd + sin(a) * rm), Vector3(r_out - r_in - 0.1, step_h, rm * da * 0.9), 0.01, stone.darkened(0.15), bas)
+		# basamak genişliği dış kenarın yayına göre (2026-12-03 kullanıcı DUZELT: ortaya göre olunca dış kenarda basamak araları açılıyordu);
+		# iç uçtaki fazlalık orta sütunun içinde kalır. Alt blok bir önceki basamağa kadar iner (aradan boşluk görünmez)
+		mb.add_bevel(L(cx + cos(a) * rm, y - 0.05, cd + sin(a) * rm), Vector3(r_out - r_in, 0.1, r_out * da * 1.08), 0.02, stone.lightened(0.04 * (k % 2)), bas)
+		mb.add_bevel(L(cx + cos(a) * rm, y - 0.05 - step_h, cd + sin(a) * rm), Vector3(r_out - r_in - 0.06, step_h * 2.0, r_out * da * 1.0), 0.01, stone.darkened(0.15), bas)
 		col_box(cx + cos(a) * rm, y - step_h * 0.5 - 0.05, cd + sin(a) * rm, r_out - r_in, 0.12, rm * da * 1.15, Vector3(-rad_to_deg(slope), rad_to_deg(a + PI), 0))
 		if k % 2 == 0:
 			_lf().limb(mb, L(cx + cos(a) * (r_out - 0.08), y, cd + sin(a) * (r_out - 0.08)), L(cx + cos(a) * (r_out - 0.08), y + 0.95, cd + sin(a) * (r_out - 0.08)), 0.022, 0.018, rail.darkened(0.1), 6, 1.0)
@@ -2264,6 +2364,7 @@ func _suna_tower(vid: String) -> void:
 	rc.y = Game.terrain_height(rc.x, rc.z)
 	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 58.0, 30.0)
 	ring_wall(0, C, R, 0.0, FH, sand, sand_d, wood, [[270.0, 7.0]])
+	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, sand)
 	ring_wall(0, C, R, FH, FH, sand, sand_d, wood)
 	ring_wall(0, C, R, FH * 2.0, FH, sand, sand_d, wood, [[90.0, 5.0]])
 	# döşemeler: 1. ve 2. kat halka (ışık kuyusu r 4.5 açık), tavan halkası + orta kubbe
@@ -2294,9 +2395,10 @@ func _suna_tower(vid: String) -> void:
 		if absf(wrapf(th - 270.0, -180.0, 180.0)) < 30.0:
 			continue
 		var a := deg_to_rad(th)
-		F.arch(mb, Transform3D(Basis(Vector3.UP, a + PI * 0.5), L(cos(a) * 7.2, 0.0, C + sin(a) * 7.2)), 3.4, 2.6, 0.5, 0.55, sand.lightened(0.03), true)
+		# kemer tepesi 4.4 m (eskiden 5.3 m: kat 4.6 m, tepeler 1. katın zemininden kemer parçası gibi çıkıyordu — 2026-12-03 duzelt2/3)
+		F.arch(mb, Transform3D(Basis(Vector3.UP, a + PI * 0.5), L(cos(a) * 7.2, 0.0, C + sin(a) * 7.2)), 2.8, 2.0, 0.5, 0.55, sand.lightened(0.03), true)
 		for sx in [-1.0, 1.0]:
-			var pa: float = a + sx * atan2(1.95, 7.2)
+			var pa: float = a + sx * atan2(1.65, 7.2)
 			solid(cos(pa) * 7.2, 1.3, C + sin(pa) * 7.2, 0.5, 2.6, 0.5)
 	# kayıt tezgâhı (sol ön, kavisli taş) + sekreter
 	for k in 9:
@@ -2364,6 +2466,7 @@ func _suna_tower(vid: String) -> void:
 	for dth in [90.0, 210.0, 330.0]:
 		var ad := deg_to_rad(dth)
 		F.arch(mb, Transform3D(Basis(Vector3.UP, ad + PI * 0.5), L(cos(ad) * 8.0, Y1, C + sin(ad) * 8.0)), 2.2, 2.3, 0.35, 0.4, sand_d, true)
+		arch_wall_fill(0, C, 8.0, Y1, FH, dth, 9.0, 2.2, 2.3, 0.35, sand)
 	wall_sign(cos(deg_to_rad(90.0)) * 7.75, Y1 + 3.6, C + sin(deg_to_rad(90.0)) * 7.75, 180.0, "傀儡部隊", sand.lightened(0.1), red.darkened(0.3))
 	wall_sign(cos(deg_to_rad(210.0)) * 7.8, Y1 + 3.6, C + sin(deg_to_rad(210.0)) * 7.8, 30.0, "相談役", sand.lightened(0.1), red.darkened(0.3))
 	wall_sign(cos(deg_to_rad(330.0)) * 7.8, Y1 + 3.6, C + sin(deg_to_rad(330.0)) * 7.8, -30.0, "書庫", sand.lightened(0.1), red.darkened(0.3))
@@ -2373,14 +2476,16 @@ func _suna_tower(vid: String) -> void:
 		var ap := deg_to_rad(55.0 + k * 17.5)
 		F.puppet(mb, Transform3D(Basis(Vector3.UP, ap - PI * 0.5), L(cos(ap) * 12.5, Y1 + 0.9, C + sin(ap) * 12.5)), 0.9, Color(0.62, 0.48, 0.32), [Color(0.33, 0.32, 0.33), Color(0.26, 0.24, 0.25), Color(0.36, 0.35, 0.33)][k % 3], k)
 		_lf().tube(mb, [L(cos(ap) * 12.5, Y1 + 3.3, C + sin(ap) * 12.5), L(cos(ap) * 12.5, Y1 + FH - 0.1, C + sin(ap) * 12.5)], [0.01, 0.01], Color(0.3, 0.2, 0.12), 4, 1)
-	F.table(mb, fxf(0.0, Y1, 21.6, 0.0), 3.2, 1.1, 0.8, wood)
-	solid(0.0, Y1 + 0.4, 21.6, 3.2, 0.8, 1.1)
-	F.puppet(mb, Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3(0, 0, 1), PI * 0.5), L(-0.6, Y1 + 0.86, 21.4)), 0.7, Color(0.62, 0.48, 0.32), Color(0.2, 0.22, 0.3), 21)
+	# tezgâh + usta atölyenin içinde (2026-12-03 kullanıcı duzelt4: halka duvarın önünde, galeride kapının ağzındaydı)
+	var wd := 26.2
+	F.table(mb, fxf(0.0, Y1, wd, 0.0), 3.2, 1.1, 0.8, wood)
+	solid(0.0, Y1 + 0.4, wd, 3.2, 0.8, 1.1)
+	F.puppet(mb, Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3(0, 0, 1), PI * 0.5), L(-0.6, Y1 + 0.86, wd - 0.2)), 0.7, Color(0.62, 0.48, 0.32), Color(0.2, 0.22, 0.3), 21)
 	for q in 6:   # tezgâhta parçalar: kollar, eklemler, aletler
-		_lf().tube(mb, [L(0.6 + q * 0.18, Y1 + 0.83, 21.3), L(0.75 + q * 0.18, Y1 + 0.83, 21.75)], [0.025, 0.02], Color(0.6, 0.46, 0.3), 6, 1)
-	F.chair(mb, fxf(0.4, Y1, 22.5, 0.0), wood, teal)
-	seat(0.4, Y1 + 0.22, 22.5, 0.46, 0.44, 0.46)
-	person("sitter", 0.4, 22.5, 0.0, "Kukla Ustası", ["Her kukla bir parça ruh ister.", "Zehirli iğne bölmesi: dikkat et, dokunma.", "Chakra ipleri incelir, ustalık kalınlaşır."], {"y": Y1})
+		_lf().tube(mb, [L(0.6 + q * 0.18, Y1 + 0.83, wd - 0.3), L(0.75 + q * 0.18, Y1 + 0.83, wd + 0.15)], [0.025, 0.02], Color(0.6, 0.46, 0.3), 6, 1)
+	F.chair(mb, fxf(0.4, Y1, wd + 0.9, 0.0), wood, teal)
+	seat(0.4, Y1 + 0.22, wd + 0.9, 0.46, 0.44, 0.46)
+	person("sitter", 0.4, wd + 0.9, 0.0, "Kukla Ustası", ["Her kukla bir parça ruh ister.", "Zehirli iğne bölmesi: dikkat et, dokunma.", "Chakra ipleri incelir, ustalık kalınlaşır."], {"y": Y1})
 	F.cabinet(mb, fxf(-4.8, Y1, 23.6, 150.0), 1.4, 1.6, 0.5, wood, 3)
 	F.cabinet(mb, fxf(4.8, Y1, 23.6, -150.0), 1.4, 1.6, 0.5, wood, 3)
 	lamp(0.0, Y1 + FH - 0.6, 24.0, Color(1.0, 0.86, 0.62), 1.0, 10.0, false)
@@ -2439,6 +2544,7 @@ func _suna_tower(vid: String) -> void:
 	for dth2 in [90.0, 270.0]:
 		var ad2 := deg_to_rad(dth2)
 		F.arch(mb, Transform3D(Basis(Vector3.UP, ad2 + PI * 0.5), L(cos(ad2) * 8.0, Y2, C + sin(ad2) * 8.0)), 2.2, 2.3, 0.35, 0.4, sand_d, true)
+		arch_wall_fill(0, C, 8.0, Y2, FH, dth2, 9.0, 2.2, 2.3, 0.35, sand)
 	# muhafız odası (ön): taş banklar, silah rafı (boş askı), kum saati
 	stone_bench(-9.0, 5.2, 40.0, 2.4, stone, red, Y2)
 	stone_bench(9.0, 5.2, -40.0, 2.4, stone, teal, Y2)
@@ -2488,7 +2594,7 @@ func _suna_tower(vid: String) -> void:
 	for sx3 in [-1.0, 1.0]:
 		person("keeper", sx3 * 2.0, 30.4, 0.0, "Kum Muhafızı", ["Kazekage-sama içeride. Saygılı ol.", "..."], {"y": Y2, "look_extra": _no_weapon(LazyFx.g("SecretUnits").look(vid, int(sx3 + 1.0)))})
 		F.jar(mb, fxf(sx3 * 3.4, Y2, 29.6), 1.5, Color(0.62, 0.4, 0.26))
-	door_frame(0.0, R * 2.0 - 0.1, true, 2.6, 3.0, Y2, wood.darkened(0.2), teal)
+	door_frame(0.0, R * 2.0 - 0.1, true, 1.8, 2.4, Y2, wood.darkened(0.2), teal)
 	wall_sign(0.0, Y2 + 3.5, R * 2.0 - 0.32, 0.0, "風影", Color(0.95, 0.92, 0.85), teal, 0.32)
 	lamp(0, Y2 + FH - 0.6, 26.0, Color(1.0, 0.86, 0.62), 1.0, 10.0, false)
 	# ================= makam (kendi kurucusu; 2. katta arka kapının ardında)
@@ -2548,26 +2654,28 @@ func _kiri_tower(vid: String) -> void:
 	var rc := Vector3(dp.x, 0.0, dp.z - 50.0)
 	rc.y = Game.terrain_height(rc.x, rc.z)
 	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 46.0, 40.0)
-	ring_wall(0, C, R, 0.0, FH, plaster, stone_d, wood, [[270.0, 7.0]])
+	ring_wall(0, C, R, 0.0, FH, plaster, stone_d, wood, [[270.0, 7.0]], true, 2, [[90.0, 8.0], [0.0, 16.0]])   # görev panosu + kılıç duvarı: pencere yok
+	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, plaster)   # giriş kapısının yanlarındaki aralık (ARALIKVARKAPIDA)
 	ring_wall(0, C, R, FH, FH, plaster, stone_d, wood)
 	ring_wall(0, C, R, FH * 2.0, FH, plaster, crown.darkened(0.2), wood, [[90.0, 5.0]], true, 1)   # taç bandı: her panelde pencere (dıştaki 36 pencere)
 	floor_tiles(0, C, R, FH, [Rect2(-5, 4, 10, 10), Rect2(-11, 14, 4, 10), Rect2(7, 14, 4, 10)], stone_d, floor_c)
-	floor_tiles(0, C, R, FH * 2.0, [Rect2(-3, 24, 6, 10)], stone_d, floor_c)
+	floor_tiles(0, C, R, FH * 2.0, [Rect2(-0.5, 24, 1, 8)], stone_d, floor_c)   # yalnız merdivenin üstü açık (d 24-32); iki yanı + üst sahanlık zemin
 	bx(0, FH * 3.0 + 0.1, C, R * 2.0, 0.2, R * 2.0, plaster.darkened(0.15), true)
 	for k in 10:   # tavan kirişleri (koyu ahşap, paralel)
 		bx(-R + 1.5 + k * 3.4, FH * 3.0 - 0.15, C, 0.3, 0.3, R * 2.0, wood, false)
 	# ================= ZEMİN: yansıma havuzu
-	bx(0, 0.18, 9.0, 7.0, 0.04, 10.0, water)
-	bx(0, 0.2, 9.0, 6.6, 0.01, 9.6, water.lightened(0.12))
+	# havuz d 6-14 (2026-12-03 kullanıcı: girişte havuzun içinde doğuluyordu — giriş noktası d 4.5, havuz 3.8'de başlıyordu)
+	bx(0, 0.18, 10.0, 7.0, 0.04, 8.0, water)
+	bx(0, 0.2, 10.0, 6.6, 0.01, 7.6, water.lightened(0.12))
 	for sx in [-1.0, 1.0]:
-		bx(sx * 3.7, 0.2, 9.0, 0.5, 0.4, 10.9, stone, false)
-		solid(sx * 3.7, 0.45, 9.0, 0.5, 0.9, 10.9)
+		bx(sx * 3.7, 0.2, 10.0, 0.5, 0.4, 8.9, stone, false)
+		solid(sx * 3.7, 0.45, 10.0, 0.5, 0.9, 8.9)
 	for sd in [-1.0, 1.0]:
-		bx(0, 0.2, 9.0 + sd * 5.2, 7.9, 0.4, 0.5, stone, false)
-		solid(0, 0.45, 9.0 + sd * 5.2, 7.9, 0.9, 0.5)
-	for q in [[-1.6, 6.0, 0.5], [0.9, 7.6, 0.45], [-0.6, 9.4, 0.55], [1.5, 11.2, 0.5], [-1.2, 12.6, 0.45]]:   # basamak taşları
+		bx(0, 0.2, 10.0 + sd * 4.2, 7.9, 0.4, 0.5, stone, false)
+		solid(0, 0.45, 10.0 + sd * 4.2, 7.9, 0.9, 0.5)
+	for q in [[-1.6, 6.9, 0.5], [0.9, 7.6, 0.45], [-0.6, 9.4, 0.55], [1.5, 11.2, 0.5], [-1.2, 12.6, 0.45]]:   # basamak taşları
 		cy(q[0], 0.24, q[1], q[2] * 2.0, 0.12, stone.lightened(0.1), 12)
-	for q in [[2.2, 5.6, true], [-2.4, 7.2, false], [2.6, 9.8, true], [-2.1, 11.6, true], [1.0, 13.4, false], [-2.9, 13.0, false]]:
+	for q in [[2.2, 6.6, true], [-2.4, 7.4, false], [2.6, 9.8, true], [-2.1, 11.6, true], [1.0, 13.4, false], [-2.9, 13.0, false]]:
 		F.lily(mb, fxf(q[0], 0.21, q[1]), 1.0, q[2])
 	lamp(0, FH * 2.0 - 1.0, 9.0, Color(0.85, 0.92, 1.0), 1.6, 16.0, true)
 	# kayıt tezgâhı (sol, düz taş + koyu ahşap tabla)
@@ -2582,15 +2690,16 @@ func _kiri_tower(vid: String) -> void:
 	for q in 3:
 		mb.add_bevel(L(-10.0, 1.17 + q * 0.012, 7.2), Vector3(0.3, 0.01, 0.4), 0.002, Color(0.95, 0.94, 0.9), Basis(Vector3.UP, randf_range(-0.15, 0.15)))
 	# Yedi Kılıç Ustası duvarı (sağ): koyu ahşap pano, yedi levha + kılıç, üstte tabela, önde bank
-	F.bev(mb, fxf(12.4, 0.0, 9.5, -90.0), Vector3(0, 2.2, 0), Vector3(9.2, 3.6, 0.2), 0.03, wood)
+	# (2026-12-03 kullanıcı anlamsiz.png: pano zeminin ortasında tek başına duruyordu -> sağ halka duvarın düz kısmına, 0° çevresi)
+	F.bev(mb, fxf(16.3, 0.0, C, -90.0), Vector3(0, 2.2, 0), Vector3(8.6, 3.6, 0.2), 0.03, wood)
 	for k in 7:
-		var dk := 5.8 + k * 1.25
-		F.bev(mb, fxf(12.28, 0.0, dk, -90.0), Vector3(0, 2.05, 0), Vector3(1.0, 2.6, 0.06), 0.02, wood.lightened(0.12))
-		F.kiri_sword(mb, fxf(12.22, 2.05, dk, -90.0), k)
-	wall_sign(12.2, 4.2, 9.5, -90.0, "忍刀七人衆", Color(0.9, 0.92, 0.94), Color(0.12, 0.14, 0.2), 0.24)
-	F.bench(mb, fxf(9.6, 0.0, 9.5, 90.0), 2.4, wood.lightened(0.1), true)
-	seat(9.6, 0.25, 9.5, 0.6, 0.5, 2.4)
-	person("sitter", 9.6, 9.0, 90.0, "Genç Kılıççı", ["Bir gün o kılıçlardan birini taşıyacağım.", "Kubikiribōchō kırılsa bile kan emip onarılır."])
+		var dk := C - 3.6 + k * 1.2
+		F.bev(mb, fxf(16.18, 0.0, dk, -90.0), Vector3(0, 2.05, 0), Vector3(1.0, 2.6, 0.06), 0.02, wood.lightened(0.12))
+		F.kiri_sword(mb, fxf(16.12, 2.05, dk, -90.0), k)
+	wall_sign(16.1, 4.25, C, -90.0, "忍刀七人衆", Color(0.9, 0.92, 0.94), Color(0.12, 0.14, 0.2), 0.24)
+	F.bench(mb, fxf(13.4, 0.0, C, 90.0), 2.4, wood.lightened(0.1), true)
+	seat(13.4, 0.25, C, 0.6, 0.5, 2.4)
+	person("sitter", 13.4, C - 0.5, 90.0, "Genç Kılıççı", ["Bir gün o kılıçlardan birini taşıyacağım.", "Kubikiribōchō kırılsa bile kan emip onarılır."])
 	# kule muhafızı + görev masası (arka) + sıra bekleyen genin
 	person("keeper", -6.6, 13.4, 30.0, "Kule Muhafızı", ["Yukarı yalnız izinle çıkılır.", "Havuza basma: Mizukage-sama'nın nilüferleri."], {"look_extra": _no_weapon(LazyFx.g("SecretUnits").look(vid, 0))})
 	var md := 27.0
@@ -2612,12 +2721,13 @@ func _kiri_tower(vid: String) -> void:
 	F.board(mb, fxf(0.0, 2.1, 33.6, 0.0), 3.0, 1.5, wood, 31)
 	wall_sign(0.0, 3.3, 33.55, 0.0, "任務", blue, Color(0.95, 0.96, 0.98), 0.3)
 	for sx in [-1.0, 1.0]:   # düz taş merdivenler (iki yan), ahşap korkuluk
-		F.stairs(mb, fxf(sx * 9.0, 0.0, 14.0, 180.0), 2.2, 10.0, FH, stone_d.lightened(0.1), [-1.0, 1.0])
-		ramp_col(sx * 9.0, 14.0, 0.0, 24.0, FH, 2.2)
+		# arkadan öne çıkar: üst uç galeriye (d 14) varır (2026-12-03 kullanıcı: üst uç 1. kat odalarının kapısına çıkıyordu)
+		F.stairs(mb, fxf(sx * 9.0, 0.0, 24.0, 0.0), 2.2, 10.0, FH, stone_d.lightened(0.1), [-1.0, 1.0])
+		ramp_col(sx * 9.0, 14.0, FH, 24.0, 0.0, 2.2)
 		F.potted(mb, fxf(sx * 6.4, 0.0, 14.6), 1.5, Color(0.4, 0.44, 0.5), "leafy", 70 + int(sx))
 		F.potted(mb, fxf(sx * 13.0, 0.0, 22.0), 1.4, Color(0.4, 0.44, 0.5), "fern", 72 + int(sx))
 	lamp(-10.0, FH - 0.6, 8.0, Color(0.9, 0.94, 1.0), 0.9, 9.0, false)
-	lamp(10.0, FH - 0.6, 9.5, Color(0.9, 0.94, 1.0), 0.9, 9.0, false)
+	lamp(13.0, FH - 0.6, C, Color(0.9, 0.94, 1.0), 0.9, 9.0, false)
 	lamp(0, FH - 0.6, md, Color(0.95, 0.95, 1.0), 1.4, 12.0, false)
 	# ================= 1. KAT: avlu galerisi + arka odalar
 	var Y1 := FH
@@ -2625,23 +2735,24 @@ func _kiri_tower(vid: String) -> void:
 	railing([Vector2(-5, 4), Vector2(5, 4)], Y1, wood)
 	for sx2 in [-1.0, 1.0]:
 		railing([Vector2(sx2 * 7, 14), Vector2(sx2 * 7, 24)], Y1, wood)
-		railing([Vector2(sx2 * 11, 14), Vector2(sx2 * 11, 22)], Y1, wood)
+		railing([Vector2(sx2 * 11, 14), Vector2(sx2 * 11, 24)], Y1, wood)
 		F.bench(mb, fxf(sx2 * 13.5, Y1, 9.0, -90.0 * sx2), 2.0, wood.lightened(0.1), true)
 		seat(sx2 * 13.5, Y1 + 0.25, 9.0, 0.6, 0.5, 2.0)
 		F.potted(mb, fxf(sx2 * 6.2, Y1, 3.2), 1.4, Color(0.4, 0.44, 0.5), "fern", 80 + int(sx2))
 	person("sitter", 13.5, 9.0, -90.0, "Bekleyen Jōnin", ["Avludan su sesi gelir, sinirleri yatıştırır.", "Mizukage-sama toplantıda."], {"y": Y1})
-	wall_d(24.0, -R, -2.0, Y1, FH, plaster, [-9.5], 2.2)
-	wall_d(24.0, 2.0, R, Y1, FH, plaster, [9.5], 2.2)
+	# oda kapıları koridor şeridinde (x ±4.5): ±9.5'te merdiven boşluğuna açılıyordu
+	wall_d(24.0, -R, -2.0, Y1, FH, plaster, [-4.5], 2.2)
+	wall_d(24.0, 2.0, R, Y1, FH, plaster, [4.5], 2.2)
 	wall_x(-2.0, 24.0, R * 2.0, Y1, FH, plaster)
 	wall_x(2.0, 24.0, R * 2.0, Y1, FH, plaster)
-	door_frame(-9.5, 24.0, true, 2.2, 2.7, Y1, wood, plaster, true)
-	door_frame(9.5, 24.0, true, 2.2, 2.7, Y1, wood, plaster, true)
-	wall_sign(-9.5, Y1 + 3.2, 23.85, 0.0, "追い忍部隊", Color(0.9, 0.92, 0.94), Color(0.12, 0.14, 0.2))
-	wall_sign(9.5, Y1 + 3.2, 23.85, 0.0, "相談役", Color(0.9, 0.92, 0.94), Color(0.12, 0.14, 0.2))
+	door_frame(-4.5, 24.0, true, 2.2, 2.7, Y1, wood, plaster, true)
+	door_frame(4.5, 24.0, true, 2.2, 2.7, Y1, wood, plaster, true)
+	wall_sign(-4.5, Y1 + 3.2, 23.85, 0.0, "追い忍部隊", Color(0.9, 0.92, 0.94), Color(0.12, 0.14, 0.2))
+	wall_sign(4.5, Y1 + 3.2, 23.85, 0.0, "相談役", Color(0.9, 0.92, 0.94), Color(0.12, 0.14, 0.2))
 	# Av Ninjaları bürosu (sol arka): duvarda maskeler, kaçak haritası panosu, iz kayıt masası, iki av ninjası
 	for k in 6:
 		F.oinin_mask(mb, fxf(-2.25, Y1 + 1.6 + (k % 2) * 0.5, 25.6 + int(k / 2) * 1.6, -90.0), 1.3, [Color(0.95, 0.95, 0.93), Color(0.9, 0.92, 0.95)][k % 2])
-	F.board(mb, fxf(-9.5, Y1 + 1.9, 24.25, 180.0), 3.2, 1.5, wood, 41)
+	F.board(mb, fxf(-13.6, Y1 + 1.9, 24.25, 180.0), 3.0, 1.5, wood, 41)   # kapının üstünde değil yanında (buneorospuevladi.png)
 	F.desk(mb, fxf(-9.5, Y1, 29.0, 0.0), 2.0, 0.9, wood, true, 42)
 	solid(-9.5, Y1 + 0.38, 29.0, 2.0, 0.76, 0.9)
 	F.chair(mb, fxf(-9.5, Y1, 29.9, 0.0), wood, blue)
@@ -2665,18 +2776,21 @@ func _kiri_tower(vid: String) -> void:
 	F.potted(mb, fxf(13.0, Y1, 31.0), 1.4, Color(0.4, 0.44, 0.5), "leafy", 90)
 	lamp(9.5, Y1 + FH - 0.6, 28.5, Color(0.9, 0.92, 1.0), 0.9, 9.0, false)
 	# orta koridor + makam merdiveni (2. kata)
-	F.stairs(mb, fxf(0.0, Y1, 24.0, 180.0), 2.2, 9.0, FH, stone_d.lightened(0.1), [-1.0, 1.0])
-	ramp_col(0.0, 24.0, Y1, 33.0, FH * 2.0, 2.2)
+	F.stairs(mb, fxf(0.0, Y1, 24.0, 180.0), 2.0, 8.0, FH, stone_d.lightened(0.1), [-1.0, 1.0])
+	ramp_col(0.0, 24.0, Y1, 32.0, FH * 2.0, 2.0)
 	lamp(0, Y1 + FH - 0.6, 14.0, Color(0.9, 0.94, 1.0), 1.0, 12.0, false)
 	# ================= 2. KAT: panoramik halka koridor + ortada taş bahçe
 	var Y2 := FH * 2.0
-	railing([Vector2(-3, 24), Vector2(-3, 33)], Y2, wood)
-	railing([Vector2(3, 24), Vector2(3, 33)], Y2, wood)
-	railing([Vector2(-3, 24), Vector2(3, 24)], Y2, wood)
+	# merdiven boşluğu korkuluğu yalnız merdivenin iki yanında; üst uçta (d 32) sahanlık iki yana ve makam kapısına açık
+	# (2026-12-03 kullanıcı buneaq/beyninisikiyim: merdiven iki yanı kapalı bir oluktan kapıya çıkıyordu)
+	railing([Vector2(-1.05, 24), Vector2(-1.05, 32)], Y2, wood)
+	railing([Vector2(1.05, 24), Vector2(1.05, 32)], Y2, wood)
+	railing([Vector2(-1.05, 24), Vector2(1.05, 24)], Y2, wood)
 	ring_wall(0, C, 9.0, Y2, FH, plaster, stone_d, wood, [[0.0, 9.0], [180.0, 9.0], [270.0, 9.0]], false)
 	for th in [0.0, 180.0, 270.0]:
 		var at := deg_to_rad(th)
 		door_frame(cos(at) * 9.0, C + sin(at) * 9.0, absf(sin(at)) > 0.5, 2.2, 2.7, Y2, wood, plaster, true)
+		ring_door_fill(0, C, 9.0, Y2, FH, th, 9.0, 2.2, 2.7, plaster)
 	# taş bahçe: tırmıklı kum halkaları, üç kaya, bodur çam, tavan ışığı
 	for q in 4:
 		cy(0, Y2 + 0.012 + q * 0.002, C, 15.0 - q * 2.6, 0.01, [Color(0.82, 0.8, 0.74), Color(0.74, 0.72, 0.66)][q % 2], 40)
@@ -2701,7 +2815,7 @@ func _kiri_tower(vid: String) -> void:
 	person("sitter", -4.9, 32.0, -20.0, "Makam Sekreteri", ["Mizukage-sama içeride. Sakin ol.", "Sisli günlerde ziyaretçi az olur."], {"y": Y2, "look_extra": _whole(LazyFx.g("KageOffice")._civ_look("medic", vid, false))})
 	for sx4 in [-1.0, 1.0]:
 		person("keeper", sx4 * 2.0, 33.2, 0.0, "Sis Muhafızı", ["Mizukage-sama içeride. Saygılı ol.", "..."], {"y": Y2, "look_extra": _no_weapon(LazyFx.g("SecretUnits").look(vid, int(sx4 + 1.0)))})
-	door_frame(0.0, R * 2.0 - 0.1, true, 2.6, 3.0, Y2, wood, crown)
+	door_frame(0.0, R * 2.0 - 0.1, true, 1.8, 2.4, Y2, wood, crown)
 	wall_sign(0.0, Y2 + 3.5, R * 2.0 - 0.32, 0.0, "水影", Color(0.95, 0.96, 0.98), blue, 0.32)
 	lamp(0, Y2 + FH - 0.6, 30.0, Color(0.9, 0.94, 1.0), 1.0, 10.0, false)
 	# ================= makam
@@ -2768,6 +2882,7 @@ func _kumo_tower(vid: String) -> void:
 	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 46.0, 314.0)
 	# zemin: kaya (penceresiz), üst katlar beyaz + mavi lambri; 2. kat cam kuşak (her panel pencere)
 	ring_wall(0, C, R, 0.0, FH, rock, rock.darkened(0.15), rock.darkened(0.3), [[270.0, 7.0]], false)
+	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, rock)
 	for k in 26:   # kaba kaya yüzü: duvar dibinde ve üstünde iri kaya kütleleri
 		var ak := TAU * (k + 0.5) / 26.0
 		if absf(wrapf(rad_to_deg(ak) - 270.0, -180.0, 180.0)) < 12.0:
@@ -2900,7 +3015,7 @@ func _kumo_tower(vid: String) -> void:
 	for sx4 in [-1.0, 1.0]:
 		person("keeper", sx4 * 2.0, 29.4, 0.0, "Şimşek Muhafızı", ["Raikage-sama içeride. Saygılı ol.", "..."], {"y": Y2, "look_extra": _no_weapon(LazyFx.g("SecretUnits").look(vid, int(sx4 + 1.0)))})
 		F.potted(mb, fxf(sx4 * 6.0, Y2, 6.0), 1.6, Color(0.42, 0.46, 0.52), "leafy", 120 + int(sx4))
-	door_frame(0.0, R * 2.0 - 0.1, true, 2.6, 3.0, Y2, blue.darkened(0.3), yel)
+	door_frame(0.0, R * 2.0 - 0.1, true, 1.8, 2.4, Y2, blue.darkened(0.3), yel)
 	wall_sign(0.0, Y2 + 3.5, R * 2.0 - 0.32, 0.0, "雷影", white, blue, 0.32)
 	lamp(0, Y2 + FH - 0.6, 14.0, Color(1.0, 0.95, 0.85), 1.2, 14.0, false)
 	lamp(0, Y2 + FH - 0.6, 26.0, Color(1.0, 0.95, 0.85), 0.9, 9.0, false)
@@ -2941,13 +3056,14 @@ func _iwa_tower(vid: String) -> void:
 	rc.y = Game.terrain_height(rc.x, rc.z)
 	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 31.0, 92.0)
 	ring_wall(0, C, R, 0.0, FH, stone, stone_d, wood, [[270.0, 7.0]])
+	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, stone)
 	ring_wall(0, C, R, FH, FH, stone, stone_d, wood)
 	ring_wall(0, C, R2, FH * 2.0, FH, stone_l, red.darkened(0.2), wood, [[90.0, 7.0]], true, 1)
 	# döşemeler: 1. kat teras halkası (r 9.5..R; merdiven 1 boşluğu dış bantta 165°-215°), 2. kat dar davul (r < R2, merdiven 2 boşluğu)
 	ring_floor(0, C, 9.5, 12.5, 0.0, TAU, FH, stone_d, floor_c.lightened(0.05))
-	ring_floor(0, C, 12.5, R + 0.2, deg_to_rad(215.0), deg_to_rad(525.0), FH, stone_d, floor_c.lightened(0.05))
-	floor_tiles(0, C, R2, FH * 2.0, [Rect2(-5, 27, 10, 2)], stone_d, floor_c)
-	ring_floor(0, C, R2, R + 0.2, 0.0, TAU, FH * 2.0 + 0.24, stone_d.darkened(0.1), stone_d)   # alt kademe tavanı (dış saçak)
+	ring_floor(0, C, 12.5, R + 0.2, deg_to_rad(215.0), deg_to_rad(532.0), FH, stone_d, floor_c.lightened(0.05))   # boşluk 172-215: merdiven üst ucu d 19 = 172°
+	floor_tiles(0, C, R2, FH * 2.0, [Rect2(-2, 25, 9, 2)], stone_d, floor_c)   # merdiven 2 boşluğu (x -2..7, d 25..27)
+	ring_floor(0, C, R2, R + 0.2, 0.0, TAU, FH * 2.0 - 0.02, stone_d.darkened(0.1), stone_d)   # alt kademe tavanı (dış saçak); üstü 2. kat zemininden alçak: +0.24 iken makam kapısında 24 cm eşik oluyordu
 	# basamaklı koni tavan (dıştaki halka çatının içi) + tepe feneri
 	for k in 6:
 		var rr := R2 - k * 1.8
@@ -3010,18 +3126,21 @@ func _iwa_tower(vid: String) -> void:
 	lamp(0, FH - 0.6, md, Color(1.0, 0.85, 0.6), 1.2, 12.0, false)
 	lamp(0, FH * 2.0 - 1.0, C, Color(1.0, 0.85, 0.6), 1.5, 16.0, true)
 	# merdiven 1: sol duvar boyu taş merdiven (d 9 -> 19), dış tarafta korkuluk yok (duvar), iç tarafta taş parapet
-	F.stairs(mb, fxf(-14.0, 0.0, 9.0, 180.0), 2.2, 10.0, FH, stone_d.lightened(0.08), [1.0])
-	ramp_col(-14.0, 9.0, 0.0, 19.0, FH, 2.2)
+	F.stairs(mb, fxf(-14.0, 0.0, 9.0, 180.0), 2.2, 9.6, FH, stone_d.lightened(0.08), [1.0])
+	ramp_col(-14.0, 9.0, 0.0, 18.6, FH + 0.012, 2.2)
+	# üst sahanlık: halka döşemenin eğik kenarı son basamakta 12 cm'lik eşik bırakıyordu (yürüme sondası orada takıldı)
+	bx(-14.0, FH - 0.108, 19.1, 2.2, 0.24, 1.0, floor_c.lightened(0.05), true)   # d 18.6'da rampanın bittiği yerde, aynı yükseklikte başlar
 	var hole := []
 	for q in 7:
-		var aq2 := deg_to_rad(lerpf(165.0, 215.0, q / 6.0))
+		var aq2 := deg_to_rad(lerpf(172.0, 215.0, q / 6.0))
 		hole.append(Vector2(cos(aq2) * 12.4, C + sin(aq2) * 12.4))
 	railing(hole, FH, wood)
 	# ================= 1. KAT: teras halkası
 	var Y1 := FH
-	radial_wall(0, C, 15.0, 9.6, R, Y1, FH, stone)
-	radial_wall(0, C, 90.0, 9.6, R, Y1, FH, stone)
-	radial_wall(0, C, 165.0, 9.6, R, Y1, FH, stone)
+	# bölmeler dış bantta (r 12.5+): iç halka (9.5-12.5) kesintisiz koridor (2026-12-03 kullanıcı: "iki tarafa da duvar koymuşsun")
+	radial_wall(0, C, 15.0, 12.5, R, Y1, FH, stone)
+	radial_wall(0, C, 90.0, 12.5, R, Y1, FH, stone)
+	radial_wall(0, C, 165.0, 12.5, R, Y1, FH, stone)
 	# Patlatma Birliği karargâhı (sol arka 90°-165°): kil fıçıları, sandıklar, harita panosu, masa
 	var ab := deg_to_rad(127.0)
 	F.board(mb, Transform3D(Basis(Vector3.UP, ab - PI * 0.5), L(cos(ab) * (R - 0.5), Y1 + 1.9, C + sin(ab) * (R - 0.5))), 2.8, 1.4, wood, 81)
@@ -3039,7 +3158,7 @@ func _iwa_tower(vid: String) -> void:
 	person("sitter", cpos.x, cpos.z, -53.0, "Patlatma Ustası", ["Sanat patlamadır derler; ben buna mühendislik derim.", "Kil karışımı nemli kalmalı: kurursa çatlar."], {"y": Y1})
 	person("keeper", cos(deg_to_rad(110.0)) * 12.0, C + sin(deg_to_rad(110.0)) * 12.0, -70.0, "Patlatma Birliği", ["Fıçılara dokunma.", "Mühür kâğıtları ayrı rafta."], {"y": Y1})
 	# danışmanlar odası (sağ arka 15°-90°)
-	var ac := deg_to_rad(52.0)
+	var ac := deg_to_rad(38.0)   # merdiven 2'nin alt ucundan uzak
 	F.rug(mb, fxf(cos(ac) * 13.0, Y1, C + sin(ac) * 13.0, 38.0), 3.4, 4.0, red.darkened(0.15), stone_l)
 	F.table(mb, fxf(cos(ac) * 13.0, Y1, C + sin(ac) * 13.0, 128.0), 2.2, 1.0, 0.76, wood)
 	solid(cos(ac) * 13.0, Y1 + 0.38, C + sin(ac) * 13.0, 1.6, 0.76, 1.6)
@@ -3065,9 +3184,11 @@ func _iwa_tower(vid: String) -> void:
 	lamp(-10.0, Y1 + FH - 0.6, 26.0, Color(1.0, 0.85, 0.6), 0.9, 9.0, false)
 	lamp(10.0, Y1 + FH - 0.6, 26.0, Color(1.0, 0.85, 0.6), 0.9, 9.0, false)
 	# merdiven 2: arka kirişe paralel düz merdiven (x -4.5 -> 4.5, d C+11), 2. kat davuluna
-	F.stairs(mb, fxf(-4.5, Y1, C + 10.9, 90.0), 2.0, 9.0, FH, stone_d.lightened(0.08), [-1.0])
-	col_box(0.0, Y1 + FH * 0.5 - 0.1, C + 10.9, 9.4, 0.12, 2.0, Vector3(0, 0, rad_to_deg(atan2(FH, 9.0))))
-	railing([Vector2(-5.0, C + 9.9), Vector2(5.0, C + 9.9)], FH * 2.0, wood)
+	# (2026-12-03 kullanıcı: eski merdiven makam kapısının dibinden geçiyordu, üstü korkulukla kapalıydı -> kapıya çıkılamıyordu)
+	F.stairs(mb, fxf(7.0, Y1, C + 9.0, -90.0), 2.0, 9.0, FH, stone_d.lightened(0.08), [-1.0, 1.0])
+	col_box(2.5, Y1 + FH * 0.5 - 0.07, C + 9.0, sqrt(81.0 + FH * FH), 0.12, 2.0, Vector3(0, 0, -rad_to_deg(atan2(FH, 9.0))))   # tam boy: alt ucu zemine, üst ucu 2. kata sıfır
+	railing([Vector2(-1.6, C + 8.0), Vector2(7.0, C + 8.0)], FH * 2.0, wood)
+	railing([Vector2(-1.6, C + 10.0), Vector2(6.4, C + 10.0)], FH * 2.0, wood)
 	# ================= 2. KAT: dar üst davul (pencere kuşağı) -> makam
 	var Y2 := FH * 2.0
 	F.rug(mb, fxf(0.0, Y2, C - 1.0), 6.0, 5.0, red.darkened(0.1), stone_l)
@@ -3076,14 +3197,14 @@ func _iwa_tower(vid: String) -> void:
 	person("sitter", -2.8, C - 2.4, 30.0, "Bekleyen Jōnin", ["Tsuchikage-sama yine uçarak gitti, geri dönmesini bekliyoruz.", "Bel ağrısı mı? Sorma."], {"y": Y2})
 	F.toro(mb, glow_mb, fxf(-6.0, Y2, C - 4.0), 1.0, stone_l)
 	F.toro(mb, glow_mb, fxf(6.0, Y2, C - 4.0), 1.0, stone_l)
-	F.desk(mb, fxf(-4.4, Y2, C + 8.4, 20.0), 1.5, 0.8, wood, true, 91)
-	solid(-4.4, Y2 + 0.38, C + 8.4, 1.5, 0.76, 0.8)
-	F.chair(mb, fxf(-4.1, Y2, C + 9.2, 20.0), wood, red)
-	seat(-4.1, Y2 + 0.22, C + 9.2, 0.46, 0.44, 0.46)
-	person("sitter", -4.1, C + 9.2, 20.0, "Makam Sekreteri", ["Tsuchikage-sama içeride. Sesini yükseltme, belini tutuyor.", "Toprak ülkesinin daimyōsu yine mektup yollamış."], {"y": Y2, "look_extra": _whole(LazyFx.g("KageOffice")._civ_look("medic", vid, false))})
+	F.desk(mb, fxf(-7.6, Y2, C + 5.0, 30.0), 1.5, 0.8, wood, true, 91)   # merdiven sahanlığının yanından çekildi
+	solid(-7.6, Y2 + 0.38, C + 5.0, 1.5, 0.76, 0.8)
+	F.chair(mb, fxf(-7.2, Y2, C + 5.7, 30.0), wood, red)
+	seat(-7.2, Y2 + 0.22, C + 5.7, 0.46, 0.44, 0.46)
+	person("sitter", -7.2, C + 5.7, 30.0, "Makam Sekreteri", ["Tsuchikage-sama içeride. Sesini yükseltme, belini tutuyor.", "Toprak ülkesinin daimyōsu yine mektup yollamış."], {"y": Y2, "look_extra": _whole(LazyFx.g("KageOffice")._civ_look("medic", vid, false))})
 	for sx4 in [-1.0, 1.0]:
 		person("keeper", sx4 * 2.0, C + 11.0, 0.0, "Kaya Muhafızı", ["Tsuchikage-sama içeride. Saygılı ol.", "..."], {"y": Y2, "look_extra": _no_weapon(LazyFx.g("SecretUnits").look(vid, int(sx4 + 1.0)))})
-	door_frame(0.0, C + R2 - 0.1, true, 2.6, 3.0, Y2, wood, red)
+	door_frame(0.0, C + R2 - 0.1, true, 1.8, 2.4, Y2, wood, red)
 	wall_sign(0.0, Y2 + 3.5, C + R2 - 0.32, 0.0, "土影", stone_l, red, 0.32)
 	lamp(0, Y2 + FH - 0.6, C, Color(1.0, 0.88, 0.65), 1.2, 12.0, false)
 	# ================= makam
@@ -3418,7 +3539,8 @@ func _hokage_office(vid: String) -> void:
 		open_back = true
 		side_d = R
 	shell(W, D, H, cream, Color(0.55, 0.4, 0.26), false)
-	bx(0, 0.65, 0.06, W - 0.1, 1.3, 0.05, tan)   # giriş duvarının lambrisi
+	for side in [-1.0, 1.0]:   # giriş duvarının lambrisi: kapı boşluğunun (1.8 m) iki yanı (eskiden tek parça kapının altını kapatıyordu)
+		bx(side * ((W - 0.1) * 0.25 + 0.5), 0.65, 0.06, (W - 0.1) * 0.5 - 1.0, 1.3, 0.05, tan)
 	for side in [-1.0, 1.0]:
 		bx(side * (R - 0.05), 0.65, R * 0.5, 0.1, 1.3, R, tan)
 	# ref: alt yarı düz bej duvar (1.6 m), üstü neredeyse kesintisiz geniş cam bandı, aralarda ince sütun; tepede koyu saçak bandı
@@ -3461,8 +3583,12 @@ func _hokage_office(vid: String) -> void:
 		var px := -6.0 + k2 * 4.0
 		if absf(px) < 2.0:
 			continue
-		bx(px, 3.6, 0.12, 1.3, 1.7, 0.05, Color(0.5, 0.36, 0.2))
-		bx(px, 3.6, 0.15, 1.1, 1.5, 0.02, Color(0.78, 0.74, 0.66))
+		# makam holündeki portrelerle aynı yapı: yaldız çerçeve, koyu tuval, yüz, Kage şapkası / saç, kırmızı isim kuşağı (eskiden boş bej kart)
+		mb.add_bevel(L(px, 3.6, 0.12), Vector3(1.3, 1.7, 0.08), 0.02, Color(0.66, 0.52, 0.26))
+		mb.add_bevel(L(px, 3.65, 0.17), Vector3(1.08, 1.36, 0.02), 0.004, [Color(0.36, 0.3, 0.26), Color(0.3, 0.32, 0.36), Color(0.34, 0.28, 0.3), Color(0.32, 0.3, 0.34)][k2])
+		mb.add_bevel(L(px, 3.86, 0.185), Vector3(0.4, 0.5, 0.01), 0.004, Color(0.86, 0.74, 0.6))
+		mb.add_bevel(L(px, 4.15, 0.19), Vector3(0.5, 0.16, 0.01), 0.004, [Color(0.85, 0.85, 0.82), Color(0.2, 0.15, 0.12), Color(0.75, 0.55, 0.25), Color(0.85, 0.85, 0.82)][k2])   # Kage şapkası / saç
+		mb.add_bevel(L(px, 3.1, 0.19), Vector3(0.72, 0.14, 0.01), 0.002, red)
 	for c in [[-4.0, 6.0], [4.0, 6.0], [0.0, 14.0]]:
 		paper_lantern(c[0], H - 1.3, c[1])
 	lamp(0, H - 1.2, 8.0, Color(1.0, 0.86, 0.62), 1.3, 14.0)
@@ -3616,12 +3742,15 @@ func _mizukage_office(vid: String) -> void:
 	var dd := D - 3.4
 	bx(0, 0.12, D - 2.8, 9.0, 0.24, 5.6, Color(0.38, 0.46, 0.62), true)   # ref: masanın durduğu alçak kürsü + sarı kenar
 	bx(0, 0.25, D - 5.55, 9.0, 0.02, 0.12, Color(0.86, 0.7, 0.3))
+	# kürsüye basamak: 24 cm'lik düz kenar yürüyeni durduruyordu (erişim taraması: Mizukage'nin yanına çıkılamıyor)
+	bx(0, 0.06, D - 5.9, 9.0, 0.12, 0.6, Color(0.34, 0.42, 0.58))
+	col_box(0, 0.07, D - 5.92, 9.0, 0.1, 0.72, Vector3(rad_to_deg(atan2(0.24, 0.64)), 0, 0))
 	cy(0, 0.5, dd, 3.6, 1.0, Color(0.44, 0.3, 0.2), 20)
 	cy(0, 1.03, dd, 3.8, 0.06, Color(0.52, 0.38, 0.26), 20)
-	bx(0, 0.55, dd - 1.62, 2.2, 0.7, 0.04, Color(0.55, 0.82, 0.8))
-	_kj("影", Vector3(-0.6, 0.55, dd - 1.65), 0.4, Color(0.12, 0.2, 0.3))
+	bx(0, 0.55, dd - 1.72, 1.6, 0.7, 0.28, Color(0.55, 0.82, 0.8))   # ön yüz d dd-1.86: masanın (r 1.8) önünde
+	_kj("影", Vector3(-0.38, 0.55, dd - 1.875), 0.4, Color(0.12, 0.2, 0.3))
 	for q in 3:
-		bx(0.5 + q * 0.16, 0.55, dd - 1.66, 0.06, 0.4, 0.02, Color(0.12, 0.2, 0.3), false, Vector3(0, 0, 18))
+		bx(0.22 + q * 0.16, 0.55, dd - 1.87, 0.06, 0.4, 0.02, Color(0.12, 0.2, 0.3), false, Vector3(0, 0, 18))
 	kage_chair(D - 1.7, 0.61, Color(0.2, 0.2, 0.24), purple.darkened(0.2), 1.8, 1.1)   # koyu çerçeve, mor döşeme (kürsüde)
 	# bekleme köşesi: mor koltuklar + alçak sehpa + dünya haritası
 	var wx := -6.0

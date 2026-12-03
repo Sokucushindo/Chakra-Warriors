@@ -31,6 +31,8 @@ var yaw = 0.0
 var pitch = -12.0
 var cam_dist = 5.5
 var cam_cur_dist = 5.5
+var cam_cast_ms := 0        # büyük jutsu hazırlığı: bu ana kadar kamera hafifçe yaklaşır (CastAnim yazar), sonra kendiliğinden döner
+var _cam_cast_k := 1.0
 var radius = 0.38
 var height = 1.8
 
@@ -1515,12 +1517,13 @@ func _update_camera(dt: float) -> void:
 	cam_pivot.rotation = Vector3(deg_to_rad(pitch - (2.0 if cam_giant else 0.0)), deg_to_rad(yaw), 0)
 	# kamera duvarlara ve araziye girmesin
 	var back = cam_pivot.global_transform.basis.z
-	var want = cam_dist
+	_cam_cast_k = lerpf(_cam_cast_k, 0.82 if Time.get_ticks_msec() < cam_cast_ms else 1.0, minf(1.0, dt * 5.0))
+	var want = cam_dist * _cam_cast_k
 	var space = get_world_3d().direct_space_state
 	var q = PhysicsRayQueryParameters3D.create(cam_pivot.global_position, cam_pivot.global_position + back * cam_dist, 1)
 	var hit = {} if cam_giant else space.intersect_ray(q)
 	if not hit.is_empty():
-		want = maxf(0.8, cam_pivot.global_position.distance_to(hit["position"]) - 0.3)
+		want = minf(want, maxf(0.8, cam_pivot.global_position.distance_to(hit["position"]) - 0.3))
 	# kamera genişliğinde küre süpürmesi (2026-11-25, kullanıcı: "kamera binaların içine girebiliyor"): ince ışın direğin / duvar
 	# kenarının yanından geçince kameranın yakın düzlemi duvarın içinde kalıyordu. Başlangıçta zaten değiyorsa (alçak saçak) yok sayılır.
 	if not cam_giant:

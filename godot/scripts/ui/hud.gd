@@ -1386,7 +1386,7 @@ func _process(dt: float) -> void:
 	var tk = _near_talker(pl) if it.is_empty() and not catch and qn == null else null
 	if qn != null:
 		tk = qn
-	var ptxt = (String(catch.get("catch_label")) if catch.get("catch_label") != null else "Yakala!") if catch else (it.get("label", "") if not it.is_empty() else (LazyFx.g("Lang").t("Konuş: %s") % tk.display if tk else ""))
+	var ptxt = (String(catch.get("catch_label")) if catch.get("catch_label") != null else "Yakala!") if catch else (it.get("label", "") if not it.is_empty() else (LazyFx.g("Lang").t("Konuş: %s") % LazyFx.g("Lang").t(String(tk.display)) if tk else ""))
 	# önce tam metin çevrilir (sözlükte "[F] ..." ile kayıtlı), sonra [F] atılır — eskiden önce atılıyor, çeviri bulunmuyordu
 	var ptr = LazyFx.g("Lang").t(String(ptxt))
 	if ptr == String(ptxt):

@@ -734,6 +734,7 @@ func travel_to_map(mx: float, my: float, name: String) -> void:
 			fast_travel(String(v["id"]), "Işınlanma", name)
 			return
 	resume()
+	_leave_interior()
 	FX.smoke_puff(player.global_position + Vector3.UP, 1.0, 14)
 	var q = Missions.open_ground(Game.from_map(Vector2(mx, my)), 80.0)
 	q.y = Game.ground_height(q.x, q.z)
@@ -744,6 +745,7 @@ func travel_to_map(mx: float, my: float, name: String) -> void:
 func fast_travel(vid: String, sub := "Hızlı seyahat", title := "") -> void:
 	var v = Game.village(vid)
 	resume()
+	_leave_interior()
 	FX.smoke_puff(player.global_position + Vector3.UP, 1.0, 14)
 	# yükleme ekranı: köy kurulurken büyük kare bütçesi (oyun dururken hızlı kurulur), bitince oyuncu yerleşir
 	var vs = world.get_node_or_null("VillageStream") if world else null
@@ -767,6 +769,13 @@ func fast_travel(vid: String, sub := "Hızlı seyahat", title := "") -> void:
 		loading = null
 	player.respawn(Missions.open_ground(Game.from_map(Vector2(v["x"], v["y"] - float(v["r"]) * 0.5)), 60.0) + Vector3.UP * 0.5)   # binaların arasına sıkışmasın
 	Hud.banner(title if title != "" else v["name"], sub, Color(0.8, 0.95, 1.0))
+
+
+## Binanın içinden ışınlanma: oda kapanmazsa oda koruması oyuncuyu son güvenli noktaya (aynı binaya) geri çekiyordu
+## (2026-12-03 kullanıcı: "binanın içinde fast travel aynı binaya geri ışınlıyor")
+func _leave_interior() -> void:
+	if Interiors.inst and Interiors.inst.inside != "":
+		Interiors.inst.abort()
 
 
 var _vram_t := -100.0

@@ -285,9 +285,10 @@ func _begin() -> void:
 		model.play(st.get("wclip", "idle"), 0.1)
 	# büyük jutsularda kamera hafifçe yaklaşır
 	if is_player and (String(j.get("canon_rank", "")) in ["B", "A", "S"] or int(j.get("cost", 0)) >= 30):
-		_cam_base = f.cam_dist
-		var tw = f.create_tween()
-		tw.tween_property(f, "cam_dist", _cam_base * 0.82, maxf(0.15, release_t)).set_trans(Tween.TRANS_SINE)
+		# oyuncunun kendi mesafe ayarına (cam_dist) dokunulmaz: art arda / kesilen jutsularda "eski mesafe" yaklaşmış hâliyle
+		# kaydedilip kamera her dövüşte biraz daha içeride kalıyordu (2026-12-03 oyuncu bildirimi). Süre dolunca kendiliğinden döner.
+		_cam_base = 1.0
+		f.cam_cast_ms = Time.get_ticks_msec() + int(release_t * 1000.0) + 250
 
 
 func _process(dt: float) -> void:
@@ -355,7 +356,7 @@ func finish() -> void:
 	if model and is_instance_valid(model):
 		model.overlay.set_pose("cast", 0.0)
 	if _cam_base > 0.0 and is_instance_valid(f):
-		f.create_tween().tween_property(f, "cam_dist", _cam_base, 0.35)
+		f.cam_cast_ms = 0
 		_cam_base = -1.0
 	queue_free()
 

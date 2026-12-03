@@ -1134,6 +1134,17 @@ static func iwa(parent: Node3D, v: Dictionary) -> void:
 	b.roof(Vector3(0, 14.4, -68.0), Vector3(27.0, 3.0, 7.0), red)
 	b.box(Vector3(0, 10.4, -70.6), Vector3(5.0, 2.2, 0.3), Color(0.9, 0.84, 0.72), 0, false)
 	b.kanji(Vector3(0, 10.4, -70.8), "土影", 1.7, Color(0.42, 0.18, 0.12), 0)
+	# kapı kanatları (2026-12-03 kullanıcı kapinerdepic: kemerin içi çıplak kaya, kapı görünmüyordu): koyu kasa + iki ağır ahşap kanat
+	# + demir bantlar + halka tokmaklar + eşik
+	var dkw := Color(0.24, 0.15, 0.1)
+	b.box(Vector3(0, 6.2, -66.6), Vector3(14.6, 12.4, 0.8), stone.darkened(0.3), 0, true)            # kasa / arka dolgu
+	for sx in [-1.0, 1.0]:
+		b.box(Vector3(sx * 2.05, 4.0, -67.1), Vector3(4.0, 8.0, 0.3), dkw.lightened(0.06 * (sx + 1.0)), 0, false)   # kanat
+		for q in 4:
+			b.box(Vector3(sx * 2.05, 1.0 + q * 2.0, -67.28), Vector3(3.8, 0.18, 0.06), Color(0.18, 0.17, 0.16), 0, false)
+		b.box(Vector3(sx * 0.55, 4.2, -67.3), Vector3(0.32, 0.32, 0.08), Color(0.55, 0.45, 0.3), 0, false, Vector3(0, 0, 45))   # tokmak
+	b.box(Vector3(0, 8.35, -67.1), Vector3(8.6, 0.5, 0.4), dkw.darkened(0.2), 0, false)            # üst kiriş
+	b.box(Vector3(0, 0.12, -67.9), Vector3(9.0, 0.24, 1.4), stone.darkened(0.2), 0, true)          # eşik
 	LazyFx.g("KageHall").door(b, 0, -68.0, 0.0, "iwa", "[F] Gir: Tsuchikage Ofisi (Tsuchikage ile görüş, görevler)", 6.0)
 	LazyFx.g("KageHall").plaza(b, {"vid": "iwa", "front": -71.0, "hw": 36.0, "depth": 32.0, "climate": "rock", "stone": Color(0.62, 0.52, 0.42),
 		"trim": Color(0.44, 0.34, 0.26), "acc": Color(0.58, 0.24, 0.17), "gate": Color(0.5, 0.4, 0.32), "kanji": "土", "terrace_h": 0.0})
