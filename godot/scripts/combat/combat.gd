@@ -328,22 +328,19 @@ func capsule_hit(point: Vector3, f: Node3D, extra: float) -> bool:
 ## (knock >= 14) vuruş devirir; diğer ağır vuruşlar sendeletir (eskiden her jutsu vuruşu yere atıyordu)
 ## Kawarimi kütüğü: kişinin durduğu yerde, göğüs hizasında belirir; darbenin yönüne devrilip yere düşer, bir kez seker, sonra kaybolur.
 ## Kabuklu gövde + iki ucunda açık renk kesit (oyuncu ve düşman aynısını kullanır).
+var _log_mesh: Mesh = null
 func kawarimi_log(at: Vector3, push := Vector3.ZERO) -> void:
+	# kütük ağı bir kez kurulur (gövde + iki kesit tek ağda; 2026-12-03 savaş profili: her vücut değiştirmede üç ağ + üç malzeme kuruluyordu)
+	if _log_mesh == null:
+		var b := MB.new()
+		b.add("cyl", Vector3.ZERO, Vector3(0.42, 1.1, 0.42), Color(0.42, 0.28, 0.16), Vector3.ZERO, 12)
+		b.add("cyl", Vector3(0, 0.555, 0), Vector3(0.37, 0.02, 0.37), Color(0.84, 0.7, 0.46), Vector3.ZERO, 12)
+		b.add("cyl", Vector3(0, -0.555, 0), Vector3(0.41, 0.02, 0.41), Color(0.84, 0.7, 0.46), Vector3.ZERO, 12)
+		_log_mesh = b.build(LazyFx.g("Props").toon())
 	var root = Node3D.new()
 	var body = MeshInstance3D.new()
-	var c = CylinderMesh.new()
-	c.top_radius = 0.2; c.bottom_radius = 0.22; c.height = 1.1; c.radial_segments = 12
-	c.material = LazyFx.g("Props").toon_color(Color(0.42, 0.28, 0.16))
-	body.mesh = c
+	body.mesh = _log_mesh
 	root.add_child(body)
-	for sy in [-1.0, 1.0]:
-		var cap = MeshInstance3D.new()
-		var cm = CylinderMesh.new()
-		cm.top_radius = 0.185 if sy > 0.0 else 0.205; cm.bottom_radius = cm.top_radius; cm.height = 0.02; cm.radial_segments = 12
-		cm.material = LazyFx.g("Props").toon_color(Color(0.84, 0.7, 0.46))
-		cap.mesh = cm
-		cap.position.y = sy * 0.555
-		root.add_child(cap)
 	get_tree().current_scene.add_child(root)
 	var d = Vector3(push.x, 0, push.z)
 	d = d.normalized() if d.length() > 0.1 else Vector3(0, 0, 1).rotated(Vector3.UP, randf() * TAU)
@@ -608,6 +605,8 @@ func tall_grass_at(p: Vector3) -> bool:
 		return false   # yol / meydan: çimen yok
 	if _on_lane(xz):
 		return false   # ev tabanı / bahçe yolu / meydan maskesi (gölgelendirici road_tex G-R): çimen çizilmez
+	if _gnoise(xz * 0.03) * 0.7 + _gnoise(xz * 0.11) * 0.3 > 0.545:
+		return false   # toprak avlu (gölgelendiricilerle aynı maske): çimen yok
 	var tz := _gnoise(xz * 0.045) * 0.7 + _gnoise(xz * 0.21) * 0.3
 	return tz > 0.55   # gölgelendiricide uzun çimen smoothstep(0.48, 0.62) — yarı boydan uzun olan kısım
 
@@ -642,6 +641,14 @@ func _on_lane(xz: Vector2) -> bool:
 		if xz.distance_to(a + ab * t) < float(ln[2]) + 0.8:
 			return true
 	return false
+
+
+## Savaş duruşu yalnız gerçek İSABETTE (2026-12-02 Discord: "boşa sallayınca değil, canlıya / antrenman ekipmanına vurunca"):
+## vuran oyuncuysa ve vurulan canlı ya da antrenman kuklasıysa duruş 5 sn açılır (darbe alınca açılması player.gd'de)
+static func landed(info: Dictionary, target: Node) -> void:
+	var at = info.get("attacker")
+	if at != null and at == Game.player and is_instance_valid(at) and target != at:
+		at.fight_until = maxf(float(at.fight_until), Game.now() + 5.0)
 
 
 func _grass_hidden(viewer: Node, n: Node) -> bool:
@@ -754,25 +761,69 @@ func caught(n: Node, attacker: Node = null) -> bool:
 func friendly_bout(e: Node) -> bool:
 	if e == null or not is_instance_valid(e):
 		return false
-	if e.has_meta("spar") or e.has_meta("duel_rival") or String(e.get_meta("faction", "")) == "duel":
-		return true
-	var ct = e.get_node_or_null("ClanTrait")
-	return ct != null and ct.get("duel") == true
+	return e.has_meta("spar") or e.has_meta("duel_rival") or e.has_meta("ct_duel") or String(e.get_meta("faction", "")) == "duel"
+
+
+## Kare içi önbellek (2026-12-02 profil: 30 kişilik savaşta saniyede ~10 bin çağrı, aynı çiftler karede defalarca soruluyor).
+## Düşmanlık bir kare içinde değişmez; yalnız ana iş parçacığında (model iş parçacıkları ortak sözlüğe yazmaz).
+var _hc := {}
+var _hc_f := -1
+var _main_tid := OS.get_main_thread_id()
+## Kombo kırılması (2026-12-03 Discord önerisi): aynı saldırgandan kısa aralıklarla art arda COMBO_BREAK_N yakın dövüş vuruşu
+## yiyen (oyuncu ya da NPC, aynı kural) son vuruşta geri savrulur ve sendeler: takip fırsatı. Sersemletme ortak "stun" kuralından
+## geçer (art arda kilitlemeye karşı direnç dahil). Vuruşlar arası COMBO_GAP_MS'den uzun ara sayacı sıfırlar.
+const COMBO_BREAK_N := 4
+const COMBO_GAP_MS := 900
+const COMBO_STUN := 1.2
+var _combo_rec := {}
+func _combo_break(attacker: Node, f: Node, inf: Dictionary) -> void:
+	if not inf.get("melee", false) or attacker == null or not is_instance_valid(attacker) or inf.get("juggle", false):
+		return
+	var now := Time.get_ticks_msec()
+	var key := f.get_instance_id()
+	var rec = _combo_rec.get(key)
+	if rec == null or int(rec[0]) != attacker.get_instance_id() or now - int(rec[2]) > COMBO_GAP_MS:
+		rec = [attacker.get_instance_id(), 0, now]
+	rec[1] = int(rec[1]) + 1
+	rec[2] = now
+	if int(rec[1]) >= COMBO_BREAK_N:
+		rec[1] = 0
+		inf["knock"] = maxf(float(inf.get("knock", 2.0)), 9.0)
+		inf["stun"] = maxf(float(inf.get("stun", 0.0)), COMBO_STUN)
+		inf["combo_break"] = true
+		popup_text((f as Node3D).global_position + Vector3.UP * 2.3, "Kombo!", Color(1.0, 0.82, 0.35))
+	_combo_rec[key] = rec
+	if _combo_rec.size() > 400:
+		_combo_rec.clear()
 
 
 func hostile(a: Node, b: Node) -> bool:
 	if a == b or b == null or a == null:
 		return false
+	if OS.get_thread_caller_id() != _main_tid:
+		return _hostile(a, b)
+	var fr := Engine.get_process_frames()
+	if fr != _hc_f:
+		_hc_f = fr
+		_hc.clear()
+	var k := a.get_instance_id() * 1000003 + b.get_instance_id()
+	var v = _hc.get(k)
+	if v == null:
+		v = _hostile(a, b)
+		_hc[k] = v
+	return v
+
+
+func _hostile(a: Node, b: Node) -> bool:
 	if is_instance_valid(Ceremony.cur) and (a == Game.player or b == Game.player):
 		return false   # tören sahnesi sürerken kimse oyuncuyu hedef almaz (af töreninde av ninjaları, nöbetçiler)
 	if a is Prey or b is Prey:   # av hayvanı: yalnız oyuncu (ve klonu / çağrısı) avlar; köy takımları, haydutlar karışmaz
 		var o = b if a is Prey else a
 		return o == Game.player or o is ShadowClone or (o is Summon and o.get("owner_f") == Game.player)
 	# dostça idman / düello: rakip yalnız oyuncuyla dövüşür; yandaki ninjalar, takım arkadaşların, başka düşmanlar karışmaz
-	if friendly_bout(a) or friendly_bout(b):
-		var duelist = a if friendly_bout(a) else b
-		var other = b if duelist == a else a
-		return other == Game.player
+	var fa_b := friendly_bout(a)
+	if fa_b or friendly_bout(b):
+		return (b if fa_b else a) == Game.player
 	var ta = a.get("team"); var tb = b.get("team")
 	if ta == null or tb == null:
 		return false
@@ -844,6 +895,7 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 				var d: Vector3 = f.global_position - attacker.global_position
 				d.y = 0
 				inf["dir"] = d.normalized() if d.length() > 0.01 else -attacker.global_transform.basis.z
+			_combo_break(attacker, f, inf)
 			f.take_hit(inf)
 			hits.append(f)
 			if inf.get("melee", false):
@@ -1005,22 +1057,40 @@ var quiet := false   # görsel denetim testleri: hasar sayısı/yazı yok
 func damage_number(pos: Vector3, amount: float, col := Color(1, 0.9, 0.3), crit := false) -> void:
 	if quiet or not _pop_ok(pos):
 		return
-	var l = Label3D.new()
+	# yazı havuzu (2026-12-03 savaş profili: 30 sn'de ~530 hasar yazısı düğümü kurulup siliniyordu): biten yazı gizlenip yeniden kullanılır
+	var l: Label3D = null
+	while not _num_pool.is_empty() and l == null:
+		var o = _num_pool.pop_back()
+		if is_instance_valid(o) and o.is_inside_tree() and not o.is_queued_for_deletion():
+			l = o
+	if l == null:
+		l = Label3D.new()
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.fixed_size = true
+		l.font_size = 48
+		l.outline_size = 12
+		l.outline_modulate = Color(0.1, 0.05, 0.05)
+		get_tree().current_scene.add_child(l)
 	l.text = str(int(round(amount)))
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.fixed_size = true
 	l.pixel_size = 0.0018 if not crit else 0.0026
-	l.font_size = 48
-	l.outline_size = 12
 	l.modulate = col
-	l.outline_modulate = Color(0.1, 0.05, 0.05)
-	get_tree().current_scene.add_child(l)
+	l.transparency = 0.0
+	l.visible = true
 	l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
 	var tw = l.create_tween().set_parallel(true)
 	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 1.4, 0), 0.7).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "transparency", 1.0, 0.35).set_delay(0.45)   # renk saydamlığı her karede yazı ağını yeniden kuruyordu
-	tw.chain().tween_callback(l.queue_free)
+	tw.chain().tween_callback(func():
+		if is_instance_valid(l):
+			if _num_pool.size() < 40:
+				l.visible = false
+				_num_pool.append(l)
+			else:
+				l.queue_free())
+
+
+var _num_pool: Array = []
 
 
 ## Yazı kurulsun mu: kameradan 45 m'den uzaktaki okunmaz; kalabalıkta oyuncunun 8 m dışındaki yazılar (hasar sayısı dahil)
@@ -1028,6 +1098,8 @@ func damage_number(pos: Vector3, amount: float, col := Color(1, 0.9, 0.3), crit 
 func _pop_ok(pos: Vector3) -> bool:
 	var pcam := get_viewport().get_camera_3d()
 	if pcam != null and pcam.global_position.distance_squared_to(pos) > 2025.0:
+		return false
+	if not FX.seen(pos, 1.5):   # kameranın arkasında / ekran dışında: yazı kurulmaz
 		return false
 	var nowp := Time.get_ticks_msec()
 	_pop_tok = minf(6.0, _pop_tok + (nowp - _pop_ms) * 0.012)

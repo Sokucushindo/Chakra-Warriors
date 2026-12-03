@@ -20,8 +20,15 @@ const HEIR_AGE := 17.0       # Rinnegan'lı yetim bu yaşta (oyun saati ~6 yıl 
 const FOUND_AFTER := 3600.0 # kimse kurmazsa NPC'nin kurması için geçen süre (Aging saati: ~1.5 yıl, ~1 saat oyun)
 const SUMMON_CHAKRA := 1000.0   # Gedō Mazō'yu çağırmak için azami chakra (Discord önerisi; 2026-12-01 kullanıcı: 2000 -> 1000)
 const MEMBER_LV := 95       # jōnin üstü: S-rütbe kaçak olacak güç
-const HUNT_MIN := 4         # canavar avı için en az üye
+const HUNT_MIN := 10        # canavar avı için üye: bütün yüzükler dolmadan av başlamaz (2026-12-02 kullanıcı; kanon: on yüzük, sonra av)
 const SEAL_T := 270.0       # üç gün üç gece süren mühür (dünya saati sn)
+# zamana yayma (2026-12-02 kullanıcı: "çok çabuk yapabiliyor her şeyi, zamana yayılması lazım"; kanon: Akatsuki yıllarca hazırlanır,
+# av Part II'de 2-3 yıl sürer). Aging.YEAR = 40 dk oyun.
+const FOUND_AGE := 18.0       # Rinnegan'lı yetim bu yaştan önce örgüt kurmaz (kanon: Yahiko'nun ölümü / Hanzō pususu)
+const LEAD_SAFE_AGE := 16.0   # yetimlerin lideri bu yaştan önce sıradan görevlerde ölmez (çocuk takımın bir görevde dağılması kanonda yok)
+const RECRUIT_GAP := 0.5      # yıl: iki üye alımı arası en az (oyuncunun ortağı hariç)
+const KANE_YEARS := 3.0       # yıl: para dönemi (kasa erken dolarsa erken biter)
+const HUNT_GAP := 0.5         # yıl: iki canavar yakalama arası en az
 
 static var _t := 0.0
 static var _come_t := 0.0
@@ -63,6 +70,17 @@ static func members() -> Array:
 			if _ok(String(id)):
 				out.append(WorldPeople.get_p(String(id)))
 	return out
+
+
+## Bütün yüzükler dolu mu (oyuncu dahil): canavar avı ancak o zaman başlar (NPC lider ve oyuncu lider aynı kural)
+static func full() -> bool:
+	if not exists():
+		return false
+	var n := 0
+	for id in D()["slots"]:
+		if String(id) == "player" or _ok(String(id)):
+			n += 1
+	return n >= HUNT_MIN
 
 
 static func slot_of(id: String) -> int:
@@ -113,21 +131,42 @@ static func _news(text: String, big := false) -> void:
 static func world_tick() -> void:
 	if Game.profile.is_empty():
 		return
+	var __a0 := Time.get_ticks_usec()  # HPROF
 	_ensure_heir()
+	if Time.get_ticks_usec() - __a0 > 5000: print("HA _ensure_heir() %.0f" % ((Time.get_ticks_usec() - __a0) / 1000.0))  # HPROF
 	if not exists():
+		var __af := Time.get_ticks_usec()  # HPROF
 		_found()
+		if Time.get_ticks_usec() - __af > 5000: print("HA _found() %.0f" % ((Time.get_ticks_usec() - __af) / 1000.0))  # HPROF
 		return
+	var __a1 := Time.get_ticks_usec()  # HPROF
 	_cleanup()
+	if Time.get_ticks_usec() - __a1 > 5000: print("HA _cleanup() %.0f" % ((Time.get_ticks_usec() - __a1) / 1000.0))  # HPROF
 	if not exists():
 		return
+	var ld: Dictionary = leader()
+	if not ld.is_empty() and ld.get("heir", false) and Aging.person_years(ld) < FOUND_AGE:
+		Aging.set_years(ld, FOUND_AGE)   # eski kayıt: çocuk yaşta kurulmuş örgüt (Discord bug3) — lider yetişkin sayılır
+	var __a2 := Time.get_ticks_usec()  # HPROF
 	_recruit()
+	if Time.get_ticks_usec() - __a2 > 5000: print("HA _recruit() %.0f" % ((Time.get_ticks_usec() - __a2) / 1000.0))  # HPROF
+	var __a3 := Time.get_ticks_usec()  # HPROF
 	bond_tick()
+	if Time.get_ticks_usec() - __a3 > 5000: print("HA bond_tick() %.0f" % ((Time.get_ticks_usec() - __a3) / 1000.0))  # HPROF
+	var __a4 := Time.get_ticks_usec()  # HPROF
 	_phase()
+	if Time.get_ticks_usec() - __a4 > 5000: print("HA _phase() %.0f" % ((Time.get_ticks_usec() - __a4) / 1000.0))  # HPROF
+	var __a5 := Time.get_ticks_usec()  # HPROF
 	_seals()
+	if Time.get_ticks_usec() - __a5 > 5000: print("HA _seals() %.0f" % ((Time.get_ticks_usec() - __a5) / 1000.0))  # HPROF
 	if String(D()["phase"]) == "biju":
+		var __a6 := Time.get_ticks_usec()  # HPROF
 		_hunt()
+		if Time.get_ticks_usec() - __a6 > 5000: print("HA _hunt() %.0f" % ((Time.get_ticks_usec() - __a6) / 1000.0))  # HPROF
 	else:
+		var __a7 := Time.get_ticks_usec()  # HPROF
 		_bounty()
+		if Time.get_ticks_usec() - __a7 > 5000: print("HA _bounty() %.0f" % ((Time.get_ticks_usec() - __a7) / 1000.0))  # HPROF
 
 
 ## Oyuncu liderken gönlü kırık üye (gönül < 10) zamanla örgütü bırakır: yüzüğü boşalır (AkatsukiPanel gönül sistemi)
@@ -161,6 +200,8 @@ static func _found() -> void:
 	if not heir.is_empty() and WorldPeople.alive(heir) and not orph.get("saved", false):
 		if not orph.has("grief_t") or Aging.clock() < float(orph["grief_t"]):
 			return   # turuncu saçlı arkadaşı ölmeden (ya da yas bitmeden) kızıl bulutlar toplanmaz
+		if Aging.person_years(heir) < FOUND_AGE:
+			return   # çocuk örgüt kurmaz: yetişkin olana dek yasını tutar, güçlenir
 		heir["level"] = maxi(int(heir["level"]), FOUND_LV)
 		WorldPeople._learn(heir)
 		if not WorldPeople.is_rogue(heir):
@@ -208,10 +249,14 @@ static func _ensure_heir() -> void:
 		return
 	# üç savaş yetimi tek takım (Discord önerisi, kullanıcı "yap"; kanon: Nagato, Yahiko, Konan):
 	#  · Rinnegan'lı çocuk (Güç 70, heykel onu korur)  · turuncu saçlı oğlan (takımın lideri, Güç 50'de kalır)  · mavi saçlı, turuncu gözlü kız
-	var p: Dictionary = WorldPeople.new_person("ame", 0)
+	var me_orphan: bool = bool(pr.get("orphan_start", false))   # oyuncu Rinnegan'lı yetimin kendisi
+	var p: Dictionary = {} if me_orphan else WorldPeople.new_person("ame", 0)
 	var lead: Dictionary = WorldPeople.new_person("ame", 0)
 	var girl: Dictionary = WorldPeople.new_person("ame", 0)
-	if p.is_empty() or lead.is_empty() or girl.is_empty():
+	if (p.is_empty() and not me_orphan) or lead.is_empty() or girl.is_empty():
+		return
+	if me_orphan:
+		_player_orphans(pr, lead, girl)
 		return
 	p["eye"] = [6, 1]
 	p["heir"] = true
@@ -242,6 +287,42 @@ static func _ensure_heir() -> void:
 	LazyFx.g("WorldNews").headline(LazyFx.g("Lang").t("Söylenti: Amegakure'de gözlerinde mor halkalar olan bir yetim yaşıyor. Kehanete göre bir gün dünyayı ya kurtaracak ya da yakacak."), Color(0.75, 0.65, 0.95))
 
 
+## Oyuncu yetimse: lider oğlan + kız oyuncunun yakın arkadaşı ve takım üyesi (Friends: takımda yürür, birlikte dövüşür);
+## dünya kaydı onları tutar (pusu, ölüm, Akatsuki yolu). Rinnegan'lı NPC kurulmaz.
+static func _player_orphans(pr: Dictionary, lead: Dictionary, girl: Dictionary) -> void:
+	lead["female"] = false
+	lead["level"] = 12
+	lead["orphan_lead"] = true
+	girl["female"] = true
+	girl["level"] = 12
+	girl["orphan_girl"] = true
+	var nrng := RandomNumberGenerator.new()
+	nrng.randomize()
+	lead["name"] = ChuninExam.gen_name(false, nrng)
+	girl["name"] = ChuninExam.gen_name(true, nrng)
+	_orphan_look(lead, Color(0.95, 0.5, 0.12), Color(0.3, 0.25, 0.2), "m")
+	_orphan_look(girl, Color(0.35, 0.45, 0.85), Color(0.95, 0.55, 0.15), "f")
+	for q in [lead, girl]:
+		q["clan"] = ""
+		Aging.set_years(q, 11.5)
+		q["close"] = ""
+	WorldPeople.log_event(lead, "Amegakure'nin savaş yetimi; yağmuru durduracağına, savaşı bitireceğine yemin etti")
+	WorldPeople.log_event(girl, "Amegakure'nin savaş yetimi; kâğıttan çiçekler katlar")
+	var F = LazyFx.g("Friends")
+	for q in [lead, girl]:
+		var lk: Dictionary = WorldPeople.look_of(q)
+		var fid: String = F._make_friend(String(q["name"]), "", lk, 85, "Amegakure'nin yetimi")
+		var f: Dictionary = F.all()[fid]
+		f["wid"] = String(q["id"])
+		f["village"] = "ame"
+		f["orphan_mate"] = true
+		f["party"] = true
+	pr["aka_heir"] = "player"
+	var v: Dictionary = Game.village("ame")
+	var home := Game.from_map(Vector2(float(v["x"]), float(v["y"])))
+	pr["orphans"] = {"lead": String(lead["id"]), "girl": String(girl["id"]), "player": true, "pos": [home.x, home.z], "dest": [home.x, home.z], "missions": 0, "rest": 60.0}
+
+
 ## Yetimlerin kalıcı görünüşü (saç / göz rengi): dünya kaydında
 static func _orphan_look(q: Dictionary, hair: Color, eye: Color, g: String) -> void:
 	var lk: Dictionary = (q.get("look", {}) as Dictionary).duplicate()
@@ -266,6 +347,9 @@ static func orphan_tick(dt: float) -> void:
 		_orphan_drop()
 		return
 	var o: Dictionary = pr["orphans"]
+	if o.get("player", false):   # oyuncu yetimin kendisi: takım oyuncuyla gezer (Friends), yalnız ölüm / pusu kuralları işler
+		_player_orphan_tick(dt, o)
+		return
 	var heir: Dictionary = WorldPeople.get_p(String(pr.get("aka_heir", "")))
 	var lead: Dictionary = WorldPeople.get_p(String(o.get("lead", "")))
 	if heir.is_empty() or not WorldPeople.alive(heir):
@@ -305,6 +389,28 @@ static func orphan_tick(dt: float) -> void:
 		(leader_n as Villager).goal = Vector3(dest.x, Game.ground_height(dest.x, dest.z), dest.z)
 
 
+static func _player_orphan_tick(dt: float, o: Dictionary) -> void:
+	var lead: Dictionary = WorldPeople.get_p(String(o.get("lead", "")))
+	# oğlan takımında tanıdık (Friends) olarak dövüşüp ölünce dünya kaydı da ölür (2026-12-02 kullanıcı: "turuncu saçlı çocuk ölünce
+	# hiçbir şey olmuyor" — tanıdık kaydı ölüyor, dünya kaydı yaşıyordu, yas / Gedō yolu tetiklenmiyordu)
+	if not lead.is_empty() and WorldPeople.alive(lead):
+		for f in LazyFx.g("Friends").all().values():
+			if f is Dictionary and String(f.get("wid", "")) == String(lead["id"]) and String(f.get("status", "")) == "öldü":
+				WorldPeople._die(lead, "Takım arkadaşlarının yanında öldü")
+				break
+	var lead_alive: bool = not lead.is_empty() and WorldPeople.alive(lead)
+	if not lead_alive and not o.has("grief_t") and not o.get("saved", false):
+		o["grief_t"] = Aging.clock()
+		LazyFx.g("Journal").add("Turuncu saçlı arkadaşım öldü. O günden sonra yağmur hiç dinmedi.", "milestone")
+		Hud.banner(LazyFx.g("Lang").t("YAĞMUR DİNMEDİ"), LazyFx.g("Lang").t("Turuncu saçlı arkadaşın öldü. Rinnegan'ın Gedō Mazō'yu çağırabilir; kızıl bulutların yolu açık."), Color(0.75, 0.65, 0.95))
+	var pp: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
+	o["pos"] = [pp.x, pp.z]
+	# kanon: Hanzō pususu (oyuncu 18 yaşında, takım yanındayken)
+	if lead_alive and not o.get("saved", false) and not o.has("ambush_done") and Aging.player_years() >= 18.0:
+		_orphan_ambush(o, lead, pp)
+	_ambush_tick(dt, o, lead)
+
+
 static func _orphan_leader_node() -> Node3D:
 	orphan_nodes = orphan_nodes.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion())
 	return orphan_nodes[0] if not orphan_nodes.is_empty() else null
@@ -328,6 +434,9 @@ static func _orphan_arrive(o: Dictionary, lead_alive: bool) -> void:
 		var lead: Dictionary = WorldPeople.get_p(String(o["lead"]))
 		lead["level"] = mini(50, int(lead["level"]) + 4)   # Güç 50'de kalır
 		var die_ch: float = minf(0.45, 0.03 + int(o["missions"]) * 0.025)
+		var heir: Dictionary = WorldPeople.get_p(String(Game.profile.get("aka_heir", "")))
+		if not heir.is_empty() and Aging.person_years(heir) < LEAD_SAFE_AGE:
+			die_ch = 0.0
 		if randf() < die_ch:
 			WorldPeople._die(lead, "Amegakure dışında bir görevde öldü")
 
@@ -517,7 +626,7 @@ static func _cleanup() -> void:
 		var old = WorldPeople.get_p(String(d["leader"]))
 		var ms = members()
 		if ms.is_empty():
-			_dissolve("Akatsuki'nin lideri %s öldü ve örgüt dağıldı." % String(old.get("name", "")))
+			_dissolve("Akatsuki'nin lideri %s öldü ve örgüt dağıldı." % String(old.get("name", "")), true)
 			return
 		ms.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
 		var nl: Dictionary = ms[0]
@@ -528,13 +637,23 @@ static func _cleanup() -> void:
 		_news(LazyFx.g("Lang").t("Akatsuki'nin lideri %s öldü. Örgütün başına %s geçti ve onun Rinnegan'ını aldı.") % [String(old.get("name", "")), String(nl["name"])], true)
 
 
-static func _dissolve(text: String) -> void:
+static func _dissolve(text: String, all_dead := false) -> void:
 	var d = D()
 	var bs = TailedBeasts.beasts()
 	for id in bs:
 		if String(bs[id].get("state", "")) == "aka_seal":
 			bs[id]["state"] = "wild"
 			bs[id].erase("seal_end")
+	# son üye de öldü (2026-12-02 kullanıcı): heykele mühürlü canavarlar da zincirlerinden kurtulup inlerine döner
+	# (On Kuyruk henüz uyanmadıysa; heykeli tutan örgütün kendisiydi)
+	if all_dead:
+		var J: Dictionary = WorldJubi.D()
+		var mz: int = (J.get("mazo", []) as Array).size()
+		if String(J.get("stage", "")) in ["", "gather"] and mz > 0:
+			WorldJubi._release()
+			J["by"] = ""
+			J["stage"] = ""
+			text += " " + LazyFx.g("Lang").t("Gedō Mazō'ya mühürlü %d canavar zincirlerinden kurtulup inlerine döndü.") % mz
 	var was_in = player_in()
 	d["leader"] = ""
 	d["slots"] = []
@@ -558,6 +677,8 @@ static func _recruit() -> void:
 	var kt: int = LazyFx.g("AkatsukiPanel").tier()
 	if free < 0 or (randf() > (0.3 if kt >= 3 else 0.15) and not for_player):   # kara pazar ağı: boş yüzükler daha çabuk dolar
 		return
+	if not for_player and Aging.clock() - float(d.get("rec_t", -1e9)) < Aging.YEAR * RECRUIT_GAP * (0.5 if kt >= 3 else 1.0):
+		return   # örgüt yavaş büyür: en çok yarım yılda bir yeni yüzük
 	var cs = _candidates(MEMBER_LV)
 	if kt >= 3:   # kara pazar ağı: en güçlü kaçaklar önce
 		cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
@@ -580,6 +701,7 @@ static func _recruit() -> void:
 	cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
 	var p: Dictionary = cs[0]
 	sl[free] = String(p["id"])
+	d["rec_t"] = Aging.clock()
 	WorldPeople.log_event(p, "Akatsuki'ye katıldı; %s yüzüğünü taktı" % ring(free))
 	if for_player:
 		Hud.banner("AKATSUKI", "Yeni ortağın: %s (%s yüzüğü). Mağarada seni bekliyor." % [String(p["name"]), ring(free)], Color(0.85, 0.15, 0.18))
@@ -600,8 +722,8 @@ static func _phase() -> void:
 	# önce para, sonra canavarlar (kanon): kasa ilk hedefe (1 milyon) dolunca ya da bir yıl dolunca av başlar
 	# (2026-11-30 Discord: NPC lider para döneminde takılı kalıyordu; Rinnegan şartını hiç karşılamıyordu)
 	var paid: bool = LazyFx.g("AkatsukiPanel").tier() >= 1
-	var long_wait: bool = Aging.clock() - float(d["kane_t"]) >= Aging.YEAR
-	if (paid or long_wait) and members().size() >= HUNT_MIN:
+	var long_wait: bool = Aging.clock() - float(d["kane_t"]) >= Aging.YEAR * KANE_YEARS
+	if (paid or long_wait) and full():
 		d["phase"] = "biju"
 		_news(LazyFx.g("Lang").t("Akatsuki artık kuyruklu canavarların peşinde: %s her takıma bir canavar verdi.") % String(l["name"]), true)
 
@@ -611,6 +733,8 @@ static func _phase() -> void:
 static func give_rinnegan(p: Dictionary, from: String) -> void:
 	if p.is_empty() or int((p.get("eye", [0, 0]) as Array)[0]) == 6:
 		return
+	if int((p.get("eye", [0, 0]) as Array)[0]) == 5:
+		p["ems_line"] = true   # Ebedi Mangekyō sahibi: Rinnegan'la Susanoo'su kalır
 	p["eye"] = [6, 3]
 	WorldPeople.log_event(p, ("%s'nin Rinnegan'ını aldı" % from) if from != "" else "Rinnegan sahibi")
 	WorldPeople._learn(p)
@@ -656,6 +780,8 @@ static func _hunt() -> void:
 	var sl: Array = d["slots"]
 	if not sealing().is_empty():
 		return   # mühür töreni bütün üyeleri mağaraya bağlar (kanon): o sürerken ava çıkılmaz
+	if Aging.clock() - float(d.get("hunt_t", -1e9)) < Aging.YEAR * HUNT_GAP:
+		return   # bir avdan sonra takımlar yeni hedefi aylarca izler (kanon: av yıllara yayılır)
 	var free = _free_beasts()
 	var asg: Dictionary = d["assign"]
 	for pair in range(1, 5):   # lider takımı ava çıkmaz (kanon: Pain ve Konan Ame'de kalır)
@@ -692,6 +818,7 @@ static func _hunt() -> void:
 				_news("Akatsuki'den %s, %s'nin peşinde; bu kez eli boş döndü." % [names, bn])
 			continue
 		capture(tgt, names, team)
+		d["hunt_t"] = Aging.clock()
 		asg.erase(key)
 		return
 
@@ -985,6 +1112,8 @@ static func gate(it: Dictionary) -> void:
 ## AkatsukiCave._dress bitince çağırır
 static func inside_built(I: Interiors) -> void:
 	raid = []
+	if D().has("extracting"):
+		return   # çıkarma sahnesi (AkaExtract): baskın / mühür bozma yok, tören sahnede oynar
 	var me: Dictionary = D()["me"]
 	if player_in() or String(me.get("test", "")) == "pass":
 		I.act(0, AkatsukiCave.STATUE_D - 48.0, 8.0, "aka_leader", "[F] Lidere seslen")
@@ -1262,6 +1391,9 @@ static func found_by_player() -> void:
 	if not Progress.has_eye("rinnegan"):
 		Hud.dialog(LazyFx.g("Lang").t("Akatsuki"), LazyFx.g("Lang").t("Kızıl bulutları ancak Rinnegan sahibi toplayabilir. Önce o göze ulaş."), [])
 		return
+	if Aging.player_years() < FOUND_AGE:   # kanon: örgütü yetişkin yetimler kurar; çocuğun peşine S-rütbe kaçaklar düşmez
+		Hud.dialog(LazyFx.g("Lang").t("Akatsuki"), LazyFx.g("Lang").t("Kaçaklar bir çocuğun peşine düşmez. Büyü, güçlen; %d yaşına geldiğinde kızıl bulutlar seni dinler.") % int(FOUND_AGE), [])
+		return
 	var d = D()
 	d["leader"] = "player"
 	var sl = []
@@ -1292,7 +1424,10 @@ static func boss_dialog() -> void:
 	var sl: Array = d["slots"]
 	var opts := []
 	if String(d["phase"]) != "biju":
-		opts.append({"label": "Canavar avını başlat", "tip": "Takımlar kuyruklu canavarların peşine düşer (en az %d üye önerilir)." % HUNT_MIN, "cb": func():
+		opts.append({"label": "Canavar avını başlat", "tip": "Takımlar kuyruklu canavarların peşine düşer (bütün yüzükler, %d üye, dolu olmalı)." % HUNT_MIN, "cb": func():
+			if not full():
+				Hud.msg(LazyFx.g("Lang").t("Yüzükler eksik: bütün %d yüzük sahibini bulmadan canavar avı başlamaz.") % HUNT_MIN, Color(0.9, 0.4, 0.4))
+				return
 			d["phase"] = "biju"
 			_news("Akatsuki artık kuyruklu canavarların peşinde.", true)
 			boss_dialog()})

@@ -1420,7 +1420,7 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	# ---- oyuncunun evi (başlangıç noktasının yakınında) + inşaat alanı + park
 	b.house(-150, 110, 10, 9, 2, 0, "konoha", rng)
 	var phd = float(b.last_house.get("d", 9.0))
-	b.box(Vector3(-150, _gy(b, -150, 110) + 2.6, 110 - phd * 0.5 - 0.1), Vector3(1.6, 0.5, 0.1), Color(0.9, 0.85, 0.7), 0, false)
+	# (isim levhası kaldırıldı 2026-12-02: ev şablonunun ön yüzü / kapısı ortada değil, levha duvardan kopuk havada duruyordu)
 	_door(b, -150, 110 - phd * 0.5 - 1.0, 2.6, "home_player", "[F] Evine gir (uyu, kaydet)")
 	Interact.items[-1]["home_of"] = "konoha"
 	Interact.items[-1]["vid"] = "konoha"

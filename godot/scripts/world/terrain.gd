@@ -16,7 +16,7 @@ func _ready() -> void:
 	var shader: Shader = load("res://shaders/terrain.gdshader")
 	var vill := []
 	for v in Game.world_info["villages"]:
-		vill.append(Vector4(v["x"], -float(v["y"]), v["r"], v.get("ground", 11)))
+		vill.append(Vector4(v["x"], -float(v["y"]), v["r"], 16 if String(v["id"]) == "kusa" else v.get("ground", 11)))   # Kusa: toprak avlu + ot öbekleri (çimen gölgelendiricisiyle aynı kod)
 	for k in LEVELS:
 		var s := BASE * pow(2.0, k)
 		var mat := ShaderMaterial.new()

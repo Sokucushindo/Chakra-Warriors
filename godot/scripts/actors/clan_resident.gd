@@ -85,6 +85,8 @@ func _duel() -> void:
 
 
 func _lesson() -> void:
+	if not is_instance_valid(self) or dead or has_meta("corpse") or not Game.profile.has("flags"):
+		return
 	var fl: Dictionary = Game.profile["flags"]
 	var now := Time.get_unix_time_from_system()
 	if now - float(fl.get("clan_lesson_t", 0.0)) < 600.0:

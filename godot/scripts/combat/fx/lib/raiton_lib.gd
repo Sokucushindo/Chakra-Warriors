@@ -505,7 +505,21 @@ static func _vx(im: ImmediateMesh, p: Vector3, u: float, v: float, a: float) -> 
 
 ## Çoklu çizgiyi tek yüzeyde çizer. polys: [{"p": [Vector3], "w": yarı genişlik, "a": saydamlık, "k": 0 iki uç incelir /
 ## 1 baştan uca kalınlaşır (kuyruk) / 2 sabit}]. flat: yere yatık (yan yön yatay), değilse kameraya dönük. U = dünya uzunluğu.
+static var _nfx = ClassDB.instantiate("CwFx") if ClassDB.class_exists("CwFx") and OS.get_environment("CW_NONATIVE") == "" else null
 static func draw(im: Mesh, m: Material, polys: Array, amul: float, cam: Vector3, flat := false) -> void:
+	if _nfx != null and im is ArrayMesh:   # C++ şerit (aynı tepe / üçgen düzeni)
+		var na: Array = _nfx.ribbon(polys, amul, cam, flat, 0)
+		if na.is_empty():
+			return
+		var arr0 = []
+		arr0.resize(Mesh.ARRAY_MAX)
+		arr0[Mesh.ARRAY_VERTEX] = na[0]
+		arr0[Mesh.ARRAY_COLOR] = na[1]
+		arr0[Mesh.ARRAY_TEX_UV] = na[2]
+		arr0[Mesh.ARRAY_INDEX] = na[3]
+		(im as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr0)
+		(im as ArrayMesh).surface_set_material((im as ArrayMesh).get_surface_count() - 1, m)
+		return
 	var any = false
 	for pl in polys:
 		if (pl["p"] as Array).size() >= 2 and float(pl["a"]) * amul > 0.002:

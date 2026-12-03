@@ -55,9 +55,12 @@ func _build_body() -> void:
 		model.position = Vector3.ZERO
 		model.scale = Vector3.ONE * size * float(model.age_scale)
 	elif model == null and look != null:
+		var __ms := Time.get_ticks_usec()  # HPROF
 		model = CharacterModel.new()
 		add_child(model)
 		model.setup(look)
+		if OS.has_environment("MSPROF") and Time.get_ticks_usec() - __ms > 30000:  # HPROF
+			print("MS %s %s rol=%s %.0f ms | %s" % [get_script().resource_path.get_file(), str(get("display_override")), str(get("role")), (Time.get_ticks_usec() - __ms) / 1000.0, " < ".join(Array(get_stack()).map(func(f): return "%s:%d" % [String(f["source"]).get_file(), f["line"]]).slice(2, 6))])  # HPROF
 		model.scale = Vector3.ONE * size * float(model.age_scale)   # çocuk klon çocuk boyunda (ölçek yaşı eziyordu)
 
 
@@ -360,7 +363,35 @@ var _cpush_v := Vector3.ZERO
 var _cpush_i := 0
 var _cpush_i2 := 0
 ## Yakındaki dövüşçülerden yumuşak ayrışma hızı (m/sn): 4 fizik karesinde bir hesaplanır (sıra kişiden kişiye kaydırılmış)
+static var _cp_frame := -1
+static var _cp_pos := PackedVector3Array()
+static var _cp_alive := PackedByteArray()
+static var _cp_idx := {}
+static var _nfx = ClassDB.instantiate("CwFx") if ClassDB.class_exists("CwFx") and OS.get_environment("CW_NONATIVE") == "" else null
+## Fizik karesi başına bir kez: bütün dövüşçülerin konumu (her kişi grubu yeniden dolaşmasın); C++ itme bunu okur
+static func _cp_snap(tree: SceneTree) -> void:
+	var pf := Engine.get_physics_frames()
+	if pf == _cp_frame:
+		return
+	_cp_frame = pf
+	var fl := tree.get_nodes_in_group("fighters")
+	_cp_pos.resize(fl.size())
+	_cp_alive.resize(fl.size())
+	_cp_idx.clear()
+	for i in fl.size():
+		var o = fl[i]
+		_cp_pos[i] = o.global_position
+		_cp_alive[i] = 1 if (o is Fighter and not o.dead) else 0
+		_cp_idx[o.get_instance_id()] = i
+
+
 func _crowd_push() -> Vector3:
+	if _nfx != null:
+		_cp_snap(get_tree())
+		var mi: int = int(_cp_idx.get(get_instance_id(), -1))
+		if mi >= 0:
+			_cp_pos[mi] = global_position
+			return _nfx.crowd_push(_cp_pos, _cp_alive, mi, float(get_instance_id() % 628) * 0.01)
 	var push := Vector3.ZERO
 	var me := global_position
 	for o in get_tree().get_nodes_in_group("fighters"):

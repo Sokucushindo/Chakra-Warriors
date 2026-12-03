@@ -245,10 +245,13 @@ static func props(b: Builder, x: float, n: float, face: float, w: float, y0: flo
 		match pick:
 			0:   # sandık yığını (katı)
 				var nb = 1 + rng.randi() % 3
+				var s0 := 0.0
 				for j in nb:
-					var s = rng.randf_range(0.7, 1.0)
+					var s = rng.randf_range(0.7, 1.0) if j < 2 else rng.randf_range(0.55, 0.7)
+					if j == 0:
+						s0 = s
 					var cq = _p(x, n, face, u + (j % 2) * 0.9 - 0.45 * float(nb > 1), 0.75)
-					var cy = g + s * 0.5 + (0.9 if j == 2 else 0.0)
+					var cy = g + s * 0.5 + (s0 if j == 2 else 0.0)   # üçteki ilk sandığın tam üstüne oturur (sabit 0.9: 0.7'lik sandığın üstünde havada kalıyordu)
 					b.box(Vector3(cq.x, cy, cq.y), Vector3(s, s, s), wood.lightened(rng.randf() * 0.15), face + rng.randf_range(-8, 8), true)
 					b.box(Vector3(cq.x, cy, cq.y), Vector3(s + 0.04, 0.08, s + 0.04), wood.darkened(0.3), face, false)
 			1:   # fıçılar (katı)

@@ -115,13 +115,14 @@ void fragment() {
 	float n4 = fbm(wpos.xz * 0.011);
 	// geniş ölçekli renk çeşitliliği (32 m doku düz görünmesin)
 	base *= 0.9 + n4 * 0.22;
-	if (b == 11) base = vec3(0.2, 0.42, 0.1);   // köy çimeni: ot öbekleriyle aynı koyu doygun yeşil (soluk açık yeşil lekeler kalmasın)
+	if (b == 11) base = vec3(0.2, 0.42, 0.1);
+	if (b == 16) base = vec3(0.17, 0.27, 0.1);   // Kusa (ref anime ep 431): boğuk zeytin yeşili, parlak değil   // köy çimeni: ot öbekleriyle aynı koyu doygun yeşil (soluk açık yeşil lekeler kalmasın)
 	if (b == 13) base = vec3(0.85, 0.71, 0.52);
 	if (b == 14) base = vec3(0.59, 0.57, 0.53);
 	if (b == 15) base = vec3(0.89, 0.91, 0.94);
 	// boyalı çimen: büyük açık/koyu lekeler + sarımsı çiçekli alanlar
 	float gfw = length(fwidth(wpos.xz));   // piksel başı metre (dal dışında: türev dallı akışta tanımsız)
-	if (b == 2 || b == 7 || b == 6 || b == 11 || b == 4 || b == 10) {
+	if (b == 2 || b == 7 || b == 6 || b == 11 || b == 4 || b == 10 || b == 16) {
 		// net kenarlı iki basamak açık/koyu alan (anime boyama; eskisi tek yumuşak geçiş: bulanık halı)
 		float patch = smoothstep(0.47, 0.51, n1) * 0.6 + smoothstep(0.6, 0.64, n1) * 0.4;
 		base *= mix(0.84, 1.14, patch);
@@ -168,6 +169,17 @@ void fragment() {
 		vec3 ground = mix(pave, vec3(0.7, 0.55, 0.38), dirt);
 		ground = mix(ground, mix(base, vec3(0.55, 0.62, 0.32), 0.6), bed * 0.35);
 		base = ground;
+	}
+	if (b == 16) {
+		// Kusa köy zemini (ref ep 431: evlerin önü çiğnenmiş toprak avlu, aralarda ot öbekleri ve çalı). Avlu maskesi çimen
+		// gölgelendiricisiyle (grass.gdshader) ve gizlenme kuralıyla (Combat.tall_grass_at) AYNI gürültü.
+		float yd = vnoise(wpos.xz * 0.03) * 0.7 + vnoise(wpos.xz * 0.11) * 0.3;
+		float yard = smoothstep(0.53, 0.58, yd);
+		vec3 earth = mix(vec3(0.4, 0.35, 0.28), vec3(0.5, 0.45, 0.36), smoothstep(0.42, 0.47, fbm(wpos.xz * 0.2 + 5.0)));   // gri-kahve (ref), turuncu değil
+		earth = mix(earth, earth * vec3(0.8, 0.82, 0.72), smoothstep(0.6, 0.64, fbm(wpos.xz * 0.6 + 2.0)) * 0.6);   // zeytin-koyu lekeler
+		earth *= 1.0 + (texture(tex_dirt, wpos.xz * 0.35).r - 0.5) * 0.7;
+		earth = pow(earth, vec3(2.2));
+		base = mix(base, earth, yard * 0.94);
 	}
 	if (b == 2) base *= 1.0 + (texture(tex_forest, wpos.xz * 0.12).r - 0.5) * 0.7;   // orman zemini: yaprak, dal, toprak
 	if (b == 3 || b == 1 || b == 13) base *= 1.0 + (texture(tex_sand, wpos.xz * 0.15).r - 0.5) * 0.7;   // kum dokusu
@@ -225,6 +237,7 @@ void fragment() {
 	dirt *= 0.94 + n3 * 0.1;
 	dirt = pow(dirt, vec3(2.2));   // tonlar sRGB'de seçildi (lineer verilince soluk bej görünüyordu)
 	if (b == 14 || b == 15) dirt = vec3(0.62, 0.6, 0.56) * (0.88 + n3 * 0.16);
+	if (b == 16) { float dl0 = dot(dirt, vec3(0.299, 0.587, 0.114)); dirt = mix(vec3(dl0), dirt, 0.55) * vec3(0.98, 0.97, 0.92); }   // Kusa: gri-kahve toprak yol (ref ep 431), turuncu değil
 	if (b == 8 || b == 9) dirt = vec3(0.52, 0.47, 0.42) * (0.88 + n3 * 0.18);  // karlı/dağ yolu: ıslak çakıl
 	// toprak dokusu her yerde iki ölçekte (kullanıcı: "aşırı bulanık"; köy içinde hiç ince doku yoktu) + küçük çakıl benekleri
 	float td = texture(tex_dirt, wpos.xz * 0.35).r * 0.6 + texture(tex_dirt, wpos.xz * 0.09 + 0.31).r * 0.4;

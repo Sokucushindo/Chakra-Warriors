@@ -473,21 +473,21 @@ static func next_step(pid: String) -> String:
 	var P: Dictionary = PATHS[pid]
 	match state(pid):
 		UNKNOWN, RUMOR:
-			return "İpucu: " + hint(pid) + " Yeri kendin bulmalısın."
+			return LazyFx.g("Lang").t("İpucu: ") + LazyFx.g("Lang").t(hint(pid)) + " " + LazyFx.g("Lang").t("Yeri kendin bulmalısın.")
 		FOUND:
 			if int(pr().get("level", 1)) < lv_need(pid, "join_level"):
-				return "Ustan seni Güç %d olunca kabul edecek." % lv_need(pid, "join_level")
-			return "%s ile konuş ve sınavını kabul et." % P["mentor"]["name"]
+				return LazyFx.g("Lang").t("Ustan seni Güç %d olunca kabul edecek.") % lv_need(pid, "join_level")
+			return LazyFx.g("Lang").t("%s ile konuş ve sınavını kabul et.") % LazyFx.g("Lang").t(String(P["mentor"]["name"]))
 		TRIAL:
-			return "Ustanın sınavını tamamla."
+			return LazyFx.g("Lang").t("Ustanın sınavını tamamla.")
 	for jid in P["order"]:
 		if not jid in pr().get("learned", []):
 			var lv = int(Data.jutsu.get(jid, {}).get("level", 1))
 			var nm = String(Data.jutsu.get(jid, {}).get("name", jid)).split(" (")[0]
 			if int(pr().get("level", 1)) < lv:
-				return "Sıradaki teknik: %s (Güç %d)." % [nm, lv]
-			return "Ustana dön: %s öğrenmeye hazırsın." % nm
-	return "Bu yolun bütün tekniklerini öğrendin. Usta artık seninle gurur duyuyor."
+				return LazyFx.g("Lang").t("Sıradaki teknik: %s (Güç %d).") % [nm, lv]
+			return LazyFx.g("Lang").t("Ustana dön: %s öğrenmeye hazırsın.") % nm
+	return LazyFx.g("Lang").t("Bu yolun bütün tekniklerini öğrendin. Usta artık seninle gurur duyuyor.")
 
 
 # ------------------------------------------------------------------ düğüm (keşif denetimi + görev kancası /root/LegendPaths)

@@ -22,6 +22,67 @@ var tint = Color(0, 0, 0, 0)
 var tint_target = Color(0, 0, 0, 0)
 var fog_k := 0.0004   # açık havada uzak pus yoğunluğu (görüş mesafesine bölünür)
 
+## KÖY ATMOSFERİ (2026-12-02 kullanıcı: "köylerde AŞIRI atmosfer eksikliği; animede nasıl tarif ediliyorsa öyle"): her köyün kaynak
+## kartından (anime kareleri) ışık / renk / pus. Oyuncu köye yaklaştıkça (yarıçapın 1.25 -> 0.85'i) harmanlanır; iç mekânda yok.
+## sat: renk doygunluğu, amb / night_amb: gündüz / gece ortam ışığı tonu, fog: pus rengi, fog_add: ek pus yoğunluğu, sun: güneş tonu.
+const VILLAGE_ATMO := {
+	# Kusa (kusa-card: ep 431 + Kakashi Gaiden): boğuk zeytin yeşili, yıpranmış beton, gece koyu teal; ormanda nemli hafif pus
+	# Ame (Narutopedia + anime ep 127-129): hep yağmurlu, sanayileşmiş, gri tek renk, koyu kuleler, yoğun pus
+	"ame": {"sat": 0.62, "amb": Color(0.36, 0.4, 0.46), "night_amb": Color(0.12, 0.15, 0.22), "fog": Color(0.42, 0.45, 0.5), "fog_add": 0.0035, "sun": Color(0.72, 0.76, 0.82)},
+	# Tetsu (ref LandofIron.png: hiç dinmeyen kar, koyu gri gök, soğuk loşluk)
+	"tetsu": {"sat": 0.7, "amb": Color(0.48, 0.5, 0.56), "night_amb": Color(0.12, 0.14, 0.2), "fog": Color(0.62, 0.64, 0.7), "fog_add": 0.0012, "sun": Color(0.8, 0.84, 0.92)},
+	# Nami (deniz kasabası: tuzlu, sisli deniz havası, sıcak akşam ışığı — ref Land_of_Waves.png)
+	"nami": {"sat": 0.95, "amb": Color(0.54, 0.54, 0.54), "night_amb": Color(0.16, 0.18, 0.22), "fog": Color(0.8, 0.84, 0.86), "fog_add": 0.0010, "sun": Color(1.0, 0.9, 0.78)},
+	# Tani (kanyon: sıcak kumtaşı ışığı, nehirden hafif pus)
+	"tani": {"sat": 1.0, "amb": Color(0.56, 0.5, 0.44), "night_amb": Color(0.18, 0.15, 0.14), "fog": Color(0.82, 0.74, 0.64), "fog_add": 0.0006, "sun": Color(1.0, 0.92, 0.8)},
+	# Shimo (Ayaz Ülkesi: kırağı, soğuk mavi ışık, alçak buz sisi)
+	"shimo": {"sat": 0.82, "amb": Color(0.5, 0.56, 0.64), "night_amb": Color(0.14, 0.18, 0.28), "fog": Color(0.76, 0.84, 0.92), "fog_add": 0.0009, "sun": Color(0.86, 0.92, 1.0)},
+	# Yu (ref: kaplıca buharı her yerde, sıcak gün batımı tonları): sıcak, süt beyazı pus
+	"yu": {"sat": 1.0, "amb": Color(0.56, 0.52, 0.48), "night_amb": Color(0.2, 0.17, 0.16), "fog": Color(0.86, 0.82, 0.76), "fog_add": 0.0009, "sun": Color(1.0, 0.92, 0.8)},
+	# Oto (ref: kasvetli kayalık sığınaklar ülkesi; Ses Ülkesi): soluk, mora çalan gri sis, düşük doygunluk
+	"oto": {"sat": 0.78, "amb": Color(0.44, 0.42, 0.5), "night_amb": Color(0.14, 0.12, 0.22), "fog": Color(0.56, 0.54, 0.62), "fog_add": 0.0006, "sun": Color(0.9, 0.88, 0.92)},
+	# Taki (ref: göl + dev ağaç, tacın altında yeşil-turkuaz loşluk, ışık huzmeleri, nemli hava)
+	"taki": {"sat": 1.0, "amb": Color(0.42, 0.56, 0.52), "night_amb": Color(0.12, 0.26, 0.28), "fog": Color(0.5, 0.68, 0.64), "fog_add": 0.0008, "sun": Color(0.92, 1.0, 0.9)},
+	"kusa": {"sat": 1.06, "amb": Color(0.5, 0.56, 0.47), "night_amb": Color(0.16, 0.3, 0.34), "fog": Color(0.58, 0.66, 0.6), "fog_add": 0.0009, "sun": Color(1.0, 0.95, 0.84)},
+}
+var atmo_k := 0.0   # şu anki köy atmosferi ağırlığı (0..1)
+var atmo_id := ""
+
+
+func _atmo_weight() -> void:
+	var best := 0.0
+	var bid := ""
+	if Game.player != null and not space:
+		var pp: Vector3 = Game.player.global_position
+		if pp.y < Game.terrain_height(pp.x, pp.z) + 800.0:   # iç mekân (dünyanın üstünde kurulu) değil
+			var m := Game.to_map(pp)
+			for vid in VILLAGE_ATMO:
+				var v: Dictionary = Game.village(vid)
+				if v.is_empty():
+					continue
+				var r: float = float(v["r"])
+				var k := 1.0 - smoothstep(r * 0.85, r * 1.25, m.distance_to(Vector2(float(v["x"]), float(v["y"]))))
+				if k > best:
+					best = k
+					bid = vid
+	if bid != "":
+		atmo_id = bid
+	atmo_k = move_toward(atmo_k, best, get_process_delta_time() * 0.6)
+
+
+func _apply_atmo(night: float) -> void:
+	if atmo_k <= 0.001 or not VILLAGE_ATMO.has(atmo_id):
+		return
+	var a: Dictionary = VILLAGE_ATMO[atmo_id]
+	var k := atmo_k
+	env.adjustment_saturation = lerpf(env.adjustment_saturation, float(a["sat"]), k)
+	var amb: Color = (a["amb"] as Color).lerp(a["night_amb"], night)
+	env.ambient_light_color = env.ambient_light_color.lerp(amb, k * 0.65)
+	env.fog_light_color = env.fog_light_color.lerp(a["fog"], k * 0.7)
+	env.fog_density += float(a["fog_add"]) * k
+	sun.light_color = sun.light_color * Color(1, 1, 1).lerp(a["sun"], k)
+
+
 const DAY_SHADE := 0.17  # gündüz güneş gölgesi tabanının çarpanı (1 = eski soluk gölge)
 const DAY_AMB := 0.13     # gündüz ortam ışığı (eski 0.3)
 const PAL := {
@@ -322,6 +383,8 @@ func _process(dt: float) -> void:
 		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.72, 0.6, 0.44), clampf(overcast, 0.0, 1.0) * 0.7)   # gölgeler mavi değil kum tonlu
 	var fog_base = fog_k / maxf(0.4, float(Game.settings["view"]))
 	env.fog_density = lerpf(fog_base, 0.006, overcast * (1.0 if weather in ["sis", "kum fırtınası"] else 0.08))
+	_atmo_weight()
+	_apply_atmo(night)
 	sky_mat.set_shader_parameter("zenith", zen)
 	sky_mat.set_shader_parameter("horizon", hor)
 	sky_mat.set_shader_parameter("sun_tint", p[2])

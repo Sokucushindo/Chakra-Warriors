@@ -77,6 +77,7 @@ func face_dir() -> Vector3:
 
 
 func take_hit(info: Dictionary) -> void:
+	Combat.landed(info, self)   # antrenman kuklasına isabet: savaş duruşu
 	if dead:
 		return
 	if has_meta("drill_throw") and not info.has("tool"):

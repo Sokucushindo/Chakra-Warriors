@@ -47,9 +47,11 @@ static func tick(e: Enemy, dt: float) -> void:
 	elif kind == 4 and e.get_meta("ms_open", false):
 		_ms_strain(e, dt * 0.0012)   # açık Mangekyō da yorar (oyuncuyla aynı oran)
 	# Mangekyō: can yarıya inince Susanoo (kör Mangekyō açamaz)
-	# güce takmış kişi beklemez: dövüş ısınınca (can %85) açar; Rinnegan sahibi de (eski Ebedi Mangekyō) Susanoo kullanır
+	# güce takmış kişi beklemez: dövüş ısınınca (can %85) açar. Rinnegan yalnız Ebedi Mangekyō'dan uyandıysa Susanoo verir
+	# (kanon: Madara evet, Nagato hayır; oyuncuyla aynı kural Susanoo.max_tier: çift Rinnegan Susanoo açamaz — 2026-12-02 bug)
 	var amb = e.has_meta("amb")
-	if (kind in [4, 5] or (kind == 6 and amb)) and not e.has_meta("ea_susanoo") and e.hp < e.max_hp * (0.85 if amb else 0.5) and (kind != 4 or eblind < 1.0):
+	var ems6: bool = kind == 6 and bool(e.get_meta("eyes").get("ems", false))
+	if (kind in [4, 5] or ems6) and not e.has_meta("ea_susanoo") and e.hp < e.max_hp * (0.85 if amb else 0.5) and (kind != 4 or eblind < 1.0):
 		if kind in [4, 5]:
 			ms_open(e)
 		_susanoo(e)

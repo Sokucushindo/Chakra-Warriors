@@ -29,6 +29,7 @@ func _ready() -> void:
 	add_child(r)
 	_setup_input()
 	_parse_args()
+	LazyFx.warm_core()   # her karede çalışan sistemler menüde arka çekirdeklerde derlensin (oyunda ilk çağrı donması)
 	if test_script.ends_with("test_gdcheck.gd"):   # sözdizimi denetimi: dünya kurulmadan çalışır ve çıkar (tools/gdcheck.py)
 		var gdc = Node.new()
 		gdc.set_script(load(test_script))
@@ -342,10 +343,15 @@ func _start_new_game(from_creator := false) -> void:
 	if bool(s.get("ironman", false)):
 		Game.profile["ironman"] = true
 	Buffs.reset()
+	if String(s.get("origin", "")) == "orphan" and String(s.get("village", "")) == "ame":
+		Progress.orphan_setup()   # Ame savaş yetimi: Rinnegan, ailesiz, yetim takımı
 	Progress.refresh_story()
 	await _begin_game(Progress.home_spawn())
 	var vname = String(Game.village(Progress.home()).get("name", "Konoha"))
-	Hud.banner(vname.to_upper(), "Akademi öğrencisi %s'nin hikâyesi başlıyor" % s["name"], LazyFx.g("UI").ACCENT)
+	if Game.profile.get("orphan_start", false):
+		Hud.banner(vname.to_upper(), "Savaş yetimi %s'nin hikâyesi başlıyor" % s["name"], LazyFx.g("UI").ACCENT)
+	else:
+		Hud.banner(vname.to_upper(), "Akademi öğrencisi %s'nin hikâyesi başlıyor" % s["name"], LazyFx.g("UI").ACCENT)
 	# %1 doğuştan jinchūriki (serbest bir canavar bebekken içine mühürlenmiş); afiş köy afişinden sonra
 	var jb = TailedBeasts.roll_birth_jinchuriki() if from_creator else ""
 	if jb != "":
@@ -898,7 +904,9 @@ func _music_state() -> String:
 	if Hud.boss and is_instance_valid(Hud.boss):
 		return "boss"
 	var now = Time.get_ticks_msec() / 1000.0
-	if Combat.nearest_enemy(player, 25.0) != null:
+	# savaş müziği yalnız GERÇEK çatışmada (2026-12-02 kullanıcı: "vurmadan combat müziği çalmasın"): oyuncu canlıya / kuklaya
+	# isabet ettirince ya da darbe alınca açılan savaş hâli (player.fight_until: Combat.landed + darbe alma). Yakında düşman olması yetmez.
+	if player != null and Game.now() < float(player.fight_until):
 		_fight_t = now
 	if now - _fight_t < 6.0 and _fight_t > 0.0:
 		return "savas"

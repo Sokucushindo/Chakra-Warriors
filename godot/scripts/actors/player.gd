@@ -113,7 +113,7 @@ var fly_vis: Node3D = null
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 16   # 16: iç mekân sandalye oturakları (Interiors.SEAT_LAYER; köylüler çarpmaz)
 	floor_snap_length = 0.5
 	floor_max_angle = deg_to_rad(50)
 	var cs = CollisionShape3D.new()
@@ -124,6 +124,7 @@ func _ready() -> void:
 	cs.position.y = height * 0.5
 	add_child(cs)
 	model = CharacterModel.new()
+	model.keep_legacy = true
 	add_child(model)
 	model.setup(_look_with_age())
 	_fit_capsule()
@@ -1771,6 +1772,7 @@ func _fit_capsule() -> void:
 func rebuild_model() -> void:
 	var old = model
 	model = CharacterModel.new()
+	model.keep_legacy = true
 	add_child(model)
 	model.setup(_look_with_age())
 	_fit_capsule()

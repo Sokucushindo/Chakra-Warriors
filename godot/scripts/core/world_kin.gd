@@ -391,10 +391,17 @@ func _spawn_family(at) -> void:
 		base = Missions.open_ground(pl.global_position + Vector3(cos(ang), 0, sin(ang)) * randf_range(26.0, 38.0), 18.0)
 		if _village_at(base) != vid:
 			base = Missions.open_ground(pl.global_position + pl.face_dir() * 22.0, 14.0)
+	# aile üyeleri ayrı karelerde kurulur (2026-12-02 ölçüm: üç model aynı karede 546 ms donma)
 	a = _villager(pa, base, lines_of(pa))
+	await get_tree().process_frame
+	if not _alive_ok():
+		return
 	b = _villager(pb, base + Vector3(0.8, 0, 0), lines_of(pb))
 	var ks = kids_of(pa).filter(func(k): return float(k["age"]) >= KID_WALK)
 	if not ks.is_empty():
+		await get_tree().process_frame
+		if not _alive_ok():
+			return
 		var k: Dictionary = ks.pick_random()
 		kid = Villager.new()
 		kid.role = "kid"
@@ -423,6 +430,10 @@ func _spawn_family(at) -> void:
 		kid.set_physics_process(false)
 	if auto:
 		_loop()
+
+
+func _alive_ok() -> bool:
+	return is_inside_tree() and not is_queued_for_deletion()
 
 
 func leave() -> void:

@@ -665,6 +665,7 @@ func _hips_w() -> Vector3:
 	return (sk.global_transform * sk.get_bone_global_pose(hb)).origin
 
 
+var _seat_off := Vector3.ZERO   # oturak ortasına kalça kaydırması (model yerel)
 func _seat_fix() -> void:
 	if floor_sit or model == null or model.skel == null:
 		return
@@ -679,9 +680,23 @@ func _seat_fix() -> void:
 		var q := PhysicsRayQueryParameters3D.create(Vector3(hp.x, global_position.y + 1.0 * a, hp.z), Vector3(hp.x, global_position.y - 0.2, hp.z))
 		q.exclude = [get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		var gy := Game.ground_height(hp.x, hp.z)
+		var gy := maxf(Game.ground_height(hp.x, hp.z), global_position.y - 0.05)   # bastığı zemin: binanın üst katında arazi değil kat döşemesi (döşemeyi oturak sanıp bacakları alt kat tavanından sarkıtıyordu)
+		if OS.has_environment("SEATDBG"): print("SEATRAY %s hit=%s y=%s gy=%.2f py=%.2f" % [display, str(hit.get("collider")), str(hit.get("position")), gy, global_position.y])  # HPROF
 		if not hit.is_empty() and float(hit["position"].y) > gy + 0.25 and float(hit["position"].y) < global_position.y + 0.8 * a:
 			_seat_y = float(hit["position"].y)
+			# sandalye oturağı (iç mekân oturak katmanı): kalçayı oturağın ortasına kaydır — oturma pozunda kalça basılan noktanın
+			# ~0,4 m gerisine düşüp kişi sandalyenin arkasında oturuyordu (2026-12-02 kule)
+			_seat_off = Vector3.ZERO
+			var col = hit.get("collider")
+			if col is CollisionObject3D and (col as CollisionObject3D).collision_layer == 16:
+				var own: int = (col as CollisionObject3D).shape_find_owner(int(hit.get("shape", 0)))
+				var sc: Node3D = (col as CollisionObject3D).shape_owner_get_owner(own) as Node3D
+				if sc != null:
+					var dv := sc.global_position - hp
+					dv.y = 0.0
+					if dv.length() < 0.7:
+						_seat_off = global_basis.inverse() * dv
+					if OS.has_environment("SEATDBG"): print("SEAT %s dv=%.2f off=%s" % [display, dv.length(), _seat_off])  # HPROF
 		else:
 			_seat_y = gy + 0.43 * a
 			if _stool_mesh == null:
@@ -705,13 +720,16 @@ func _seat_fix() -> void:
 	# kalça = oturak + kalça kalınlığı
 	var hr := hp.y - model.global_position.y
 	model.position.y = clampf(_seat_y + 0.07 * a - global_position.y - hr, -0.8, 0.6)
+	model.position.x = _seat_off.x
+	model.position.z = _seat_off.z
 
 
 func _unseat() -> void:
 	_seat_on = false
 	if model.overlay:
 		model.overlay.foot_ik = true
-	model.position.y = 0.0
+	model.position = Vector3.ZERO
+	_seat_off = Vector3.ZERO
 	if _stool:
 		_stool.visible = false
 	_seat_y = NAN
@@ -739,8 +757,10 @@ func _physics_process(dt: float) -> void:
 	var blood = Orgs.blood_on()
 	# kaçak (kan dökülmemiş): sivil yalnız yanına gelince tedirgin geri çekilir (yürür); eskiden 22 m'den koşarak kaçıyordu, kaçak hiç
 	# vuramıyordu (2026-11-29). Kan alarmında panik: 48 m'den koşar.
+	if blood and not interior and _feud_fight(dt, dist, pl):
+		return   # kan davası: Kage'sini öldürdüğün köyün sağlıklı yetişkinleri kaçmaz, saldırır
 	var feared: bool = not blood and not Orgs.is_rogue() and dist < 10.0 and LazyFx.g("Renown").feared_by(self)   # kötü şöhret / savaştaki köyün ünlü ninjası
-	if (blood or Orgs.is_rogue() or feared) and dist < (48.0 if blood else (10.0 if feared else 6.0)) and not has_meta("struck") and not interior:
+	if (blood or Orgs.is_rogue() or feared) and dist < (48.0 if blood else (10.0 if feared else 6.0)) and not has_meta("struck") and not interior and not has_meta("captive"):   # bağlı rehine kaçamaz, peşinde yürür
 		if _civ < 0:
 			_civ = 0 if LazyFx.g("Friends").is_ninja(self) else 1
 		if _civ == 1 and not Orgs._spared(self):
@@ -1060,6 +1080,42 @@ func _greeting() -> String:
 	# köyün Kage'si: unvanıyla, saygıyla
 	return [Lang.t("%s-sama! %s.") % [kt, hello], Lang.t("%s-sama, köyümüz sizinle güvende.") % kt, Lang.t("(saygıyla eğilir) %s-sama.") % kt, Lang.t("%s, %s-sama.") % [hello, kt],
 		Lang.t("%s-sama, dün konseyde ne karar verildi?") % kt, Lang.t("Teşekkürler %s-sama; mahallemiz artık daha huzurlu.") % kt].pick_random()
+
+
+## Kan davası (Orgs.feud_on): sağlıklı yetişkin sivillerin yarısından biraz fazlası eline geçenle (yumruk, sopa) saldırır; çocuk, yaşlı,
+## hasta, oturan, dükkân sahibi kaçar. Sivil vuruşu zayıftır (ninja değil) ama kalabalık olunca can yakar.
+var _ff := -1
+var _ff_cd := 0.0
+func _feud_fight(dt: float, dist: float, pl: Node3D) -> bool:
+	if _ff < 0:
+		var yrs := float(look.get("years", 30.0))
+		var fvid: String = LazyFx.g("VillageFall").vid_at(global_position, 1.08)
+		_ff = 1 if (role not in ["kid", "ball", "sitter", "patient", "vendor", "keeper"] and yrs >= 16.0 and yrs < 60.0 			and not LazyFx.g("Friends").is_ninja(self) and not Orgs._spared(self) and not has_meta("captive") and Orgs.feud_on(fvid) and get_instance_id() % 100 < 55) else 0   # bağlı rehine saldırmaz (Discord: peşindeki rehine sonsuza dek vuruyordu)
+	if _ff == 0 or dist > 45.0 or dead or pl == null:
+		return false
+	if _seat_on:
+		_unseat()
+	var to: Vector3 = pl.global_position - global_position
+	to.y = 0.0
+	var dn := to.normalized() if to.length() > 0.05 else Vector3(0, 0, 1)
+	_ff_cd -= dt
+	_scream_t -= dt
+	if _scream_t <= 0.0:
+		_scream_t = randf_range(4.0, 8.0)
+		Combat.popup_text(global_position + Vector3.UP * 2.2, ["Kage-sama'nın intikamı!", "Katil! Hesabını vereceksin!", "Köyümüzden defol!", "Hepimizi öldüremezsin!"].pick_random(), Color(1, 0.55, 0.45))
+	if dist > 1.7:
+		step_move(LazyFx.g("NpcNav").steer(self, dn, dt) * 5.4 + _sep() * 1.2, dt)
+		model.play("run", 0.15)
+		return true
+	step_move(Vector3.ZERO, dt, false)
+	_face(to, dt)
+	if _ff_cd <= 0.0:
+		_ff_cd = randf_range(0.9, 1.4)
+		model.play(["jab", "cross", "hook"].pick_random(), 0.05, 1.25, true)
+		Sfx.play("punch", global_position, randf_range(0.9, 1.15), 0.5)
+		if pl.has_method("take_hit") and not pl.get("dead"):
+			pl.take_hit({"dmg": randf_range(3.0, 6.0), "knock": 1.5, "kind": "light", "melee": true, "hitstop": 0.03, "attacker": self, "dir": dn})
+	return true
 
 
 func _call(dt: float, dist: float) -> void:

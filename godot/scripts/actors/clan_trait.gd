@@ -8,12 +8,31 @@ extends Node
 
 var clan := ""
 var eye_kind := 0
-var duel := false
+var duel := false:
+	set(v):
+		duel = v
+		_duel_meta()
 var on_yield: Callable
 var f: Enemy
 var cd := 3.0
 var last_hp := -1.0
 var _yielded := false
+
+
+## Ebeveynde "ct_duel" işareti: Combat.friendly_bout düğüm aramadan bakar (2026-12-02 profil: kalabalıkta saniyede 750 bin
+## çağrı, her biri get_node_or_null("ClanTrait"))
+func _duel_meta() -> void:
+	var p := get_parent()
+	if p == null:
+		return
+	if duel:
+		p.set_meta("ct_duel", true)
+	elif p.has_meta("ct_duel"):
+		p.remove_meta("ct_duel")
+
+
+func _enter_tree() -> void:
+	_duel_meta()
 
 
 func _ready() -> void:

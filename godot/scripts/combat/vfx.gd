@@ -625,20 +625,57 @@ static func _card(kind: int, col: Color, core := Color.WHITE, spikes := 8.0, bil
 	return mi
 
 
+## Kart havuzu (2026-12-03 savaş profili: her vuruşta yıldız + şok kartı düğümü kurulup siliniyordu, 30 sn'de ~800):
+## biten kart gizlenir, aynı türde bir sonraki vuruşta renk / tohum / boyutla yeniden kullanılır (görünüş aynı)
+static var _card_pool := {}
+static func _card_take(kind: int, col: Color, core := Color.WHITE, spikes := 8.0, billboard := true) -> MeshInstance3D:
+	var mk = kind * 2 + (1 if billboard else 0)
+	var pl: Array = _card_pool.get(mk, [])
+	while not pl.is_empty():
+		var o = pl.pop_back()
+		if is_instance_valid(o) and o.is_inside_tree() and not o.is_queued_for_deletion():
+			o.set_instance_shader_parameter("col", col)
+			o.set_instance_shader_parameter("core", core)
+			o.set_instance_shader_parameter("spikes", spikes)
+			o.set_instance_shader_parameter("seed", randf() * 100.0)
+			o.set_instance_shader_parameter("t", 0.0)
+			o.transform = Transform3D.IDENTITY
+			o.visible = true
+			_active += 1
+			return o
+	var mi = _card(kind, col, core, spikes, billboard)
+	mi.set_meta("mk", mk)
+	scene().add_child(mi)
+	_active += 1
+	return mi
+
+
+static func _card_give(mi: MeshInstance3D) -> void:
+	_active = maxi(0, _active - 1)
+	if not is_instance_valid(mi):
+		return
+	var mk = mi.get_meta("mk", -1)
+	var pl: Array = _card_pool.get(mk, [])
+	if pl.size() >= 48 or not mi.is_inside_tree():
+		mi.queue_free()
+		return
+	mi.visible = false
+	pl.append(mi)
+	_card_pool[mk] = pl
+
+
 ## Çarpma yıldızı: düzensiz sivri ışınlı anime flaş
 static func star(pos: Vector3, col: Color, size := 2.0, dur := 0.18) -> void:
 	size *= sqrt(epic)   # flaş kartı kamerayı kaplamasın
 	if busy():
 		return
-	var mi = _card(0, col, Color(1, 1, 0.95), float(randi_range(7, 11)))
-	scene().add_child(mi)
-	_track(mi)
+	var mi = _card_take(0, col, Color(1, 1, 0.95), float(randi_range(7, 11)))
 	mi.global_position = pos
 	mi.scale = Vector3.ONE * size * 0.6
 	var tw = mi.create_tween().set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3.ONE * size, dur * 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(x: float): mi.set_instance_shader_parameter("t", x), 0.0, 1.0, dur)
-	tw.chain().tween_callback(mi.queue_free)
+	tw.chain().tween_callback(_card_give.bind(mi))
 
 
 ## Şok dalgası halkası (yere paralel ya da kameraya dönük)
@@ -646,9 +683,7 @@ static func shockwave(pos: Vector3, col: Color, size := 6.0, dur := 0.4, flat :=
 	size *= epic if flat else sqrt(epic)
 	if busy():
 		return
-	var mi = _card(1, col, col.lightened(0.6), 8.0, not flat)
-	scene().add_child(mi)
-	_track(mi)
+	var mi = _card_take(1, col, col.lightened(0.6), 8.0, not flat)
 	mi.global_position = pos
 	if flat:
 		var n = normal.normalized()
@@ -656,7 +691,7 @@ static func shockwave(pos: Vector3, col: Color, size := 6.0, dur := 0.4, flat :=
 	mi.scale = Vector3.ONE * size
 	var tw = mi.create_tween()
 	tw.tween_method(func(x: float): mi.set_instance_shader_parameter("t", x), 0.05, 1.0, dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(mi.queue_free)
+	tw.tween_callback(_card_give.bind(mi))
 	# Blender şok halkası: yerden kalkan kıvrık kenarlı 3B dalga (düz kartın üstünde hacim)
 	var rm = asset("shock_ring")
 	if rm and flat and size > 2.0:

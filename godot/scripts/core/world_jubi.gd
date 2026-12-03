@@ -104,7 +104,8 @@ static func world_tick() -> void:
 		own.append(hb)
 	if not own.is_empty():
 		_into_mazo(p, String(own[0]))
-	elif randf() < 0.5 and not WorldAkatsuki.is_member(p):   # örgüt lideri ava kendi çıkmaz, takımları çıkar
+	elif randf() < 0.5 and not WorldAkatsuki.is_member(p) and Aging.clock() - float(d.get("beast_t", -1e9)) >= Aging.YEAR * WorldAkatsuki.HUNT_GAP:   # örgüt lideri ava kendi çıkmaz, takımları çıkar; tek başına avcı da aylarca iz sürer
+		d["beast_t"] = Aging.clock()
 		WorldAmbition._beast(p)
 	if (d["mazo"] as Array).size() >= NINE.size():
 		_announce_revive(p)

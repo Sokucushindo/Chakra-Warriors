@@ -20,7 +20,12 @@ var _live := false
 var _t := 0.0
 var ext_root := -1                 # >= 0: dış iskelet modu (kemikler karakter iskeletine eklendi, kök bu kemiği izler)
 var ext_rest_inv := Transform3D.IDENTITY
-var _nbr: Array = []               # dilim zincirleri için komşu zincir indeksleri
+var _nbr: Array = []
+## C++ hızlandırma (native/, CwNative): iç döngü + kemik çıkışı. Eklenti yoksa (Android) betik yolu. CW_NONATIVE=1: betik yolu zorla
+static var _nat = ClassDB.instantiate("CwNative") if ClassDB.class_exists("CwNative") and OS.get_environment("CW_NONATIVE") == "" else null
+## Tam C++ sallanma (CwDangle: zincir verisi + durum C++'ta, adım tek çağrı). _nat_full = false -> eski yarı yol / betik
+static var _nat_full: bool = ClassDB.class_exists("CwDangle") and OS.get_environment("CW_NONATIVE") == "" and OS.get_environment("CW_NOFULL") == ""
+var _sim = null               # dilim zincirleri için komşu zincir indeksleri
 
 
 ## Dilim zincirlerinin ("sec", "nsec") komşularını bul
@@ -191,6 +196,8 @@ static func blast(pos: Vector3, strength: float, radius: float, dur := 0.35) -> 
 
 ## Darbe: tüm noktalara anlık hız (dünya, m/s)
 func kick(v: Vector3) -> void:
+	if _sim != null:
+		_sim.kick(v)
 	if not _live:
 		return
 	for ci in chains.size():
@@ -202,6 +209,8 @@ func kick(v: Vector3) -> void:
 
 func reset() -> void:
 	_live = false
+	if _sim != null:
+		_sim.reset()
 
 
 ## cols: [[dünya merkezi, yarıçap], ...]
@@ -212,6 +221,9 @@ func step(dt: float, cols: Array) -> void:
 	var inv = xf.affine_inverse()
 	if ext_root >= 0:
 		xf = xf * skel.get_bone_global_pose(ext_root) * ext_rest_inv
+	if _nat_full and _nat != null:
+		_step_native(xf, inv, dt, cols)
+		return
 	var h = clampf(dt, 0.001, 0.033)
 	_t += h
 	if not _live or (_p.size() > 0 and (_p[0][0] as Vector3).distance_to(xf * (chains[0]["rest"] as PackedVector3Array)[0]) > 1.5):
@@ -320,6 +332,19 @@ func step(dt: float, cols: Array) -> void:
 		for c in near:
 			if c[2]:
 				soft = true
+		if _nat != null:
+			var ncc := PackedVector3Array()
+			var ncr := PackedFloat32Array()
+			var ncs := PackedByteArray()
+			for c in near:
+				ncc.append(c[0])
+				ncr.append(float(c[1]))
+				ncs.append(1 if c[2] else 0)
+			var res: PackedVector3Array = _nat.dangle_chain(p, o, rest, lens, stv, xf, PackedFloat32Array([h, damp, drag, air, inertia, sc, cr, col_from, 1.0 if soft else 0.0]),
+				PackedVector3Array([grav, ext * flut, rvel, racc]), ncc, ncr, ncs)
+			_p[ci] = res.slice(0, n)
+			_o[ci] = res.slice(n)
+			continue
 		var prev_rp = Vector3.ZERO
 		for k in range(1, n):
 			var stiff = stv[k]
@@ -402,6 +427,9 @@ func step(dt: float, cols: Array) -> void:
 		var p: PackedVector3Array = _p[ci]
 		# kemikler: nokta konumu + dinlenme yönünden şimdiki yöne dönüş
 		var b0: int = ch["b0"]
+		if _nat != null:
+			_nat.dangle_pose(skel, b0, rest, p, inv)
+			continue
 		var lp = PackedVector3Array()
 		for k in n:
 			lp.append(inv * p[k])
@@ -414,6 +442,38 @@ func step(dt: float, cols: Array) -> void:
 				q = Quaternion(rd, cd) if rd.dot(cd) > -0.999 else Quaternion(Vector3.UP, PI)
 			skel.set_bone_pose_position(b0 + k, lp[k])
 			skel.set_bone_pose_rotation(b0 + k, q)
+
+
+## Tam C++ adım: rüzgâr + itme toplamı ve çarpışma küreleri burada hazırlanır, gerisi CwDangle'da (dangle.gd step ile birebir)
+func _step_native(xf: Transform3D, inv: Transform3D, dt: float, cols: Array) -> void:
+	if _sim == null:
+		_sim = ClassDB.instantiate("CwDangle")
+		for ci in chains.size():
+			var ch: Dictionary = chains[ci]
+			_sim.add_chain(ch["rest"], ch["len"], int(ch.get("b0", 0)), ch)
+		if _nbr.size() == chains.size():
+			for ci in _nbr.size():
+				_sim.set_nbr(ci, PackedInt32Array(_nbr[ci]))
+	var now = Time.get_ticks_msec() / 1000.0
+	var ext = wind
+	var gl: Array = _gusts
+	if not gl.is_empty():
+		for g in gl:
+			if now < g[3]:
+				var dv = xf.origin - (g[0] as Vector3)
+				var dd = dv.length()
+				if dd < g[2]:
+					ext += (g[1] as Vector3) * (1.0 - dd / g[2])
+					if g[4] > 0.0 and dd > 0.01:
+						ext += dv / dd * float(g[4]) * (1.0 - dd / g[2])
+	var cc := PackedVector3Array()
+	var cr := PackedFloat32Array()
+	var cs := PackedByteArray()
+	for c in cols:
+		cc.append(c[0])
+		cr.append(float(c[1]))
+		cs.append(1 if c[2] else 0)
+	_sim.step(skel, xf, inv, dt, ext, cc, cr, cs)
 
 
 # ------------------------------------------------------------------ kurulum yardımcıları

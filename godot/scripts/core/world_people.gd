@@ -53,23 +53,49 @@ func _process(dt: float) -> void:
 	var d = data()
 	if not d.get("init", false):
 		populate()
+		if bool(Game.profile.get("orphan_start", false)):
+			WorldAkatsuki._ensure_heir()   # Ame yetimi: arkadaşları (yetim takımı) ilk andan yanında
 		return
 	if Game.paused:
 		return
+	var __h0 := Time.get_ticks_usec()  # HPROF
 	Aging.tick(dt)
+	if Time.get_ticks_usec() - __h0 > 20000: print("HP Aging.tick(dt) %.0f" % ((Time.get_ticks_usec() - __h0) / 1000.0))  # HPROF
+	var __h3 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldKin").tick(dt)
+	if Time.get_ticks_usec() - __h3 > 20000: print("HP LazyFx.g('WorldKin').tick(dt) %.0f" % ((Time.get_ticks_usec() - __h3) / 1000.0))  # HPROF
+	var __h6 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldNews").tick(dt)
+	if Time.get_ticks_usec() - __h6 > 20000: print("HP LazyFx.g('WorldNews').tick(dt) %.0f" % ((Time.get_ticks_usec() - __h6) / 1000.0))  # HPROF
+	var __h9 := Time.get_ticks_usec()  # HPROF
 	WorldDay.tick(dt)
+	if Time.get_ticks_usec() - __h9 > 20000: print("HP WorldDay.tick(dt) %.0f" % ((Time.get_ticks_usec() - __h9) / 1000.0))  # HPROF
+	var __h12 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldAmbition").tick(dt)
+	if Time.get_ticks_usec() - __h12 > 20000: print("HP LazyFx.g('WorldAmbition').tick(dt) %.0f" % ((Time.get_ticks_usec() - __h12) / 1000.0))  # HPROF
+	var __h15 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldRelations").tick(dt)   # köyler arası ilişki, savaş, ittifak
+	if Time.get_ticks_usec() - __h15 > 20000: print("HP LazyFx.g('WorldRelations').tick(dt) %.0f" % ((Time.get_ticks_usec() - __h15) / 1000.0))  # HPROF
+	var __h18 := Time.get_ticks_usec()  # HPROF
+	LazyFx.g("VillageRise").tick(dt)      # küçük köyler: göçmen aileler, gizli köy ilanı (oyuncu ve yapay zekâ liderler)
+	if Time.get_ticks_usec() - __h18 > 20000: print("HP LazyFx.g('VillageRise').tick(dt) %.0f" % ((Time.get_ticks_usec() - __h18) / 1000.0))  # HPROF
+	LazyFx.g("WorldAmbition").pump()   # dünya adımının işleri karelere yayılmış
 	_t -= dt
 	if _t > 0.0:
 		return
 	_t = TICK
+	var __h25 := Time.get_ticks_usec()  # HPROF
 	world_tick()
+	if Time.get_ticks_usec() - __h25 > 20000: print("HP world_tick() %.0f" % ((Time.get_ticks_usec() - __h25) / 1000.0))  # HPROF
+	var __h28 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldKin").world_tick(TICK)
+	if Time.get_ticks_usec() - __h28 > 20000: print("HP LazyFx.g('WorldKin').world_tick(TICK) %.0f" % ((Time.get_ticks_usec() - __h28) / 1000.0))  # HPROF
+	var __h31 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldAmbition").world_tick()   # güce takmış kişiler hedeflerine doğru adım atar
+	if Time.get_ticks_usec() - __h31 > 20000: print("HP LazyFx.g('WorldAmbition').world_tick() %.0f" % ((Time.get_ticks_usec() - __h31) / 1000.0))  # HPROF
+	var __h34 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("Capture").npc_tick()   # hapisteki kaçaklar: kaçış / kurtarılma / ölüm (oyuncunun hücresiyle aynı kurallar)
+	if Time.get_ticks_usec() - __h34 > 20000: print("HP LazyFx.g('Capture').npc_tick() %.0f" % ((Time.get_ticks_usec() - __h34) / 1000.0))  # HPROF
 
 
 # ------------------------------------------------------------------ nüfus
@@ -252,6 +278,10 @@ static func look_of(p: Dictionary) -> Dictionary:
 				LazyFx.g("Outfits").village_set(lk, String(p["village"]), int(p["rank"]) >= 2)
 	if p.get("porg", false):   # kendi örgütünün üyesi: örgütün forması
 		lk = LazyFx.g("PlayerOrg").dress(lk)
+	if WorldAkatsuki.is_member(p):   # Akatsuki üyesi her görünüşte (yolda, sahnede, takımda) pelerinli (2026-12-02 bug: yalnız dövüşte giyiyordu)
+		var a := {"look": lk}
+		WorldAkatsuki.dress(a, p)
+		lk = a["look"]
 	Aging.dress_person(lk, p)
 	return lk
 
@@ -302,7 +332,25 @@ static func _learn(p: Dictionary) -> void:
 		js = js.filter(func(j): return not String(Data.jutsu.get(j, {}).get("learn", "")).begins_with("eye:"))
 	# en güçlüler önde, en fazla 7
 	js.sort_custom(func(a, b): return int(Enemy.RANK_I.get(String(Data.jutsu.get(a, {}).get("canon_rank", "")), 0)) > int(Enemy.RANK_I.get(String(Data.jutsu.get(b, {}).get("canon_rank", "")), 0)))
-	p["jutsu"] = js.slice(0, 7)
+	p["jutsu"] = js.filter(func(j): return eye_ok(p, String(j))).slice(0, 7)
+
+
+## Kişinin gözü bu tekniği taşır mı (oyuncuyla aynı kural, 2026-12-02 bug: çift Rinnegan'lı yetim Susanoo kullanıyordu):
+## göz tekniği kendi gözünün soyundan olmalı; Susanoo teknikleri Mangekyō / Ebedi Mangekyō ya da Ebedi Mangekyō'dan uyanan
+## Rinnegan ister (kanon: Madara evet, Nagato hayır)
+static func eye_ok(p: Dictionary, jid: String) -> bool:
+	var k := int((p.get("eye", [0, 0]) as Array)[0])
+	var ems6: bool = k == 6 and (bool(p.get("ems_line", false)) or (String(p.get("clan", "")) == "uchiha" and not p.get("heir", false)))
+	if Susanoo.need_tier(jid) > 0 or jid.begins_with("susanoo") or jid in ["iso_susanoo", "kanseitai_susanoo_kishin"]:
+		return k in [4, 5] or ems6
+	var lr := String(Data.jutsu.get(jid, {}).get("learn", ""))
+	if not lr.begins_with("eye:"):
+		return true
+	var tag := lr.substr(4)
+	var ok_tags: Array = {1: ["sharingan"], 2: ["byakugan"], 3: ["ketsuryugan"], 4: ["sharingan", "mangekyo"], 5: ["sharingan", "mangekyo", "ems"], 6: ["rinnegan"], 7: ["tenseigan"], 8: ["jogan"]}.get(k, [])
+	if ems6:
+		ok_tags = ok_tags + ["sharingan", "mangekyo", "ems"]
+	return tag in ok_tags or not Progress.EYE_KINDS.has(tag)
 
 
 static func log_event(p: Dictionary, text: String) -> void:
@@ -744,7 +792,7 @@ static func arch_of(p: Dictionary, outfit := "") -> Dictionary:
 		a = Enemy.archetype("rogue", 0)
 		a["no_clan"] = true
 	a["element"] = String((p["els"] as Array)[0])
-	var js: Array = (p["jutsu"] as Array).filter(func(j): return Data.jutsu.has(j))
+	var js: Array = (p["jutsu"] as Array).filter(func(j): return Data.jutsu.has(j) and eye_ok(p, String(j)))
 	if not js.is_empty():
 		a["jutsu"] = js.slice(0, 6)
 		a.erase("auto_jutsu")
@@ -771,7 +819,7 @@ static func arch_of(p: Dictionary, outfit := "") -> Dictionary:
 		a["look"]["weapon_r"] = wpn   # silahını taşır, dövüşte çeker ve o silahın kombosuyla vurur (oyuncuyla aynı kurallar)
 	a["world_person"] = String(p["id"])
 	if p.get("heir", false):   # Amegakure'nin Rinnegan'lı yetimi: Rinnegan teknikleriyle dövüşür (Gedō Mazō dahil; WorldAkatsuki.heir_fight)
-		a["jutsu"] = ["shinra_tensei", "bansho_ten_in", "gakido", "shurado", "kuchiyose_gedo_mazo"] + (a.get("jutsu", []) as Array).slice(0, 2)
+		a["jutsu"] = ["shinra_tensei", "bansho_ten_in", "gakido", "shurado", "kuchiyose_gedo_mazo"] + (a.get("jutsu", []) as Array).filter(func(j): return not j in ["shinra_tensei", "bansho_ten_in", "gakido", "shurado", "kuchiyose_gedo_mazo"]).slice(0, 2)   # aynı teknik iki kez olmasın (Gedō Mazō iki yuvada: çağrı sıklığı ikiye katlanıyordu)
 		a.erase("auto_jutsu")
 		a["skill"] = maxf(float(a.get("skill", 0.4)), 0.6)
 	LazyFx.g("WorldAmbition").arch(a, p)   # bedenine canavar mühürlüyse jinchūriki olarak dövüşür
@@ -846,7 +894,7 @@ static func fill_enemy(a: Dictionary) -> void:
 	if not rogue and keep_band != null:
 		a["look"]["band"] = keep_band
 	a["element"] = String((p["els"] as Array)[0])
-	var js: Array = (p["jutsu"] as Array).filter(func(j): return Data.jutsu.has(j))
+	var js: Array = (p["jutsu"] as Array).filter(func(j): return Data.jutsu.has(j) and eye_ok(p, String(j)))
 	if not js.is_empty():
 		a["jutsu"] = js.slice(0, 6)
 		a.erase("auto_jutsu")
@@ -870,7 +918,7 @@ static func on_enemy_ready(e: Node) -> void:
 	elif int(eye[0]) > 0 and not e.has_meta("eyes"):
 		Eyes.give_enemy_eyes(e, int(eye[0]), int(eye[1]))
 	if e.has_meta("eyes") and int(eye[0]) > 0:
-		e.set_meta("eyes", {"kind": int(eye[0]), "lvl": int(eye[1])})   # Sharingan seviyesi kişininki (klan varsayılanı değil)
+		e.set_meta("eyes", {"kind": int(eye[0]), "lvl": int(eye[1]), "ems": bool(p.get("ems_line", false)) or (int(eye[0]) == 6 and c == "uchiha" and not p.get("heir", false))})   # Sharingan seviyesi kişininki; ems: Rinnegan Mangekyō soyundan mı (Susanoo şartı)
 	e.set_meta("world_person", String(p["id"]))
 	LazyFx.g("WorldAmbition").arm(e, p)   # güce takmış kişi / Kage: Susanoo kademesi, emrindeki canavarlar
 

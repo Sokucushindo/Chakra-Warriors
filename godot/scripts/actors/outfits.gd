@@ -46,7 +46,18 @@ static func _blank() -> Dictionary:
 		"hakama": false, "wear": 0.0, "rope_belt": false, "top_pattern": 0, "foot_style": "sandal", "band": null, "band_style": "none"}
 
 
+## İlhak edilen köyün ninjaları (WorldRelations.annex) kendi köylerinin değil, ilhak eden köyün üniformasını ve alın bandını giyer
+const NINJA_ARCH := ["genin", "student", "chunin", "guard", "jonin", "hunter", "anbu", "medic"]
+static func annexed_by(vid: String) -> String:
+	if Game.profile.is_empty():
+		return vid
+	var ax = Game.profile.get("annexed", {})
+	return String(ax.get(vid, vid)) if ax is Dictionary else vid
+
+
 static func roll(arch: String, village := "") -> Dictionary:
+	if arch in NINJA_ARCH and village != "":
+		village = annexed_by(village)
 	if village == "" or not VILLAGE.has(village):
 		village = "konoha" if village == "" else village
 	var V: Dictionary = VILLAGE.get(village, VILLAGE["konoha"])
@@ -322,10 +333,43 @@ static func roll(arch: String, village := "") -> Dictionary:
 				L["outer_style"] = _p(["haori", "atki", "kisa"]); L["outer"] = _p(SOFT)
 			if _ch(0.12):
 				L["back_item"] = _p(["sepet", "canta", "sake"]); L["backc"] = Color(0.6, 0.5, 0.35)
-	# köy ninjaları (chūnin/jōnin/muhafız) oyuncuyla aynı köy setlerini giyer; köylüler ve diğerleri aynı kalır
-	if arch in ["chunin", "guard", "jonin", "hunter"] and village in ["konoha", "suna", "kiri", "kumo", "iwa"]:
-		var vk = {"konoha": "", "suna": "suna_", "kiri": "kiri_", "kumo": "kumo_", "iwa": "iwa_"}[village]
-		var sid = "set_%s%s" % [vk, "jonin" if arch in ["jonin", "hunter"] else "chunin"]
+	# 2026-12-02 HERKES YENİ (elle modellenmiş) SİSTEMDE: sivil halk / yolcu / keşiş / sıhhiyeci / samuray / haydut / genin / çocuk
+	# eski rastgele üst-pantolon-yelek parçaları yerine kendi setini giyer; renk çeşitliliği set boyasıyla (set_dye)
+	if CIV_WEAR.has(arch):
+		var opts: Array = CIV_WEAR[arch]
+		var csid: String = String(opts[randi() % opts.size()])
+		if arch == "guard" and village != "tetsu":
+			csid = ""
+		if csid != "":
+			var clean := wear_set(L, csid)
+			var pal: Array = CIV_DYE.get(arch, [])
+			if not pal.is_empty():
+				var d1: Color = _p(pal)
+				var d2: Color = _p(pal).darkened(0.35)
+				clean["set_dye"] = [d1.to_html(false), d2.to_html(false)]
+			clean["village"] = village
+			var had_band = L.get("band")
+			var had_style := String(L.get("band_style", "none"))
+			L.clear()
+			L.merge(clean, true)
+			if had_band != null and had_style != "none":   # genin / sıhhiyeci alın koruyucusu korunur (köyün sembolüyle)
+				L["band"] = had_band
+				L["band_style"] = had_style
+				_npc_band_wear(L, arch, village)
+			_npc_face_paint(L, arch)
+			return L
+	# köy ninjaları (chūnin/jōnin/muhafız) oyuncuyla aynı köy setlerini giyer (küçük köyler dahil: kendi chūnin / jōnin seti)
+	if arch in ["chunin", "guard", "jonin", "hunter"]:
+		var sid := ""
+		if village in ["konoha", "suna", "kiri", "kumo", "iwa"]:
+			var vk = {"konoha": "", "suna": "suna_", "kiri": "kiri_", "kumo": "kumo_", "iwa": "iwa_"}[village]
+			sid = "set_%s%s" % [vk, "jonin" if arch in ["jonin", "hunter"] else "chunin"]
+		elif MINOR_UNIFORM.has(village):
+			sid = String(MINOR_UNIFORM[village])
+			if arch in ["jonin", "hunter"] and LazyFx.g("Gear").SETS.has("set_%s_jonin" % village):
+				sid = "set_%s_jonin" % village
+		else:
+			sid = "set_shinobi"   # köyü olmayan yerlerin (Dalga, Uzushio) ninjası: yalın ninja takımı
 		for k in ["guards", "guard_stripes", "knee_wraps", "pants_flap", "gloves", "outer_style", "rope_belt"]:
 			L[k] = null if not k in ["knee_wraps", "gloves", "rope_belt"] else false
 		L["outer_style"] = null
@@ -346,6 +390,69 @@ static func roll(arch: String, village := "") -> Dictionary:
 ## ANBU oyundaki gerçek ANBU takımlarını giyer (2026-11-27, kullanıcı: "bir sürü ANBU kıyafeti var, hiçbirini kullanmıyorlar"):
 ## Gece / Yami / Kasumi / Wakate, takım başı Kaptan. Maske ve kimlik korunur; kimlik anahtarı yoksa eklenmez (çağıranlar bu
 ## sözlüğü kişinin görünüşüyle birleştiriyor: saç / ten ezilmesin)
+## ESKİ GÖRÜNÜŞÜ YENİ SETE ÇEVİR (2026-12-02 kullanıcı: "eski sistemden kalma kıyafetleri yenile; köylüler, eski chūnin kıyafeti,
+## cutscene'de çıkanlar; her şeyi yeni sisteme geçiriyoruz"). Seti olmayan NPC görünüşü (ara sahne / tören kişileri, klon jutsusunun
+## sivilleri, eski kayıtlar, elle kurulan görünüşler) CharacterModel.setup'ta buradan geçer: yelekli = köyünün chūnin seti, kimono /
+## hakama = halk kimonosu, ninja pantolonu = ninja takımı, kalanlar = halk kosodesi. Renkleri set boyasıyla (set_dye) korunur;
+## maske, kafalık, alın bandı, saç gibi set dışı parçalar olduğu gibi kalır. Oyuncu modeli (keep_legacy) bu çeviriden geçmez.
+const KEEP_OUTER := ["org_pelerin", "palto", "cuppe", "anbu_palto", "kaguya_cubbe", "rikudo_cubbe", "edo_cubbe", "jigen_cubbe", "rokudaime_cubbe",
+	"hokage_haori", "isshiki_palto", "yilan_cubbe", "savas_cubbe", "uzun_robe", "danzo_ortu", "yagura_ortu", "kawaki_palto"]
+static func modernize(L: Dictionary) -> void:
+	if CharacterModel.SetEl.has(L.get("set_id")) or bool(L.get("legacy_ok", false)):
+		return
+	var os := String(L.get("outer_style", "")) if L.get("outer_style") != null else ""
+	if os == "org_pelerin" and int(L.get("outer_pattern", 0)) == 6:   # Akatsuki pelerini -> Akatsuki seti
+		Gear.preview_set_look(L, "set_akatsuki")
+		L["outer_style"] = null
+		return
+	if os in KEEP_OUTER:
+		return   # kendine özgü cüppe / pelerin (örgüt, Kage, Ōtsutsuki...): parça kıyafet olarak kalır
+	var village := String(L.get("village", ""))
+	var fem := String(L.get("gender", "m")) == "f"
+	var top = L.get("top")
+	var pants = L.get("pants")
+	var sid := ""
+	if L.get("vest") != null:
+		if village in ["konoha", "suna", "kiri", "kumo", "iwa"]:
+			sid = "set_%schunin" % {"konoha": "", "suna": "suna_", "kiri": "kiri_", "kumo": "kumo_", "iwa": "iwa_"}[village]
+		elif MINOR_UNIFORM.has(village):
+			sid = String(MINOR_UNIFORM[village])
+		else:
+			sid = "set_shinobi"
+		top = null   # köy üniforması kendi rengiyle
+	elif String(L.get("top_style", "")) == "kimono" or bool(L.get("hakama", false)):
+		var old := String(L.get("age", "")) in ["old", "elder", "yasli"] or float(L.get("years", 0.0)) >= 60.0
+		sid = "set_rojin" if old else ("set_heimin_f" if fem else "set_shonin")
+	elif String(L.get("pants_style", "")) in ["ninja", "sargi"]:
+		sid = "set_shinobi"
+	else:
+		sid = "set_heimin_f" if fem else "set_heimin_m"
+	for k in ["outer_style", "guards", "vest"]:
+		L[k] = null
+	L["hakama"] = false
+	L["top_pattern"] = 0
+	Gear.preview_set_look(L, sid)
+	L["set_id"] = sid
+	if top != null:
+		var c1: Color = top if top is Color else Color.html(String(top))
+		var c2: Color = (pants if pants is Color else Color.html(String(pants))) if pants != null else c1.darkened(0.35)
+		L["set_dye"] = [c1.to_html(false), c2.to_html(false)]
+
+
+## Sivil ve ninja dışı tiplerin yeni sistem setleri (Outfits.roll sonunda giydirilir)
+const CIV_WEAR := {
+	"civ": ["set_heimin_m", "set_heimin_m", "set_heimin_f", "set_heimin_f", "set_shonin", "set_hyakusho", "set_rodosha"],
+	"farmer": ["set_hyakusho"], "worker": ["set_rodosha"], "merchant": ["set_shonin"], "noble": ["set_kizoku"],
+	"elder": ["set_rojin"], "kid": ["set_kodomo"], "student": ["set_kodomo"], "genin": ["set_genin", "set_shinobi", "set_kodomo"],
+	"traveler": ["set_tabibito", "set_awa", "set_heimin_m"], "monk": ["set_soryo"], "medic": ["set_iryonin"], "samurai": ["set_samurai"],
+	"bandit": ["set_ronin"], "guard": ["set_samurai"],
+}
+const CIV_DYE := {
+	"civ": SOFT + KIMONO + EARTH, "farmer": EARTH, "worker": [Color(0.18, 0.23, 0.36), Color(0.3, 0.3, 0.33), Color(0.4, 0.3, 0.22)],
+	"merchant": EARTH + KIMONO, "noble": [Color(0.29, 0.16, 0.35), Color(0.55, 0.12, 0.15), Color(0.2, 0.25, 0.5), Color(0.85, 0.82, 0.75)],
+	"elder": [Color(0.35, 0.3, 0.28), Color(0.3, 0.35, 0.3), Color(0.25, 0.25, 0.35)], "kid": VIVID, "student": VIVID, "genin": VIVID,
+	"traveler": EARTH, "bandit": RAGS,
+}
 const ANBU_WEAR := ["set_anbu_konoha", "set_anbu_konoha", "set_anbu_yami", "set_anbu_kasumi", "set_anbu_wakate"]
 
 
@@ -425,9 +532,12 @@ static func uniform(arch: String, vid: String) -> Dictionary:
 static func village_set(L: Dictionary, vid := "", jonin := false) -> void:
 	if vid == "":
 		vid = String(L.get("village", Progress.home()))
+	vid = annexed_by(vid)
 	var vk = {"konoha": "", "suna": "suna_", "kiri": "kiri_", "kumo": "kumo_", "iwa": "iwa_"}
 	if vk.has(vid) or MINOR_UNIFORM.has(vid):
 		var sid = String(MINOR_UNIFORM[vid]) if MINOR_UNIFORM.has(vid) else "set_%s%s" % [vk[vid], "jonin" if jonin else "chunin"]
+		if jonin and MINOR_UNIFORM.has(vid) and LazyFx.g("Gear").SETS.has("set_%s_jonin" % vid):
+			sid = "set_%s_jonin" % vid   # küçük köyün kendi jōnin seti (2026-12-02)
 		# görünüm önce sıfırlanır (wear_set): eskiden setin parçaları önceki görünümün üstüne yazılıyordu; Konoha tarzı yeleğin
 		# ekleri (yaka, cepler, etek) Suna / Kiri setinin altından taşıyordu (iç içe kıyafet)
 		var clean := wear_set(L, sid)

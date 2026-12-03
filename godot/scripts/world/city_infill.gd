@@ -366,7 +366,7 @@ static func fill(c, rad: float) -> void:
 			VL.doors[vid].append(b.w(Vector3(q.x, c.ground(q.x, q.y), q.y)))
 	# arsa öbekleri evlere bağlı: evin yan duvarına yaslı (bahçe, depo, odun yığını...), cepheyle aynı yöne bakar.
 	# Açık meydana / yolun ortasına serpiştirilmez (ızgara taraması rastgele dağılım yapıyordu)
-	var tbl: Array = LOTS.get(c.climate, LOTS["green"])
+	var tbl: Array = LOTS.get("snow" if c.climate == "frost" else c.climate, LOTS["green"])
 	var rng: RandomNumberGenerator = c.rng
 	var placed = 0
 	var hi = 0

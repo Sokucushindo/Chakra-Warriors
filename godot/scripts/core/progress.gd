@@ -9,6 +9,12 @@ const HOME_VILLAGES := {
 	"suna": {"kage": "Kazekage", "s1": "Takeru-sensei", "s2": "Saji-sensei", "band": Color(0.42, 0.33, 0.22), "vest": Color(0.72, 0.62, 0.45), "element": "fuuton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
 	"kiri": {"kage": "Mizukage", "s1": "Nagisa-sensei", "s2": "Shiozaki-sensei", "band": Color(0.2, 0.26, 0.38), "vest": Color(0.42, 0.5, 0.45), "element": "suiton", "lookout": "Sis Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
 	"kumo": {"kage": "Raikage", "s1": "Raizo-sensei", "s2": "Kumoji-sensei", "band": Color(0.12, 0.12, 0.14), "vest": Color(0.85, 0.85, 0.82), "element": "raiton", "lookout": "Bulut Kayası", "dir": "köyün içindeki Akademi yerleşkesi"},
+	"ame": {"kage": "Ame no Osa", "s1": "Kirisame-sensei", "s2": "Tsuyu-sensei", "band": Color(0.28, 0.3, 0.34), "vest": Color(0.32, 0.34, 0.38), "element": "suiton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
+	"tani": {"kage": "Tani no Osa", "s1": "Kawase-sensei", "s2": "Iwatani-sensei", "band": Color(0.36, 0.26, 0.18), "vest": Color(0.6, 0.48, 0.3), "element": "doton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
+	"shimo": {"kage": "Shimo no Osa", "s1": "Shimotsuki-sensei", "s2": "Hyōga-sensei", "band": Color(0.26, 0.32, 0.4), "vest": Color(0.42, 0.48, 0.56), "element": "suiton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
+	"yu": {"kage": "Yu no Osa", "s1": "Yuge-sensei", "s2": "Atsumi-sensei", "band": Color(0.22, 0.26, 0.34), "vest": Color(0.56, 0.3, 0.24), "element": "suiton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
+	"oto": {"kage": "Oto no Osa", "s1": "Kagura-sensei", "s2": "Hibiki-sensei", "band": Color(0.2, 0.18, 0.24), "vest": Color(0.6, 0.58, 0.64), "element": "fuuton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
+	"taki": {"kage": "Taki no Osa", "s1": "Kiyose-sensei", "s2": "Minase-sensei", "band": Color(0.24, 0.3, 0.3), "vest": Color(0.46, 0.48, 0.42), "element": "suiton", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
 	"kusa": {"kage": "Kusa no Osa", "s1": "Kayano-sensei", "s2": "Kusamaru-sensei", "band": Color(0.3, 0.38, 0.26), "vest": Color(0.44, 0.48, 0.36), "element": "katon", "lookout": "Gözetleme Kulesi", "dir": "köyün içindeki Akademi yerleşkesi"},
 	"iwa": {"kage": "Tsuchikage", "s1": "Ganseki-sensei", "s2": "Tsuchiya-sensei", "band": Color(0.45, 0.18, 0.15), "vest": Color(0.55, 0.25, 0.2), "element": "doton", "lookout": "Taş Kule", "dir": "köyün içindeki Akademi yerleşkesi"},
 }
@@ -29,6 +35,12 @@ func _ready() -> void:
 	refresh_story()
 
 
+## Küçük köy: lideri Kage değil, köyün kendi meclisinin lideri (Kusa no Osa, Ame no Osa...). Büyük beş köy dışındaki başlangıç köyleri.
+const GREAT_FIVE := ["konoha", "suna", "kiri", "kumo", "iwa"]
+static func minor_leader(vid: String) -> bool:
+	return vid != "" and not vid in GREAT_FIVE and not LazyFx.g("VillageRise").is_city(vid)
+
+
 func home() -> String:
 	var h = String(Game.profile.get("village", "konoha")) if not Game.profile.is_empty() else "konoha"
 	return h if HOME_VILLAGES.has(h) else "konoha"
@@ -39,6 +51,8 @@ func home_info() -> Dictionary:
 
 
 func kage_title(vid: String) -> String:
+	if LazyFx.g("VillageRise").is_city(vid):
+		return String(LazyFx.g("VillageRise").CITY_TITLE.get(vid, "Kage"))   # gizli köy ilan edilmiş küçük köy
 	return HOME_VILLAGES.get(vid, {}).get("kage", "Köy Lideri")
 
 
@@ -125,6 +139,8 @@ func genin_missions() -> int:
 
 ## Hikâye hedef metni + ilerleme sayacı (HUD ve Görevler sekmesi kullanır)
 func objective_text() -> String:
+	if p().get("orphan_start", false) and LazyFx.g("OrphanPath").active():
+		return LazyFx.g("OrphanPath").objective()   # Ame yetimi: akademi yerine yetim yolu
 	var s = story()
 	if s >= LazyFx.g("Journal").FREE:
 		return LazyFx.g("Journal").objective_text()
@@ -393,6 +409,8 @@ func can_learn(jid: String) -> String:
 		return "Yasak teknik: Yeraltı Simsarı'ndan parşömenin izini al, saklandığı yerden çıkar"
 	if lp == "shrine:uzumaki":
 		return "Uzushio harabesindeki Uzumaki maske tapınağı (Uzumaki klanı ya da Kage)"
+	if lp == "shrine:hozuki":
+		return "Hōzuki-jō'nun yer altı laboratuvarında saklı (Tenrō klanı ya da Kusa'nın Osa'sı)"
 	if lp.begins_with("quest:"):
 		return "Özel görevle öğrenilir"
 	if lp.begins_with("locked:"):
@@ -482,7 +500,7 @@ static func scroll_sellable(jid: String) -> bool:
 ## Parşömeni olmayan genel element teknikleri (yalnız köy eğitmeni öğretiyordu; dükkânda hiç çıkmıyordu: Katon'da 44 teknikten
 ## yalnız 4'ünün parşömeni vardı). Göz / sennin / bijū / sözleşme / yol / yasak teknikler buraya girmez, kendi yollarıyla öğrenilir.
 const SCROLL_TRAINERS := ["konoha", "kiri", "suna", "iwa", "kumo"]
-const SCROLL_EXTRA := ["katon_onidoro"]   # köy dışı eğitmen tekniği ama parşömencide de satılır (2026-12-01 kullanıcı: Onidōrō Katon parşömenlerinde)
+const SCROLL_EXTRA := []   # köy dışı eğitmen tekniği ama parşömencide de satılır (Onidōrō 2026-12-02 Tenrō klan tekniği oldu: satılmaz)
 func _ensure_scroll_items() -> void:
 	var have = {}
 	for iid in Data.items:
@@ -792,6 +810,16 @@ func on_player_died() -> void:
 	if Game.has_meta("arena"):   # arena deneme sürümü: ölüm yok, raunt biter
 		Game.get_meta("arena").player_down()
 		return
+	# jinchūriki oyuncu Akatsuki avcılarına yenildi (2026-12-02 kullanıcı): ölmeden önce mağaraya sürüklenir, canavarı Gedō Mazō'ya
+	# sökülür (çıkarma sahnesi: AkaExtract), sonra ölümün kendi akışı (bu fonksiyon yeniden; canavar gitmiş olur)
+	var aka_ex: Array = LazyFx.g("AkaExtract").ready_id()
+	if not aka_ex.is_empty():
+		DeathScene.start(func(): LazyFx.g("AkaExtract").begin(String(aka_ex[0]), aka_ex[1], func():
+				if Game.player:
+					Game.player.hp = 0.0
+				Progress.on_player_died()),
+			func(): Hud.banner(LazyFx.g("Lang").t("KIZIL BULUTLAR"), LazyFx.g("Lang").t("Bilincin kayarken kızıl bulutlu pelerinler seni sürüklüyor..."), Color(0.85, 0.15, 0.18)))
+		return
 	# yakalanma kararı en başta: aşağıda av-ninjaları "ölü sanıp" siliniyor, sonra seni yenen kimse kalmıyordu
 	var cap_vid: String = LazyFx.g("Capture").should_capture()
 	LazyFx.g("PathJutsu").ura_shisho_trigger(Game.player)   # Danzō'nun ölüm mührü: çevredekileri de götürür
@@ -953,7 +981,11 @@ func interact(it: Dictionary) -> void:
 		"prison_yard":
 			LazyFx.g("Capture").yard_go()
 		"hozuki_gate":
-			Hud.msg(LazyFx.g("Lang").t("Hōzuki-jō'nun demir kapısı kapalı. Buraya ancak zincirle girilir."), Color(0.85, 0.7, 0.6), 5.0)
+			_hozuki_gate()
+		"hozuki_bookcase":
+			_hozuki_bookcase(it)
+		"hozuki_box":
+			_hozuki_box()
 		"gedo_summon":
 			AkatsukiCave.summon(Interiors.inst)
 		"aka_tag":
@@ -980,6 +1012,14 @@ func interact(it: Dictionary) -> void:
 			LazyFx.g("KageOffice").squad_talk(int(it.get("i", -1)))
 		"invest_site":
 			LazyFx.g("KageInvest").site_talk(it)
+		"orphan_shelter":
+			LazyFx.g("OrphanPath").shelter_talk()
+		"orphan_steal":
+			LazyFx.g("OrphanPath").steal()
+		"orphan_loot":
+			LazyFx.g("OrphanPath").loot(it)
+		"porg_build":
+			LazyFx.g("PlayerOrg").build_here()
 		"fushin":
 			LazyFx.g("KageInvest").talk()
 		"dept_talk":
@@ -1079,6 +1119,8 @@ Tıbbi ninja kavanozuna bakıp başını salladı: \"Başkasının gözünü bur
 				Hud.msg("Önce elindeki işi bitir.", Color(1, 0.85, 0.6))
 		"rogue_tailor", "rogue_weapons", "rogue_scrolls", "rogue_summoner", "rogue_surgeon":
 			Orgs.rogue_shop(kind)
+		"plaque":   # yazıt / levha: köyün lore'unu anlatan yer (Taki Kahraman Suyu köşkü...)
+			Hud.dialog(String(it.get("title", "")), String(it.get("text", "")), [])
 		"memorial":
 			Hud.dialog("Anıt Taşı", "Köy için canını veren shinobilerin isimleri burada yazılı. Bir an saygıyla eğiliyorsun.", [])
 		"gate":
@@ -1146,10 +1188,6 @@ func _hospital_pos() -> Vector3:
 		var q = Game.from_map(Vector2(float(v["x"]) + 545.0, float(v["y"]) + 230.0 - 33.0))
 		q.y = Game.ground_height(q.x, q.z) + 0.5
 		return q
-	if home() == "kusa":   # Kusa hastanesi köy merkezinde (BuildSites.kusa, kapı yerel n -7.5)
-		var kq = Game.from_map(Vector2(float(v["x"]) + 2.0, float(v["y"]) - 10.0))
-		kq.y = Game.ground_height(kq.x, kq.z) + 0.5
-		return kq
 	if LazyFx.g("BuildVillageStory").STYLE.has(home()):
 		var hp: Vector2 = LazyFx.g("BuildVillageStory")._sites(v)["hospital"]
 		var q = Game.from_map(hp) + Vector3(0, 0, 11.0)   # kapı yerel -z'de (dünya +z), 11 m önü
@@ -1445,6 +1483,82 @@ func _kage_greet(it: Dictionary, home_v: bool) -> String:
 
 ## Uzumaki maske tapınağı (kanon: Shiki Fūjin bir Uzumaki mühür tekniği; Shinigami maskesi klanın maske iblisi odasında
 ## saklanır). Yalnız Uzumaki klanı ya da bir Kage tekniği burada öğrenebilir; güç şartı jutsunun seviyesi.
+## AME SAVAŞ YETİMİ (2026-12-02 kullanıcı: "yağmur köyü için yetim çocuk oynayabilme"; kanon: Nagato — savaşta öldürülen anne babası,
+## Rinnegan, Yahiko ve Konan'la büyür, Jiraiya'dan ders, Hanzō pususu, Akatsuki): iki göz doğuştan Rinnegan; aile savaşta ölmüş;
+## WorldAkatsuki'nin yetim takımında Rinnegan'lı çocuk oyuncunun kendisi (lider oğlan + kız oyuncunun yakın arkadaşı, takımında).
+func orphan_setup() -> void:
+	var pr = p()
+	pr["orphan_start"] = true
+	var G = LazyFx.g("Gear")
+	G.ensure(pr)
+	for slot in ["sag_goz", "sol_goz"]:
+		G.grant(pr, "goz_rinnegan", slot, null, null, {"lvl": 1, "origin": "dogustan", "xp": 0.0})
+	G.apply_look(pr)
+	clan_unlocks(false)
+	LazyFx.g("Kin").ensure()
+	for rel in ["baba", "anne", "kardeş"]:
+		var id: String = LazyFx.g("Kin").id_of(rel)
+		if id != "" and Friends.all().has(id):
+			var f: Dictionary = Friends.all()[id]
+			f["status"] = "öldü"
+			f["party"] = false
+			f["news"] = "Savaşta, Ame'nin sokaklarında öldü"
+	LazyFx.g("Journal").add("Annem ve babam savaşta öldü. Gözlerimde mor halkalar var; insanlar bakmaktan korkuyor.", "milestone")
+	LazyFx.g("OrphanPath").start()   # akademi yok: yetim yolu (barınak, hayatta kalma, gezgin sennin)
+
+
+## Hōzuki-jō kapısı: kaleyi Kusagakure yönetir (Narutopedia). Tenrō klanı (kalenin efendileri: Mui, Mujō) ya da Kusa'nın Osa'sı
+## efendinin dairesine çıkar; başkası buraya ancak zincirle (mahkûm) girer.
+func hozuki_master_ok() -> bool:
+	if Orgs.is_rogue():
+		return false
+	return String(p().get("clan", "")) == "tenro" or (Kage.is_kage() and home() == "kusa")
+
+
+func _hozuki_gate() -> void:
+	var L = LazyFx.g("Lang")
+	if not hozuki_master_ok():
+		Hud.msg(L.t("Hōzuki-jō'nun demir kapısı kapalı. Buraya ancak zincirle girilir."), Color(0.85, 0.7, 0.6), 5.0)
+		return
+	Hud.dialog(L.t("Hōzuki-jō"), L.t("Nöbetçiler seni tanıyıp başlarını eğiyor. Kale Kusagakure'nindir; efendinin dairesi kulenin tepesinde."), [
+		{"label": L.t("Efendinin dairesine çık"), "cb": func():
+			var H = load("res://scripts/world/hozuki_castle.gd")
+			var gp: Vector3 = H.gate_pos()
+			Interiors.inst.enter({"kind": "enter", "room": "hozuki_keep", "vid": "kusa", "pos": gp, "out": gp})},
+		{"label": L.t("Vazgeç"), "cb": func(): pass}])
+
+
+## Kitaplığın arkasındaki gizli merdiven (Blood Prison: kutu, efendinin odasındaki kitaplığın arkasından inilen yer altı laboratuvarında)
+func _hozuki_bookcase(it: Dictionary) -> void:
+	var I = Interiors.inst
+	if I == null:
+		return
+	if bool(it.get("down", true)):
+		Hud.msg(LazyFx.g("Lang").t("Kitaplık yana kayıyor: arkasında taş bir merdiven aşağı iniyor..."), Color(0.85, 0.75, 0.6), 4.0)
+		I._teleport(I.L(40.0 - 5.5, 0.1, 2.6), 0.0)
+	else:
+		I._teleport(I.L(5.2, 0.05, 11.0), 180.0)
+
+
+func _hozuki_box() -> void:
+	var pr = p()
+	var L = LazyFx.g("Lang")
+	var jd: Dictionary = Data.jutsu.get("gokuraku_no_hako", {})
+	var ttl: String = L.t("Gokuraku no Hako")
+	if "gokuraku_no_hako" in pr["learned"]:
+		Hud.dialog(ttl, L.t("Kutu mühürlü kaidesinde duruyor. Zincirleri seni tanıyor; onu çağırdığında Satori'nin eli yine uzanacak."), [])
+		return
+	if int(pr["level"]) < int(jd.get("level", 90)):
+		Hud.dialog(ttl, L.t("Kutunun mühürleri seni itiyor. Onu açmaya yetecek güç sende yok. (Güç %d gerekli)") % int(jd.get("level", 90)), [])
+		return
+	Hud.dialog(ttl, L.t("Yüce Mutluluk Kutusu. Altı Yolun Bilgesi'nin zamanından kalma; eski Kusagakure onunla güçlüydü, onunla yıkıldı. Açmak için bir jinchūriki'nin ya da devasa bir chakranın gücü gerekir. İçindeki şey (Satori) her şeyi yutar."), [
+		{"label": L.t("Kutunun mührünü kendi chakrana bağla"), "cb": func():
+			learn("gokuraku_no_hako")
+			Hud.banner("GOKURAKU NO HAKO", L.t("Kutunun zincirleri chakrana bağlandı. Artık onu çağırabilirsin."), Color(0.85, 0.55, 0.4))
+			LazyFx.g("Journal").add("Hōzuki-jō'nun altında Yüce Mutluluk Kutusu'nu kendi chakrama bağladım.", "milestone")},
+		{"label": L.t("Dokunma"), "cb": func(): pass}])
+
+
 func _uzumaki_shrine() -> void:
 	var pr = p()
 	var jd: Dictionary = Data.jutsu.get("shiki_fujin", {})

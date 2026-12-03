@@ -385,7 +385,7 @@ static func _front_decor(det: MB, w: float, d: float, arch: int, rng: RandomNumb
 		var sx = [-1.0, 1.0][rng.randi() % 2]
 		var x = sx * rng.randf_range(2.4, maxf(2.6, w * 0.5 - 1.0))
 		var z = -d * 0.5 - rng.randf_range(0.5, 0.9)
-		var y = 0.5
+		var y = 0.0   # temelin (0..0.5, ayak izi +0.2) önünde toprakta durur: 0.5'te sandık / saksı / bank havada uçuyordu (2026-12-02)
 		match kind:
 			0:   # tek büyük saksı bitkisi
 				var pc = [Color(0.6, 0.38, 0.25), Color(0.35, 0.4, 0.5), Color(0.75, 0.7, 0.62)][rng.randi() % 3]

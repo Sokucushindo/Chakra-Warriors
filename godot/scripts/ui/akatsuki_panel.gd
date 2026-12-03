@@ -274,8 +274,11 @@ static func _tab_lider(v: VBoxContainer) -> void:
 	var e = _box(col)
 	var biju := String(d["phase"]) == "biju"
 	e.add_child(UI.label(L().t("Dönem: %s") % (L().t("canavar avı") if biju else L().t("para (ödül avı)")), 20, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-	e.add_child(UI.label(L().t("Para döneminde takımlar ödül avıyla kasayı doldurur; canavar avında her takım bir kuyruklu canavarın peşine düşer (en az %d üye önerilir).") % WorldAkatsuki.HUNT_MIN, 14, UI.MUTED))
+	e.add_child(UI.label(L().t("Para döneminde takımlar ödül avıyla kasayı doldurur; canavar avında her takım bir kuyruklu canavarın peşine düşer (bütün yüzükler, %d üye, dolu olmalı).") % WorldAkatsuki.HUNT_MIN, 14, UI.MUTED))
 	e.add_child(UI.primary(L().t("Para dönemine dön (ödül avı)") if biju else L().t("Canavar avını başlat"), func():
+		if not biju and not WorldAkatsuki.full():
+			Hud.msg(L().t("Yüzükler eksik: bütün %d yüzük sahibini bulmadan canavar avı başlamaz.") % WorldAkatsuki.HUNT_MIN, Color(0.9, 0.4, 0.4))
+			return
 		d["phase"] = "kane" if biju else "biju"
 		if not biju:
 			WorldAkatsuki._news("Akatsuki artık kuyruklu canavarların peşinde.", true)

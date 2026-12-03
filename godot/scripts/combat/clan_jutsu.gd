@@ -133,7 +133,7 @@ func st(t: Node3D, n: String, d: float) -> void:
 func enemies_near(c: Node3D, pos: Vector3, r: float) -> Array:
 	var out = []
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if Combat.hostile(c, f) and not f.is_dead() and f.global_position.distance_to(pos) <= r + f.radius:
+		if f.global_position.distance_to(pos) <= r + f.radius and Combat.hostile(c, f) and not f.is_dead():   # önce ucuz mesafe
 			out.append(f)
 	return out
 

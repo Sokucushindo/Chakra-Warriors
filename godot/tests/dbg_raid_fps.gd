@@ -3,6 +3,24 @@ extends Node
 ## oyuncu da 3 sn'de bir teknik atar. Her 2 sn: ort FPS, en kötü kare FPS, betik / fizik / çizim işlemci ms, düğüm, efekt.
 ## Sonda "RF OZET": tüm sürenin ort FPS + en kötü %1 kare FPS. RF_N=20, RF_SEC=60, RF_SEED=7, RF_PL=0 (oyuncu atmasın)
 var main: Node
+var _prevpf := {}
+var _added := {}
+var _add_on := false
+func _on_added(n: Node) -> void:
+	if not _add_on:
+		return
+	var sc = n.get_script()
+	var k: String = n.get_class() + ((" " + String(sc.resource_path).get_file()) if sc != null else "")
+	var p := n.get_parent()
+	if p != null and p.get_script() != null:
+		k += " < " + String(p.get_script().resource_path).get_file()
+	if n is MeshInstance3D or n is Label3D or n is GPUParticles3D:
+		var st := get_stack()
+		var fr := []
+		for i in range(1, mini(st.size(), 4)):
+			fr.append("%s:%d" % [String(st[i]["source"]).get_file(), st[i]["line"]])
+		k += " @ " + " < ".join(fr)
+	_added[k] = int(_added.get(k, 0)) + 1
 var casts := 0
 
 
@@ -70,6 +88,45 @@ func _ready() -> void:
 	if OS.get_environment("RF_FX") != "":
 		Engine.set_meta("fx_pf", {})
 	var vt0 = Time.get_ticks_usec()
+	if OS.get_environment("RF_GDPROF") != "":   # betik işlev profili (yalnız _tmp profil derlemesi): self / toplam / çağrı
+		Engine.set_meta("gdprof_on", true)
+	get_tree().node_added.connect(_on_added)
+	if OS.get_environment("RF_DUMP") != "":   # model yapısı dökümü: ilk 4 dövüşçü
+		var nd := 0
+		for fz in get_tree().get_nodes_in_group("fighters"):
+			var mz = fz.get("model")
+			if mz == null or fz is Player or nd >= 4:
+				continue
+			nd += 1
+			var cnt := {}
+			var skinned := 0
+			var surf := 0
+			var under_ba := 0
+			for cn in mz.find_children("*", "", true, false):
+				var k: String = cn.get_class()
+				cnt[k] = int(cnt.get(k, 0)) + 1
+				if cn is MeshInstance3D:
+					if cn.mesh:
+						surf += cn.mesh.get_surface_count()
+					if cn.skin != null:
+						skinned += 1
+					var pp: Node = cn.get_parent()
+					while pp != null and pp != mz:
+						if pp is BoneAttachment3D:
+							under_ba += 1
+							break
+						pp = pp.get_parent()
+			print("RF DUMP %s | mesh=%d deriye=%d kemik_bagli=%d yuzey=%d | %s" % [str(fz.get("display_override")), int(cnt.get("MeshInstance3D", 0)), skinned, under_ba, surf, str(cnt)])
+			for cn in mz.find_children("*", "MeshInstance3D", true, false):
+				if cn.skin == null and cn.mesh != null:
+					var ab: AABB = cn.get_aabb()
+					var sc: Vector3 = cn.global_transform.basis.get_scale()
+					var bap: Node = cn.get_parent()
+					while bap != null and not (bap is BoneAttachment3D) and bap != mz:
+						bap = bap.get_parent()
+					var bnm: String = String(bap.bone_name) if bap is BoneAttachment3D else "-"
+					print("RF DUMPM %-28s %-22s boy %.2f yuzey %d golge %d gorunur %s mat %s" % [String(cn.name).left(28), bnm.left(22), (ab.size * sc).length(), cn.mesh.get_surface_count(), cn.cast_shadow, str(cn.is_visible_in_tree()), str(cn.material_override.get_class() if cn.material_override else (cn.mesh.surface_get_material(0).resource_path.get_file() if cn.mesh.surface_get_material(0) else "-"))])
+	_add_on = OS.get_environment("RF_ADD") != ""
 	var win0 = vt0
 	var last = vt0
 	var wn = 0
@@ -106,6 +163,17 @@ func _ready() -> void:
 				_exp(k0, fts.size() == 1)
 		wn += 1
 		wworst = maxi(wworst, ft)
+		if Engine.has_meta("pf"):   # takılma avı: 70 ms'yi aşan karede en pahalı işler (RF_PF=1 + _tmp/instr.py)
+			var curpf: Dictionary = Engine.get_meta("pf")
+			if ft > 70000 and (now - vt0) / 1e6 > 4.0:
+				var ds := []
+				for k in curpf:
+					var dv: int = int(curpf[k]) - int(_prevpf.get(k, 0))
+					if dv > 3000:
+						ds.append([dv, k])
+				ds.sort_custom(func(x, y): return x[0] > y[0])
+				print("RF HITCH t=%.1f %.0f ms | %s" % [(now - vt0) / 1e6, ft / 1000.0, ", ".join(ds.slice(0, 5).map(func(e): return "%s %.0f" % [e[1], e[0] / 1000.0]))])
+			_prevpf = curpf.duplicate()
 		wscr += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		wphy += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		wrc += RenderingServer.viewport_get_measured_render_time_cpu(vrid) + RenderingServer.get_frame_setup_time_cpu()
@@ -138,6 +206,14 @@ func _ready() -> void:
 						if dd < 0.45:
 							close_n += 1
 			print("RF YAKIN cift<0.45m %d | en yakin %.2f m" % [close_n, close_min])
+			var lods := [0, 0, 0, 0]
+			for fz in get_tree().get_nodes_in_group("fighters"):
+				var mz = fz.get("model")
+				if mz != null and is_instance_valid(mz) and mz.get("_lod") != null:
+					lods[int(mz._lod)] += 1
+				elif mz != null:
+					lods[3] += 1
+			print("RF LOD yakin %d orta %d uzak %d ? %d" % lods)
 			if OS.get_environment("RF_KIDS") != "":   # model altında kendi betiğiyle işleyen düğümler (iş parçacığı denetimi)
 				for n in get_tree().get_nodes_in_group("fighters"):
 					var mdl = n.get("model")
@@ -157,6 +233,21 @@ func _ready() -> void:
 			wphy = 0.0
 			wrc = 0.0
 			wgpu = 0.0
+	if OS.get_environment("RF_GDPROF") != "":
+		Engine.set_meta("gdprof_dump", OS.get_environment("RF_GDPROF"))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		Engine.remove_meta("gdprof_on")
+	var bd: Dictionary = FX.get("_bdbg") if FX.get("_bdbg") != null else {}
+	var kb := bd.keys()
+	kb.sort_custom(func(x, y): return int(bd[x]) > int(bd[y]))
+	for k3 in kb.slice(0, 15):
+		print("RF BURST %-60s %6d" % [k3, int(bd[k3])])
+	if not _added.is_empty():
+		var ka := _added.keys()
+		ka.sort_custom(func(x, y): return int(_added[x]) > int(_added[y]))
+		for k2 in ka.slice(0, 25):
+			print("RF EKLENEN %-50s %6d" % [k2, int(_added[k2])])
 	if Engine.has_meta("pf"):
 		var pf: Dictionary = Engine.get_meta("pf")
 		var ks = pf.keys()
@@ -240,6 +331,18 @@ func _exp(k: String, first: bool) -> void:
 				for n in get_tree().get_nodes_in_group("talkers").filter(func(x): return x is Villager):
 					n.process_mode = Node.PROCESS_MODE_DISABLED
 					n.visible = false
+		"nolight":   # sonradan eklenen efekt ışıkları kapalı (node_added ile)
+			if first:
+				get_tree().node_added.connect(func(nd):
+					if nd is OmniLight3D or nd is SpotLight3D:
+						nd.visible = false)
+		"lowmesh":   # sade çizim deneyi: dövüşçü modellerinde yalnız deriye bağlı (iskeletli) ağlar görünür
+			for n in get_tree().get_nodes_in_group("fighters"):
+				if n is Enemy and n.get("model") != null and not n.has_meta("lowm"):
+					n.set_meta("lowm", true)
+					for mi in n.model.find_children("*", "MeshInstance3D", true, false):
+						if mi.skin == null:
+							mi.visible = false
 		"hud":
 			if first:
 				Hud.visible = false

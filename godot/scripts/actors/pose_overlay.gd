@@ -1124,9 +1124,14 @@ func _apply_cast(sk: Skeleton3D, w: float, cp_in := {}) -> void:
 
 
 ## Kemiği, model uzayında verilen yöne (kemik +Y ekseni = kemik doğrultusu) döndürür.
+## C++ hızlandırma (native/, CwNative): eklenti yoksa (Android) betik yolu. CW_NONATIVE=1 betik yolunu zorlar
+static var _nat = ClassDB.instantiate("CwNative") if ClassDB.class_exists("CwNative") and OS.get_environment("CW_NONATIVE") == "" else null
 func _rot_model(sk: Skeleton3D, bone: String, dir_model: Vector3, w: float) -> void:
 	var bi = _fb(sk, bone)
 	if bi < 0:
+		return
+	if _nat != null:
+		_nat.rot_model(sk, bi, dir_model, w)
 		return
 	var gp = sk.get_bone_global_pose(bi)
 	var cur_dir = gp.basis.y.normalized()
@@ -1144,6 +1149,9 @@ func _rot_model(sk: Skeleton3D, bone: String, dir_model: Vector3, w: float) -> v
 func _add_local(sk: Skeleton3D, bone: String, euler: Vector3, w: float) -> void:
 	var bi = _fb(sk, bone)
 	if bi < 0:
+		return
+	if _nat != null:
+		_nat.add_local(sk, bi, euler, w)
 		return
 	var cur = sk.get_bone_pose_rotation(bi)
 	sk.set_bone_pose_rotation(bi, cur * Quaternion.from_euler(euler * w))

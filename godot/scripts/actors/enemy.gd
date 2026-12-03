@@ -559,6 +559,10 @@ static var _crowd_pf := 0
 static var _crowd_n := 0
 static var _crowd_acc := 0
 var _ai_skip := false
+var _ai_ph := randi() % 4
+const CROWD_R0 := 999   # orta kademe kapalı (30 kişide ölçülebilir kazanç yok)
+const CROWD_R1 := 999   # uzak seyreltme 60/100 kişide de ölçülebilir kazanç vermedi (2026-12-03) -> kapalı
+const CROWD_FAR_STATES := ["attack", "recover", "leap", "guard"]   # uzaktaki NPC-NPC dövüşü seyrek adımda (oyuncu hedefi değilse)
 var _leap_i := 0
 var _fs_t := 0.0
 func _physics_process(dt: float) -> void:
@@ -595,15 +599,23 @@ func _physics_process(dt: float) -> void:
 		_crowd_n = _crowd_acc
 		_crowd_acc = 0
 	_crowd_acc += 1
-	if _crowd_n >= 14 and (state == "chase" or state == "idle") and grounded and Engine.physics_ticks_per_second > 30 and Engine.get_frames_per_second() < 40.0 			and not (target == pl and global_position.distance_squared_to(pl.global_position) < 100.0):
-		_ai_skip = not _ai_skip
-		if _ai_skip:
+	# kalabalık katmanı (2026-12-02, 100 kişilik savaş hedefi): kameraya en yakın 8 kişi tam, sonraki 8 iki adımda bir, kalanlar dört
+	# adımda bir düşünür (kovalama / bekleme); aradaki adımlarda son hızıyla süzülür. Saldırı, mühür, savrulma hep tam hızda.
+	var step := 1
+	var rk: int = int(CharacterModel._lod_rank.get(model.get_instance_id(), 0)) if (model != null and _crowd_n >= 10) else 0
+	if _crowd_n >= 10 and grounded and not (target == pl and global_position.distance_squared_to(pl.global_position) < 100.0) 			and (state == "chase" or state == "idle" or (rk >= CROWD_R1 and state in CROWD_FAR_STATES)):
+		step = 4 if rk >= CROWD_R1 else (2 if rk >= CROWD_R0 else 1)
+		if step == 1 and _crowd_n >= 14 and Engine.physics_ticks_per_second > 30 and Engine.get_frames_per_second() < 40.0:
+			step = 2
+	if step > 1:
+		_ai_ph = (_ai_ph + 1) % step
+		if _ai_ph != 0:
 			if absf(velocity.x) + absf(velocity.z) > 0.01:
 				global_position += Vector3(velocity.x, 0.0, velocity.z) * dt
 			return
-		dt *= 2.0
+		dt *= float(step)
 	else:
-		_ai_skip = false
+		_ai_ph = 0
 	tick_status(dt)
 	state_t += dt
 	attack_cd -= dt
@@ -986,7 +998,7 @@ func _chase(dt: float) -> void:
 		if has_status("sealed"):   # tenketsu kapalı: chakra yoğrulamaz, yalnız taijutsu (oyuncuyla aynı kural)
 			ready = ready.filter(func(id): return String(Data.jutsu.get(id, {}).get("category", "")) == "taijutsu")
 		ready = ready.filter(func(id): return (stamina >= LazyFx.g("Stats").tai_stamina_cost(Data.jutsu.get(id, {}))) if LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(id, {})) else chakra >= jutsu_cost(id))   # chakrası/staminası yetmeyen teknik atılmaz
-		if not ready.is_empty() and nowj >= jgap and randf() < 0.85:
+		if not ready.is_empty() and nowj >= jgap and randf() < 0.85 and _crowd_cast_ok():
 			var pick = _pick_jutsu(ready)
 			if LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(pick, {})):
 				stamina -= LazyFx.g("Stats").tai_stamina_cost(Data.jutsu.get(pick, {}))
@@ -1088,6 +1100,24 @@ func _chase(dt: float) -> void:
 
 ## Teknik seçimi: rütbe ağırlıklı (S/A teknikleri, ustalık arttıkça daha sık) — eskiden düz rastgeleydi: Kage/S-rank
 ## en güçlü klan tekniğini bilse de zayıfları aynı sıklıkla atıyordu. Bekleme süreleri yine geçerli (aynı teknik art arda gelmez).
+## Kalabalık teknik bütçesi (2026-12-03, hedef 100 kişilik savaş): 16+ dövüşçüde NPC'ler arası dövüşte sahnenin tamamında saniyede
+## ~2.5 NPC tekniği (efekt düğümleri kare hızını belirliyordu); bütçe yoksa NPC yakın dövüş / alete döner. Oyuncuyla dövüşen muaf.
+static var _cast_tok := 3.0
+static var _cast_ms := 0
+const CROWD_CAST_RATE := 2.5
+static var _no_budget := OS.get_environment("CW_NOBUDGET") != ""
+func _crowd_cast_ok() -> bool:
+	if _no_budget or _crowd_n < 16 or target == Game.player or (Game.player != null and global_position.distance_squared_to(Game.player.global_position) < 144.0):
+		return true
+	var now := Time.get_ticks_msec()
+	_cast_tok = minf(3.0, _cast_tok + (now - _cast_ms) * 0.001 * CROWD_CAST_RATE)
+	_cast_ms = now
+	if _cast_tok >= 1.0:
+		_cast_tok -= 1.0
+		return true
+	return false
+
+
 func _pick_jutsu(ready: Array) -> String:
 	if has_meta("force_jutsu") and String(get_meta("force_jutsu")) in ready:   # senaryo: bu teknik şimdi (ör. yetimin Gedō Mazō'su)
 		var fj := String(get_meta("force_jutsu"))
@@ -1637,6 +1667,7 @@ func threat_color() -> Color:
 
 
 func take_hit(info: Dictionary) -> void:
+	Combat.landed(info, self)   # vuran oyuncunun savaş duruşu (isabette)
 	if Combat.other_space(self, info):
 		return   # başka uzaydaki saldırganın hasarı geçmez (oyuncuyla aynı)
 	# sis / göz bağı körlüğü: darbeyi yiyen saldırının geldiği yönü sezer (kanon: Kirigakure'de Kakashi sesten / acıdan yönü bulur)

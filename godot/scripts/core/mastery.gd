@@ -139,6 +139,9 @@ static func cast_check(p: Dictionary, j: Dictionary) -> String:
 	var br = branch_of(j)
 	# kendi dalının ustalığı; ninjutsu ustalığının %80'i taban (eski kayıtlar, dallar yeni eklendi)
 	var nin = maxf(get_v(p, br), get_v(p, "ninjutsu") * (0.8 if br != "ninjutsu" else 1.0))
+	# tekniğin şartı her yerde "Güç N" diye yazılır (Yollar, parşömen, dükkân): dal ustalığı da Güç ile aynı eğriye çevrilir
+	# (eskiden ham ustalıkla kıyaslanıyordu: Güç 32 oyuncunun dal ustalığı ~20 -> "Güç 32" teknik çıkmıyordu)
+	nin = 100.0 * pow(maxf(nin, 0.0) / 100.0, 0.7)
 	if need <= 3.0:
 		return ""
 	if nin < need * 0.55:

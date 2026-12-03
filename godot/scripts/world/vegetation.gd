@@ -97,7 +97,7 @@ func _ready() -> void:
 			_hrock = Vector4(float(hr["x0"]), float(hr["x1"]), float(hr["y"]), float(hr["top"]))
 		if v["id"] == "konoha":
 			_walls.append([float(v["x"]), float(v["y"]), float(v["r"]) - 40.0])
-		elif BuildSites.RING_WALLS.has(v["id"]) or not (v.get("gates", []) as Array).is_empty():
+		elif BuildSites.walled(String(v["id"])) and (BuildSites.RING_WALLS.has(v["id"]) or not (v.get("gates", []) as Array).is_empty()):
 			_walls.append([float(v["x"]), float(v["y"]), float(v["r"]) * 0.95])
 	for c in Game.world_info["countries"]:
 		if c["id"] == "iron":

@@ -478,8 +478,8 @@ static func front_of(a: String, b: String) -> String:
 static func declare_war(a: String, b: String) -> void:
 	var d = D()
 	var k = key(a, b)
-	if d["war"].has(k):
-		return
+	if d["war"].has(k) or annexed(a) == b or annexed(b) == a:
+		return   # ilhak edilen köy ilhak edenle savaşmaz
 	d["pact"].erase(k)
 	d["pairs"][k] = mini(int(d["pairs"].get(k, 0)), WAR_AT)
 	var fr = front_of(a, b)
@@ -527,16 +527,59 @@ static func _end_war(k: String, why: String, loser := "") -> void:
 		if loser in GREAT and not (Kage.is_kage() and loser == home) and randf() < 0.35:
 			Kage.succeed(loser, "savaşı kaybettiği için şapkasını bıraktı")
 	_news(Lang.t("%s ile %s ateşkes imzaladı: %s%s") % [vn(ab[0]), vn(ab[1]), why, (" " + ", ".join(PackedStringArray(out)) + ".") if not out.is_empty() else ""], Color(0.75, 0.95, 0.75))
+	if home in ab and winner == home and loser != "" and Kage.is_kage():
+		fate_ask(loser)
 	if home in ab:
 		var won = winner == home
 		var lost = loser == home
-		Hud.banner("ATEŞKES", ("Savaşı kazandık! " if won else ("Savaşı kaybettik. " if lost else "")) + ("%s ile savaş sona erdi." % vn(other(k, home))), Color(0.75, 0.95, 0.75) if not lost else Color(1, 0.7, 0.55))
+		Hud.banner("ATEŞKES", (Lang.t("Savaşı kazandık! ") if won else (Lang.t("Savaşı kaybettik. ") if lost else "")) + (Lang.t("%s ile savaş sona erdi.") % vn(other(k, home))), Color(0.75, 0.95, 0.75) if not lost else Color(1, 0.7, 0.55))
 		Missions._rep(home, 10 if won else (-5 if lost else 0))
 		if Kage.is_kage() and winner in GREAT and loser in GREAT:
 			var kk = Kage.st()
 			kk["funds"] = maxi(0, int(kk["funds"]) + (REPARATION if won else (-REPARATION if lost else 0)))
 			if won or lost:
 				Kage.add_log("%s ile savaş bitti: %s tazminat (%s%d Ryō)." % [vn(other(k, home)), "alınan" if won else "ödenen", "+" if won else "−", REPARATION])
+
+
+## Savaşı kazanan Kage (oyuncu) yenilen köyün kaderini seçer (2026-12-03 Discord önerisi):
+##  · Yok et: köy kalıcı yıkıntıya döner (VillageFall, köy yok etmenin kendisi; yeniden kurulabilir)
+##  · İlhak et: köy senin köyünün parçası olur — ninjaları senin köyünün üniformasını / alın bandını giyer (Outfits.annexed_by),
+##    iki köy arasında bir daha savaş çıkmaz, küçük ülkesi hakimiyetine girer, eski Kage'si şapkasını bırakır
+##  · Barış: ateşkes, olduğu gibi
+static func fate_ask(loser: String) -> void:
+	if loser == "" or Game.village(loser).is_empty() or LazyFx.g("VillageFall").down(loser):
+		return
+	var n := vn(loser)
+	Hud.dialog(Lang.t("Savaş Konseyi"), Lang.t("%s teslim oldu. Danışmanlar kararını bekliyor, %s-sama: bu köyün kaderi ne olacak?") % [n, Progress.kage_title(Progress.home())], [
+		{"label": Lang.t("İlhak et: köyümüzün parçası olsun"), "cb": func(): annex(loser, Progress.home())},
+		{"label": Lang.t("Yok et: geriye yalnız yıkıntı kalsın"), "cb": func(): LazyFx.g("VillageFall").destroy(loser)},
+		{"label": Lang.t("Barış: ateşkes yeter"), "cb": func(): _news(Lang.t("%s, %s'e dokunmadı: ateşkes sürüyor.") % [vn(Progress.home()), n])},
+	])
+
+
+static func annexed(v: String) -> String:
+	var ax = Game.profile.get("annexed", {}) if not Game.profile.is_empty() else {}
+	return String(ax.get(v, "")) if ax is Dictionary else ""
+
+
+static func annex(v: String, by: String) -> void:
+	if not Game.profile.has("annexed") or not Game.profile["annexed"] is Dictionary:
+		Game.profile["annexed"] = {}
+	Game.profile["annexed"][v] = by
+	var d = D()
+	var k = key(v, by)
+	d["war"].erase(k)
+	d["pairs"][k] = maxi(int(d["pairs"].get(k, 0)), 80)
+	d["pact"][k] = "ittifak"
+	for m in MINOR:
+		if sway_of(m) == v:
+			d["sway"][m] = by   # yenilenin hakimiyetindeki küçük ülkeler de geçer
+	if v in MINOR:
+		d["sway"][v] = by
+	Kage.succeed(v, "köy %s'e katıldı" % vn(by))
+	Hud.banner(Lang.t("%s İLHAK EDİLDİ") % vn(v).to_upper(), Lang.t("%s artık %s'in parçası. Ninjaları bizim üniformamızı giyecek.") % [vn(v), vn(by)], Color(0.95, 0.8, 0.4))
+	Journal.add(Lang.t("%s'i ilhak ettim; artık köyümüzün parçası.") % vn(v), "milestone")
+	_hist(Lang.t("%s, %s'i ilhak etti.") % [vn(by), vn(v)])
 
 
 ## Muharebe: iki köyden gerçek ninjalar cephede karşılaşır; kayıplar gerçek

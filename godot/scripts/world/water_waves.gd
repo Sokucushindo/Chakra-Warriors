@@ -411,6 +411,8 @@ shader_type spatial;
 render_mode cull_back, specular_schlick_ggx, depth_draw_opaque;
 #include "res://shaders/water_ripples.gdshaderinc"
 uniform vec4 col : source_color = vec4(0.22, 0.5, 0.62, 0.82);
+uniform float spec = 0.9;    // yansıma (Ame ıslak sokağı: düşük)
+uniform float rough = 0.08;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -418,9 +420,9 @@ void fragment() {
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(-rf.y, 0.0, -rf.z, 0.0)).xyz);
 	ALBEDO = mix(col.rgb, vec3(0.93, 0.98, 1.0), rf.w * 0.8);
 	ALPHA = clamp(col.a + rf.w * 0.3, 0.0, 1.0);
-	ROUGHNESS = 0.08;
+	ROUGHNESS = rough;
 	METALLIC = 0.0;
-	SPECULAR = 0.9;
+	SPECULAR = spec;
 }
 """
 	var m = ShaderMaterial.new()

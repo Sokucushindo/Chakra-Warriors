@@ -3386,7 +3386,7 @@ const BB_ALIAS := ["Kızıl Tilki", "Sessiz Çekiç", "Sis Hayaleti", "Kemik Kı
 const BB_CRIMES := ["Köy hazinesini soydu", "Daimyo kervanına pusu kurdu", "Yasak bir parşömen çaldı", "Sınır karakolunu yaktı",
 	"Üç Chunin'i öldürdü", "Köyünden kaçıp gizli teknikleri sattı", "Kaçakçılık çetesi yönetiyor", "Tüccarları fidye için kaçırıyor",
 	"Kuyu sularını zehirledi", "Bir tapınağı yağmaladı", "Bir Kage muhafızını yaraladı", "Sahte görev ilanlarıyla genin'leri tuzağa düşürüyor"]
-const BB_RANKS := {"C": [1200, 2200, 35, 60, 2, "bandit"], "B": [4000, 8000, 70, 110, 3, "rogue"], "A": [14000, 26000, 120, 160, 3, "rogue"], "S": [50000, 90000, 180, 220, 4, "rogue"]}   # 2026-11-08 kullanıcı: "Bingo ezik" — S = Kage seviyesi, A/B/C buna göre   # dünya ölçeği: Güç 60 oyunun başı-ortası   # güç üst sınırı yok: S-rank'ın bir kısmı efsanevi (_bb_new)
+const BB_RANKS := {"C": [500, 900, 35, 60, 2, "bandit"], "B": [1500, 2800, 70, 110, 3, "rogue"], "A": [4000, 7000, 120, 160, 3, "rogue"], "S": [12000, 20000, 180, 220, 4, "rogue"]}   # 2026-12-03 Discord: oyun sonunda para çok kolaydı (S av = görevin 10-15 katı) -> görevin 2-3 katı   # 2026-11-08 kullanıcı: "Bingo ezik" — S = Kage seviyesi, A/B/C buna göre   # dünya ölçeği: Güç 60 oyunun başı-ortası   # güç üst sınırı yok: S-rank'ın bir kısmı efsanevi (_bb_new)
 const BB_VILLAGES := ["konoha", "suna", "kiri", "kumo", "iwa", "ame", "kusa", "taki", "oto"]
 const BB_ELEM := {"konoha": "katon", "suna": "fuuton", "kiri": "suiton", "kumo": "raiton", "iwa": "doton", "ame": "suiton", "kusa": "doton", "taki": "suiton", "oto": "fuuton"}
 var _bb_spawned := {}   # id -> [boss, escorts..., camp]
@@ -3510,7 +3510,7 @@ func add_swordsman(id: String, h: Dictionary) -> void:
 	e["level"] = lv
 	e["hp"] = 300.0 + lv * 28.0
 	e["power"] = 1.3 + lv * 0.038
-	e["bounty"] = int(lv * 900 / 50) * 50
+	e["bounty"] = int(lv * 90 / 50) * 50
 	e["look"]["village"] = "kiri"
 	e["crimes"] = ["Sis'in Yedi Kılıç Ustası'ndan; Kirigakure'den kaçtı", "Taşıdığı kılıç: %s" % LazyFx.g("Swordsmen").sword_name(id), String(LazyFx.g("Swordsmen").INFO[id]["tech"])]
 	_bingo()["list"].append(e)
@@ -3538,7 +3538,7 @@ func add_weapon_holder(id: String, h: Dictionary) -> void:
 	e["level"] = lv
 	e["hp"] = 300.0 + lv * 28.0
 	e["power"] = 1.3 + lv * 0.038
-	e["bounty"] = int(lv * 900 / 50) * 50
+	e["bounty"] = int(lv * 90 / 50) * 50
 	e["look"]["village"] = e["village"]
 	e["look"]["gender"] = String(h.get("gender", "m"))
 	for k in (WH.INFO[id].get("look", {}) as Dictionary):   # silahın tarzına uygun görünüş (Uchiha yakası, Kiri kimonosu...)

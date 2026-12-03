@@ -87,7 +87,21 @@ func _pick(name: String):
 
 
 var _last_ms := {}
+var _pf_frame := -1
+var _pf_n := 0
 func play(name: String, pos = null, pitch := 1.0, vol := 1.0) -> void:
+	if pos != null:
+		# duyulmayacak ses kurulmaz (kalabalık savaş ölçümü: çalma başına çözücü kurulumu): duyma sınırının (120 m) dışı ve
+		# aynı karede 6'dan fazla yeni konumlu ses (üst üste binen vuruşlar tek tek ayırt edilmiyor)
+		var cam := get_viewport().get_camera_3d()
+		if cam != null and cam.global_position.distance_squared_to(pos) > 14400.0:
+			return
+		var fr := Engine.get_process_frames()
+		if fr != _pf_frame:
+			_pf_frame = fr
+			_pf_n = 0
+		if _pf_n >= 6:
+			return
 	var stream = _pick(name)
 	if stream == null:
 		return
@@ -107,6 +121,7 @@ func play(name: String, pos = null, pitch := 1.0, vol := 1.0) -> void:
 	if nowm - int(_last_ms.get(name, -1000)) < 60:
 		return
 	_last_ms[name] = nowm
+	_pf_n += 1
 	for p in pool:
 		if not p.playing:
 			p.stream = stream

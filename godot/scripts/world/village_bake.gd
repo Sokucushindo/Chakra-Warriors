@@ -49,7 +49,12 @@ static func _dir() -> String:
 
 
 static func _path(vid: String, ext: String) -> String:
-	return _dir().path_join("%s_%s.%s" % [vid, key(), ext])
+	return _dir().path_join("%s_%s.%s" % [_vk(vid), key(), ext])
+
+
+## Gizli köy ilan edilmiş küçük köy (surlu) ayrı önbellekte tutulur: eski (sursuz) önbellek yüklenmesin
+static func _vk(vid: String) -> String:
+	return vid + "_city" if LazyFx.g("VillageRise").is_city(vid) else vid
 
 
 ## BAKE_ANY=1 (yalnız geliştirme; ölçüm / sözdizimi koşuları): tam anahtar yoksa o köyün en yeni önbelleği kullanılır. Köy
@@ -62,7 +67,7 @@ static func _any_path(vid: String, ext: String) -> String:
 	var best = ""
 	var bt = 0
 	for f in DirAccess.get_files_at(_dir()):
-		if f.begins_with(vid + "_") and f.ends_with(".scn") and FileAccess.file_exists(_dir().path_join(f.get_basename() + ".dat")):
+		if f.begins_with(_vk(vid) + "_") and (_vk(vid) != vid or not f.begins_with(vid + "_city_")) and f.ends_with(".scn") and FileAccess.file_exists(_dir().path_join(f.get_basename() + ".dat")):
 			var mt = FileAccess.get_modified_time(_dir().path_join(f))
 			if mt > bt:
 				bt = mt
@@ -225,7 +230,15 @@ static func try_load(parent: Node3D, vid: String) -> Node3D:
 	OccGuard.scan.call_deferred(root)   # gizleyici kutular: kamera içlerine düşmesin (etraf kayboluyordu)
 	split_bodies(root)   # çarpışma: tek gövdede binlerce şekil Jolt'ta kurulamıyordu ("Compound hierarchy is too deep") -> duvarlardan geçiliyordu
 	parent.add_child(root)
+	# aynı nokta ikinci kez eklenmez (Kusa meclis kapısı listede iki kez çıkıyordu: köy yeniden yüklenince kopya kalıyordu)
+	var seen := {}
+	for it0 in Interact.items:
+		seen["%s|%s|%s" % [String(it0.get("kind", "")), String(it0.get("label", "")), str((it0["pos"] as Vector3).snapped(Vector3.ONE * 0.5))]] = true
 	for it in data["inter"]:
+		var key := "%s|%s|%s" % [String(it.get("kind", "")), String(it.get("label", "")), str((it["pos"] as Vector3).snapped(Vector3.ONE * 0.5))]
+		if seen.has(key):
+			continue
+		seen[key] = true
 		Interact.items.append(it)
 	for p in data["lights"]:
 		Lights.add(p)

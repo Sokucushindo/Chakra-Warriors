@@ -917,6 +917,14 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 			note.call(vc, "%s  •  Önerilen doğa: %s" % [vinfo.get("kage", ""), el_names.get(String(vinfo.get("element", "katon")), "")])
 			# yalnızca seçilen köyün klanları (Suna'da Konoha klanı olmaz); oynanamaz klanlar (Ōtsutsuki) listelenmez
 			var hvil = String(state.get("village", "konoha"))
+			# Ame: savaş yetimi kökeni (Rinnegan'lı yetim; kanon: Nagato — Yahiko ve Konan'la büyüyen yetim). Klan değil, köken.
+			if hvil == "ame":
+				if not String(state.get("origin", "")) in ["normal", "orphan"]:
+					state["origin"] = "normal"
+				var orc: VBoxContainer = carousel.call("Köken", "origin", ["normal", "orphan"], ["Sıradan", "Savaş yetimi (Rinnegan)"])
+				note.call(orc, "Anne ve baban savaşta öldü. Gözlerinde mor halkalar var. Turuncu saçlı bir oğlan ve mavi saçlı bir kızla birlikte büyüyorsun; kehanete göre dünyayı ya kurtaracak ya da yakacaksın." if state["origin"] == "orphan" else "Ame'de doğmuş sıradan bir çocuk.", LazyFx.g("UI").ACCENT if state["origin"] == "orphan" else LazyFx.g("UI").CREAM)
+			else:
+				state["origin"] = "normal"
 			var clan_ids: Array = Data.clans.keys().filter(func(c): return hvil in Data.clans[c].get("villages", ["konoha"]) and not Progress.UNPLAYABLE_CLANS.has(c))
 			if not state["clan"] in clan_ids:
 				state["clan"] = "none"
@@ -2289,6 +2297,7 @@ static func settings(back: Callable) -> void:
 			var ri = rs.find(snappedf(float(s.get("res_scale", 1.0)), 0.05))
 			ri = rs.size() - 1 if ri < 0 else ri
 			dirty.call(pick.call(g, "Çözünürlük ölçeği", "%d%%" % roundi(rs[ri] * 100.0), func(d): s["res_scale"] = rs[clampi(ri + d, 0, rs.size() - 1)], false, Vector2i(ri, rs.size())), ["res_scale"])
+			choose.call(g, "Görüntü yükseltme", "upscale", [0, 1, 2], ["Kapalı", "FSR 1.0", "FSR 2.2"], 0)   # çözünürlük ölçeği %100'ün altındayken keskin büyütme; FSR 2.2 kendi kenar yumuşatmasını yapar
 			toggle.call(g, "Anime çizgileri", "outline", true)
 			toggle.call(g, "Yumuşak filtre", "dreamy", false)
 			var w = _set_section(body, "tree", "Dünya")
@@ -2301,7 +2310,8 @@ static func settings(back: Callable) -> void:
 			var f = _set_section(body, "hourglass", "Kare Hızı")
 			toggle.call(f, "Dikey eşitleme (VSync)", "vsync", true)
 			var fl: Array = Game.FPS_LIMITS
-			choose.call(f, "FPS sınırı", "max_fps", fl, fl.map(func(x): return "Sınırsız" if x == 0 else str(x)), 0)
+			choose.call(f, "FPS sınırı", "max_fps", fl, fl.map(func(x): return "Sınırsız" if x == 0 else str(x)), 60)
+			note.call(f, "Ekran kartı ısınıyorsa sınırı 60 ya da 45 yap: kart daha az çalışır, daha serin kalır. Menüde ve duraklatmada oyun kendiliğinden 30'a, arka plandayken 10'a iner.")
 			toggle.call(f, "FPS göster", "show_fps", false)
 			if not OS.has_feature("mobile"):
 				toggle.call(f, "Çok çekirdekli çizim (deneysel)", "render_thread", false)
@@ -3459,7 +3469,8 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		var why = Progress.can_learn(picked) if Progress.has_method("can_learn") else ""
 		var how = {"academy": "Akademide öğrenilir", "scroll": "Köydeki Parşömenci'den parşömeni alınır (doğana uygunsa)", "clan": "Klan tekniği",
 			"kinjutsu": "Yasak teknik: Yeraltı Simsarı'ndan parşömenin izini al, saklandığı yerden çıkar", "element": "Element başlangıç tekniği",
-			"shrine:uzumaki": "Uzushio harabesindeki Uzumaki maske tapınağında (Uzumaki klanı ya da Kage)"}
+			"shrine:uzumaki": "Uzushio harabesindeki Uzumaki maske tapınağında (Uzumaki klanı ya da Kage)",
+			"shrine:hozuki": "Hōzuki-jō'nun yer altı laboratuvarında (Tenrō klanı ya da Kusa'nın Osa'sı)"}
 		var lp = String(j.get("learn", ""))
 		var txt = how.get(lp, "")
 		if lp.begins_with("trainer"):

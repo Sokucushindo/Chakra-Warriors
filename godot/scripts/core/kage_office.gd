@@ -130,7 +130,7 @@ static func squad_talk(i: int) -> void:
 			for n in Game.get_tree().get_nodes_in_group("talkers"):
 				if n.has_meta("squad_i") and int(n.get_meta("squad_i")) == i and n.has_method("vanish"):
 					n.going_home = true
-					n.goal = Interiors.inst.origin + Vector3(0, 0, 0.5) if Interiors.inst else n.global_position
+					n.goal = (Interiors.inst.office_door if Interiors.inst.office_door != Vector3.INF else Interiors.inst.origin + Vector3(0, 0, 0.5)) if Interiors.inst else n.global_position
 					n.get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(n): n.vanish())})
 	if opts.is_empty():
 		txt += "\n" + L().t("Şu an verilecek bir görev talebi yok; emrinizi bekliyoruz.")
@@ -152,8 +152,7 @@ static func desk_sit(open_desk := true) -> void:
 	await II._fade(1.0, 0.25)
 	pl.set_physics_process(false)
 	pl.velocity = Vector3.ZERO
-	pl.global_position = II.L(0.0, 0.0, DESK_D - 1.55)
-	pl.reset_physics_interpolation()
+	II._teleport(II.office_seat if II.office_seat != Vector3.INF else II.L(0.0, 0.0, DESK_D - 1.55), 0.0)   # odanın ışınlaması: duvardan geçme koruması geri çekmesin
 	pl.yaw = 0.0   # kamera masanın önünden Kage'ye bakar (arkadan bakınca koltuğun arkalığı ekranı kapatıyordu)
 	pl.facing = PI
 	pl.model.transform = Transform3D(Basis(Vector3.UP, pl.facing).scaled(Vector3.ONE * pl.model.age_scale), Vector3.ZERO)
@@ -163,7 +162,7 @@ static func desk_sit(open_desk := true) -> void:
 	var sk: Skeleton3D = pl.model.skel
 	var hb: int = sk.find_bone("Hips") if sk else -1
 	if hb >= 0:
-		var hy: float = (sk.global_transform * sk.get_bone_global_pose(hb)).origin.y - II.origin.y
+		var hy: float = (sk.global_transform * sk.get_bone_global_pose(hb)).origin.y - (II.office_seat.y if II.office_seat != Vector3.INF else II.origin.y)
 		pl.model.position.y += clampf(0.64 - hy, -0.4, 0.4)   # oturak üstü 0,56 + kalça kemiğinin oturaktan yüksekliği
 	await II._fade(0.0, 0.25)
 	await Game.get_tree().create_timer(0.4).timeout
@@ -187,8 +186,7 @@ static func stand() -> void:
 	if pl == null or not is_instance_valid(pl):
 		return
 	if Interiors.inst != null and Interiors.inst.inside != "":
-		pl.global_position = Interiors.inst.L(1.45, 0.05, DESK_D - 1.7)
-		pl.reset_physics_interpolation()
+		Interiors.inst._teleport(Interiors.inst.office_stand if Interiors.inst.office_stand != Vector3.INF else Interiors.inst.L(1.45, 0.05, DESK_D - 1.7), 0.0)
 	pl.model.position.y = 0.0
 	pl.set_physics_process(true)
 	pl.model.play("idle", 0.25)

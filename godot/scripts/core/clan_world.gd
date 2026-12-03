@@ -825,7 +825,10 @@ var _spawn_cd := 0.0
 func _process(dt: float) -> void:
 	if Game.paused or Game.profile.is_empty() or Game.player == null:
 		return
-	if not _gb_v.is_empty() and _groups_step(_gb_v):
+	var __g0 := Time.get_ticks_usec()  # HPROF
+	var __gb: bool = not _gb_v.is_empty() and _groups_step(_gb_v)
+	if Time.get_ticks_usec() - __g0 > 15000: print("HC groups_step %.0f" % ((Time.get_ticks_usec() - __g0) / 1000.0))  # HPROF
+	if __gb:
 		_gb_v = {}
 		_res_t = 0.0   # yerler hazır: sakinler hemen sıraya girsin
 	# karakter modeli pahalı: her karede en fazla bir sakin doğar
@@ -833,20 +836,30 @@ func _process(dt: float) -> void:
 	if not _queue.is_empty() and _spawn_cd <= 0.0:
 		var q: Array = _queue[0]
 		if q.size() < 3:
+			var __c1 := Time.get_ticks_usec()  # HPROF
 			q.append(_resident_plan(q[0], q[1]))
+			if Time.get_ticks_usec() - __c1 > 15000: print("HC q.append(_resident_plan(q[0],  %.0f" % ((Time.get_ticks_usec() - __c1) / 1000.0))  # HPROF
 			q.append(0)
+		var __p0 := Time.get_ticks_usec()  # HPROF
 		var _ready_now = q[3] >= 600 or CharacterModel.prepare(q[2]["look"])
+		if Time.get_ticks_usec() - __p0 > 15000: print("HC prepare %.0f" % ((Time.get_ticks_usec() - __p0) / 1000.0))  # HPROF
 		if not _ready_now:
 			q[3] += 1   # yüzü / saçı arka planda hazırlanıyor: sonraki karede yeniden bakılır
 		else:
 			_queue.pop_front()
+			var __c3 := Time.get_ticks_usec()  # HPROF
 			_make_resident(q[0], q[1], q[2])
+			if Time.get_ticks_usec() - __c3 > 15000: print("HC _make_resident(q[0], q[1], q[2 %.0f" % ((Time.get_ticks_usec() - __c3) / 1000.0))  # HPROF
 			_spawn_cd = 0.22   # sakinler art arda karelerde değil aralıklı girer: peş peşe ağır kareler gözle görülür takılma yapıyordu
 	_res_t -= dt
 	if _res_t <= 0.0:
 		_res_t = 1.5
+		var __c4 := Time.get_ticks_usec()  # HPROF
 		_tick_residents()
+		if Time.get_ticks_usec() - __c4 > 15000: print("HC _tick_residents() %.0f" % ((Time.get_ticks_usec() - __c4) / 1000.0))  # HPROF
 	_wander_t -= dt
 	if _wander_t <= 0.0:
 		_wander_t = 480.0
+		var __c5 := Time.get_ticks_usec()  # HPROF
 		_wander_legends()
+		if Time.get_ticks_usec() - __c5 > 15000: print("HC _wander_legends() %.0f" % ((Time.get_ticks_usec() - __c5) / 1000.0))  # HPROF

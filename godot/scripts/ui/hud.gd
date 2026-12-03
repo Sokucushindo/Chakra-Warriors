@@ -1473,6 +1473,11 @@ func _near_talker(pl: Node3D) -> Node:
 		if am != null and is_instance_valid(am) and not am.is_dead() and am.has_meta("on_talk") and not am in cands:
 			cands.append(am)
 	for c in cands:
+		if not is_instance_valid(c) or c.get("dead") == true or c.has_meta("corpse"):
+			continue   # ölüyle konuşulmaz (Discord 2026-12-03: idam edilen kardeşin cesedi konuşuyor, ders seçeneği çöküyordu)
+		var fid0 := String(c.get_meta("friend_id", ""))
+		if fid0 != "" and String(LazyFx.g("Friends").all().get(fid0, {}).get("status", "")) == "öldü":
+			continue
 		var to: Vector3 = c.global_position - pl.global_position
 		var d = to.length()
 		if d >= 3.4:

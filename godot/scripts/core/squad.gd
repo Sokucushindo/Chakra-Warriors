@@ -37,12 +37,48 @@ static func _a(c: Color) -> Array:
 
 
 ## Takımı bir kez kur (Zil Testi başlarken ya da eski kayıtta Genin iken)
+## Yetim başlangıcı (Amegakure): takımın iki üyesi zaten yanındaki yetim arkadaşlar (turuncu saçlı oğlan, mavi saçlı kız);
+## genin takımına ayrıca iki yabancı eklenmez (2026-12-02 kullanıcı: "4 kişi oluyoruz saçma"). Sıra: lider oğlan, kız.
+static func orphan_fids() -> Array:
+	var out := []
+	var o: Dictionary = pr().get("orphans", {})
+	var F = LazyFx.g("Friends")
+	for wkey in ["lead", "girl"]:
+		var wid := String(o.get(wkey, ""))
+		for id in F.all():
+			var f = F.all()[id]
+			if f is Dictionary and f.get("orphan_mate", false) and String(f.get("wid", "")) == wid and wid != "":
+				out.append(String(id))
+	return out
+
+
+static func _orphan_mates(fids: Array) -> Array:
+	var F = LazyFx.g("Friends")
+	var mates := []
+	for id in fids:
+		var f: Dictionary = F.all()[id]
+		var lk: Dictionary = F.look_of(f)
+		mates.append({"name": String(f.get("name", "")).split(" ")[-1], "gender": String(lk.get("gender", "m")), "hair_style": String(lk.get("hair_style", "kısa")),
+			"hair": _a(lk.get("hair", Color(0.3, 0.2, 0.12))), "top": _a(lk.get("top", Color(0.3, 0.3, 0.34))), "element": String(f.get("element", "suiton")),
+			"medic": mates.size() == 1, "clan": ""})
+	return mates
+
+
 static func ensure_formed() -> Dictionary:
 	var p = pr()
 	if p.is_empty():
 		return {}
 	if p.has("squad"):
-		return p["squad"]
+		var sq0: Dictionary = p["squad"]
+		if bool(p.get("orphan_start", false)) and not sq0.get("orphan", false):
+			var of0 := orphan_fids()
+			if of0.size() == 2:   # eski kayıt: yetimin takımına iki yabancı eklenmişti -> yerlerine yetim arkadaşlar
+				for k in ["m0", "m1"]:
+					LazyFx.g("Friends").all().erase("sq_" + k)
+				sq0["mates"] = _orphan_mates(of0)
+				sq0["orphan"] = true
+				sq0["ofid"] = of0
+		return sq0
 	# her oyunda farklı takım: isimler üretilir (Chūnin sınavı adaylarıyla aynı üretici), cinsiyet ve saç rastgele
 	var rng = RandomNumberGenerator.new()
 	rng.randomize()
@@ -61,6 +97,7 @@ static func ensure_formed() -> Dictionary:
 	var others = ELS.filter(func(e): return not e in mine)
 	others.shuffle()
 	var mates = []
+	var ofids: Array = orphan_fids() if bool(p.get("orphan_start", false)) else []
 	# köyün gerçek klanları (dünya verisi Data.clans "villages"): her arkadaş bir ihtimalle klanlı doğar — Uchiha, Hyūga, Nara...
 	var home = Progress.home()
 	var vclans: Array = Data.clans.keys().filter(func(c): return c != "none" and home in (Data.clans[c] as Dictionary).get("villages", []) and not WorldPeople.clan_extinct(String(c), home))
@@ -82,6 +119,10 @@ static func ensure_formed() -> Dictionary:
 	var sensei = {"name": "%s-sensei" % ChuninExam.gen_name(s_fem, rng).split(" ")[-1], "gender": "f" if s_fem else "m", "hair": _a(hairs[2]),
 		"hair_style": (hs_f if s_fem else ["diken", "kısa", "geriye", "dağınık"])[rng.randi() % 4], "element": ELS.pick_random()}
 	p["squad"] = {"mates": mates, "sensei": sensei, "state": "active", "follow": true}
+	if ofids.size() == 2:
+		p["squad"]["mates"] = _orphan_mates(ofids)
+		p["squad"]["orphan"] = true
+		p["squad"]["ofid"] = ofids
 	register_friends()
 	return p["squad"]
 
@@ -104,6 +145,11 @@ static func dress_sensei(L: Dictionary) -> void:
 
 ## Takım üyesinin Friends kimliği
 static func fid(key: String) -> String:
+	if key != "sensei":
+		var sq: Dictionary = pr().get("squad", {}) if not pr().is_empty() else {}
+		var of: Array = sq.get("ofid", [])
+		if sq.get("orphan", false) and of.size() == 2:
+			return String(of[int(key.substr(1))])   # yetim takımı: üyeler yetim arkadaşların kendi kaydı
 	return "sq_sensei" if key == "sensei" else "sq_" + key
 
 
@@ -424,7 +470,10 @@ func _process(dt: float) -> void:
 			_despawn_all()
 		return
 	if members.is_empty():
+		var orph: bool = bool(pr().get("squad", {}).get("orphan", false))
 		for k in ["m0", "m1", "sensei"]:
+			if orph and k != "sensei":
+				continue   # yetim arkadaşlar zaten takımında yürüyor (Friends): kopyaları doğmaz
 			if alive_here(k):
 				members.append({"key": k, "node": null, "down": 0.0})
 	var pp = Game.player.global_position

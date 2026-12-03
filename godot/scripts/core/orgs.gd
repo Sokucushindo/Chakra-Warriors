@@ -797,7 +797,42 @@ func blood_alarm(vid: String) -> void:
 		Sfx.play("roar", null, 0.7, 0.5)
 
 
+## Kan davası (2026-12-03 Discord önerisi): savaş yokken bir köyün Kage'sini öldürdün -> o köy FEUD_YEARS yıl seni unutmaz:
+## köye her girişinde alarm kendiliğinden çalar, ninjalar dalga dalga gelir, sağlıklı yetişkin sivillerin bir kısmı da kaçmak yerine
+## eline geçenle saldırır (Villager._feud_fight). Kayıt: Game.profile["kage_feud"] = {vid: bitiş (Aging.clock)}
+const FEUD_YEARS := 2.0
+func feud_start(vid: String) -> void:
+	if vid == "" or Game.profile.is_empty():
+		return
+	if not Game.profile.has("kage_feud") or not Game.profile["kage_feud"] is Dictionary:
+		Game.profile["kage_feud"] = {}
+	Game.profile["kage_feud"][vid] = Aging.clock() + 450.0 * FEUD_YEARS
+	Hud.msg("%s halkı Kage'lerinin kanını unutmayacak: köye girersen sivilleri bile sana saldırır." % Game.village(vid).get("name", vid), Color(0.95, 0.35, 0.3), 9.0)
+
+
+func feud_on(vid: String) -> bool:
+	if vid == "" or Game.profile.is_empty() or LazyFx.g("VillageFall").down(vid):
+		return false
+	var f = Game.profile.get("kage_feud", {})
+	return f is Dictionary and Aging.clock() < float(f.get(vid, -1.0))
+
+
+var _feud_t := 0.0
+func _feud_watch(dt: float) -> void:
+	_feud_t -= dt
+	if _feud_t > 0.0 or Game.player == null or not Game.profile.has("kage_feud"):
+		return
+	_feud_t = 0.5
+	var vid: String = LazyFx.g("VillageFall").vid_at(Game.player.global_position, 1.0)
+	if feud_on(vid):
+		if blood_on(vid):
+			_blood["until"] = Game.now() + 75.0   # içerideyken sönmez
+		elif not Buffs.has("henge"):
+			blood_alarm(vid)
+
+
 func _village_ban(dt: float) -> void:
+	_feud_watch(dt)
 	if not _raid.is_empty() and LazyFx.g("VillageFall").down(String(_raid.get("vid", ""))):
 		_blood = {}
 		_end_raid()   # köy düştü: kalan dalgalar dağılır
@@ -850,6 +885,16 @@ func _village_ban(dt: float) -> void:
 		_raid = {}
 		return
 	var vid: String = _raid["vid"]
+	# teslim olan savunucu bu baskında yenilmiş sayılır, sonraki dalgalarda yeniden çağrılmaz (2026-12-02 Discord: kuşatmada
+	# nüfus 4'te takılıyor, teslim olanlar dalga dalga yeniden doğuyordu, 20 dakika savaş bitmiyordu)
+	var beaten: Dictionary = _raid.get("beaten", {})
+	for n0 in (_raid["nodes"] as Array):
+		if is_instance_valid(n0) and n0.has_meta("yielded"):
+			if n0.has_meta("world_person"):
+				beaten[String(n0.get_meta("world_person"))] = true
+			if n0.has_meta("clan_folk"):
+				beaten[String((n0.get_meta("clan_folk") as Array)[2])] = true
+	_raid["beaten"] = beaten
 	_raid["nodes"] = (_raid["nodes"] as Array).filter(func(n): return is_instance_valid(n) and not n.dead and not n.has_meta("yielded") and n.team == "enemy")
 	_alarm_ninjas(dt)   # alarm sürerken surun dışına çıksan da yakındaki köy ninjaları katılır (eskiden sur dışındakiler izliyordu)
 	if inside != vid:
@@ -869,6 +914,11 @@ func _village_ban(dt: float) -> void:
 			if WorldPeople.clans_left(vid) > 0:
 				_raid_clans(vid, 5)
 				_raid["t"] = 8.0
+				if (_raid["nodes"] as Array).is_empty():
+					# savaşacak kimse kalmadı (kalanların hepsi teslim oldu / çağrılamıyor): köy teslim olur, düşer
+					LazyFx.g("VillageFall").destroy(vid, "player")
+					_raid = {}
+					return
 			else:
 				LazyFx.g("VillageFall").check(vid)
 				if _raid.is_empty() or not _raid.has("vid"):
@@ -1080,7 +1130,8 @@ func _raid_wave(vid: String, wd: Dictionary) -> void:
 func _raid_clans(vid: String, n: int) -> void:
 	var sg: bool = LazyFx.g("VillageFall").siege(vid)
 	var CI = LazyFx.g("ClanIssues")   # şehitleri yüzünden bir yıl savunmadan muaf tutulan klan çağrılmaz (kuşatma hariç)
-	var pool: Array = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and String(p["clan"]) != "" and WorldPeople.alive(p) 		and not WorldPeople.is_rogue(p) and not _on_stage(String(p["id"])) and (sg or not _spared_person(p)) and (sg or not CI.exempt(vid, String(p["clan"]))))
+	var beaten: Dictionary = _raid.get("beaten", {})
+	var pool: Array = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and String(p["clan"]) != "" and WorldPeople.alive(p) 		and not WorldPeople.is_rogue(p) and not _on_stage(String(p["id"])) and not beaten.has(String(p["id"])) and (sg or not _spared_person(p)) and (sg or not CI.exempt(vid, String(p["clan"]))))
 	pool.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
 	var per := {}
 	var picked: Array = []
@@ -1095,7 +1146,7 @@ func _raid_clans(vid: String, n: int) -> void:
 	# isimlilerden sonra kalan yerler klanların kayıtlı ninjalarıyla (gerçek nüfus; ölen kayıtta da ölür) — kalabalık klan önde
 	var CF = LazyFx.g("ClanFolk")
 	var folk: Array = []
-	var fused := {}
+	var fused := beaten.duplicate()   # teslim olanlar yeniden seçilmez
 	var order: Array = CF.clans(vid).filter(func(c): return CF.ninjas(vid, c).size() > 0 and (sg or not CI.exempt(vid, c)))
 	var oi := 0
 	while picked.size() + folk.size() < n and not order.is_empty():
@@ -1109,7 +1160,7 @@ func _raid_clans(vid: String, n: int) -> void:
 		oi += 1
 	if picked.is_empty() and folk.is_empty():
 		return
-	var names: Array = per.keys().map(func(c): return String(Data.clans.get(c, {}).get("name", c)))
+	var names: Array = per.keys().map(func(c): return ClanWorld.clan_name(String(c)))   # aile adları da (fam_ iç adı yazılmasın)
 	if sg:
 		Hud.banner("SON SAVUNMA", "%s — köyde %d klan ninjası kaldı." % [", ".join(names), WorldPeople.clans_left(vid)], Color(0.9, 0.35, 0.3))
 	else:

@@ -18945,7 +18945,7 @@
   "name": "Kuchiyose: Gedō Mazō",
   "name_en": "Summoning: Demonic Statue of the Outer Path",
   "cost": 108,
-  "cd": 66.0,
+  "cd": 180.0,
   "element": "",
   "elements": [],
   "natures": [],
@@ -27496,10 +27496,10 @@
   "natures": [
    "katon"
   ],
-  "clan": "",
+  "clan": "tenro",
   "level": 50,
   "rank": 3,
-  "learn": "trainer:kusa",
+  "learn": "clan:tenro",
   "desc": "Avucunu rakibin göğsüne bastırıp bedenine Tenrō formülünü damgalarsın: damgalı chakra yoğuramaz, teknik kullanamaz, chakrası yavaşça emilir. Senden belli bir uzaklığın ötesine kaçarsa içeriden alev alır. Sennin modundakiler kısmen direnir. Hōzuki-jō efendilerinin hiden tekniği.",
   "seals": [
    "Tora",
@@ -41246,10 +41246,10 @@
    "katon"
   ],
   "natures": [],
-  "clan": "",
+  "clan": "tenro",
   "level": 38,
   "rank": 2,
-  "learn": "trainer:kusa",
+  "learn": "clan:tenro",
   "desc": "Çevrende süzülen ateş topları belirir, oni yüzlerine dönüşür ve sürüler hâlinde rakibe saldırır; her biri çarptığı yerde büyük bir alev çıkarır. Kusagakure tekniği.",
   "seals": [
    "Inu",
@@ -41532,7 +41532,7 @@
   "elements": [],
   "natures": [],
   "clan": "tenro",
-  "learn": "clan:tenro",
+  "learn": "shrine:hozuki",
   "level": 90,
   "rank": 4,
   "seals": [

@@ -403,12 +403,17 @@ static func konoha_tower(b: Builder, decor: Node3D, tn: float) -> float:
 	b.box(Vector3(0, 7.7, en - 3.2), Vector3(14.0, 0.8, 7.2), dark, 0, false)
 	b.roof(Vector3(0, 8.1, en - 3.2), Vector3(16.0, 2.6, 8.4), red)
 	# kapı gövdenin dibindeki 2 m'lik koyu kırmızı kuşağın (r 35.6) ÖNÜNDE: eskiden kuşağın arkasında kalıp alt yarısı görünmüyordu
-	b.box(Vector3(0, 4.1, en - 0.85), Vector3(7.4, 6.4, 0.5), dark, 0, false)
+	# (2026-12-02 kullanıcı: "kapı hala içerde kalıyor tam görünmüyor"): duvar kırmızısındaki noren kapının üst yarısını örtüp kapıyı
+	# duvara gömülmüş gösteriyordu -> noren yok, kanatlar çerçevenin tam boyu, kapı 0.6 m daha önde, önünde taş basamak
+	# kasa gövdeye gömülü: arkası silindirin içinde (r 35.0), önü dipteki koyu kuşaktan (r 35.6) yalnız 0.15 önde (2026-12-02 kullanıcı:
+	# "çok ilerde kalmış, tam oturt"); kanatlar kasanın önüne yaslı
+	b.box(Vector3(0, 4.1, en - 0.375), Vector3(7.6, 6.6, 0.75), dark, 0, false)   # 35.0..35.75
 	for sx in [-1.0, 1.0]:
-		b.box(Vector3(sx * 1.75, 3.75, en - 1.15), Vector3(3.3, 5.5, 0.2), Color(0.45, 0.28, 0.16), 0, false)
-		b.box(Vector3(sx * 0.4, 3.75, en - 1.27), Vector3(0.12, 0.8, 0.08), Color(0.85, 0.68, 0.3), 0, false)
-	for k in 4:
-		b.box(Vector3(-2.7 + k * 1.8, 5.6, en - 1.42), Vector3(1.7, 1.6, 0.06), red, 0, false)
+		b.box(Vector3(sx * 1.78, 4.0, en - 0.78), Vector3(3.4, 6.0, 0.06), Color(0.5, 0.31, 0.17), 0, false)
+		for q in 3:   # kanat çıtaları
+			b.box(Vector3(sx * 1.78, 1.6 + q * 2.0, en - 0.83), Vector3(3.2, 0.12, 0.04), Color(0.36, 0.22, 0.12), 0, false)
+		b.box(Vector3(sx * 0.4, 3.8, en - 0.86), Vector3(0.12, 0.9, 0.08), Color(0.85, 0.68, 0.3), 0, false)
+	b.box(Vector3(0, 0.95, en - 1.55), Vector3(8.4, 0.3, 1.5), stone.lightened(0.05), 0, true)   # basamak
 	b.box(Vector3(0, 9.6, en - 6.85), Vector3(4.2, 1.6, 0.2), Color(0.96, 0.94, 0.88), 0, false)
 	b.kanji(Vector3(0, 9.6, en - 7.0), "火影", 1.3, red.darkened(0.2), 0.0)
 	# doğu: idari kanat (pencere sıraları, kat saçakları, çatıda su depoları)

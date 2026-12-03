@@ -278,7 +278,9 @@ static func staged_model(n, l: Dictionary) -> CharacterModel:
 	_stage_holder.add_child(m)
 	m.setup(l)
 	var t0 = Time.get_ticks_msec()
-	while is_instance_valid(m) and not m.built and Time.get_ticks_msec() - t0 < 3000:
+	# 15 sn: kuyrukta çok model varken (karede tek aşama) 3 sn yetmiyor, yarım model atılıp aynı kişi tek karede yeniden
+	# kuruluyordu (2026-12-02 ölçüm: klan sakini 300-356 ms donma)
+	while is_instance_valid(m) and not m.built and Time.get_ticks_msec() - t0 < 15000:
 		await tree.process_frame
 	if not is_instance_valid(m) or not m.built or not is_instance_valid(n) or not n.is_inside_tree():
 		if is_instance_valid(m):
@@ -289,10 +291,15 @@ static func staged_model(n, l: Dictionary) -> CharacterModel:
 	return m
 
 
+## Kare başına aşama bütçesi (2026-12-02): eskiden karede TEK aşama (ucuz aşama da bir kareyi harcıyor, kuyruk 3 sn'yi aşıp
+## yarım modeller atılıyordu); şimdi karede toplam ~4 ms dolana kadar sıradaki aşamalar sürer
+const BUILD_BUDGET_US := 4000
+static var _bt_used := 0
 static func build_turn(n) -> void:
-	while Engine.get_process_frames() == _build_frame and is_instance_valid(n) and n.is_inside_tree():
+	while is_instance_valid(n) and n.is_inside_tree():
+		if Engine.get_process_frames() != _build_frame or _bt_used < BUILD_BUDGET_US:
+			return
 		await n.get_tree().process_frame
-	_build_frame = Engine.get_process_frames()
 
 
 ## Yükleme ekranında her kıyafet türü × cinsiyet için birer deneme modeli kurup siler: giysi/halka/saç/bant önbellekleri dolar.
@@ -1289,7 +1296,7 @@ func _face_and_hair() -> void:
 		# köylü: bu yüz için hesaplanmamış saç tutamı ~140 ms donma demek. Yakın zamanda yeni hesap yapıldıysa
 		# bu yüzde hazır (önbellekte) ya da tutamsız bir saç stili seç; çeşitlilik zamanla artar, donma olmaz
 		var hk0 = "vroid|%s|%s|%s|%s" % [hd[2], look["gender"], donor, look.get("age", "adult")]
-		var bnd0 = look.get("band") != null and String(look.get("band_style", "none")) in ["head", "slashed"]
+		var bnd0 = band_on_head(look)
 		var sfx = "|band" if (bnd0 and AnimeHair.has(hd[2])) else ""
 		_hair_pump()
 		if AnimeHair.has(hd[2]) and not _hair_cache.has(hk0 + sfx):
@@ -1344,7 +1351,7 @@ func _face_and_hair() -> void:
 	if hd.size() > 2 and hd[2] != "" and head_ab.size.x > 0.05:
 		# önbellek anahtarı kafa ölçüsüne bağlı (yaş/cinsiyet/yüz değişince saç kafada kalsın)
 		var hk = "vroid|%s|%s|%s|%s" % [hd[2], look["gender"], donor, look.get("age", "adult")]
-		var banded = look.get("band") != null and String(look.get("band_style", "none")) in ["head", "slashed"]
+		var banded = band_on_head(look)
 		if AnimeHair.has(hd[2]) and banded:
 			hk += "|band"   # alın bandı takılı: kâkül bandın altında, bandın üstünden dik tutamlar (saçak gibi raf olmasın)
 		var bxf = Transform3D.IDENTITY
@@ -1502,15 +1509,25 @@ static func _stg_end(nm := "") -> void:
 	if PROF and Time.get_ticks_usec() - _stg_t > 15000:
 		print("STG %s %.0f" % [nm, (Time.get_ticks_usec() - _stg_t) / 1000.0])
 	Engine.set_meta("stg_us", int(Engine.get_meta("stg_us", 0)) + Time.get_ticks_usec() - _stg_t)
+	var f := Engine.get_process_frames()
+	if f != _build_frame:   # karenin ilk aşaması: bütçe bu kare için buradan başlar (eskiden sayılmıyordu: karede hep 2+ aşama)
+		_build_frame = f
+		_bt_used = 0
+	_bt_used += Time.get_ticks_usec() - _stg_t
+	if OS.has_environment("STGPROF") and Time.get_ticks_usec() - _stg_t > 15000:
+		print("STGP %s %.0f" % [nm, (Time.get_ticks_usec() - _stg_t) / 1000.0])  # HPROF
 	Engine.set_meta("stg_n", int(Engine.get_meta("stg_n", 0)) + 1)
 
 
+var keep_legacy := false   # oyuncu: kendi kuşanımı (Gear) neyse o; NPC'lerin setsiz eski görünüşü yeni sete çevrilir
 func setup(l: Dictionary) -> void:
 	MB.keep_arr = true   # kurulumda üretilen modeller verisini taşır (geri okuma yok)
 	if staged:
 		_stg_begin()
 	look = default_look()
 	look.merge(l, true)
+	if not keep_legacy:
+		LazyFx.g("Outfits").modernize(look)   # 2026-12-02: eski parça kıyafet (ara sahne, tören, klon, eski kayıt) -> elle yapılmış set
 	if SetEl.has(look.get("set_id")):
 		# elle modellenmiş set kendi yeleğini kurar: görünüşte kalan eski yelek rengi (klan mensubu, eski kayıt) boyalı yelek
 		# kabuğunu, yakasını, ceplerini ve bel bezini de çizdiriyordu -> NPC'de iki renkli iç içe yelek
@@ -1552,7 +1569,9 @@ func setup(l: Dictionary) -> void:
 	var _t1 = Time.get_ticks_usec()
 	await _paint_body()
 	var _t2 = Time.get_ticks_usec()
+	var __cd0 := Time.get_ticks_usec()  # HPROF
 	_cloth_details()
+	if OS.has_environment("STGPROF") and Time.get_ticks_usec() - __cd0 > 15000: print("STGQ cloth_details %.0f" % ((Time.get_ticks_usec() - __cd0) / 1000.0))  # HPROF
 	if staged:
 		_stg_end("boya+kumas")
 		await build_turn(self)
@@ -1597,11 +1616,170 @@ func setup(l: Dictionary) -> void:
 	apply_age(look.get("age", "adult"))
 	stance = _stance_for_look()
 	play("idle", 0.0)
+	_merge_rigid()
 	_queue_shadow_trim()
 	if staged:
 		_stg_end("son")
 	built = true
 	MB.keep_arr = false
+
+
+## Performans (2026-12-03, 100 kişilik savaş hedefi): kemiğe takılı, kurulumdan sonra hiç değişmeyen küçük katı parçalar
+## (bilek / baldır / kol halkaları, sandalet parçaları; "rmerge" etiketli) tek DERİ ağında birleşir: her parça kendi kemiğine
+## tam ağırlıkla bağlanır, bağ pozu kemiğin dinlenme pozu -> görünüş ve hareket kemik takısıyla birebir aynı. Kişi başı ~10 ayrı
+## çizim nesnesi + 10 kemik takısı 1 nesneye iner (60 kişilik savaş ölçümü: bu parçalar gizliyken +%25 FPS). Aynı görünüşlü
+## kişiler önbellekteki ağı paylaşır; malzemeler (kişiye özel renk) yüzey üstüne yazılır. CW_NOMERGE=1 kapatır.
+static var _rm_cache := {}
+static var rm_off := false   # test: birleştirmesiz kurulum (tests/dbg_merge_cmp.gd)
+func _merge_rigid() -> void:
+	if skel == null or rm_off or OS.get_environment("CW_NOMERGE") != "" or OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return
+	var groups := []   # [[malzeme, [mi...]]] ilk görülüş sırasıyla
+	var n := 0
+	for mi in skel.find_children("*", "MeshInstance3D", true, false):
+		if not mi.has_meta("rmerge") or mi.mesh == null or not mi.visible or mi.get_child_count() > 0:
+			continue
+		var hold: Node = mi.get_parent()
+		var ba: Node = hold.get_parent() if hold != null else null
+		if not (ba is BoneAttachment3D) or ba.get_parent() != skel or not hold.visible or not ba.visible or ba.get_child_count() != 1 or hold.get_child_count() != 1:
+			continue
+		var mat: Material = mi.material_override
+		if mat == null:
+			continue
+		var gi := -1
+		for k in groups.size():
+			if groups[k][0] == mat:
+				gi = k
+				break
+		if gi < 0:
+			groups.append([mat, []])
+			gi = groups.size() - 1
+		groups[gi][1].append(mi)
+		n += 1
+	if n < 2:
+		return
+	var key := ""
+	for g in groups:
+		key += "|"
+		for mi in g[1]:
+			var bi := skel.find_bone(String(mi.get_parent().get_parent().bone_name))
+			key += "%d:%d:%s;" % [mi.mesh.get_instance_id(), bi, str(skel.get_bone_global_rest(bi) * mi.get_parent().transform * mi.transform)]
+	var pack = _rm_cache.get(key)
+	if pack == null:
+		pack = _rm_build(groups)
+		if pack == null:
+			return
+		if _rm_cache.size() > 400:
+			_rm_cache.clear()
+		_rm_cache[key] = pack
+	var out := MeshInstance3D.new()
+	out.name = "RigidMerge"
+	out.mesh = pack[0]
+	out.skin = pack[1]
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # parçaların hepsi gölgesizdi (_shadow_trim < 0.9 m)
+	if not (get_parent() is Player or get_parent() is Susanoo):
+		out.visibility_range_end = 40.0   # parçalar NPC'de 40 m'de çizilmiyordu (_shadow_trim küçük ayrıntı) -> aynı
+	skel.add_child(out)
+	out.skeleton = NodePath("..")
+	for k in groups.size():
+		out.set_surface_override_material(k, groups[k][0])
+	for g in groups:
+		for mi in g[1]:
+			var ba2: Node = mi.get_parent().get_parent()
+			skel.remove_child(ba2)
+			ba2.queue_free()
+
+
+## Birleşik ağ + deri: her malzeme grubu bir yüzey; tepe kemiğin dinlenme uzayında, 4'lü kemik / ağırlık (yalnız ilki 1)
+func _rm_build(groups: Array):
+	var skin := Skin.new()
+	var bind_of := {}
+	var am := ArrayMesh.new()
+	for g in groups:
+		# özel tepe verisi (toon gölgelendiricisi CUSTOM0 = dinlenme konumu / yuva okur): kaynak biçimi aynen taşınır
+		var cfmt := [-1, -1, -1, -1]
+		var cdat := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+		for mi in g[1]:
+			for si in mi.mesh.get_surface_count():
+				var f: int = mi.mesh.surface_get_format(si)
+				for c in 4:
+					if f & (Mesh.ARRAY_FORMAT_CUSTOM0 << c):
+						var cf: int = (f >> (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)) & Mesh.ARRAY_FORMAT_CUSTOM_MASK
+						if cf < Mesh.ARRAY_CUSTOM_R_FLOAT:
+							return null   # bayt biçimli özel veri: birleştirme yok (kemik takısı kalır)
+						if cfmt[c] >= 0 and cfmt[c] != cf:
+							return null
+						cfmt[c] = cf
+		var vs := PackedVector3Array()
+		var ns := PackedVector3Array()
+		var cs := PackedColorArray()
+		var uvs := PackedVector2Array()
+		var bs := PackedInt32Array()
+		var ws := PackedFloat32Array()
+		var ix := PackedInt32Array()
+		for mi in g[1]:
+			var bn := String(mi.get_parent().get_parent().bone_name)
+			var bi := skel.find_bone(bn)
+			if bi < 0:
+				return null
+			if not bind_of.has(bi):
+				bind_of[bi] = skin.get_bind_count()
+				skin.add_named_bind(bn, skel.get_bone_global_rest(bi).affine_inverse())
+			var b: int = bind_of[bi]
+			var xf: Transform3D = skel.get_bone_global_rest(bi) * mi.get_parent().transform * mi.transform
+			var nb: Basis = xf.basis.inverse().transposed()
+			for si in mi.mesh.get_surface_count():
+				var a: Array = MeshArr.get_arrays(mi.mesh, si)
+				if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null:
+					continue
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var nn = a[Mesh.ARRAY_NORMAL]
+				var cc = a[Mesh.ARRAY_COLOR]
+				var uu = a[Mesh.ARRAY_TEX_UV]
+				var ii = a[Mesh.ARRAY_INDEX]
+				for c in 4:
+					if cfmt[c] < 0:
+						continue
+					var per: int = cfmt[c] - Mesh.ARRAY_CUSTOM_R_FLOAT + 1
+					var src = a[Mesh.ARRAY_CUSTOM0 + c]
+					if src is PackedFloat32Array and (src as PackedFloat32Array).size() == v.size() * per:
+						cdat[c].append_array(src)
+					else:
+						var z := PackedFloat32Array()
+						z.resize(v.size() * per)
+						cdat[c].append_array(z)
+				var base := vs.size()
+				for vi in v.size():
+					vs.append(xf * v[vi])
+					ns.append((nb * (nn[vi] as Vector3)).normalized() if nn != null and vi < nn.size() else Vector3.UP)
+					cs.append(cc[vi] if cc != null and vi < cc.size() else Color(1, 1, 1, 1))
+					uvs.append(uu[vi] if uu != null and vi < uu.size() else Vector2.ZERO)
+					bs.append_array([b, 0, 0, 0])
+					ws.append_array([1.0, 0.0, 0.0, 0.0])
+				if ii != null and (ii as PackedInt32Array).size() > 0:
+					for q in (ii as PackedInt32Array):
+						ix.append(base + q)
+				else:
+					for q in v.size():
+						ix.append(base + q)
+		if vs.is_empty():
+			return null
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_NORMAL] = ns
+		arr[Mesh.ARRAY_COLOR] = cs
+		arr[Mesh.ARRAY_TEX_UV] = uvs
+		arr[Mesh.ARRAY_BONES] = bs
+		arr[Mesh.ARRAY_WEIGHTS] = ws
+		arr[Mesh.ARRAY_INDEX] = ix
+		var flags := 0
+		for c in 4:
+			if cfmt[c] >= 0:
+				arr[Mesh.ARRAY_CUSTOM0 + c] = cdat[c]
+				flags |= cfmt[c] << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
+	return [am, skin]
 
 
 ## Performans: küçük parçalar (kıyafet ayrıntısı, aksesuar, küçük silah) gölge düşürmez. Güneş gölgesi 4 kademeli olduğundan
@@ -2137,8 +2315,11 @@ func _paint_body() -> void:
 		_stg_end("boya")
 		await build_turn(self)
 		_stg_begin()
+	var __q0 := Time.get_ticks_usec()  # HPROF
 	_garments(g)
+	var __q1 := Time.get_ticks_usec()  # HPROF
 	SetV2.build(self, g)
+	if OS.has_environment("STGPROF") and Time.get_ticks_usec() - __q0 > 15000: print("STGQ garments %.0f setv2 %.0f set=%s" % [(__q1 - __q0) / 1000.0, (Time.get_ticks_usec() - __q1) / 1000.0, str(look.get("set_id"))])  # HPROF
 	if PROF: print("PROFA paint vest+shell %.0f rings %.0f garments %.0f set=%s" % [(_pb1 - _pb0) / 1000.0, (_pb2 - _pb1) / 1000.0, (Time.get_ticks_usec() - _pb2) / 1000.0, str(look.get("set", look.get("outfit", "")))])
 
 
@@ -2177,6 +2358,7 @@ func _cloth_rings(g: Dictionary, mat: ShaderMaterial, vest_mat) -> void:
 			continue
 		var mi = _mesh_on(r[3], _ring_cache[key], Transform3D.IDENTITY)
 		mi.material_override = r[7]
+		mi.set_meta("rmerge", true)   # kurulum sonunda tek deri ağında birleşir (_merge_rigid)
 
 
 ## Gövde kesitinin (düzlemde) dış çizgisini izleyen tüp halka
@@ -2368,6 +2550,7 @@ func _sandals() -> void:
 				continue
 			var mi = _mesh_on(side + "Foot", m, Transform3D.IDENTITY)
 			mi.material_override = cloth_shell_mat
+			mi.set_meta("rmerge", true)   # kurulum sonunda tek deri ağında birleşir (_merge_rigid)
 
 
 ## Taban: ayağın yere yakın köşelerinden çıkarılan dış hat, 1.6 cm kalınlık
@@ -8542,7 +8725,7 @@ static func _hair_prepare(l: Dictionary) -> bool:
 	var age = String(l.get("age", "adult"))
 	if g == "m" and age in ["child", "teen"]:
 		donor = ["HairSample_Male", "Sakurada_Fumiriya"][fi % 2]
-	var banded = l.get("band") != null and String(l.get("band_style", "none")) in ["head", "slashed"]
+	var banded = band_on_head(l)
 	var hk = "vroid|%s|%s|%s|%s%s" % [hd[2], g, donor, age, "|band" if banded else ""]
 	_hp_why = hk
 	if _hair_cache.has(hk):
@@ -9417,6 +9600,15 @@ func _hitai_head(bc: Color) -> void:
 
 
 ## ------------------------------------------------------------------ alın koruyucu takılış tarzları (anime ref: refs/bands)
+## Alın koruyucu KAFADA mı (saç bandın altında sıkışık tutamlarla kurulur). Bele / kola / boyna / göğse takılınca saç serbest
+## (2026-12-02 kullanıcı: "bele taktım ama saç alına takılı gibi içine göçmüş")
+const BAND_OFF_HEAD := ["boyun", "bel", "kol", "kusak"]
+static func band_on_head(l: Dictionary) -> bool:
+	if l.get("band") == null or not String(l.get("band_style", "none")) in ["head", "slashed"]:
+		return false
+	return not String(l.get("band_wear", "alin") if l.get("band_wear") != null else "alin") in BAND_OFF_HEAD
+
+
 ## Tek eşya (Alın Koruyucu), takılış oyuncunun seçimi: look["band_wear"]
 const BAND_WEARS := ["alin", "kakashi", "kakashi_sag", "zabuza", "sakura", "boyun", "bel", "kol", "kusak", "bandana", "yamato", "tobirama", "jiraiya", "kisame", "hiruzen", "kankuro", "kakuzu", "baki", "neji", "choji"]
 var _band_kanji := ""
@@ -10797,7 +10989,7 @@ func _garment_back_cols(cover: Array) -> Array:
 	gp.fill(9.0)
 	var any = false
 	for c in skel.get_children():
-		if c is MeshInstance3D and c != body_mesh and (c as MeshInstance3D).skin != null and c.visible and (c as MeshInstance3D).mesh != null:
+		if c is MeshInstance3D and c != body_mesh and (c as MeshInstance3D).skin != null and c.visible and (c as MeshInstance3D).mesh != null and String(c.name) != "RigidMerge":
 			var p = _gb_profile((c as MeshInstance3D).mesh)
 			for k in p.size():
 				if p[k] < gp[k]:
@@ -13574,7 +13766,58 @@ func _eye_texture(iris: Color, right: bool) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Kanon köy sembolü (Narutopedia SVG: assets/symbols/<köy>.svg): alın bandına birebir basılır (elle yaklaşık çizim yerine)
+static var _sym_cache := {}
+static func _svg_symbol(village: String, slashed: bool) -> ImageTexture:
+	var key := village + ("|s" if slashed else "")
+	if _sym_cache.has(key):
+		return _sym_cache[key]
+	var path := "res://assets/symbols/%s.svg" % village
+	if not ResourceLoader.exists(path):
+		return null
+	var tex = load(path)
+	if not tex is Texture2D:
+		return null
+	var src: Image = (tex as Texture2D).get_image()
+	if src == null:
+		return null
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var w := 128
+	var h := 56
+	var sh := float(h - 6) / float(src.get_height())
+	var sw := int(src.get_width() * sh)
+	if sw > w - 8:
+		sh = float(w - 8) / float(src.get_width())
+		sw = w - 8
+	src.resize(maxi(1, sw), maxi(1, int(src.get_height() * sh)), Image.INTERPOLATE_BILINEAR)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var ink := Color(0.15, 0.15, 0.18)
+	var ox := (w - src.get_width()) / 2
+	var oy := (h - src.get_height()) / 2
+	for y in src.get_height():
+		for x in src.get_width():
+			var c := src.get_pixel(x, y)
+			var a := c.a * (1.0 - c.get_luminance() * 0.85) if c.a > 0.05 else 0.0   # koyu çizgi = mürekkep, beyaz zemin yok
+			if a > 0.25:
+				img.set_pixel(ox + x, oy + y, Color(ink.r, ink.g, ink.b, clampf(a * 1.4, 0.0, 1.0)))
+	if slashed:
+		for x in w:
+			var yy := int(h * 0.5 - (x - w * 0.5) * 0.45 * float(h) / float(w) * 2.0)
+			for t in range(-2, 3):
+				if yy + t >= 0 and yy + t < h:
+					img.set_pixel(x, yy + t, ink)
+	var out := ImageTexture.create_from_image(img)
+	_sym_cache[key] = out
+	return out
+
+
 static func symbol_texture(village: String, slashed := false) -> ImageTexture:
+	var svg := _svg_symbol(village, slashed)
+	if svg != null:
+		return svg
 	var w = 64; var h = 28
 	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
@@ -14159,6 +14402,18 @@ func _skel_sleep() -> void:
 	var pm = Node.PROCESS_MODE_DISABLED if far else Node.PROCESS_MODE_INHERIT
 	if skel.process_mode != pm:
 		skel.process_mode = pm
+	# uzaklık kademesi (2026-12-02, 100 kişilik savaş hedefi): orta mesafede animasyon + kemik katmanları iki karede bir, uzakta
+	# dört karede bir (geçen süreyle ilerler: hız aynı); oyuncu ve yakındakiler her kare
+	var lod := 0
+	if not far and cam != null and not (get_parent() is Player) and bool(Game.settings.get("anim_lod", false)):   # 2026-12-02 ölçüm: kazanç yok (önceki iki denemede de) -> kapalı
+		var dl: float = cam.global_position.distance_squared_to(global_position) / maxf(1.0, global_transform.basis.get_scale().y)
+		lod = 0 if dl < LOD_NEAR * LOD_NEAR else (1 if dl < LOD_MID * LOD_MID else 2)
+		# kalabalıkta sıra kademesi: kameraya en yakın LOD_R0 kişi tam, sonraki LOD_R1 kişi iki karede bir, kalanlar dört karede bir
+		# (savaşta herkes 14 m içinde: yalnız uzaklık kademesi devreye girmiyordu)
+		var rk: int = int(_lod_rank.get(get_instance_id(), 0))
+		lod = maxi(lod, 0 if rk < LOD_R0 else (1 if rk < LOD_R0 + LOD_R1 else 2))
+	if lod != _lod:
+		_set_lod(lod)
 	# çok uzaktaki (görüş dışı) kişinin animasyonu da işlemez; yaklaşınca kaldığı yerden sürer
 	if anim:
 		var r2 = 160.0 * maxf(1.0, global_transform.basis.get_scale().y)
@@ -14167,8 +14422,56 @@ func _skel_sleep() -> void:
 			anim.process_mode = pa
 
 
+const LOD_R0 := 12
+const LOD_R1 := 18
+static var _lod_rank := {}
+## Game her ~10 karede bir çağırır: dövüşçü modellerini kameraya uzaklığa göre sıralar (sıra kademesi için)
+static func lod_rank_tick(tree: SceneTree) -> void:
+	var cam := tree.root.get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var cp := cam.global_position
+	var arr := []
+	for f in tree.get_nodes_in_group("fighters"):
+		var m = f.get("model")
+		if m != null and is_instance_valid(m) and not (f is Player):
+			arr.append([cp.distance_squared_to((f as Node3D).global_position), m.get_instance_id()])
+	arr.sort_custom(func(a, b): return a[0] < b[0])
+	var r := {}
+	for i in arr.size():
+		r[arr[i][1]] = i
+	_lod_rank = r
+
+
+const LOD_NEAR := 14.0
+const LOD_MID := 35.0
+var _lod := 0
+var _lod_acc := 0.0
+var _lod_ph := randi() % 4
+func _set_lod(l: int) -> void:
+	_lod = l
+	_lod_acc = 0.0
+	if anim:
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if l > 0 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	if skel:
+		skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if l > 0 else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+
+
+func _lod_step(dt: float) -> void:
+	_lod_acc += dt
+	if (Engine.get_process_frames() + _lod_ph) % (2 if _lod == 1 else 4) != 0:
+		return
+	if anim and anim.process_mode != Node.PROCESS_MODE_DISABLED:
+		anim.advance(_lod_acc)
+	if skel and skel.process_mode != Node.PROCESS_MODE_DISABLED:
+		skel.advance(_lod_acc)
+	_lod_acc = 0.0
+
+
 func _process(dt: float) -> void:
 	_skel_sleep()
+	if _lod > 0:
+		_lod_step(dt)
 	if anim:
 		var tc = _time_comp()
 		if absf(anim.speed_scale - _anim_speed * tc) > 0.001:

@@ -55,8 +55,22 @@ static func build(b: Builder, pts: Array, width: float, road_fn: Callable, rng: 
 	# su şeridi (tek mesh)
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stf = SurfaceTool.new()
+	stf.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var along := 0.0
 	var segs: Array = []   # su üstü yürüme kaydı: [merkez, boyut, yaw, y]
+	# eklemlerde ortak (gönyeli) kenar: her örneğin yanal yönü iki komşu parçanın ortalaması, genişlik açıya göre büyür
+	# (2026-12-02 kullanıcı: "su yolunda boşluklar var": her parça kendi dik yönünü kullanınca kıvrımda su şeridi kama kama açılıyordu)
+	var mit: Array = []
+	for i in smp.size():
+		var da: Vector2 = ((smp[i] as Vector2) - (smp[maxi(0, i - 1)] as Vector2)).normalized() if i > 0 else ((smp[1] as Vector2) - (smp[0] as Vector2)).normalized()
+		var db: Vector2 = ((smp[mini(smp.size() - 1, i + 1)] as Vector2) - (smp[i] as Vector2)).normalized() if i < smp.size() - 1 else da
+		var avg: Vector2 = (da + db).normalized()
+		if avg.length() < 0.5:
+			avg = db
+		var mn := Vector2(-avg.y, avg.x)
+		var cs: float = maxf(0.5, Vector2(-db.y, db.x).dot(mn))
+		mit.append(mn / cs)
 	for i in smp.size() - 1:
 		var p0: Vector2 = smp[i]
 		var p1: Vector2 = smp[i + 1]
@@ -65,8 +79,10 @@ static func build(b: Builder, pts: Array, width: float, road_fn: Callable, rng: 
 		var y0 = gy.call(p0) + 0.35
 		var y1 = gy.call(p1) + 0.35
 		var L = p0.distance_to(p1)
-		var q = [[p0 - nr * half, y0, 0.0, along], [p0 + nr * half, y0, 1.0, along], [p1 + nr * half, y1, 1.0, along + L],
-			[p0 - nr * half, y0, 0.0, along], [p1 + nr * half, y1, 1.0, along + L], [p1 - nr * half, y1, 0.0, along + L]]
+		var n0: Vector2 = mit[i]
+		var n1: Vector2 = mit[i + 1]
+		var q = [[p0 - n0 * half, y0, 0.0, along], [p0 + n0 * half, y0, 1.0, along], [p1 + n1 * half, y1, 1.0, along + L],
+			[p0 - n0 * half, y0, 0.0, along], [p1 + n1 * half, y1, 1.0, along + L], [p1 - n1 * half, y1, 0.0, along + L]]
 		for v in q:
 			st.set_uv(Vector2(v[2], v[3] / width))
 			st.set_normal(Vector3.UP)
@@ -79,7 +95,13 @@ static func build(b: Builder, pts: Array, width: float, road_fn: Callable, rng: 
 		# kanal tabanı (koyu taş, suyun altında)
 		var m = (p0 + p1) * 0.5
 		var yaw = rad_to_deg(atan2(dir.x, dir.y))
-		b.box(Vector3(m.x, (y0 + y1) * 0.5 - 0.3, m.y), Vector3(width + 0.2, 0.2, L + 0.2), STONE_D.darkened(0.25), yaw, false)
+		# taban: su şeridiyle aynı gönyeli tek parça şerit (parça kutuların kenar çizgileri saydam suyun içinden görünüyordu)
+		var fh: float = half + 0.1
+		for v2 in [[p0 - n0 * fh, y0], [p0 + n0 * fh, y0], [p1 + n1 * fh, y1], [p0 - n0 * fh, y0], [p1 + n1 * fh, y1], [p1 - n1 * fh, y1]]:
+			stf.set_normal(Vector3.UP)
+			var pf: Vector2 = v2[0]
+			stf.add_vertex(b.w(Vector3(pf.x, float(v2[1]) - 0.2, pf.y)))
+		b._grass_clear(b.w(Vector3(m.x, (y0 + y1) * 0.5 - 0.3, m.y)), Vector3(width + 0.2, 0.2, L + 0.6), yaw)   # kanal yatağında çimen bitmesin (eski taban kutuları bunu yapıyordu)
 		# setler: köprü olmayan yerlerde iki yanda taş duvar + kenar taşı; köprüde taş tabliye + korkuluk
 		if not bridge[i]:
 			for sd in [-1.0, 1.0]:
@@ -88,6 +110,22 @@ static func build(b: Builder, pts: Array, width: float, road_fn: Callable, rng: 
 				b.box(Vector3(e.x, gyy + 0.45, e.y), Vector3(0.9, 0.9 + 0.6, L + 0.12), STONE if i % 3 else STONE.darkened(0.05), yaw, true)
 				b.box(Vector3(e.x, gyy + 1.25, e.y), Vector3(1.1, 0.14, L + 0.14), CAP, yaw, false)
 			b.add_solid(b.w(Vector3(m.x, 0, m.y)), half + 0.9, L * 0.5 + 0.2, deg_to_rad(-yaw))
+			# eklem taşı (2026-12-02 kullanıcı: "su yolunda boşluklar var"): kanal kıvrılınca iki düz duvar parçasının arasında dış
+			# kenarda kama biçimli boşluk açılıyordu; önceki parçayla birleştiği noktaya, iki parçanın ortalama yönünde, kıvrım açısı
+			# kadar uzun bir duvar bloğu + kenar taşı (iki parçanın yükseklik farkını da örter)
+			if i > 0 and not bridge[i - 1]:
+				var pd: Vector2 = (p0 - (smp[i - 1] as Vector2)).normalized()
+				var turn: float = absf(pd.angle_to(dir))
+				var jd: Vector2 = (pd + dir).normalized()
+				var jn := Vector2(-jd.y, jd.x)
+				var jyaw: float = rad_to_deg(atan2(jd.x, jd.y))
+				var jl: float = 1.0 + (half + 0.9) * tan(minf(turn, 1.2) * 0.5) * 2.0
+				for sd in [-1.0, 1.0]:
+					var je: Vector2 = p0 + jn * (half + 0.45) * sd
+					var jy: float = maxf(gy.call(je), maxf(gy.call(je - pd * 1.5), gy.call(je + dir * 1.5)))
+					var dy: float = jy - float(gy.call(je))
+					b.box(Vector3(je.x, jy + 0.45 - dy * 0.5, je.y), Vector3(0.9, 1.5 + dy, jl), STONE, jyaw, true)   # üstü komşu setle aynı (jy+1.2), altı toprağa iner
+					b.box(Vector3(je.x, jy + 1.25, je.y), Vector3(1.1, 0.14, jl + 0.02), CAP, jyaw, false)
 		else:
 			b.box(Vector3(m.x, (y0 + y1) * 0.5 + 0.15, m.y), Vector3(width + 2.4, 0.35, L + 0.1), CAP.darkened(0.08), yaw, true)
 			# köprü bölgesinde kıyı seti duvarı YOK (2026-11-25, kullanıcı: "yol kapalı köprüye çıkış yok": set duvarları tabliyenin
@@ -102,6 +140,16 @@ static func build(b: Builder, pts: Array, width: float, road_fn: Callable, rng: 
 			_rails(b, smp, i0, i, half, gy)
 			_ramps(b, smp, i0, i, half, gy)
 			i0 = -1
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = STONE_D.darkened(0.25)
+	fm.roughness = 1.0
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fi = MeshInstance3D.new()
+	fi.mesh = stf.commit()
+	fi.material_override = fm
+	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fi.visibility_range_end = b.view_dist
+	b.root.add_child(fi)
 	var mi = MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _water()

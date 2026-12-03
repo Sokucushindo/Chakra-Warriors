@@ -61,7 +61,9 @@ void vertex() {
 	// köy içinde sadece duvar diplerinde/bahçelerde seyrek öbekler
 	float tall = 1.0;
 	if (b == 16) {   // Kusa: köyün her yeri otlu; dalgalı öbeklerde bel hizasına çıkan uzun çimen
-		ok = 1.0;
+		// toprak avlularda çimen yok (arazi gölgelendiricisiyle aynı maske), aralarda ot öbekleri
+		float yd = vnoise(root.xz * 0.03) * 0.7 + vnoise(root.xz * 0.11) * 0.3;
+		ok = 1.0 - smoothstep(0.53, 0.56, yd);
 		float tz = vnoise(root.xz * 0.045) * 0.7 + vnoise(root.xz * 0.21) * 0.3;
 		tall = 1.0 + smoothstep(0.48, 0.62, tz) * 1.9;
 	}
@@ -108,6 +110,10 @@ void vertex() {
 	float tv = hash(cell + 21.3), th = hash(cell + 33.1);
 	base_col *= 0.86 + tv * 0.26;
 	base_col *= mix(vec3(0.88, 1.03, 0.86), vec3(1.1, 1.04, 0.8), th);   // koyu doygun yeşil <-> sarımsı (mavimsi pay rengi grileştiriyordu)
+	if (b == 16) {   // Kusa: boğuk zeytin (ref ep 431), parlak çimen değil
+		float bl = dot(base_col, vec3(0.299, 0.587, 0.114));
+		base_col = mix(vec3(bl), base_col, 0.62) * vec3(0.98, 0.95, 0.8);
+	}
 }
 
 void fragment() {

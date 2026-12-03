@@ -22,3 +22,11 @@ launcher/bin/
 .elevenlabs_key
 godot/override.cfg
 godot/data/bake/
+godot/data/el/
+
+native/.sconsign.dblite
+native/build_log.txt
+native/src/*.obj
+godot/bin/*.exp
+godot/bin/*.lib
+godot/bin/*.TMP

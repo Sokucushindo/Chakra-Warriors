@@ -306,9 +306,106 @@ static func dissolve() -> void:
 
 
 ## Örgütün dünyadaki işi (Kage._process üzerinden)
+# ------------------------------------------------------------------ sığınak kurma (2026-12-03 Discord önerisi: "örgütün için her yere sığınak")
+## Örgüt panosunda "Yeni sığınak kur": dünyada istediğin yere gidersin (köylerin ve iç mekânların dışında), [F] ile kurarsın.
+## Bedel önce örgüt kasasından, yetmezse cebinden. Üyelerin kayayı oyar; eski sığınak boşalır, mağara ağzı, ateş, çadırlar,
+## antrenman kuklaları yeni yere taşınır (Orgs._ensure_hideout aynı sistemi kurar). Sığınağın lideri sensin.
+const BUILD_COST := 8000
+static var _build_item := {}
+static func build_start() -> void:
+	D()["build"] = true
+	Hud.msg(L().t("Sığınak için bir yer seç: köylerin dışında istediğin yere git, [F] ile kur (%d Ryō).") % BUILD_COST, Color(0.95, 0.8, 0.5), 8.0)
+
+
+static func build_cancel() -> void:
+	D().erase("build")
+	_build_item_off()
+
+
+static func _build_item_off() -> void:
+	if not _build_item.is_empty():
+		Interact.items.erase(_build_item)
+		_build_item = {}
+
+
+static func build_ok(pos: Vector3) -> String:
+	if LazyFx.g("VillageFall").vid_at(pos, 1.15) != "":
+		return L().t("Köyün bu kadar yakınında gizli sığınak olmaz.")
+	if Interiors.inst != null and Interiors.inst.inside != "":
+		return L().t("Önce dışarı çık.")
+	if Missions.quiet():
+		return L().t("Görev sürerken sığınak kurulmaz.")
+	if Orgs.hideout_pos().distance_to(pos) < 60.0:
+		return L().t("Sığınağın zaten burada.")
+	if int(D().get("funds", 0)) + int(Game.profile.get("ryo", 0)) < BUILD_COST:
+		return L().t("Yeterli para yok (%d Ryō gerekli; kasa + cebin).") % BUILD_COST
+	return ""
+
+
+static func _build_tick() -> void:
+	var pl = Game.player
+	if not D().get("build", false) or pl == null or not is_instance_valid(pl):
+		_build_item_off()
+		return
+	if _build_item.is_empty():
+		_build_item = {"pos": pl.global_position, "radius": 2.5, "kind": "porg_build", "label": L().t("[F] Örgüt sığınağını buraya kur")}
+		Interact.add(_build_item)
+	_build_item["pos"] = pl.global_position
+
+
+static func build_here() -> void:
+	var pl = Game.player
+	if pl == null:
+		return
+	var why := build_ok(pl.global_position)
+	if why != "":
+		Hud.msg(why, Color(1, 0.6, 0.5), 4.0)
+		return
+	var d := D()
+	var from_funds: int = mini(int(d.get("funds", 0)), BUILD_COST)
+	d["funds"] = int(d.get("funds", 0)) - from_funds
+	if BUILD_COST - from_funds > 0:
+		Progress.add_ryo(-(BUILD_COST - from_funds))
+	build_cancel()
+	await _build_scene(pl)
+	var m := Game.to_map(pl.global_position + pl.face_dir() * 10.0)   # mağara ağzı önüne (hideout_pos 10 m geri çekilir)
+	Orgs.flags()["hideout"] = [m.x, m.y]
+	if is_instance_valid(Orgs._hideout_node):
+		Orgs._hideout_node.queue_free()
+	Orgs._hideout_node = null
+	await pl.get_tree().process_frame
+	Orgs._ensure_hideout()
+	var wp = Game.profile.get("waypoint", [])
+	if wp is Array and wp.size() >= 4 and String(wp[3]) == L().t("Örgütün sığınağı"):
+		var hp: Vector3 = Orgs.hideout_pos()
+		Game.profile["waypoint"] = [hp.x, hp.y, hp.z, wp[3]]   # yön oku eski sığınağı göstermesin
+	d["hideouts_built"] = int(d.get("hideouts_built", 0)) + 1
+	Hud.banner(L().t("YENİ SIĞINAK"), L().t("%s artık burada saklanıyor. Lideri sensin.") % String(d["name"]), Color(0.95, 0.75, 0.45))
+	Journal.add(L().t("%s için yeni bir sığınak kurdum.") % String(d["name"]), "milestone")
+	Game.save_game()
+
+
+## Kurulum: üyelerin (yoksa sen) kayayı oyar; kısa sahne, kazma sesleri, toz
+static func _build_scene(pl: Node3D) -> void:
+	var tree := pl.get_tree()
+	var ms := members()
+	Hud.msg(L().t("Üyelerin kayayı oyup sığınağı kuruyor...") if not ms.is_empty() else L().t("Kayayı tek başına oyuyorsun..."), Color(0.95, 0.8, 0.5), 4.0)
+	pl.model.play("jab", 0.1, 1.0, true)
+	var at: Vector3 = pl.global_position + pl.face_dir() * 6.0
+	for k in 6:
+		Sfx.play("punch", at, randf_range(0.6, 0.8), 0.6)
+		VFX.debris(at + Vector3(randf_range(-2, 2), 0.6, randf_range(-2, 2)), Color(0.46, 0.43, 0.39), 6, 4.0, 0.25)
+		await tree.create_timer(0.45, false).timeout
+	if Interiors.inst != null:
+		await Interiors.inst._fade(1.0, 0.5)
+		await tree.create_timer(0.6, false).timeout
+		Interiors.inst._fade(0.0, 0.8)
+
+
 static func tick(dt: float) -> void:
 	if not exists():
 		return
+	_build_tick()
 	_t -= dt
 	if _t > 0.0:
 		return

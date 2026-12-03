@@ -487,8 +487,13 @@ static func _advisor_report2(vid: String) -> void:
 	var w: int = LazyFx.g("ClanIssues").waiting(vid).size()
 	if w > 0:
 		lines.append(L.t("Makamın önünde %d klan sözcüsü sizi bekliyor.") % w)
+	var VR = LazyFx.g("VillageRise")
+	if vid in VR.minors():
+		lines.append(VR.status_line(vid))
+		if not VR.waiting(vid).is_empty():
+			lines.append(L.t("Kapıda %d göçmen aile grubu bekliyor.") % VR.waiting(vid).size())
 	Hud.dialog(L.t("Kıdemli Danışman"), "
-".join(PackedStringArray(lines)), LazyFx.g("BeastTransfer").kage_options(vid) + LazyFx.g("KageOrders").clan_options(vid))
+".join(PackedStringArray(lines)), LazyFx.g("BeastTransfer").kage_options(vid) + LazyFx.g("VillageRise").options(vid) + LazyFx.g("KageOrders").clan_options(vid))
 
 
 ## ANBU komutanı: gözetim emirleri + bilinen darbe hazırlığına karşı karar

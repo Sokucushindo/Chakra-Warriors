@@ -19,6 +19,7 @@ const PAL := {
 	"bamboo": [Color(0.7, 0.9, 0.36), Color(0.4, 0.68, 0.24), Color(0.14, 0.36, 0.14)],
 	"palm": [Color(0.62, 0.84, 0.32), Color(0.32, 0.6, 0.2), Color(0.12, 0.32, 0.12)],
 	"dead": [Color(0.5, 0.45, 0.4), Color(0.4, 0.36, 0.32), Color(0.3, 0.26, 0.23)],
+	"frost": [Color(0.96, 0.98, 1.0), Color(0.76, 0.84, 0.9), Color(0.3, 0.4, 0.44)],   # kırağı tutmuş iğne yaprak (Shimo)
 }
 const BARK := {"green": Color(0.43, 0.35, 0.28), "forest": Color(0.45, 0.39, 0.32), "death": Color(0.31, 0.26, 0.21),
 	"sakura": Color(0.32, 0.24, 0.22), "momiji": Color(0.38, 0.28, 0.2), "ginkgo": Color(0.46, 0.38, 0.28), "bush": Color(0.4, 0.32, 0.24),
@@ -79,7 +80,7 @@ var tex := "leaf"
 var vseed := 0   # çeşit numarası: dal düzeni bundan türer (yakın / uzak kademede aynı düzen)
 ## Kameraya dönen yaprak kartları (kabarık taç; godotshaders "stylized fluffy tree leaves" fikri): deneme türleri.
 ## Yakın / orta / uzak kopyalar aynı kodla (clump) kurulduğu için hepsi döner. Kart merkezi + boyu CUSTOM0, köşenin ekran düzlemindeki yeri CUSTOM1 (anime_leaf.gdshader); boyu 0 olan kart dönmez.
-const BB_KINDS := ["forest", "broad", "oak", "slender"]
+const BB_KINDS := ["forest", "broad", "oak", "slender", "taki", "oto"]
 var bb := false
 var sb := SurfaceTool.new()   # gövde
 var sl := SurfaceTool.new()   # yaprak kartları
@@ -170,12 +171,14 @@ func limb(a: Vector3, b: Vector3, r0: float, r1: float, seg := 7) -> void:
 
 
 ## Gövde dibinden toprağa kıvrılan kök çıkıntıları
-func roots(r: float, n: int, spread: float) -> void:
+func roots(r: float, n: int, spread: float, skip_dir := Vector3.ZERO, skip_ang := 0.0) -> void:
 	if lod:
 		return
 	for i in n:
 		var a := TAU * i / n + rng.randf_range(-0.25, 0.25)
 		var d := Vector3(sin(a), 0, cos(a))
+		if skip_ang > 0.0 and d.angle_to(skip_dir) < skip_ang:
+			continue   # bu yönde kök yok (Oto: sığınak girişinin önü — kök kapının içinden çıkıyordu)
 		var L := spread * rng.randf_range(0.75, 1.15)
 		# gövdeye kaynaşan kök: gövde içinden çıkar, yay çizip toprağa dalar (yuvarlak kesit)
 		var p0 := Vector3(0, r * 1.6, 0) + d * r * 0.35
@@ -322,6 +325,85 @@ func _broad() -> void:
 	var cc = Vector3(rng.randf_range(-0.3, 0.3), 8.2, rng.randf_range(-0.3, 0.3))
 	var tips = crown(cc, Vector3(4.6, 3.4, 4.6), 24, 2.2)
 	branches_to(Vector3(0, th - 0.3, 0), tips, 6, 0.3)
+
+
+## Takigakure'nin dev ağacı (ref refs/taki/Takigakure.png): göl ortasındaki kök adasında, dibi geniş yayılan kalın kök
+## ağıyla suya kaynaşan çok kalın, hafif burgulu gövde; ortada yataya yakın uzanan kalın ana kollar; çok geniş, alçak, şemsiye
+## gibi göle taşan koyu yeşil taç. Ölçü gerçek metre (kart boyu yerel birimde: ölçeklenmeden kurulur). Yükseklik ~150 m.
+func _taki() -> void:
+	var R := 15.0
+	var segs := [[0.0, R * 1.35], [22.0, R], [48.0, R * 0.82], [72.0, R * 0.64], [92.0, R * 0.5]]
+	for i in segs.size() - 1:
+		var tw := 2.0 * float(i)   # hafif burgu: eksen her parçada biraz kayar
+		limb(Vector3(sin(tw) * 2.0, segs[i][0], cos(tw) * 1.5), Vector3(sin(tw + 2.0) * 2.0, segs[i + 1][0], cos(tw + 2.0) * 1.5), segs[i][1], segs[i + 1][1], 14)
+	# gövdeyi saran kalın dikey kök damarları (ref: gövde boyunca uzanan iplik iplik kökler)
+	for i in 16:
+		var a := TAU * i / 16.0 + rng.randf_range(-0.12, 0.12)
+		var d := Vector3(sin(a), 0, cos(a))
+		var top := rng.randf_range(30.0, 62.0)
+		_in_root = true
+		limb(d * R * 1.25 + Vector3(0, 2.0, 0), d * R * 0.78 + Vector3(0, top, 0), rng.randf_range(1.8, 3.2), 0.6, 6)
+		_in_root = false
+	roots(R, 18, 46.0)
+	for i in 14:   # ikinci kat ince kökler (adaya örümcek ağı gibi yayılır)
+		var a := TAU * (i + 0.5) / 14.0
+		var d := Vector3(sin(a), 0, cos(a))
+		var L := rng.randf_range(38.0, 62.0)
+		_in_root = true
+		limb(d * R * 1.1 + Vector3(0, 6.0, 0), d * (R + L * 0.55) + Vector3(0, 1.5, 0), 2.4, 1.3, 6)
+		limb(d * (R + L * 0.55) + Vector3(0, 1.5, 0), d * (R + L) + Vector3(0, -0.6, 0), 1.3, 0.3, 5)
+		_in_root = false
+	# ana kollar: 64-88 m'den çıkar, önce yataya yakın, uçta taca kalkar
+	var tips: Array = []
+	var cc := Vector3(0, 128.0, 0)
+	for i in 9:
+		var a := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
+		var d := Vector3(sin(a), 0, cos(a))
+		var y0 := rng.randf_range(62.0, 88.0)
+		var L := rng.randf_range(70.0, 105.0)
+		var p0 := d * 6.0 + Vector3(0, y0, 0)
+		var p1 := d * L * 0.5 + Vector3(0, y0 + rng.randf_range(4.0, 12.0), 0)
+		var p2 := d * L + Vector3(0, y0 + rng.randf_range(22.0, 34.0), 0)
+		limb(p0, p1, rng.randf_range(4.2, 5.6), 3.0, 9)
+		limb(p1, p2, 3.0, 1.2, 8)
+		tips.append(p2)
+	# taç: çok geniş, alçak kubbe + kol uçlarında aşağı sarkan öbekler (şemsiye kenarı)
+	var ct := crown(cc, Vector3(150.0, 34.0, 150.0), 120, 22.0, -0.2)
+	for t in tips:
+		for q in 3:
+			clump(t + Vector3(rng.randf_range(-14, 14), rng.randf_range(-6, 8), rng.randf_range(-14, 14)), 18.0, cc, cc.y - 34.0, cc.y + 34.0, 6)
+	branches_to(Vector3(0, 86.0, 0), ct, 12, 2.4)
+
+
+## Otogakure sığınağının ağacı (ref refs/oto/Otogakure_Hideout.png: "karargâh bir ağacın altına kurulmuş"): kısa, çok kalın, kıvrık
+## gövde; sığınağın iki yanından toprağa kemer yaparak inen dev kökler (giriş köklerin arasında), koyu, sık, alçak taç.
+func _oto() -> void:
+	var R := 6.5
+	limb(Vector3(0, 0, 4.0), Vector3(1.5, 14.0, 2.0), R * 1.3, R, 12)
+	limb(Vector3(1.5, 14.0, 2.0), Vector3(-1.0, 26.0, 0.0), R, R * 0.7, 12)
+	limb(Vector3(-1.0, 26.0, 0.0), Vector3(0.5, 33.0, -1.0), R * 0.7, R * 0.5, 10)
+	roots(R, 12, 24.0, Vector3(0, 0, 1), deg_to_rad(50.0))   # önü (sığınak girişi) boş: oradaki kökler aşağıdaki kemerler
+	# girişin iki yanından öne doğru kemer yapan dev kökler (yerel +z = ön: ağaç n 13'te, kapı n -6'da; eskiden -z sanılıyordu,
+	# ön kökler kapının dibine saplanıyor, "kemerler" binanın arkasına iniyordu)
+	for sx in [-1.0, 1.0]:
+		for q in 2:
+			var x0: float = sx * (6.5 + q * 4.0)   # 4+3q: içteki kök basamakların dibine saplanıp girişi daraltıyordu
+			_in_root = true
+			limb(Vector3(x0 * 0.6, 12.0 - q * 3.0, -2.0), Vector3(x0 * 1.5, 9.0 - q * 2.0, 8.0 + q * 3.0), 2.8 - q * 0.6, 2.0, 8)
+			limb(Vector3(x0 * 1.5, 9.0 - q * 2.0, 8.0 + q * 3.0), Vector3(x0 * 2.0, -0.5, 16.0 + q * 4.0), 2.0, 0.8, 8)
+			_in_root = false
+	var tips: Array = []
+	for i in 7:
+		var a := TAU * i / 7.0 + rng.randf_range(-0.2, 0.2)
+		var d := Vector3(sin(a), 0, cos(a))
+		var p0 := Vector3(0, rng.randf_range(24.0, 30.0), 0)
+		var p2 := d * rng.randf_range(22.0, 34.0) + Vector3(0, rng.randf_range(34.0, 42.0), 0)
+		limb(p0, p0.lerp(p2, 0.5) + Vector3(0, 3.0, 0), 2.4, 1.4, 8)
+		limb(p0.lerp(p2, 0.5) + Vector3(0, 3.0, 0), p2, 1.4, 0.5, 6)
+		tips.append(p2)
+	var cc := Vector3(0, 42.0, 0)
+	var ct := crown(cc, Vector3(38.0, 12.0, 38.0), 56, 9.0, -0.3)
+	branches_to(Vector3(0, 30.0, 0), ct, 8, 1.2)
 
 
 ## Yaşlı meşe (tree10): kalın gövde, geniş yayvan taç

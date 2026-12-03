@@ -1,0 +1,9 @@
+#!/usr/bin/env python
+# Chakra Warriors yerel (C++) hızlandırma eklentisi. Derleme: native/build.bat (MSVC + scons). Çıktı godot/bin/.
+# Oyun eklentiyi bulamazsa (Android, eksik dll) her işlevin betik sürümü çalışır (CwNative sınıfı yoksa).
+import os
+env = SConscript("D:/godot_cpp/SConstruct")
+env.Append(CPPPATH=["src/"])
+sources = Glob("src/*.cpp")
+lib = env.SharedLibrary("../godot/bin/cw_native{}{}".format(env["suffix"], env["SHLIBSUFFIX"]), source=sources)
+Default(lib)

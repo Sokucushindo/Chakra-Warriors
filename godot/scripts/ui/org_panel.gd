@@ -242,6 +242,19 @@ static func _tab_genel(v: VBoxContainer) -> void:
 			d["funds"] = 0
 			Menus.clear()
 			open("genel"), 320, "coin"))
+	var hb = AP()._box(v)
+	hb.add_child(UI.label(L().t("SIĞINAK"), 17, Color(0.95, 0.85, 0.65)))
+	if d.get("build", false):
+		hb.add_child(UI.label(L().t("Yer seçiliyor: köylerin dışında istediğin yere git, [F] ile kur."), 14, UI.MUTED))
+		hb.add_child(UI.button(L().t("Kurmaktan vazgeç"), func():
+			PO().build_cancel()
+			Menus.clear()
+			open("genel"), 260))
+	else:
+		hb.add_child(UI.label(L().t("Örgütün sığınağını dünyada istediğin yere taşı. Bedel: %d Ryō (önce kasadan).") % PO().BUILD_COST, 14, UI.MUTED))
+		hb.add_child(UI.button(L().t("Yeni sığınak kur"), func():
+			PO().build_start()
+			Menus.clear(), 260))
 	v.add_child(UI.button(L().t("Örgütü dağıt"), func():
 		Hud.dialog(String(d["name"]), L().t("Örgütü dağıtırsan üyeler kendi yoluna gider. Emin misin?"), [
 			{"label": L().t("Dağıt"), "cb": func():

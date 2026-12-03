@@ -115,9 +115,17 @@ func _ninja_of(vid: String, i: int, lv: int, team: String, look_ov := {}) -> Ene
 	var kind = vid if vid in ["kumo", "kiri", "iwa", "suna"] else "rogue"
 	var a = Enemy.archetype(kind, i)
 	a["respawn"] = false
+	if kind == "rogue":
+		# "kaçak" kalıbı herhangi bir köyün klanını verebiliyordu (2026-12-02 kullanıcı: "Kusa'da baskında Konoha klanları geliyor"):
+		# köy ninjası yalnız köyünün kendi klanından olur, yoksa klansız sıradan ninja
+		var vcl: Array = Data.clans.keys().filter(func(c): return c != "none" and vid in Data.clans[c].get("villages", []) and not WorldPeople.clan_extinct(String(c), vid))
+		if not vcl.is_empty() and randf() < 0.3:
+			a["clan_force"] = String(vcl.pick_random())
+		else:
+			a["no_clan"] = true
 	LazyFx.g("Stats").npc_ninja(a, lv)
 	a["xp"] = 40 + lv * 8 if team == "enemy" else 0
-	a["ryo"] = 20 + lv * 3 if team == "enemy" else 0
+	a["ryo"] = 10 + lv if team == "enemy" else 0   # ceset parası (2026-12-03: 20 + 3*sv çok kolay para)
 	if String(a["element"]) == "":
 		a["element"] = ["katon", "suiton", "fuuton", "doton", "raiton"].pick_random()   # 5 doğa eşit
 	var auto = Enemy.auto_jutsu(kind, String(a["element"]), lv)
@@ -147,7 +155,7 @@ func _real_ninja(wp: Dictionary, team: String) -> Enemy:
 	var a = WorldPeople.arch_of(wp, "jonin" if int(wp["rank"]) >= 2 else "chunin")
 	var lv = int(wp["level"])
 	a["xp"] = 40 + lv * 8 if team == "enemy" else 0
-	a["ryo"] = 20 + lv * 3 if team == "enemy" else 0
+	a["ryo"] = 10 + lv if team == "enemy" else 0   # ceset parası (2026-12-03: 20 + 3*sv çok kolay para)
 	if team == "player" and String(wp["village"]) == Progress.home():
 		a["look"]["band"] = Progress.home_info()["band"]
 	var e = Enemy.new()
@@ -496,6 +504,12 @@ func kage_killed(vid: String, by_player: bool) -> void:
 	if by_player:
 		Orgs.add_infamy(800)
 		change_relation(vid, -60)
+		var hm := Progress.home()
+		if not (hm != "" and hm != vid and LazyFx.g("WorldRelations").at_war(hm, vid)):
+			# savaş ilan etmeden Kage suikastı (2026-12-03): köy halkı kan davası güder; köyün varsa o köy de sana savaş açar (kanon)
+			Orgs.feud_start(vid)
+			if hm != "" and hm != vid and not Orgs.is_rogue():
+				LazyFx.g("WorldRelations").declare_war(vid, hm)
 		LazyFx.g("VillageFall").on_kage_killed(vid, true)
 		if LazyFx.g("VillageFall").siege(vid):
 			return   # kuşatma: köy lidersiz kalır, yeni Kage ancak kuşatma kalkınca seçilir
@@ -1294,24 +1308,62 @@ func decorate() -> void:
 func _process(dt: float) -> void:
 	if Game.player == null or Game.profile.is_empty() or Game.paused:
 		return
+	var __k0 := Time.get_ticks_usec()  # HPROF
 	_reign_tick(dt)
+	if Time.get_ticks_usec() - __k0 > 20000: print("HP _reign_tick(dt) %.0f" % ((Time.get_ticks_usec() - __k0) / 1000.0))  # HPROF
+	var __k1 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("ClanPolitics").tick(dt)   # klan bağlılığı, darbe (dünyanın tüm büyük köyleri)
+	if Time.get_ticks_usec() - __k1 > 20000: print("HP LazyFx.g('ClanPolitics').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k1) / 1000.0))  # HPROF
+	var __k2 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("ClanFolk").tick(dt)       # klan nüfusu: evlilik, doğum, terfi, yaşlılık
+	if Time.get_ticks_usec() - __k2 > 20000: print("HP LazyFx.g('ClanFolk').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k2) / 1000.0))  # HPROF
+	var __k3 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("KageSummit").tick(dt)     # dönen Kage Zirvesi (köyler sırayla ev sahibi)
+	if Time.get_ticks_usec() - __k3 > 20000: print("HP LazyFx.g('KageSummit').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k3) / 1000.0))  # HPROF
+	var __k4 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("KageGuard").tick(dt)      # Kage'nin iki koruması (yanından ayrılmaz)
+	if Time.get_ticks_usec() - __k4 > 20000: print("HP LazyFx.g('KageGuard').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k4) / 1000.0))  # HPROF
+	var __k5 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("KageInvest").tick(dt)     # köy yatırımlarının yapıları (yüklü köyde)
+	if Time.get_ticks_usec() - __k5 > 20000: print("HP LazyFx.g('KageInvest').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k5) / 1000.0))  # HPROF
+	var __k6 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("ClanScene").tick(dt)      # klan kararlarının dünyadaki sahneleri (tören, takım, devriye...)
+	if Time.get_ticks_usec() - __k6 > 20000: print("HP LazyFx.g('ClanScene').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k6) / 1000.0))  # HPROF
+	var __k7 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("Epithet").tick(dt)        # dünyanın sana taktığı lakap
+	if Time.get_ticks_usec() - __k7 > 20000: print("HP LazyFx.g('Epithet').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k7) / 1000.0))  # HPROF
+	var __k8 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("Kidnap").tick(dt)         # rehine peşinden yürür, fidye cevapları
+	if Time.get_ticks_usec() - __k8 > 20000: print("HP LazyFx.g('Kidnap').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k8) / 1000.0))  # HPROF
+	var __k9 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("AkatsukiPanel").tick(dt)  # Akatsuki ortağın takımdaysa yanında yürür
+	if Time.get_ticks_usec() - __k9 > 20000: print("HP LazyFx.g('AkatsukiPanel').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k9) / 1000.0))  # HPROF
+	var __k10 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("Capture").tick(dt)  # kaçak yakalanma / taşıma / hücre
+	if Time.get_ticks_usec() - __k10 > 20000: print("HP LazyFx.g('Capture').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k10) / 1000.0))  # HPROF
+	var __k11 := Time.get_ticks_usec()  # HPROF
 	WorldAkatsuki.heir_tick(dt)  # Amegakure'nin Rinnegan'lı yetimi (gerçek kişi: tanış, arkadaş ol ya da kehaneti durdur)
+	if Time.get_ticks_usec() - __k11 > 20000: print("HP WorldAkatsuki.heir_tick(dt) %.0f" % ((Time.get_ticks_usec() - __k11) / 1000.0))  # HPROF
+	var __k12 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("AkaRecruit").tick(dt)  # Akatsuki lideri: Gedō Mazō'nun bulduğu aday (izci, süreli dövüş, takım gönderme)
+	if Time.get_ticks_usec() - __k12 > 20000: print("HP LazyFx.g('AkaRecruit').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k12) / 1000.0))  # HPROF
+	var __k13 := Time.get_ticks_usec()  # HPROF
 	Orgs.anbu_call(dt)                  # oyuncu ANBU iken Kage'den özel emir
+	if Time.get_ticks_usec() - __k13 > 20000: print("HP Orgs.anbu_call(dt) %.0f" % ((Time.get_ticks_usec() - __k13) / 1000.0))  # HPROF
+	var __k14 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("PlayerOrg").tick(dt)      # kendi örgütün (amacına göre iş, gelir)
+	if Game.profile.get("orphan_start", false):
+		LazyFx.g("OrphanPath").tick(dt)  # Ame yetiminin çocukluğu: barınak, hayatta kalma işleri, gezgin sennin
+	if Time.get_ticks_usec() - __k14 > 20000: print("HP LazyFx.g('PlayerOrg').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k14) / 1000.0))  # HPROF
+	var __k15 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("Renown").tick(dt)         # ün: yolda katılmak isteyen / öldürmeye gelen
+	if Time.get_ticks_usec() - __k15 > 20000: print("HP LazyFx.g('Renown').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k15) / 1000.0))  # HPROF
+	var __k16 := Time.get_ticks_usec()  # HPROF
 	_raid_tick(dt)
+	if Time.get_ticks_usec() - __k16 > 20000: print("HP _raid_tick(dt) %.0f" % ((Time.get_ticks_usec() - __k16) / 1000.0))  # HPROF
+	var __k17 := Time.get_ticks_usec()  # HPROF
 	_assist_tick(dt)
+	if Time.get_ticks_usec() - __k17 > 20000: print("HP _assist_tick(dt) %.0f" % ((Time.get_ticks_usec() - __k17) / 1000.0))  # HPROF
 	if not is_kage():
 		if Exams.flags().get("kage_elect", false) and int(p().get("level", 1)) >= 200:
 			Exams.flags().erase("kage_elect")

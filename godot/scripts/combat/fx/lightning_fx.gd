@@ -313,7 +313,25 @@ static func _vx(im: ImmediateMesh, p: Vector3, u: float, v: float, a: float) -> 
 
 ## Çoklu çizgiyi tek yüzeyde kameraya dönük üçgenlerle çizer. polys: [{"p": [Vector3], "w": yarı genişlik, "a": saydamlık,
 ## "t": 1 = uçlara doğru incel}]
-static func _draw_polys(im: ImmediateMesh, mat: Material, polys: Array, cam: Vector3) -> void:
+static var _nfx = ClassDB.instantiate("CwFx") if ClassDB.class_exists("CwFx") and OS.get_environment("CW_NONATIVE") == "" else null
+## im: ArrayMesh (C++ şerit, tek dizi yüzeyi) ya da ImmediateMesh (betik yolu)
+static func _draw_polys(im: Mesh, mat: Material, polys: Array, cam: Vector3) -> void:
+	if _nfx != null and im is ArrayMesh:
+		var na: Array = _nfx.ribbon(polys, 1.0, cam, false, 1)
+		if na.is_empty():
+			return
+		var arr0 = []
+		arr0.resize(Mesh.ARRAY_MAX)
+		arr0[Mesh.ARRAY_VERTEX] = na[0]
+		arr0[Mesh.ARRAY_COLOR] = na[1]
+		arr0[Mesh.ARRAY_TEX_UV] = na[2]
+		arr0[Mesh.ARRAY_INDEX] = na[3]
+		(im as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr0)
+		(im as ArrayMesh).surface_set_material((im as ArrayMesh).get_surface_count() - 1, mat)
+		return
+	if im is ArrayMesh:
+		_draw_polys_arr(im, mat, polys, cam)
+		return
 	var any = false
 	for pl in polys:
 		if (pl["p"] as Array).size() >= 2:
@@ -355,9 +373,86 @@ static func _draw_polys(im: ImmediateMesh, mat: Material, polys: Array, cam: Vec
 	im.surface_end()
 
 
+## _draw_polys'un betik dizi sürümü (C++ yokken ArrayMesh için): aynı tepe / üçgen düzeni
+static func _draw_polys_arr(im: ArrayMesh, mat: Material, polys: Array, cam: Vector3) -> void:
+	var vs := PackedVector3Array()
+	var cs := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var ix := PackedInt32Array()
+	for pl in polys:
+		var pts: Array = pl["p"]
+		var m = pts.size()
+		if m < 2:
+			continue
+		var col = Color(1, 1, 1, float(pl["a"]))
+		var w0 = float(pl["w"])
+		var tap = float(pl.get("t", 1.0))
+		var base = vs.size()
+		for i in m:
+			var p: Vector3 = pts[i]
+			var tn: Vector3 = Vector3(pts[mini(i + 1, m - 1)]) - Vector3(pts[maxi(i - 1, 0)])
+			var sd: Vector3 = tn.cross(cam - p)
+			if sd.length_squared() < 0.000000001:
+				sd = Vector3.RIGHT
+			var f = float(i) / float(m - 1)
+			sd = sd.normalized() * (w0 * lerpf(1.0, 0.3 + 0.7 * sin(PI * (0.06 + 0.88 * f)), tap))
+			vs.append(p + sd)
+			vs.append(p - sd)
+			uvs.append(Vector2(f, 0.0))
+			uvs.append(Vector2(f, 1.0))
+			cs.append(col)
+			cs.append(col)
+		for i in m - 1:
+			var l0 = base + i * 2
+			ix.append_array([l0, l0 + 1, l0 + 2, l0 + 2, l0 + 1, l0 + 3])
+	if vs.is_empty():
+		return
+	var arr = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_COLOR] = cs
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = ix
+	im.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	im.surface_set_material(im.get_surface_count() - 1, mat)
+
+
+## _tube'un betik dizi sürümü: [tepe, normal, uv] (indekssiz)
+static func _tube_arr(pts: Array, rads: Array, sides: int, k: float) -> Array:
+	var n = pts.size()
+	if n < 2:
+		return []
+	var fr = _frames(pts)
+	var rings = []
+	var norms = []
+	for i in n:
+		var f: Array = fr[i]
+		var ring = []
+		var nr = []
+		for s in sides + 1:
+			var a = TAU * s / sides
+			var dv: Vector3 = f[2] * cos(a) + f[1] * sin(a)
+			ring.append(Vector3(pts[i]) + dv * float(rads[i]) * k)
+			nr.append(dv)
+		rings.append(ring)
+		norms.append(nr)
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in n - 1:
+		var u0 = float(i) / (n - 1)
+		var u1 = float(i + 1) / (n - 1)
+		for s in sides:
+			for q in [[i, s, u0], [i + 1, s + 1, u1], [i + 1, s, u1], [i, s, u0], [i, s + 1, u0], [i + 1, s + 1, u1]]:
+				ns.append(norms[q[0]][q[1]])
+				uv.append(Vector2(q[2], float(q[1]) / sides))
+				vs.append(rings[q[0]][q[1]])
+	return [vs, ns, uv]
+
+
 ## Dünya koordinatında her kare yeniden çizilen taşıyıcı: fn(im, node, dt, age) -> bool
 static func _host(n: Node, fn: Callable) -> Ticker:
-	var im = ImmediateMesh.new()
+	var im = ArrayMesh.new()   # kare başı şerit: dizilerle tek seferde (ImmediateMesh tepe başına 3 çağrı)
 	var mi = _mi(im, null)
 	mi.extra_cull_margin = 40.0
 	var t = _tick(n, Vector3.ZERO, func(node, dt, age) -> bool:
@@ -569,7 +664,7 @@ static func orb_node(n: Node, size: float, col := CYAN) -> Node3D:
 	fq.scale = Vector3.ONE * size * 3.2
 	fq.extra_cull_margin = size * 3.0
 	root.add_child(fq)
-	var im = ImmediateMesh.new()
+	var im = ArrayMesh.new()
 	var ami = _mi(im, null)
 	ami.extra_cull_margin = size * 4.0
 	var mat = _bmat(col)
@@ -800,7 +895,18 @@ static func _dragon_head_mesh() -> ArrayMesh:
 
 
 ## Gövde tüpü (dünya koordinatı, her kare yeniden örülür): pts baştan kuyruğa, rads yarıçap, k ölçek (parıltı kabuğu için)
-static func _tube(im: ImmediateMesh, pts: Array, rads: Array, sides: int, k: float) -> void:
+static func _tube(im: Mesh, pts: Array, rads: Array, sides: int, k: float) -> void:
+	if im is ArrayMesh:
+		var na: Array = _nfx.tube(pts, rads, sides, k) if _nfx != null else _tube_arr(pts, rads, sides, k)
+		if na.is_empty():
+			return
+		var arr0 = []
+		arr0.resize(Mesh.ARRAY_MAX)
+		arr0[Mesh.ARRAY_VERTEX] = na[0]
+		arr0[Mesh.ARRAY_NORMAL] = na[1]
+		arr0[Mesh.ARRAY_TEX_UV] = na[2]
+		(im as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr0)
+		return
 	var fr = _frames(pts)
 	var n = pts.size()
 	var rings = []
@@ -849,8 +955,8 @@ static func dragon(n: Node, s: float, length: float, radius: float, col := CYAN)
 	var hist = []
 	var stt = {"next": 0.0, "polys": [], "fade": 1.0}
 	var hw = weakref(head)
-	var bim = ImmediateMesh.new()   # pürüzsüz gövde (seçilir koyu elektrik mavisi, beyaz damar, camgöbeği kenar)
-	var gim = ImmediateMesh.new()   # üstünde toplamalı parıltı kabuğu
+	var bim = ArrayMesh.new()   # pürüzsüz gövde (seçilir koyu elektrik mavisi, beyaz damar, camgöbeği kenar)
+	var gim = ArrayMesh.new()   # üstünde toplamalı parıltı kabuğu
 	var host = _host(n, func(im, node, dt, age) -> bool:
 		var h = hw.get_ref()
 		var alive = h != null and is_instance_valid(h) and h.is_inside_tree()

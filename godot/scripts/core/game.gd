@@ -18,14 +18,14 @@ var biome_img: Image
 var settings := {
 	"sens": 1.0, "ui_scale": 1.0, "fov": 70.0, "music": 0.5, "sfx": 0.8, "view": 1.0, "fullscreen": false, "display": "", "win_mode": "", "resolution": "",
 	"shadows": true, "outline": true, "dreamy": false, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
-	"vsync": true, "max_fps": 0,   # dikey eşitleme, FPS sınırı (0: sınırsız)
+	"vsync": true, "max_fps": 60, "frame_v": 1,   # dikey eşitleme, FPS sınırı (0: sınırsız; 2026-12-02 varsayılan 60: kart boşuna 144 çizip ısınıyordu)
 	"master": 1.0,   # ana ses düzeyi (müzik ve efektlerin üstünde)
 	"ui_vol": 1.0, "bg_mute": false,   # arayüz tık sesleri; pencere arka plandayken sessiz
 	"autosave": 10, "shake": 2,   # otomatik kayıt (dakika, 0: kapalı); kamera sarsıntısı (0 kapalı, 1 az, 2 normal)
 	"lang": "",   # arayüz dili: "tr" / "en" ("": bilgisayarın diline göre)
 	# ayrıntılı grafik (kalite ön ayarı bunları birlikte kurar; tek tek de değişir)
 	"look": 2,   # görünüm sürümü: 2 = yumuşak filtre kapalı + hafif doygun renk (eski kayıtlarda bir kez uygulanır)
-	"aa": 2, "ssao": true, "res_scale": 1.0, "grass": 3, "crowd": 2, "potato": false,
+	"aa": 2, "ssao": true, "res_scale": 1.0, "upscale": 0, "grass": 3, "crowd": 2, "potato": false,
 }
 var profile: Dictionary = {}
 var paused := false
@@ -130,14 +130,64 @@ func _crowd_rate(dt: float) -> void:
 		Engine.physics_ticks_per_second = 30
 	elif cur == 30 and (not crowd or fps > 57.0):
 		Engine.physics_ticks_per_second = 60
+	# fizik ölüm sarmalı (2026-12-03, 60 kişi: kare başına 3-4 fizik adımı, fizik 73 ms/kare): kalabalıkta kare başına en çok 2 adım;
+	# aşırı yükte oyun bir an yavaşlar ama donmaz. Kalabalık dağılınca motor varsayılanı (8)
+	var steps := 2 if crowd else 8
+	if Engine.max_physics_steps_per_frame != steps:
+		Engine.max_physics_steps_per_frame = steps
+	# efekt ışığı sınırı (2026-12-03, 60 kişi ölçümü: efekt ışıkları kapalıyken +%20 FPS — her hareketli model her ışıkla
+	# eşleştiriliyor): kalabalıkta kameraya 15 m'den uzak efekt ışıkları aynı anda en çok FXL_MAX; yakındakiler ve oyuncununkiler hep yanar
+	var cb := Callable(self, "_fxl_added")
+	if crowd and not get_tree().node_added.is_connected(cb):
+		get_tree().node_added.connect(cb)
+	elif not crowd and get_tree().node_added.is_connected(cb):
+		get_tree().node_added.disconnect(cb)
+		_fxl.clear()
+
+
+const FXL_MAX := 8
+var _fxl: Array = []   # açık uzak efekt ışıkları (weakref)
+func _fxl_added(n: Node) -> void:
+	if not (n is OmniLight3D or n is SpotLight3D):
+		return
+	var cs := get_tree().current_scene
+	var top: Node = n
+	while top != null and top.get_parent() != cs:
+		top = top.get_parent()
+	if top == null or top == world or top == player:
+		return   # dünya / köy / iç mekân ışığı ya da oyuncunun kendi efekti
+	var sc = top.get_script()
+	if sc != null and String(sc.resource_path).begins_with("res://scripts/world/"):
+		return
+	_fxl_check.call_deferred(weakref(n))   # konum ekledikten sonra veriliyor (put: önce add_child): kare sonunda bak
+
+
+func _fxl_check(w: WeakRef) -> void:
+	var n = w.get_ref()
+	if n == null or not is_instance_valid(n) or not n.is_inside_tree():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not (n is Node3D) or cam.global_position.distance_squared_to((n as Node3D).global_position) < 225.0:
+		return
+	for i in range(_fxl.size() - 1, -1, -1):
+		var l = _fxl[i].get_ref()
+		if l == null or not is_instance_valid(l) or not l.is_inside_tree() or not l.visible:
+			_fxl.remove_at(i)
+	if _fxl.size() >= FXL_MAX:
+		(n as Node3D).visible = false
+		return
+	_fxl.append(weakref(n))
 
 
 func _process(dt: float) -> void:
+	_fps_tick()
 	if not paused and not get_tree().paused:
 		clock += dt
 		thr_tick(dt)
 		if player != null:
 			LazyFx.warm_bg()
+			if Engine.get_process_frames() % 10 == 0:
+				CharacterModel.lod_rank_tick(get_tree())   # kalabalık savaşta yakın/orta/uzak sıra kademesi (kapalı: ölçülen kazanç yok)
 			_crowd_rate(dt)
 		# otomatik kayıt: yalnız oyun akarken (menüde / duraklatmada sayılmaz)
 		var every := int(settings.get("autosave", 10))
@@ -198,6 +248,10 @@ func rescale_view(old_v: float, new_v: float) -> void:
 
 ## Pencere arka plana geçince sesi kapat (ayar açıksa), öne gelince geri aç
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_focused = false
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focused = true
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and bool(settings.get("bg_mute", false)):
 		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
@@ -282,6 +336,8 @@ func _load_world() -> void:
 		roads.append({"a": rl["a"], "b": rl["b"], "kind": rl["kind"], "pts": pts})
 	_fix_village_roads()
 	_hokage_stair_roads()
+	_ravines_setup()   # Kannabi / Tenchi köprü yarıkları: arazi yaması + yol köprünün üstünden
+	_hozuki_road()     # Kusa -> Hōzuki-jō (kaleyi Kusagakure yönetir)
 	for ri in range(roads.size()):
 		var pts: PackedVector2Array = roads[ri]["pts"]
 		for si in range(pts.size() - 1):
@@ -297,6 +353,9 @@ func _load_world() -> void:
 					_road_grid[k].append([ri, si])
 	rivers = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/rivers.json"))
 	pois = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/pois.json"))
+	patches.append(_taki_patch())   # Takigakure: dev ağacın kök adasını saran göl (yollar alçak set üstünden adaya geçer)
+	patches.append(_tani_patch())   # Tanigakure: vadinin tabanı boyunca akan nehir yatağı (Nehirler Ülkesi)
+	_nterr_sync()
 
 
 ## Godot dünya koordinatı -> harita (x doğu, y kuzey)
@@ -304,10 +363,252 @@ func to_map(p: Vector3) -> Vector2:
 	return Vector2(p.x, -p.z)
 
 
+## TANIGAKURE NEHRİ (Narutopedia: Nehirler Ülkesi'nin vadi köyü): vadinin ekseni (yerel n) boyunca, ana caddenin doğusunda (yerel
+## x = TANI_RIVER_X) akan 14 m genişliğinde nehir yatağı; yol geçişlerinde set (köprü BuildSites.tani'de).
+const TANI_RIVER_X := 16.0
+const TANI_RIVER_HW := 7.0
+var tani_water := 0.0
+func _tani_patch() -> Dictionary:
+	var v: Dictionary = village("tani")
+	var c := from_map(Vector2(float(v["x"]), float(v["y"])))
+	var L := float(v["r"]) * 1.6
+	var size := L + 60.0
+	var pres := 2.0
+	var n := int(size / pres) + 2
+	var px0 := c.x - size * 0.5
+	var pz0 := c.z - size * 0.5
+	var base := terrain_height(c.x, c.z)
+	tani_water = base - 1.2
+	var data := PackedFloat32Array()
+	data.resize(n * n)
+	for iz in n:
+		for ix in n:
+			var x := px0 + (ix + 0.5) * pres
+			var z := pz0 + (iz + 0.5) * pres
+			var h := terrain_height(x, z)
+			var lx := x - c.x
+			var ln := c.z - z
+			var dx := absf(lx - TANI_RIVER_X)
+			var along := 1.0 - smoothstep(L * 0.46, L * 0.5, absf(ln))
+			if dx < TANI_RIVER_HW + 3.0 and along > 0.0:
+				var bed := tani_water - lerpf(2.4, 0.6, smoothstep(TANI_RIVER_HW - 3.0, TANI_RIVER_HW, dx))
+				if dx > TANI_RIVER_HW:
+					bed = lerpf(tani_water + 0.2, h, smoothstep(TANI_RIVER_HW, TANI_RIVER_HW + 3.0, dx))
+				h = lerpf(h, minf(h, bed), along)
+				if road_dist(x, z) < 6.0:
+					h = maxf(h, tani_water + 0.4)
+			data[iz * n + ix] = h
+	return {"id": "tani", "x0": px0, "z0": pz0, "size": size, "n": n, "res": pres, "fade": 8.0, "data": data,
+		"tex": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, data.to_byte_array()))}
+
+
+## TAKIGAKURE GÖLÜ (ref refs/taki/Takigakure.png — anime: köy dev bir ağacın çevresine kurulu, ağaç gölün ortasındaki kök
+## adasında; Narutopedia: "şelale mağaralarının çıkışı köyün ortasındaki büyük göle açılır"). Ada (TAKI_ISLAND) köy zemininde
+## kalır; TAKI_ISLAND..TAKI_LAKE arası göl; köy yolları gölü alçak set üstünden geçer (üstüne ahşap güverte BuildSites.taki kurar).
+const TAKI_LAKE := 205.0
+const TAKI_ISLAND := 78.0
+var taki_water := 0.0
+func _taki_patch() -> Dictionary:
+	var v: Dictionary = village("taki")
+	var c := from_map(Vector2(float(v["x"]), float(v["y"])))
+	var R := TAKI_LAKE
+	var size := (R + 50.0) * 2.0
+	var pres := 2.0
+	var n := int(size / pres) + 2
+	var px0 := c.x - size * 0.5
+	var pz0 := c.z - size * 0.5
+	var lo := 1e9
+	for k in 48:
+		var a := TAU * k / 48.0
+		lo = minf(lo, terrain_height(c.x + cos(a) * (R + 6.0), c.z + sin(a) * (R + 6.0)))
+	taki_water = lo - 1.0
+	var data := PackedFloat32Array()
+	data.resize(n * n)
+	for iz in n:
+		for ix in n:
+			var x := px0 + (ix + 0.5) * pres
+			var z := pz0 + (iz + 0.5) * pres
+			var r := Vector2(x - c.x, z - c.z).length()
+			var base := terrain_height(x, z)
+			var h := base
+			if r < TAKI_ISLAND:   # kök adası: kenara doğru suya iner
+				h = lerpf(base, taki_water + 0.6, smoothstep(TAKI_ISLAND - 26.0, TAKI_ISLAND, r))
+			elif r < R - 2.0:
+				h = taki_water - lerpf(1.0, 5.0, minf(smoothstep(TAKI_ISLAND, TAKI_ISLAND + 30.0, r), smoothstep(R - 2.0, R - 32.0, r)))
+			elif r < R + 2.0:
+				h = lerpf(taki_water - 1.0, taki_water + 0.5, smoothstep(R - 2.0, R + 2.0, r))
+			elif r < R + 30.0:
+				h = lerpf(taki_water + 0.5, maxf(base, taki_water + 0.5), smoothstep(R + 2.0, R + 30.0, r))
+			if r >= TAKI_ISLAND - 4.0 and r < R + 4.0 and road_dist(x, z) < 7.0:
+				h = maxf(h, taki_water + 0.45)   # yol seti (güverte altında)
+			data[iz * n + ix] = h
+	return {"id": "taki", "x0": px0, "z0": pz0, "size": size, "n": n, "res": pres, "fade": 16.0, "data": data,
+		"tex": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, data.to_byte_array()))}
+
+
 ## Hōzuki-jō göl yatağı (4. arazi yaması, açılışta hesaplanır): gölün içi kıyıdan yumuşakça iner, ortası derin. Su yüzeyi
 ## kıyı halkasının en alçak zemininin 1.2 m altında (eskiden halkanın en YÜKSEK zemininin üstündeydi: su ovanın üstünde havada
 ## bir levha gibi duruyor, kıyı kayaları ve göl dibi havada kalıyordu — 2026-12-01 kullanıcı).
 var hozuki_water := 0.0
+## ÇİMEN ÜLKESİ KÖPRÜLERİ (2026-12-02 kullanıcı: "Kannabi Köprüsü, Tenchi Köprüsü bu bölgede, animedeki gibi getir"; ref
+## refs/kusa/Kannabi_Bridge.PNG, Tenchi_Bridge.png): ana yolu dik kesen derin yarık (arazi yaması, dik duvar) + üstünde köprü
+## (BuildSites -> KusaBridges). Yol noktaları köprü boyunca güverte yüksekliğinde ("ys"), yarık kısmı boyanmaz ("nopaint").
+const RAVINE_DEF := [
+	{"id": "kannabi_bridge", "name": "Kannabi Köprüsü", "road": ["kusa", "taki"], "f": 0.25, "hw": 26.0, "depth": 40.0, "len": 520.0, "arch": 0.0},
+	{"id": "tenchi_bridge", "name": "Tenchi Köprüsü", "road": ["ame", "kusa"], "f": 0.5, "hw": 58.0, "depth": 60.0, "len": 700.0, "arch": 0.0},   # ep 39-41: çok geniş, düz tabanlı yarık, uzun düz ahşap köprü
+]
+var ravines: Array = []   # {id, name, c (harita), dir (yol yönü), hw, depth, len, y (güverte ucu), arch, seed}
+
+
+func _ravines_setup() -> void:
+	for d in RAVINE_DEF:
+		var rd: Dictionary = {}
+		for r0 in roads:
+			if r0["kind"] == "road" and ((r0["a"] == d["road"][0] and r0["b"] == d["road"][1]) or (r0["a"] == d["road"][1] and r0["b"] == d["road"][0])):
+				rd = r0
+				break
+		if rd.is_empty():
+			continue
+		var pts: PackedVector2Array = rd["pts"]
+		var tot := 0.0
+		for k in pts.size() - 1:
+			tot += pts[k].distance_to(pts[k + 1])
+		var want: float = tot * float(d["f"])
+		var acc := 0.0
+		var c := pts[0]
+		var dir := Vector2.UP
+		for k in pts.size() - 1:
+			var sl := pts[k].distance_to(pts[k + 1])
+			if acc + sl >= want:
+				c = pts[k].lerp(pts[k + 1], (want - acc) / sl)
+				dir = (pts[k + 1] - pts[k]).normalized()
+				break
+			acc += sl
+		var hw: float = d["hw"]
+		# güverte: iki kenarın yüksekliğinin büyüğü (alçak taraf köprü başı rampasıyla çıkar)
+		var ha := terrain_height(c.x - dir.x * (hw + 14.0), -(c.y - dir.y * (hw + 14.0)))
+		var hb := terrain_height(c.x + dir.x * (hw + 14.0), -(c.y + dir.y * (hw + 14.0)))
+		var rv := {"id": d["id"], "name": d["name"], "c": c, "dir": dir, "hw": hw, "depth": float(d["depth"]), "len": float(d["len"]),
+			"y": maxf(ha, hb) + 0.3, "ya": ha, "yb": hb, "arch": float(d["arch"]), "seed": float(absi(hash(String(d["id"]))) % 100) * 0.37}
+		patches.append(_ravine_patch(rv))
+		ravines.append(rv)
+		_ravine_road(rd, rv)
+		world_info["landmarks"].append({"id": d["id"], "name": d["name"], "x": c.x, "y": c.y, "r": float(d["len"]) * 0.5, "base": float(rv["y"])})
+
+
+## Yarığın yüksekliği (harita noktası, taban yükseklik): yol yönünde (s) dik duvarlı, boyunca (t) dalgalı kenarlı, uçlarda sığlaşır
+## Hōzuki-jō (Narutopedia: "Kusagakure'nin kontrolündeki büyük kale, suçlu hapishanesi"; Kusa kutuyu saklamak için yaptı):
+## Kusa'dan kalenin köprüsünün kara ayağına yol + haritada / bölge adında "Hōzuki-jō"
+func _hozuki_road() -> void:
+	var H = load("res://scripts/world/hozuki_castle.gd")
+	var v: Dictionary = village("kusa")
+	if v.is_empty():
+		return
+	var c := Vector2(float(v["x"]), float(v["y"]))
+	var s := Vector2(H.MAP.x, H.MAP.y - (H.LAKE_R + 30.0))   # köprünün kara ayağının önü (kalenin güneyi)
+	var dir := (s - c).normalized()
+	var a0 := c + dir * float(v["r"]) * 0.95
+	var pts := PackedVector2Array()
+	var side := Vector2(-dir.y, dir.x)
+	for k in 9:
+		var t := float(k) / 8.0
+		pts.append(a0.lerp(s, t) + side * sin(t * PI) * 90.0)   # hafif kıvrım (dümdüz cetvel yol olmasın)
+	roads.append({"a": "kusa", "b": "hozuki", "kind": "road", "pts": pts})
+	world_info["landmarks"].append({"id": "hozuki", "name": "Hōzuki-jō", "x": H.MAP.x, "y": H.MAP.y, "r": float(H.LAKE_R) + 40.0, "base": terrain_height(H.MAP.x, -H.MAP.y)})
+
+
+func ravine_h(rv: Dictionary, m: Vector2, base: float) -> float:
+	var rel: Vector2 = m - (rv["c"] as Vector2)
+	var dir: Vector2 = rv["dir"]
+	var s := absf(rel.dot(dir))
+	var t := rel.dot(Vector2(-dir.y, dir.x))
+	var L: float = float(rv["len"]) * 0.5
+	if absf(t) > L:
+		return base
+	var sd: float = rv["seed"]
+	var edge: float = float(rv["hw"]) * (1.0 + 0.16 * sin(t * 0.031 + sd) + 0.08 * sin(t * 0.087 + sd * 2.0))
+	if s > edge + 3.0:
+		return base
+	var taper := 1.0 - smoothstep(L - 110.0, L, absf(t))
+	var wall := smoothstep(edge + 3.0, edge - 6.0, s)
+	var inner := smoothstep(edge * 0.8, 0.0, s)
+	var floor_h: float = minf(float(rv["ya"]), float(rv["yb"])) - float(rv["depth"]) + 3.0 * sin(t * 0.05 + sd) + 2.0 * sin(t * 0.13) - inner * 5.0
+	floor_h = maxf(floor_h, 2.5)   # deniz seviyesinin altına inmesin (deniz yüzeyi yarığın dibinde su gibi görünüyordu)
+	return lerpf(base, minf(base, floor_h), wall * taper)
+
+
+func _ravine_patch(rv: Dictionary) -> Dictionary:
+	var c: Vector2 = rv["c"]
+	var size: float = float(rv["len"]) + 60.0
+	var pres := 2.5
+	var n := int(size / pres) + 2
+	var px0: float = c.x - size * 0.5
+	var pz0: float = -c.y - size * 0.5
+	var data := PackedFloat32Array()
+	data.resize(n * n)
+	for iz in n:
+		for ix in n:
+			var x := px0 + (ix + 0.5) * pres
+			var z := pz0 + (iz + 0.5) * pres
+			data[iz * n + ix] = ravine_h(rv, Vector2(x, -z), terrain_height(x, z))
+	return {"id": rv["id"], "x0": px0, "z0": pz0, "size": size, "n": n, "res": pres, "fade": 12.0, "data": data,
+		"tex": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, data.to_byte_array()))}
+
+
+## Yol köprüden geçer: yarığı kesen parçaya köprü noktaları eklenir (güverte yüksekliği "ys"; yarık kısmı "nopaint")
+func _ravine_road(rd: Dictionary, rv: Dictionary) -> void:
+	var p: PackedVector2Array = rd["pts"]
+	var c: Vector2 = rv["c"]
+	var dir: Vector2 = rv["dir"]
+	var span: float = float(rv["hw"]) + 16.0
+	var best := -1
+	var bd := 1e9
+	for si in p.size() - 1:
+		var ab := p[si + 1] - p[si]
+		var tq := clampf((c - p[si]).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		var dq := (p[si] + ab * tq).distance_to(c)
+		if dq < bd:
+			bd = dq
+			best = si
+	if best < 0:
+		return
+	var fwd: Vector2 = (p[best + 1] - p[best]).normalized()
+	var sg := 1.0 if fwd.dot(dir) >= 0.0 else -1.0
+	var ins := PackedVector2Array()
+	var ys := []
+	var N := 12
+	for k in N + 1:
+		var u := -span + 2.0 * span * k / N
+		ins.append(c + dir * u * sg)
+		var tt := float(k) / N
+		ys.append(float(rv["y"]) + float(rv["arch"]) * sin(PI * tt))
+	var np := PackedVector2Array()
+	var nys := []
+	var old_ys: Array = rd.get("ys", [])
+	var old_nop: Dictionary = rd.get("nopaint", {})
+	var nop := {}
+	# köprüye en yakın parçanın ucunda önceki / sonraki noktalar köprü boyunun dışında kalmalı
+	for k in best + 1:
+		if p[k].distance_to(c) < span:
+			continue
+		if old_nop.has(k):
+			nop[np.size()] = true
+		np.append(p[k]); nys.append(old_ys[k] if k < old_ys.size() else NAN)
+	var s0 := np.size()
+	np.append_array(ins); nys.append_array(ys)
+	for k in range(best + 1, p.size()):
+		if p[k].distance_to(c) < span:
+			continue
+		if old_nop.has(k):
+			nop[np.size()] = true
+		np.append(p[k]); nys.append(old_ys[k] if k < old_ys.size() else NAN)
+	for k in range(s0, s0 + ins.size() - 1):
+		nop[k] = true   # köprü: arazide yol boyanmaz (yarık duvarına / güverte altına toprak yol çizilmesin)
+	rd["pts"] = np
+	rd["ys"] = nys
+	rd["nopaint"] = nop
+
+
 func _hozuki_patch() -> Dictionary:
 	var H = load("res://scripts/world/hozuki_castle.gd")
 	var c := from_map(H.MAP)
@@ -400,8 +701,28 @@ func detail_amp(x: float, z: float) -> float:
 	return _bytes_bilin(biome_bytes, c[0], 3, c[1], c[2])
 
 
+## C++ arazi (native/ CwTerrain, terrain_height ile birebir; eşdeğerlik tests/dbg_terrain_cmp.gd). Yoksa (Android) betik yolu.
+var _nterr: RefCounted = null
+var _nterr_pc := -1
+func _nterr_sync() -> void:
+	if not ClassDB.class_exists("CwTerrain") or OS.get_environment("CW_NONATIVE") != "" or hw < 2:
+		_nterr = null
+		return
+	var t: RefCounted = ClassDB.instantiate("CwTerrain")
+	t.setup(heights, hw, hh, x0, y1, res, biome_bytes, shape_bytes, detail_max)
+	t.set_patches(patches)
+	_nterr_pc = patches.size()
+	_nterr = t
+
+
 ## Arazi yüksekliği (x, z Godot dünya koordinatı)
 func terrain_height(x: float, z: float) -> float:
+	if _nterr != null and _nterr_pc == patches.size():
+		return _nterr.height(x, z)
+	return terrain_height_gd(x, z)
+
+
+func terrain_height_gd(x: float, z: float) -> float:
 	var c := _macro_cell(x, z)
 	var i: int = c[0]
 	var tx: float = c[1]
@@ -774,7 +1095,7 @@ func setup_height_material(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("detail_max", detail_max)
 	var rects := []
 	var infos := []
-	for k in 4:
+	for k in 8:
 		if k < patches.size():
 			var pt: Dictionary = patches[k]
 			mat.set_shader_parameter("patch%d" % k, pt["tex"])
@@ -1135,6 +1456,10 @@ func load_settings() -> void:
 		if int(cf.get_value("ayarlar", "look", 0)) < 2:
 			settings["dreamy"] = false   # yeni varsayılan görünüm bir kez uygulanır; sonra ayarlardan açılabilir
 			settings["look"] = 2
+		if int(cf.get_value("ayarlar", "frame_v", 0)) < 1:   # bir kez: "Sınırsız" kalmış FPS sınırı 60'a (isteyen ayardan açar)
+			if int(settings["max_fps"]) == 0:
+				settings["max_fps"] = 60
+			settings["frame_v"] = 1
 		if not cf.has_section_key("ayarlar", "aa"):   # ayrıntılı grafik öncesi kayıt: ayrıntılar kalite ön ayarından
 			_quality_details(int(settings["quality"]))
 	else:
@@ -1222,6 +1547,17 @@ func apply_graphics() -> void:
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(aa, 0, 3)]
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 			vp.scaling_3d_scale = clampf(float(settings.get("res_scale", 1.0)) * display_render_scale(), 0.25, 1.0)
+			# görüntü yükseltme (2026-12-02 kullanıcı: "DLSS ve FSR desteği"): motorun kendi AMD FSR 1.0 / FSR 2.2'si (DLSS motorda yok).
+			# FSR 2.2 zamansal: kendi kenar yumuşatmasını yapar (MSAA / FXAA kapanır), yalnız Forward+'ta çalışır -> telefonda FSR 1.0
+			var up := clampi(int(settings.get("upscale", 0)), 0, 2)
+			var fwd: bool = RenderingServer.get_current_rendering_method() == "forward_plus"
+			if up == 2 and not fwd:
+				up = 1
+			vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][up]
+			vp.fsr_sharpness = 0.2
+			if up == 2:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		var potato := bool(settings.get("potato", false))
 		if vp:
 			vp.mesh_lod_threshold = 6.0 if potato else 1.0   # Patates: modeller daha erken kaba kademeye iner
@@ -1383,10 +1719,28 @@ func apply_audio() -> void:
 
 
 ## Dikey eşitleme ve FPS sınırı (ayarlardan; hemen uygulanır)
-const FPS_LIMITS := [0, 30, 60, 75, 90, 120, 144, 165, 240]
+const FPS_LIMITS := [0, 30, 40, 45, 60, 75, 90, 120, 144, 165, 240]
 func apply_frame() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(settings.get("vsync", true)) else DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = maxi(0, int(settings.get("max_fps", 0)))
+	_fps_eff = -1
+	_fps_tick()
+
+
+## Kartı boşuna koşturma (2026-12-02: oyuncunun kartı ısınıyordu): oyunda ayardaki sınır; ana menü / duraklatma / yükleme 30;
+## pencere arka plandayken 10. Testler (ayrı masaüstünde, odaksız) etkilenmez.
+var _fps_eff := -1
+var _focused := true
+var _is_test := (Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--test")) or Array(OS.get_cmdline_args()).any(func(a): return String(a).begins_with("--test"))) and not OS.has_environment("FPSCAP_REAL")
+func _fps_tick() -> void:
+	var cap := maxi(0, int(settings.get("max_fps", 60)))
+	if not _is_test:
+		if not _focused:
+			cap = 10
+		elif player == null or paused or get_tree().paused:
+			cap = 30 if cap == 0 else mini(cap, 30)
+	if cap != _fps_eff:
+		_fps_eff = cap
+		Engine.max_fps = cap
 
 
 # ------------------------------------------------------------------ kayıt

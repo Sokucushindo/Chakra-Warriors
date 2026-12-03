@@ -186,7 +186,6 @@ func _break_henge() -> void:
 
 
 func attack() -> void:
-	p.fight_until = maxf(float(p.fight_until), Game.now() + 5.0)   # savaş duruşu düz vuruşta da açılır (2026-12-01: yalnız darbe alınca açılıyordu)
 	_break_henge()
 	_quick_draw()
 	if action == "attack":
@@ -1324,8 +1323,6 @@ func _do_chakra_dash(dt: float) -> bool:
 
 # ------------------------------------------------------------------ jutsu
 func begin_cast(jid: String) -> void:
-	if jid != "henge":
-		p.fight_until = maxf(float(p.fight_until), Game.now() + 5.0)   # teknik kullanınca da savaş duruşu
 	if LazyFx.g("SpecialSlots").cast(p, jid):   # göz / kuyruklu canavar tekniği (slotta)
 		return
 	if jid != "henge":
@@ -1655,7 +1652,7 @@ func take_hit(info: Dictionary) -> void:
 	var hold: bool = info.get("combo_hold", false) and float(info.get("knock", 2.0)) <= 0.5
 	if not heavy and float(info.get("knock", 2.0)) <= 0.5 and float(info.get("stun", 0.0)) <= 0.0 and not hold:
 		return
-	if info.get("melee", false) and not heavy and not Combat.storm:
+	if info.get("melee", false) and not heavy and not Combat.storm and not info.get("combo_break", false):
 		# düz vuruşla stun yok (kullanıcı kuralı): hasar + küçük itme, saldırı/hareket kesilmez
 		p.velocity += dir * float(info.get("knock", 2.0)) * 0.25
 		return
@@ -1712,6 +1709,9 @@ func take_hit(info: Dictionary) -> void:
 		action = "hitstun"
 		hitstun_len = maxf(float(info.get("hitstun", 0.62)), Combat.combo_stun(info.get("attacker"))) if Combat.storm else 0.4
 		p.velocity = dir * info.get("knock", 2.0) * 0.35
+		if info.get("combo_break", false):   # düşmanın oturan kombosu: oyuncu da geri savrulur ve sendeler (NPC'yle aynı kural)
+			hitstun_len = maxf(hitstun_len, Combat.COMBO_STUN)
+			p.velocity = dir * float(info.get("knock", 9.0)) * 0.7 + Vector3.UP * 1.5
 		p.model.play("hit" if randf() < 0.5 else "hit_head", 0.04, 1.4, true)
 	p.model.overlay.set_pose("seal", 0.0)
 	p.model.overlay.set_pose("guard", 0.0)

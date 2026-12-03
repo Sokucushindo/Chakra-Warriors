@@ -39,6 +39,9 @@ const KITS := {
 		"bamboo": false, "sakura": false, "pond": false, "street_tree": [], "ring": Color(0.78, 0.66, 0.48), "jars": true},   # Suna: kanonda ağaç yok (çöl)
 	"rain": {"tree": [], "bush": 18, "planter": false, "hedge": Color(0.3, 0.32, 0.35), "pots": false, "well": false, "laundry": false,
 		"bamboo": false, "sakura": false, "pond": false, "street_tree": [], "ring": Color(0.42, 0.44, 0.47)},   # Ame: kanonda metal ve beton, yeşillik yok
+	# Shimo (kırağı köyü): yeşil yapraklı ağaç / çalı yok; kırağılı köknarları köyün kendi kurulumu diker
+	"frost": {"tree": [], "bush": -1, "planter": false, "hedge": Color(0.78, 0.84, 0.88), "pots": false, "well": true, "laundry": false,
+		"bamboo": false, "sakura": false, "pond": false, "street_tree": [], "ring": Color(0.6, 0.62, 0.66)},
 	"snow": {"tree": [1, 1], "bush": 18, "planter": false, "hedge": Color(0.3, 0.45, 0.32), "pots": false, "well": true, "laundry": false,
 		"bamboo": false, "sakura": false, "pond": false, "street_tree": [1], "ring": Color(0.6, 0.62, 0.66)},
 }
@@ -439,7 +442,7 @@ static func climate_of(b: Builder) -> String:
 		if counts[s] > bc:
 			bc = counts[s]; best = s
 	return {"konoha": "green", "wood": "green", "suna": "desert", "kiri": "mist", "iwa": "rock", "rock": "rock",
-		"kumo": "rock", "ame": "rain", "snow": "snow"}.get(best, "green")
+		"kumo": "rock", "ame": "rain", "snow": "snow", "shimo": "frost", "tani": "rock", "nami": "mist", "oto": "green", "yu": "green", "taki": "green", "kusa": "green"}.get(best, "green")
 
 
 static func dress(b: Builder) -> void:
@@ -607,7 +610,7 @@ static func _house_infill(c, houses: Array) -> void:
 
 
 const LANE_COL := {"green": Color(0.76, 0.66, 0.48), "mist": Color(0.64, 0.66, 0.66), "rock": Color(0.56, 0.5, 0.44),
-	"desert": Color(0.72, 0.58, 0.4), "rain": Color(0.42, 0.44, 0.47), "snow": Color(0.72, 0.72, 0.75)}
+	"desert": Color(0.72, 0.58, 0.4), "rain": Color(0.42, 0.44, 0.47), "snow": Color(0.72, 0.72, 0.75), "frost": Color(0.74, 0.76, 0.8)}
 const NC := 12.0
 
 
@@ -947,7 +950,7 @@ static func _yard(c: Ctx, h: Array) -> void:
 		if c.open(q.x, q.y, 2.0, 10.5):
 			c.put(mesh("rock_garden"), q.x, q.y, yaw + 90.0, Vector3.ONE, 200.0)
 	# çalılar: arka köşeler
-	if rng.randf() < 0.55 and c.climate != "rain":
+	if rng.randf() < 0.55 and c.climate != "rain" and int(kit["bush"]) >= 0:
 		for sx in [-1.0, 1.0]:
 			if rng.randf() < 0.6:
 				var q = at.call(sx * (hw + 0.9), hd + 0.9)
@@ -1241,7 +1244,7 @@ static func _park(c: Ctx, px: float, pn: float, r: float) -> void:
 			Builder.tree_mark(c.wxz(tx, tn), s)
 			c.put(veg(tt), tx, tn, rng.randf() * 360.0, Vector3.ONE * s, 900.0, true, -0.1)
 			c.solid_cyl(tx, tn, 0.35 * s + 0.1, 5.0 * s)
-		if rng.randf() < 0.6:
+		if rng.randf() < 0.6 and int(kit["bush"]) >= 0:
 			var ba = a + rng.randf_range(0.12, 0.25)
 			c.put(veg(kit["bush"]), px + cos(ba) * rr, pn + sin(ba) * rr, rng.randf() * 360.0, Vector3.ONE * rng.randf_range(0.6, 0.9), 260.0)
 	if kit["bamboo"] and rng.randf() < 0.5:

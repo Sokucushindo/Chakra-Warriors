@@ -6,7 +6,7 @@ extends RefCounted
 const KANJI := {"konoha": "火", "suna": "風", "kiri": "水", "kumo": "雷", "iwa": "土"}
 const PB = preload("res://scripts/actors/head_v2_b.gd")
 const COLOR := {"konoha": Color(0.8, 0.14, 0.12), "suna": Color(0.16, 0.45, 0.38), "kiri": Color(0.18, 0.38, 0.75),
-	"kumo": Color(0.95, 0.78, 0.16), "iwa": Color(0.5, 0.3, 0.2), "kusa": Color(0.3, 0.46, 0.26)}
+	"kumo": Color(0.95, 0.78, 0.16), "iwa": Color(0.5, 0.3, 0.2), "kusa": Color(0.3, 0.46, 0.26), "ame": Color(0.3, 0.34, 0.42), "taki": Color(0.6, 0.2, 0.18), "oto": Color(0.4, 0.28, 0.52), "yu": Color(0.16, 0.22, 0.4), "shimo": Color(0.3, 0.42, 0.56), "tani": Color(0.6, 0.36, 0.16)}
 ## Kage kişilikleri (kanon dışı): saç, sakal, yaş havası
 const PERSONA := {
 	"konoha": {"gender": "m", "hair": Color(0.82, 0.82, 0.84), "hair_style": "geriye", "beard": true, "skin": Color(0.95, 0.8, 0.66)},
@@ -14,7 +14,13 @@ const PERSONA := {
 	"kiri": {"gender": "f", "hair": Color(0.2, 0.25, 0.45), "hair_style": "uzun", "beard": false, "skin": Color(0.97, 0.86, 0.78)},
 	"kumo": {"gender": "m", "hair": Color(0.92, 0.9, 0.82), "hair_style": "diken", "beard": true, "skin": Color(0.55, 0.38, 0.27)},
 	"iwa": {"gender": "m", "hair": Color(0.7, 0.7, 0.72), "hair_style": "topuz", "beard": true, "skin": Color(0.92, 0.76, 0.62)},
+	"ame": {"gender": "f", "hair": Color(0.22, 0.24, 0.3), "hair_style": "uzun", "beard": false, "skin": Color(0.93, 0.84, 0.78)},
 	"kusa": {"gender": "m", "hair": Color(0.32, 0.3, 0.26), "hair_style": "geriye", "beard": true, "skin": Color(0.9, 0.74, 0.6)},
+	"tani": {"gender": "m", "hair": Color(0.2, 0.16, 0.12), "hair_style": "geriye", "beard": true, "skin": Color(0.82, 0.64, 0.48)},
+	"shimo": {"gender": "f", "hair": Color(0.9, 0.92, 0.95), "hair_style": "uzun", "beard": false, "skin": Color(0.96, 0.9, 0.86)},
+	"yu": {"gender": "m", "hair": Color(0.45, 0.42, 0.4), "hair_style": "kisa", "beard": true, "skin": Color(0.92, 0.78, 0.66)},
+	"oto": {"gender": "f", "hair": Color(0.82, 0.82, 0.86), "hair_style": "uzun", "beard": false, "skin": Color(0.94, 0.9, 0.86)},
+	"taki": {"gender": "m", "hair": Color(0.18, 0.15, 0.13), "hair_style": "uzun", "beard": false, "skin": Color(0.94, 0.8, 0.68)},
 }
 
 
@@ -29,6 +35,15 @@ static func look(vid: String) -> Dictionary:
 	if not lk.has("years"):
 		lk["years"] = 46.0 + Aging._h(vid + String(lk.get("hair_style", "")), 2) * 26.0
 		lk["age_seed"] = vid   # dinamik Kage: yeni liderin saçı/cinsiyeti
+	# küçük köyün lideri (Kage değil): köyün kendi lider kıyafeti (elle modellenmiş set), Kage cüppesi / şapkası yok
+	var lset := "set_%s_osa" % vid
+	var great := {"konoha": "set_hokage", "suna": "set_kazekage", "kiri": "set_mizukage", "kumo": "set_raikage", "iwa": "set_tsuchikage"}
+	if great.has(vid):
+		lset = String(great[vid])   # büyük köyün Kage'si: elle modellenmiş Kage tören giysisi (eski parçalı cüppe değil)
+	elif not Progress.minor_leader(vid):
+		lset = "set_kage"           # gizli köy ilan etmiş küçük köyün Kage'si (VillageRise)
+	if LazyFx.g("Gear").SETS.has(lset):
+		lk = LazyFx.g("Outfits").wear_set(lk, lset)
 	if not CharacterModel.HAIR_STYLES.has(lk["hair_style"]):
 		lk["hair_style"] = CharacterModel.HAIR_STYLES.keys()[0]
 	return lk
@@ -38,7 +53,7 @@ static func look(vid: String) -> Dictionary:
 static func hat(model: Node, vid: String) -> void:
 	if model == null or not model.has_method("_mesh_on"):
 		return
-	if vid == "kusa":   # küçük köyün lideri Osa: Kage şapkası yok
+	if Progress.minor_leader(vid):   # küçük köyün lideri (Osa): Kage şapkası yok
 		return
 	if true:   # her köy/eşya yeni tek parça örtülü şapka (eski 5 şeritli yol parçalı görünüyordu); tanımsız köy kendi rengi/kanjisi ya da Konoha
 		_hat_striker(model, vid)

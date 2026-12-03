@@ -1235,6 +1235,15 @@ void fragment() {
 		EMISSION += lamp0 * vec3(1.0, 0.55, 0.12) * g_night * 7.0;   // gündüz sönük (kullanıcı: ışıklar gündüz yanmasın)
 		ALBEDO = mix(ALBEDO, mix(vec3(0.84, 0.81, 0.72), vec3(1.0, 0.72, 0.25), g_night), lamp0 * 0.85);   // gündüz: sönük kâğıt rengi
 	}
+	if (use_vertex_color) {
+		// NEON tabela işaretleri (Ame sokakları, ref ep 129: pembe / camgöbeği / sarı neon): gece gündüz yanar
+		vec3 vn = COLOR.rgb;
+		float n_p = step(distance(vn, vec3(0.996, 0.302, 0.702)), 0.006);
+		float n_c = step(distance(vn, vec3(0.302, 0.898, 0.996)), 0.006);
+		float n_y = step(distance(vn, vec3(0.996, 0.898, 0.302)), 0.006);
+		float n_w = step(distance(vn, vec3(0.996, 0.749, 0.502)), 0.006);   // hep yanan sıcak vitrin (Ame: gün boyu karanlık)
+		EMISSION += (n_p * vec3(1.0, 0.25, 0.65) + n_c * vec3(0.25, 0.85, 1.0) + n_y * vec3(1.0, 0.85, 0.25)) * (1.6 + g_night * 2.0) + n_w * vec3(1.0, 0.62, 0.3) * (0.9 + g_night * 1.6);
+	}
 	if (g_night > 0.0 && use_vertex_color) {
 		// renk işaretleri: cam / shoji pencere, fener ışığı, kırmızı kâğıt fener (HouseKit, DoorKit, Builder.lantern)
 		vec3 vc0 = COLOR.rgb;

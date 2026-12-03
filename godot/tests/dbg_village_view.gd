@@ -16,10 +16,12 @@ func _ready() -> void:
 	Hud.close_dialog()
 	Hud.show_game_hud(false)
 	Cheats.set_on("god", true)
+	if OS.get_environment("WEATHER") != "":
+		Cheats.weather = OS.get_environment("WEATHER")
 	var vid := OS.get_environment("VID") if OS.get_environment("VID") != "" else "kusa"
 	await main.fast_travel(vid)
 	await _w(8.0)
-	Game.world.env.time_of_day = 0.42
+	Game.world.env.time_of_day = float(OS.get_environment("TOD")) if OS.get_environment("TOD") != "" else 0.42
 	var v: Dictionary = {}
 	for vv in Game.world_info["villages"]:
 		if String(vv["id"]) == vid:
@@ -61,6 +63,23 @@ func _ready() -> void:
 		print("VV tas sayisi ", cs2.count(";"))
 		if cs2 != "":
 			cams = cs2
+	if OS.get_environment("SIGNS") != "":   # tabela yazıları (virgüllü): ilk 4'ünün önüne, sokak hizasından
+		var want := OS.get_environment("SIGNS").split(",")
+		var cs3 := ""
+		var n3 := 0
+		for l in get_tree().current_scene.find_children("*", "Label3D", true, false):
+			if n3 >= 4:
+				break
+			if String(l.text) in want and (l.global_position - c).length() < 900.0:
+				var lp: Vector3 = l.global_position
+				var f: Vector3 = l.global_transform.basis.z
+				var o := lp - c
+				var fx := o.x + f.x * 12.0 + 3.0
+				var fz := o.z + f.z * 12.0
+				cs3 += "%f,1.8,%f>%f,%f,%f;" % [fx, fz, o.x, lp.y - c.y - 2.0, o.z]
+				n3 += 1
+		if cs3 != "":
+			cams = cs3
 	for cs in cams.split(";", false):
 
 		var pr := cs.split(">")

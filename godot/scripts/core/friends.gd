@@ -138,6 +138,12 @@ static func look_of(f: Dictionary) -> Dictionary:
 	if int(f.get("rank", 0)) < 1:
 		o["vest"] = null   # genin chūnin yeleği giymez (yelekli kaynaktan tanışılmış olsa da)
 	Aging.dress_person(o, f)   # tanıdıklar da yaşlanır (anne baba senden büyük, kardeş yakın yaşta)
+	if String(f.get("wid", "")) != "":   # dünya kaydı olan tanıdık (yetim arkadaşlar): Akatsuki'ye katıldıysa pelerinli
+		var wp: Dictionary = WorldPeople.get_p(String(f["wid"]))
+		if not wp.is_empty() and WorldAkatsuki.is_member(wp):
+			var a := {"look": o}
+			WorldAkatsuki.dress(a, wp)
+			o = a["look"]
 	return o
 
 

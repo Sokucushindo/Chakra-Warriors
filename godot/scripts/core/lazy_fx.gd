@@ -264,6 +264,9 @@ const PATHS := {
 	"VillageBake": "res://scripts/world/village_bake.gd",
 	"VillageRuin": "res://scripts/world/village_ruin.gd",
 	"VillageFall": "res://scripts/core/village_fall.gd",
+	"VillageRise": "res://scripts/core/village_rise.gd",
+	"AkaExtract": "res://scripts/core/aka_extract.gd",
+	"Furni": "res://scripts/world/furni.gd",
 	"VillageSpots": "res://scripts/world/village_spots.gd",
 	"VillageStyles": "res://scripts/world/village_styles.gd",
 	"WaterArt": "res://scripts/combat/water_art.gd",
@@ -298,6 +301,7 @@ const PATHS := {
 	"OrgPanel": "res://scripts/ui/org_panel.gd",
 	"BeastTransfer": "res://scripts/core/beast_transfer.gd",
 	"PlayerOrg": "res://scripts/core/player_org.gd",
+	"OrphanPath": "res://scripts/core/orphan_path.gd",
 	"Renown": "res://scripts/core/renown.gd",
 	"WorldKin": "res://scripts/core/world_kin.gd",
 	"WorldNews": "res://scripts/core/world_news.gd",
@@ -308,10 +312,32 @@ const PATHS := {
 static var _c := {}
 static var _main_id := OS.get_main_thread_id()
 
+## Her karede çalışan / ilk dakikada kesin kullanılan sistemler: ana menüde arka çekirdeklerde HEP BİRLİKTE derlenir (2026-12-02
+## ölçüm: oyun sırasında ilk çağrıda her biri 100-400 ms donduruyordu — Kage zirvesi 340, hapis 407, Akatsuki paneli 302...)
+const CORE := ["ClanPolitics", "ClanFolk", "KageSummit", "KageGuard", "KageInvest", "ClanScene", "Epithet", "Kidnap", "AkatsukiPanel",
+	"Capture", "AkaRecruit", "PlayerOrg", "Renown", "WorldKin", "WorldNews", "WorldAmbition", "WorldRelations", "VillageRise", "Furni",
+	"KageOffice", "SecretUnits", "KageAttire", "VillageFall", "Outfits", "Props", "Loft", "AkaExtract", "BeastTransfer", "OrgPanel",
+	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "RogueKin", "WorldFolk"]
+static var _core_req := false
+static func warm_core() -> void:
+	if _core_req or OS.has_feature("mobile") or OS.has_feature("android"):
+		return
+	_core_req = true
+	for n in CORE:
+		if PATHS.has(n) and not _c.has(n):
+			ResourceLoader.load_threaded_request(PATHS[n], "", true)
+
+
 static func g(n: String):
 	var s = _c.get(n)
 	if s == null:
-		s = load(PATHS[n])
+		if _core_req and ResourceLoader.load_threaded_get_status(PATHS[n]) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]:
+			s = ResourceLoader.load_threaded_get(PATHS[n])   # arka çekirdekte derleniyor / derlendi: bitmesini bekle, yeniden derleme
+		else:
+			var t0 := Time.get_ticks_usec()
+			s = load(PATHS[n])
+			if OS.has_environment("LZPROF") and Time.get_ticks_usec() - t0 > 20000:
+				print("LZ %s %.0f ms" % [n, (Time.get_ticks_usec() - t0) / 1000.0])
 		if OS.get_thread_caller_id() == _main_id:   # model iş parçacıklarından ortak sözlüğe yazılmaz (motor kendi önbelleğinden verir)
 			_c[n] = s
 	return s

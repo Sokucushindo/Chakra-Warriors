@@ -214,6 +214,9 @@ static func _kill(fid: String, node: Node, seen: bool) -> void:
 	var e = entry()
 	if seen and node is Node3D and Game.player.combat and Game.player.combat.modes and Game.player.combat.modes.get("eyes"):
 		Game.player.combat.modes.eyes.on_ally_died(node, fid)
+	if node is Node and is_instance_valid(node):
+		node.remove_from_group("talkers")   # ceset: konuşulmaz, F seçeneği çıkmaz
+		node.set_meta("corpse", true)
 	f["status"] = "öldü"
 	f["party"] = false
 	f.erase("injury")

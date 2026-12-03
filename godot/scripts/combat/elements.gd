@@ -342,7 +342,10 @@ static func on_hit(target: Node, info: Dictionary) -> float:
 			if atk != null and is_instance_valid(atk) and not Combat.hostile(atk, f):
 				continue
 			if f.global_position.distance_to(target.global_position) < 5.0:
+				var lit: bool = f.has_status("burn")
 				f.apply_status("burn", 3.0)
+				if lit:
+					continue   # zaten yanıyordu: süre yenilenir, yeni tutuşma alevi yalnız ilk tutuşanda (kalabalıkta saniyede ~80 patlama)
 				FX.burst(f.global_position + Vector3.UP, {"amount": 14, "life": 0.6, "size": 1.0, "vmin": 2, "vmax": 5,
 					"colors": [Color(1, 0.8, 0.3, 1), Color(1, 0.3, 0.05, 0)]})
 	if has_part(el, "doton") and not el in ["jinton", "shoton"]:   # toz ve kristal çamur değildir
@@ -362,6 +365,7 @@ static func _black_flame(t: Node) -> bool:
 static func _chain_shock(src: Node, info: Dictionary) -> void:
 	var atk = info.get("attacker")
 	var dmg = float(info.get("dmg", 10.0)) * 0.4
+	var drawn := 0   # ıslak kalabalıkta bir çarpma onlarca kişiye sıçrıyor: çizilen bağ en çok 6 (hasar herkese)
 	for f in src.get_tree().get_nodes_in_group("fighters"):
 		if f == src or f.is_dead() or not f.has_method("has_status") or not f.has_status("wet"):
 			continue
@@ -371,8 +375,10 @@ static func _chain_shock(src: Node, info: Dictionary) -> void:
 			continue
 		var a: Vector3 = src.global_position + Vector3.UP * 1.2
 		var b: Vector3 = f.global_position + Vector3.UP * 1.2
-		for k in 4:
-			FX.hit_spark(a.lerp(b, (k + 0.5) / 4.0), Color(0.7, 0.85, 1.0), 0.6)
+		if drawn < 6:
+			drawn += 1
+			for k in 4:
+				FX.hit_spark(a.lerp(b, (k + 0.5) / 4.0), Color(0.7, 0.85, 1.0), 0.6)
 		f.hp -= dmg
 		f.apply_status("stun", 0.8)
 		f.apply_status("shock", 0.8)

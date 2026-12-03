@@ -11,8 +11,12 @@ uniform sampler2D patch0 : filter_nearest, repeat_disable;
 uniform sampler2D patch1 : filter_nearest, repeat_disable;
 uniform sampler2D patch2 : filter_nearest, repeat_disable;
 uniform sampler2D patch3 : filter_nearest, repeat_disable;   // Hōzuki-jō göl yatağı (Game._hozuki_patch)
-uniform vec4 patch_rect[4];         // x0, z0 (min z), boyut (m), kenar geçişi (m); boyut 0 = yok
-uniform vec3 patch_info[4];         // n (piksel), çözünürlük, -
+uniform sampler2D patch4 : filter_nearest, repeat_disable;   // Kannabi Köprüsü yarığı (Game._ravine_patch)
+uniform sampler2D patch5 : filter_nearest, repeat_disable;   // Tenchi Köprüsü yarığı
+uniform sampler2D patch6 : filter_nearest, repeat_disable;   // Takigakure gölü (Game._taki_patch)
+uniform sampler2D patch7 : filter_nearest, repeat_disable;   // Tanigakure nehri (Game._tani_patch)
+uniform vec4 patch_rect[8];         // x0, z0 (min z), boyut (m), kenar geçişi (m); boyut 0 = yok
+uniform vec3 patch_info[8];         // n (piksel), çözünürlük, -
 
 uint wh_hash(ivec2 p, uint seed) {
 	uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + seed * 2246822519u;
@@ -90,5 +94,9 @@ float world_height(vec2 xz) {
 	h = wh_patch(patch1, patch_rect[1], patch_info[1], xz, h);
 	h = wh_patch(patch2, patch_rect[2], patch_info[2], xz, h);
 	h = wh_patch(patch3, patch_rect[3], patch_info[3], xz, h);
+	h = wh_patch(patch4, patch_rect[4], patch_info[4], xz, h);
+	h = wh_patch(patch5, patch_rect[5], patch_info[5], xz, h);
+	h = wh_patch(patch6, patch_rect[6], patch_info[6], xz, h);
+	h = wh_patch(patch7, patch_rect[7], patch_info[7], xz, h);
 	return h;
 }

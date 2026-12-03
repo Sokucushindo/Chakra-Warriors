@@ -205,6 +205,61 @@ func add_root(base: Vector3, dir: Vector3, trunk_r: float, L: float, r0: float, 
 			idx.append_array([a0, b0, a0 + 1, a0 + 1, b0, b0 + 1])
 
 
+## Pahlı kenarlı kutu (eşya / mimari parça: keskin kutu köşeleri "Minecraft" görünüyordu, 2026-12-02): 6 ana yüz + 12 kenar pahı
+## + 8 köşe üçgeni, pah mutlak ölçüde (b, metre; ölçekle bozulmaz). c: merkez, size: tam boyut, bas: yönelim (ölçeksiz)
+func add_bevel(c: Vector3, size: Vector3, b: float, col: Color, bas := Basis.IDENTITY) -> void:
+	# küçük pah (kitap, kâğıt, püskül...) bu boyda görünmez: düz kutu (24 köşe; pahlı 96) — oda 774k köşeye çıkıyordu (2026-12-02)
+	if b <= 0.006 or minf(size.x, minf(size.y, size.z)) < 0.045:
+		add_xf("box", Transform3D(bas * Basis.from_scale(size), c), col)
+		return
+	var h := size * 0.5
+	b = minf(b, minf(h.x, minf(h.y, h.z)) * 0.95)
+	var P := {}
+	for sx in [-1, 1]:
+		for sy in [-1, 1]:
+			for sz in [-1, 1]:
+				P["x%d%d%d" % [sx, sy, sz]] = Vector3(sx * h.x, sy * (h.y - b), sz * (h.z - b))
+				P["y%d%d%d" % [sx, sy, sz]] = Vector3(sx * (h.x - b), sy * h.y, sz * (h.z - b))
+				P["z%d%d%d" % [sx, sy, sz]] = Vector3(sx * (h.x - b), sy * (h.y - b), sz * h.z)
+	var faces := []
+	for s0 in [-1, 1]:
+		faces.append(["x%d-1-1" % s0, "x%d1-1" % s0, "x%d11" % s0, "x%d-11" % s0])
+		faces.append(["y-1%d-1" % s0, "y1%d-1" % s0, "y1%d1" % s0, "y-1%d1" % s0])
+		faces.append(["z-1-1%d" % s0, "z1-1%d" % s0, "z11%d" % s0, "z-11%d" % s0])
+	for s1 in [-1, 1]:
+		for s2 in [-1, 1]:
+			# x-y kenarı (z boyunca), x-z kenarı (y boyunca), y-z kenarı (x boyunca)
+			faces.append(["x%d%d-1" % [s1, s2], "x%d%d1" % [s1, s2], "y%d%d1" % [s1, s2], "y%d%d-1" % [s1, s2]])
+			faces.append(["x%d-1%d" % [s1, s2], "x%d1%d" % [s1, s2], "z%d1%d" % [s1, s2], "z%d-1%d" % [s1, s2]])
+			faces.append(["y-1%d%d" % [s1, s2], "y1%d%d" % [s1, s2], "z1%d%d" % [s1, s2], "z-1%d%d" % [s1, s2]])
+	for sx in [-1, 1]:
+		for sy in [-1, 1]:
+			for sz in [-1, 1]:
+				faces.append(["x%d%d%d" % [sx, sy, sz], "y%d%d%d" % [sx, sy, sz], "z%d%d%d" % [sx, sy, sz]])
+	for f in faces:
+		var pts := []
+		for k in f:
+			pts.append(bas * (P[k] as Vector3) + c)
+		var cen := Vector3.ZERO
+		for q in pts:
+			cen += q
+		cen /= pts.size()
+		var n: Vector3 = ((pts[1] - pts[0]).cross(pts[2] - pts[0])).normalized()
+		if n.dot(cen - c) < 0.0:
+			pts.reverse()
+			n = -n
+		var base := verts.size()
+		for q in pts:
+			verts.append(q)
+			normals.append(n)
+			colors.append(col)
+			uvs.append(Vector2.ZERO)
+		for t in range(1, pts.size() - 1):
+			idx.append(base)
+			idx.append(base + t + 1)
+			idx.append(base + t)
+
+
 func add_xf(kind: String, xf: Transform3D, col: Color, seg := 8) -> void:
 	add_arrays(_prim_arrays(kind, seg), xf, col)
 

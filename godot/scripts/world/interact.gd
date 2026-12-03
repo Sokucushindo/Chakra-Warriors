@@ -74,5 +74,8 @@ func landmarks(center: Vector3, radius: float) -> Array:
 				dup = true
 				break
 		if not dup:
-			out.append({"pos": p, "name": LANDMARKS[key][0], "glyph": glyph(key), "col": LANDMARKS[key][2]})
+			var lname: String = LANDMARKS[key][0]
+			if key == "kage" and Progress.minor_leader(String(it.get("vid", "konoha"))):
+				lname = "Köy Meclisi / Görevler"   # küçük köy: Kage yok, Osa'nın meclisi
+			out.append({"pos": p, "name": lname, "glyph": glyph(key), "col": LANDMARKS[key][2]})
 	return out

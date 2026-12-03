@@ -226,7 +226,7 @@ func _process(dt: float) -> void:
 		_fight_t = 0.5
 		_fight = Game.player.has_method("in_fight") and Game.player.in_fight()
 	# ön kurulum sürerken sıra dönmez: biten kişi hemen girer (sıra dönünce her kişi bir tam tur bekliyor, köy dolmuyordu)
-	var staging = is_instance_valid(_building) and not _building.built and Time.get_ticks_msec() - _building_t < 3000
+	var staging = is_instance_valid(_building) and not _building.built and Time.get_ticks_msec() - _building_t < 12000
 	if not queue.is_empty() and spawn_cd <= 0.0 and not staging and not _fight:
 		# oyuncu koşarken / atılırken (Ctrl) yeni karakter kurma: hareket bitince sırayla gelirler
 		var spd = Game.player.velocity.length() if "velocity" in Game.player else 0.0
@@ -586,7 +586,7 @@ func _villager(role: String, at: Vector3, pts: Array, extra := {}, skey := "", f
 			var pd: Dictionary = _pend[rk]
 			pd["seen"] = Time.get_ticks_msec()
 			pd["at"] = at
-			if is_instance_valid(pd["m"]) and not pd["m"].built and Time.get_ticks_msec() - int(pd["t0"]) < 3000:
+			if is_instance_valid(pd["m"]) and not pd["m"].built and Time.get_ticks_msec() - int(pd["t0"]) < 12000:
 				deferred = true
 				_stage_front = true
 				return null
@@ -595,7 +595,7 @@ func _villager(role: String, at: Vector3, pts: Array, extra := {}, skey := "", f
 				pd["m"].queue_free()   # 3 sn'de bitmedi (kurulum bir yerde kaldı): eski yolla, tek karede kurulur
 				pd["m"] = null
 			return _enter(pd)
-		elif is_instance_valid(_building) and not _building.built and Time.get_ticks_msec() - _building_t < 3000:
+		elif is_instance_valid(_building) and not _building.built and Time.get_ticks_msec() - _building_t < 12000:
 			deferred = true   # aynı anda tek ön kurulum
 			return null
 	# bu işi şu an yapan gerçek bir dünya ninjası varsa o gelir (adı, yüzü, hayatı kendi)

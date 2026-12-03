@@ -368,8 +368,10 @@ func extract_from_player() -> String:
 	if id == "":
 		return ""
 	beasts()[id]["state"] = "captured_org"
-	held().erase(id)
-	Game.profile["jinchuriki"] = held()[0] if not held().is_empty() else ""
+	var hl: Array = held()
+	hl.erase(id)
+	Game.profile["jinchuriki"] = ""   # önce boşalt: held() aktif canavarı listeye geri ekliyordu (sökülen canavar oyuncuda kalıyordu)
+	Game.profile["jinchuriki"] = hl[0] if not hl.is_empty() else ""
 	if held().is_empty():
 		Game.profile["skills"].erase("jinchuriki")
 	if Game.player and Game.player.combat and Game.player.combat.modes:

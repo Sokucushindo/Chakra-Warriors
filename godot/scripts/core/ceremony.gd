@@ -503,7 +503,12 @@ func _genin() -> void:
 	pl.global_position = here + Vector3.UP * 0.05
 	pin = pl.global_position
 	if sensei == null:
-		var sl = {"top": Color(0.22, 0.3, 0.22), "vest": Color(0.3, 0.38, 0.22), "gender": "m", "age": "adult", "hair_style": "dağınık", "hair": Color(0.15, 0.12, 0.1)}
+		# hoca köyünün jōnin kıyafetiyle (2026-12-02 kullanıcı: küçük köyde törende hoca Konoha yeleğiyle çıkıyordu: sabit yeşil yelek)
+		var sl: Dictionary = LazyFx.g("Outfits").uniform("jonin", vid)
+		sl.merge({"gender": "m", "age": "adult", "hair_style": "dağınık", "hair": Color(0.15, 0.12, 0.1)}, true)
+		sl["band"] = Progress.home_info()["band"]
+		sl["band_style"] = "head"
+		sl["village"] = vid
 		LazyFx.g("GeninSquad").dress_sensei(sl)
 		sensei = _person(LazyFx.g("GeninSquad").sensei_name(), sl, here + fd * 6.0, here)
 	else:

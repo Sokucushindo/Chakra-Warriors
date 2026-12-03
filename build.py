@@ -85,6 +85,33 @@ if mode != 'test':
             print('UYARI: %s önbelleği pişirilemedi, pakete konmadı' % v)
     print('Köy önbelleği pakete konuyor: %s, %d MB' % (', '.join(_vids), _mb // 1048576))
 
+# Elle yapılmış kıyafetler pakete pişmiş girer (2026-12-02 kullanıcı: "boyut önemli değil, performans"): oyunda set kurulumu
+# (set başına 200-750 ms donma) hiç olmaz. Kıyafet kodu değişmediyse (_el_key aynı) eski pişirim kullanılır.
+_elk = _el_key()
+_eld = os.path.join(PROJ, 'data', 'el')
+_elstamp = os.path.join(_eld, 'key.txt')
+if not (os.path.exists(_elstamp) and open(_elstamp).read().strip() == _elk):
+    print('Kıyafetler pişiriliyor (~5-10 dk)...')
+    _pj2 = open(os.path.join(PROJ, 'project.godot'), encoding='utf8').read()
+    _cu2 = re.search(r'custom_user_dir_name="([^"]+)"', _pj2)
+    _src = os.path.join(os.environ.get('APPDATA', ''), *(_cu2.group(1).split('/') if _cu2 else ['Godot', 'app_userdata', 'Shinobi Yolu']), 'el_prebake')
+    shutil.rmtree(_src, ignore_errors=True)
+    _env2 = dict(os.environ)
+    _env2['EL_PREBAKE'] = '1'
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'hd.py'), '1500', os.path.join(ROOT, '_tmp', 'el_prebake.txt'), '--log-file',
+                    os.path.join(ROOT, '_tmp', 'el_prebake.log'), '--path', PROJ, '--resolution', '1280x720', '--',
+                    '--test=res://tests/el_prebake.gd'], cwd=PROJ, env=_env2)
+    shutil.rmtree(_eld, ignore_errors=True)
+    os.makedirs(_eld, exist_ok=True)
+    _n = 0
+    for f in (os.listdir(_src) if os.path.isdir(_src) else []):
+        if f.endswith('.res'):
+            shutil.copy(os.path.join(_src, f), _eld)
+            _n += 1
+    if _n > 0:
+        open(_elstamp, 'w').write(_elk)
+    print('Kıyafet pişirimi pakete: %d set' % _n)
+
 name = {'test': 'ShinobiYolu_TEST', 'arena': 'ShinobiYolu_ARENA'}.get(mode, 'ChakraWarriors')
 out_dir = os.path.join(ROOT, {'test': 'Test', 'arena': 'Arena'}.get(mode, 'Oyun'))
 os.makedirs(out_dir, exist_ok=True)

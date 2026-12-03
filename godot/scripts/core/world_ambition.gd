@@ -154,15 +154,32 @@ static func world_tick() -> void:
 		return
 	if Game.profile.is_empty():
 		return
+	# karelere yayılır (2026-12-02 ölçüm: tek karede kişi adımları 86 ms + Akatsuki 151 ms donma): iş kuyruğa, pump() her kare bütçeyle
+	if not _work.is_empty():
+		return   # önceki tur bitmedi
 	cleanup()
 	ensure()
 	for p in people():
 		if not p.get("missing", false) and randf() < 0.35:
-			step(p)
-	kage_step()
-	WorldAssault.world_tick()   # köy yıkacak güce ulaşan biri bir köye yürür
-	WorldAkatsuki.world_tick()  # kaçaklar örgütü: kuruluş, üye alma, ödül avı, canavar avı
-	WorldJubi.world_tick()      # Rinnegan sahibi canavarları Gedō Mazō'da toplar
+			_work.append(step.bind(p))
+	_work.append(kage_step)
+	_work.append(WorldAssault.world_tick)   # köy yıkacak güce ulaşan biri bir köye yürür
+	_work.append(WorldAkatsuki.world_tick)  # kaçaklar örgütü: kuruluş, üye alma, ödül avı, canavar avı
+	_work.append(WorldJubi.world_tick)      # Rinnegan sahibi canavarları Gedō Mazō'da toplar
+
+
+static var _work: Array = []
+## Her kare (WorldPeople): kuyruktan en az bir iş, ~3 ms dolana kadar
+static func pump() -> void:
+	if _work.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	while not _work.is_empty():
+		var c: Callable = _work.pop_front()
+		if c.is_valid():
+			c.call()
+		if Time.get_ticks_usec() - t0 > 3000:
+			break
 
 
 static func step(p: Dictionary) -> void:
@@ -184,7 +201,10 @@ static func step(p: Dictionary) -> void:
 		return
 	if k == 0 and lv >= 100 and randf() < 0.1 and _steal_eye(p):
 		return
-	if lv >= 150 and randf() < 0.035 and _beast(p):
+	# canavar avı: Akatsuki üyeleri (lider dahil) kişisel ava çıkmaz, örgüt takımlarıyla avlar (kanon: Pain Ame'de kalır);
+	# tek başına avcı da bir avdan sonra yarım yıl iz sürer (2026-12-02: Akatsuki / heykel çok çabuk doluyordu)
+	if lv >= 150 and randf() < 0.035 and not WorldAkatsuki.is_member(p) and Aging.clock() - float(p["amb"].get("beast_t", -1e9)) >= Aging.YEAR * WorldAkatsuki.HUNT_GAP and _beast(p):
+		p["amb"]["beast_t"] = Aging.clock()
 		return
 	if WorldPeople._try_path(p) or WorldPeople._kinjutsu(p):
 		_sync(p)
@@ -267,6 +287,7 @@ static func _take_cells(p: Dictionary) -> bool:
 		WorldPeople.log_event(p, "Senju %s'nin hücreleri için saldırdı, püskürtüldü" % vn)
 		return true
 	p["eye"] = [6, 3]
+	p["ems_line"] = true   # Ebedi Mangekyō'dan uyanan Rinnegan Susanoo'yu korur (kanon: Madara); doğuştan / nakil Rinnegan'da Susanoo yok
 	WorldPeople._die(v, "Hücreleri için %s tarafından öldürüldü" % String(p["name"]))
 	_crime(p, "Senju %s'yi öldürüp hücrelerini kendine nakletti: Rinnegan uyandı" % vn)
 	WorldPeople._learn(p)

@@ -31,6 +31,8 @@ static func build_all(parent: Node3D) -> void:
 			"bandit_camp": camp(parent, l, "bandit")
 			"border_post": outpost(parent, l)
 			"storm_canyon": storm_canyon(parent, l)
+	for rv in Game.ravines:   # Çimen Ülkesi köprüleri (Kannabi, Tenchi): yarık Game._ravine_patch, köprü + uçurum kayaları
+		load("res://scripts/world/kusa_bridges.gd").build(parent, rv)
 	# diğer köyler: akış düğümü + uzak siluetler
 	var vs = VillageStream.new()
 	vs.name = "VillageStream"
@@ -100,20 +102,34 @@ class VillageStream extends Node3D:
 				built[id] = {"node": node, "inter": [], "before": Interact.items.size(), "done": false}
 				_build(node, v, built[id])
 			elif d > VILLAGE_FREE_R and built.has(id) and built[id]["done"]:
-				# köyün noktaları SIRAYA göre değil KONUMA göre silinir: kurulum kareler boyunca sürerken başka sistemler de listeye
-				# ekleyip sildiği için dilim kayıyordu -> başka yerlerin (akademi, sınav...) harita noktaları siliniyor, köyünkiler kalıyordu
-				# etiketli (Builder: _koy) noktalar + kurulumda eklenen etiketsizlerden köy alanında kalanlar; kalıcı noktalar korunur
-				var vc = Vector2(float(v["x"]), float(v["y"]))
-				var vr = float(v["r"]) * 1.35 + 60.0
-				var mine = built[id]["inter"]
-				Interact.items = Interact.items.filter(func(it):
-					if String(it.get("_koy", "")) == id:
-						return false
-					if it.has("_koy") or it.get("interior", false) or it.get("relocate", false):
-						return true
-					return not (mine.has(it) and Game.to_map(it["pos"]).distance_to(vc) < vr))
-				built[id]["node"].queue_free()
-				built.erase(id)
+				unload(id)
+
+	## Köyü sil (noktaları dahil)
+	func unload(id: String) -> void:
+		if not built.has(id):
+			return
+		var v = Game.village(id)
+		# köyün noktaları SIRAYA göre değil KONUMA göre silinir: kurulum kareler boyunca sürerken başka sistemler de listeye
+		# ekleyip sildiği için dilim kayıyordu -> başka yerlerin (akademi, sınav...) harita noktaları siliniyor, köyünkiler kalıyordu
+		# etiketli (Builder: _koy) noktalar + kurulumda eklenen etiketsizlerden köy alanında kalanlar; kalıcı noktalar korunur
+		var vc = Vector2(float(v["x"]), float(v["y"]))
+		var vr = float(v["r"]) * 1.35 + 60.0
+		var mine = built[id]["inter"]
+		Interact.items = Interact.items.filter(func(it):
+			if String(it.get("_koy", "")) == id:
+				return false
+			if it.has("_koy") or it.get("interior", false) or it.get("relocate", false):
+				return true
+			return not (mine.has(it) and Game.to_map(it["pos"]).distance_to(vc) < vr))
+		built[id]["node"].queue_free()
+		built.erase(id)
+
+	## Köyü yerinde yeniden kur (küçük köy gizli köy olunca sur gelir: VillageRise)
+	func reload(id: String) -> void:
+		if built.has(id) and not built[id]["done"]:
+			return
+		unload(id)
+		request(id)
 
 
 static func build_village(node: Node3D, v: Dictionary, rec: Dictionary) -> void:
@@ -130,7 +146,7 @@ static func build_village(node: Node3D, v: Dictionary, rec: Dictionary) -> void:
 		"kusa": await kusa(node, v)
 		"taki": await taki(node, v)
 		"yu": await yu(node, v)
-		"shimo": await small_town(node, v, "snow")
+		"shimo": await shimo(node, v)
 		"tani": await tani(node, v)
 		"nami": await nami(node, v)
 		"uzushio": uzushio(node, v)
@@ -162,9 +178,31 @@ const RING_WALLS := {
 }
 
 
+## Kanonda suru olmayan küçük köyler (2026-12-02 kullanıcı: "Kusagakure'de canonda duvar yoksa kaldır, şehir olunca duvar gelsin"):
+## sur ve kapı yapısı yok (kapı yerinde yalnız nöbetçi + köyün kendi levhası); köy gizli köye dönüşünce (VillageRise) sur gelir.
+const NO_WALL := ["kusa", "taki", "oto", "yu", "shimo", "tani", "nami", "tetsu"]   # kanonda suru olmayan küçük köyler (Taki: uçurum + şelale saklar)
+static func walled(vid: String) -> bool:
+	if not vid in NO_WALL:
+		return true
+	return not Game.profile.is_empty() and (Game.profile.get("village_city", {}) as Dictionary).has(vid)
+
+
 static func _gates(parent: Node3D, v: Dictionary) -> void:
 	var angles: Array = v.get("gates", [])
 	if angles.is_empty():
+		return
+	if not walled(String(v["id"])):
+		# sursuz köy: kapı yapısı yok, yalnız kapı nöbetçileri (köy hayatı doldurur)
+		var r0 = float(v["r"]) * 0.95
+		var b0 = Builder.new(parent, v["x"], v["y"], v["base"], "Gate_" + String(v["id"]))
+		for a in angles:
+			var ar0 = deg_to_rad(float(a))
+			var out0 = Vector2(sin(ar0), cos(ar0))
+			var side0 = Vector2(cos(ar0), -sin(ar0))
+			for sx in [-1.0, 1.0]:
+				var gp0 = out0 * (r0 - 9.0) + side0 * 17.0 * sx
+				LazyFx.g("KageHall")._site(String(v["id"]), {"type": "guard", "pos": LazyFx.g("KageHall")._gp(b0, gp0.x, gp0.y), "face": atan2(-out0.x, out0.y)})
+		b0.finish()
 		return
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Gate_" + String(v["id"]))
 	b.view_dist = 5000.0
@@ -296,6 +334,11 @@ static func _shop_row(b: Builder, style: String, rng: RandomNumberGenerator, inn
 		dir = Vector2(sin(deg_to_rad(ang)), cos(deg_to_rad(ang)))
 		nrm = Vector2(-dir.y, dir.x)
 		var along = d0 + rng.randf_range(0.2, 1.0) * spread
+		if b.key == "tani":   # dar vadi: dükkânlar vadi ekseni boyunca, caddenin batı yakasında (doğusu nehir)
+			dir = Vector2(0, 1.0 if i % 2 == 0 else -1.0)
+			nrm = Vector2(-dir.y, dir.x)
+			sd = 1.0 if dir.y > 0.0 else -1.0
+			along = 60.0 + float(i / 2) * 70.0
 		var q = dir * along + nrm * sd * 18.0
 		for tries in 8:
 			var wq = b.w(Vector3(q.x, 0, q.y))
@@ -324,12 +367,15 @@ static func _shop_row(b: Builder, style: String, rng: RandomNumberGenerator, inn
 		var door = q + fd * (hd * 0.5 + 1.4)
 		b.interact(Vector3(door.x, g, door.y), 3.0, "enter", String(sh[1]), {"room": sh[0], "alias": sh[3], "vid": v["id"], "out": b.w(Vector3(door.x, g, door.y))})
 	# bu köyde doğanların evi (Konoha'nınki kendi kurulumunda): kapı yalnız köyün kendi ninjasına açılır
-	if String(v["id"]) != "konoha" and r >= 700.0:
+	if String(v["id"]) != "konoha" and (r >= 700.0 or Progress.HOME_VILLAGES.has(String(v["id"]))):   # başlangıç köyünde (Kusa) de oyuncu evi
 		var hr = RandomNumberGenerator.new()
 		hr.seed = hash(String(v["id"]) + "_ev")
 		var hang = ga + 150.0
 		var hdir = Vector2(sin(deg_to_rad(hang)), cos(deg_to_rad(hang)))
 		var hnrm = Vector2(-hdir.y, hdir.x)
+		if b.key == "tani":   # vadide: caddenin batı yakası
+			hdir = Vector2(0, -1)
+			hnrm = Vector2(-1, 0)
 		var hq = hdir * (d0 + spread * 0.6) + hnrm * 16.0
 		for tries in 10:
 			var wq2 = b.w(Vector3(hq.x, 0, hq.y))
@@ -621,6 +667,9 @@ static func _site_clear(v: Dictionary) -> Array:
 	for k in sites:
 		var s: Vector2 = sites[k]
 		out.append([s.x - float(v["x"]), s.y - float(v["y"]), float(LazyFx.g("BuildVillageStory").CLEAR.get(k, 40.0))])
+	if String(v.get("id", "")) == "taki":
+		out.append([0.0, 0.0, Game.TAKI_LAKE + 22.0])   # dev ağacın gölü + kıyısı (dolgu evleri suya düşüyordu)
+		out.append([-96.0, -262.0, 30.0])               # lider evi
 	return out
 
 
@@ -630,7 +679,7 @@ static func _streets(b: Builder, v: Dictionary, style: String, rng: RandomNumber
 	var gates: Array = v.get("gates", [])
 	if gates.is_empty():
 		gates = [180.0, 0.0, 90.0, 270.0]
-	var flag = {"suna": Color(0.55, 0.3, 0.2), "kiri": Color(0.25, 0.4, 0.6), "kumo": Color(0.85, 0.85, 0.82), "iwa": Color(0.6, 0.25, 0.18), "ame": Color(0.35, 0.36, 0.42)}.get(style, Color(0.6, 0.2, 0.2))
+	var flag = {"suna": Color(0.55, 0.3, 0.2), "kiri": Color(0.25, 0.4, 0.6), "kumo": Color(0.85, 0.85, 0.82), "iwa": Color(0.6, 0.25, 0.18), "ame": Color(0.35, 0.36, 0.42), "taki": Color(0.2, 0.5, 0.5), "oto": Color(0.4, 0.28, 0.52), "yu": Color(0.16, 0.2, 0.36), "shimo": Color(0.3, 0.42, 0.56), "nami": Color(0.62, 0.28, 0.2)}.get(style, Color(0.6, 0.2, 0.2))
 	var count = 0
 	for ga in gates:
 		var a = float(ga)
@@ -646,6 +695,8 @@ static func _streets(b: Builder, v: Dictionary, style: String, rng: RandomNumber
 						if style == "suna" or style == "ame":
 							b.cyl(Vector3(o.x, g + 2.5, o.y), 0.25, 5.0, Color(0.35, 0.3, 0.25), false, 6)
 							b.box(Vector3(o.x, g + 3.8, o.y), Vector3(0.05, 2.4, 1.4), flag, a + 90.0, false)
+						elif style == "shimo":   # soğuk ülke: kırağı tutmuş köknar
+							b.pack_mesh(AnimeTree.mesh("fir", "frost", rng.randi() % 4), Vector3(o.x, g, o.y), rng.randf() * 360.0, rng.randf_range(0.8, 1.1), 1.0)
 						else:
 							b.tree(o.x, o.y, rng.randf_range(0.8, 1.2), rng, g)
 					2:
@@ -1099,7 +1150,7 @@ static func ame(parent: Node3D, v: Dictionary) -> void:
 	var rng = _rng(6)
 	var metal = Color(0.36, 0.38, 0.41)
 	var r = float(v["r"])
-	LazyFx.g("VillageStyles").water(b, Vector3(0, 0.45, 0), Vector2(r * 1.85, r * 1.85))
+	LazyFx.g("VillageStyles").water(b, Vector3(0, 0.45, 0), Vector2(r * 1.85, r * 1.85), 0.0, Color(0.12, 0.15, 0.17, 0.9))   # koyu ıslak sokak / göl suyu
 	# merkez kule: basamaklı gövde, borular, tepede dikenli antenler, cephede yüz
 	b.box(Vector3(0, 110, 0), Vector3(60, 220, 60), metal.darkened(0.12))
 	b.box(Vector3(0, 250, 0), Vector3(46, 60, 46), metal.darkened(0.08))
@@ -1124,7 +1175,27 @@ static func ame(parent: Node3D, v: Dictionary) -> void:
 		var tx = -13 + k * 3.25
 		b.box(Vector3(tx, 163, fz - 0.6), Vector3(1.6, 3.5, 1.2), Color(0.85, 0.85, 0.8), 0, false, Vector3(0, 0, 180))
 		b.box(Vector3(tx + 1.6, 153, fz - 0.6), Vector3(1.6, 3.5, 1.2), Color(0.85, 0.85, 0.8), 0, false)
-	b.interact(Vector3(0, 0, -36), 7, "mission_board", "[F] Ame Kulesi (görevler)")
+	# kulenin giriş kapısı (2026-12-02 kullanıcı: "Amegakure'nin meclis kapısı yok" — giriş noktası düz beton duvardı): ön yüzde
+	# koyu metal kasa + çift metal kanat + üstte saçaklı Ame arması (dört dikey çizgi), önde basamaklar, iki yanda soğuk lamba
+	var dk := metal.darkened(0.35)
+	b.box(Vector3(0, 4.6, -30.35), Vector3(9.0, 9.2, 0.7), dk, 0, false)                         # kasa
+	for sx in [-1.0, 1.0]:
+		b.box(Vector3(sx * 1.85, 4.0, -30.75), Vector3(3.5, 8.0, 0.12), metal.darkened(0.05), 0, false)   # kanat
+		for q in 4:
+			b.box(Vector3(sx * 1.85, 1.2 + q * 1.9, -30.83), Vector3(3.3, 0.14, 0.06), dk, 0, false)
+		b.box(Vector3(sx * 0.35, 4.0, -30.86), Vector3(0.14, 1.2, 0.1), Color(0.65, 0.67, 0.7), 0, false)
+		b.box(Vector3(sx * 5.2, 4.0, -30.6), Vector3(0.5, 8.0, 0.5), dk, 0, false)                  # yan dikme
+		b.box(Vector3(sx * 5.2, 6.5, -31.0), Vector3(0.6, 0.9, 0.5), Color(0.3, 0.32, 0.36), 0, false)
+		b.box(Vector3(sx * 5.2, 6.5, -31.27), Vector3(0.42, 0.65, 0.04), Color(0.85, 0.9, 1.0), 0, false)
+	b.box(Vector3(0, 9.6, -32.0), Vector3(11.0, 0.5, 3.6), dk, 0, false, Vector3(8, 0, 0))          # saçak
+	for k in 4:   # Ame arması (dört dikey çizgi)
+		b.box(Vector3(-1.2 + k * 0.8, 11.6, -30.75), Vector3(0.3, 2.4, 0.15), Color(0.3, 0.36, 0.5), 0, false)
+	for st in 3:
+		b.box(Vector3(0, 0.15 + st * 0.0, -31.6 - st * 0.9), Vector3(10.0 - st * 0.8, 0.3 - st * 0.08, 0.9), metal.darkened(0.2 + st * 0.05), 0, true)
+	# köyün meclisi = Ame Kulesi (liderin makamı kulenin içinde; görevler + oyuncu lider olunca köy yönetimi)
+	LazyFx.g("KageHall").door(b, 0.0, -36.0, 0.0, "ame", "[F] Gir: Ame Kulesi (görevler, köy yönetimi)", 7.0)
+	var st_ame: Dictionary = LazyFx.g("BuildVillageStory")._sites(v)
+	var ame_clear := _site_clear(v)
 	await _yield()
 	var tw = []
 	for k in 26:
@@ -1134,6 +1205,12 @@ static func ame(parent: Node3D, v: Dictionary) -> void:
 		var pn = rr * cos(a)
 		var h = rng.randf_range(60, 200)
 		var w = rng.randf_range(18, 34)
+		var hit_site := false
+		for q in ame_clear:   # akademi / hastane / antrenman alanlarına kule dikilmez
+			if Vector2(px - float(q[0]), pn - float(q[1])).length() < float(q[2]) + w:
+				hit_site = true
+		if hit_site:
+			continue
 		b.box(Vector3(px, h * 0.5, pn), Vector3(w, h, w), metal.darkened(rng.randf_range(0, 0.15)))
 		b.box(Vector3(px, h + 4, pn), Vector3(w * 0.6, 8, w * 0.6), metal.darkened(0.2))
 		# ref (anime Ame): kule tepelerinde kademeli daralan gövde + sivri iğne tacı
@@ -1149,7 +1226,7 @@ static func ame(parent: Node3D, v: Dictionary) -> void:
 		for j in 2:
 			var po = Builder.rot((w * 0.5 + 1.5) * (1 if j == 0 else -1), 0, 0)
 			b.cyl(Vector3(px + po.x, h * 0.45, pn + po.y), 3.0, h * 0.9, metal.lightened(0.04), false, 8)
-		tw.append([px, pn, h])
+		tw.append([px, pn, h, w])
 		if k % 6 == 5:
 			await _yield()
 			if not is_instance_valid(b.root):
@@ -1164,87 +1241,234 @@ static func ame(parent: Node3D, v: Dictionary) -> void:
 			var mid = Vector3((t0[0] + t1[0]) * 0.5, y, (t0[1] + t1[1]) * 0.5)
 			var wpm = b.w(mid)
 			b._mb(wpm).add("cyl", wpm, Vector3(2.5, d.length(), 2.5), metal.lightened(0.08), Vector3(90, rad_to_deg(atan2(d.x, d.z)), 0), 8)
-	await _fill(b, r * 0.85, 90, 28, "ame", rng, [], 1100)
+	# SOKAK HAYATI (ref ep 129: Jiraiya'nın girdiği Ame — kule diplerinde sıcak ışıklı dükkânlar, çörekçi buharı, neon tabelalar):
+	# her kulenin dibinde 2-3 dükkân önü (yanık vitrin, tente, neon tabela + kanji), duvardan inen borular
+	var neon := [Color(0.996, 0.302, 0.702), Color(0.302, 0.898, 0.996), Color(0.996, 0.898, 0.302)]
+	var signs := ["饅頭", "酒", "居酒屋", "ラーメン", "質屋", "茶", "宿", "薬"]
+	for t in tw:
+		var tx: float = t[0]
+		var tn: float = t[1]
+		var tww: float = t[3]
+		for q in rng.randi_range(2, 3):
+			var ang := deg_to_rad(90.0 * float(rng.randi() % 4))   # kare kulenin bir yüzü
+			var sx := sin(ang)
+			var sn := cos(ang)
+			var along := rng.randf_range(-tww * 0.25, tww * 0.25)
+			var cx := tx + sx * (tww * 0.5 + 0.2) + cos(ang) * along
+			var cn := tn + sn * (tww * 0.5 + 0.2) - sin(ang) * along
+			var yaw := rad_to_deg(atan2(sx, sn))
+			var gy := 0.0
+			b.box(Vector3(cx, 1.6, cn), Vector3(6.0, 3.2, 0.3), Color(0.24, 0.25, 0.28), yaw, false)              # dükkân cephesi
+			var fo := Builder.rot(0, 0.2, yaw)
+			b.box(Vector3(cx + fo.x, 1.4, cn + fo.y), Vector3(4.6, 1.8, 0.1), Color(0.996, 0.749, 0.502), yaw, false)   # hep yanan sıcak vitrin (toon işareti)
+			for qq in 3:   # vitrin kayıtları
+				var mo := Builder.rot(-1.53 + qq * 1.53, 0.26, yaw)
+				b.box(Vector3(cx + mo.x, 1.4, cn + mo.y), Vector3(0.08, 1.8, 0.06), Color(0.16, 0.16, 0.18), yaw, false)
+			var to := Builder.rot(0, 1.0, yaw)
+			b.box(Vector3(cx + to.x, 3.25, cn + to.y), Vector3(6.4, 0.12, 2.0), [Color(0.5, 0.15, 0.14), Color(0.2, 0.24, 0.3), Color(0.32, 0.3, 0.26)][q % 3], yaw, false, Vector3(14, 0, 0))   # tente
+			var no := Builder.rot(0, 0.32, yaw)
+			var nc: Color = neon[rng.randi() % neon.size()]
+			b.box(Vector3(cx + no.x, 4.6, cn + no.y), Vector3(3.2, 1.1, 0.12), Color(0.1, 0.1, 0.12), yaw, false)      # tabela zemini
+			b.box(Vector3(cx + no.x, 4.07, cn + no.y), Vector3(3.36, 0.08, 0.16), nc, yaw, false)                         # neon çerçeve (alt kenar)
+			b.box(Vector3(cx + no.x, 5.14, cn + no.y), Vector3(3.36, 0.08, 0.16), nc, yaw, false)
+			var ko := Builder.rot(0, 0.42, yaw)
+			b.kanji(Vector3(cx + ko.x, 4.62, cn + ko.y), String(signs[rng.randi() % signs.size()]), 0.75, nc.lightened(0.3), yaw + 180.0)   # yazı sokağa dönük
+			if rng.randf() < 0.6:   # duvara asılı dikey neon tabela (ref ep 129)
+				var vo := Builder.rot(3.6, 0.5, yaw)
+				var vc: Color = neon[rng.randi() % neon.size()]
+				b.box(Vector3(cx + vo.x, 6.2, cn + vo.y), Vector3(1.0, 3.4, 0.14), Color(0.1, 0.1, 0.12), yaw, false)
+				b.box(Vector3(cx + vo.x, 6.2, cn + vo.y), Vector3(1.12, 3.52, 0.1), vc, yaw, false)
+				var vk := Builder.rot(3.6, 0.6, yaw)
+				b.kanji(Vector3(cx + vk.x, 6.2, cn + vk.y), "
+".join(PackedStringArray(Array(String(["酒場", "宿屋", "薬局", "質屋", "麺屋"][rng.randi() % 5]).split("")).filter(func(ch): return ch != ""))), 0.7, vc.lightened(0.35), yaw + 180.0)
+		await _yield()
+		if not is_instance_valid(b.root):
+			return
+	await _fill(b, r * 0.85, 90, 28, "ame", rng, ame_clear, 1100)
 	await _streets(b, v, "ame", rng)
 	b.finish()
 
 
 # ------------------------------------------------------------------ Otogakure: kaya tepesine gizlenmiş yeraltı sığınağı
 static func oto(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-02 YENİDEN (kaynak: Narutopedia Otogakure + refs/oto/*.png): "Oto aslında bir köy değil, Ses Ülkesine dağılmış
+	# sığınak ve laboratuvarlar ağı". Kayalık sivri tepeler (ref Otogakure.png, Northern Hideout), aralarında asma köprüler,
+	# uçuruma yaslanmış ahşap tapınak + yeşil bakır kubbeli yuvarlak kule; karargâh bir ağacın altında (ref Otogakure_Hideout:
+	# eğimli kiremit kanatlı taş giriş, yılan işaretleri); yılan başı oyma giriş (ref Eastern Hideout). Sur yok.
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Oto")
+	b.view_dist = 5000.0
 	var rng = _rng(7)
-	var rock = Color(0.42, 0.4, 0.38)
-	b.boulder(Vector3(0, 6, 40), Vector3(150, 60, 120), rock, 3, true)
-	for k in 10:
-		var a = rng.randf() * 360.0
-		var o = Builder.rot(0, rng.randf_range(60, 110), a)
-		b.boulder(Vector3(o.x, 2, o.y + 40), Vector3(rng.randf_range(12, 30), rng.randf_range(8, 20), rng.randf_range(12, 26)), rock.darkened(rng.randf() * 0.15), k)
-	# mağara ağzı: koyu kemer, taş çerçeve, mor fenerler, yılan heykelleri
-	b.box(Vector3(0, 6, -16), Vector3(16, 12, 6), Color(0.04, 0.03, 0.05), 0, false)
-	b.disc(Vector3(0, 12, -19.2), 16, 0.6, Color(0.04, 0.03, 0.05), 0, 16)
-	b.box(Vector3(0, 19, -19), Vector3(22, 3, 3), rock.darkened(0.2), 0, false)
-	b.box(Vector3(-26, 12.5, -19.4), Vector3(4, 4, 0.3), Color(0.5, 0.35, 0.6), 0, false)
-	b.kanji(Vector3(-26, 12.5, -19.7), "音", 3.2, Color(0.95, 0.9, 1.0), 0)
+	var r = float(v["r"])
+	var keep := _site_clear(v)
+	var rock = Color(0.52, 0.42, 0.34)
+	# --- KARARGÂH: ağacın altındaki sığınak girişi (merkez, ön yüz güneye)
+	var hy: float = b._ground_off(0, 0, 18.0).x
+	var tm: ArrayMesh = AnimeTree.mesh("oto", "death", 0)
+	var tmi := MeshInstance3D.new()
+	tmi.mesh = tm
+	tmi.visibility_range_end = 6000.0
+	b.root.add_child(tmi)
+	tmi.global_position = b.w(Vector3(0, hy - 0.3, 13.0))
+	b.tree_limbs(tm, Vector3(0, hy - 0.3, 13.0), 0.0, 1.0)
+	b._collide_cyl(b.w(Vector3(0, hy + 14.0, 17.0)), 7.5, 28.0)
+	# giriş (ref Otogakure_Hideout.png): gri taş, öne bakan üçgen alınlıklı orta gövde; iki yanında yere kadar inen uzun eğimli
+	# koyu kiremit kanatlar (altlarında alçak taş duvar), alınlıkta iki yılan işareti, ortada karanlık kare kapı, önde basamaklar
+	var stn := Color(0.6, 0.6, 0.58)
+	var tile := Color(0.2, 0.21, 0.25)
+	b.box(Vector3(0, hy + 0.3, -2.0), Vector3(40.0, 0.6, 13.0), stn.darkened(0.15))                   # taban
+	b.box(Vector3(0, hy + 5.0, -1.0), Vector3(11.0, 10.0, 10.0), stn)                                # orta gövde
+	b.roof(Vector3(0, hy + 10.0, -1.0), Vector3(12.6, 5.0, 11.0), tile, 90.0)                         # alınlık çatısı
 	for sx in [-1.0, 1.0]:
-		b.cyl(Vector3(11 * sx, 3, -18), 1.6, 6, rock.darkened(0.25), false, 8)
-		b.sphere(Vector3(11 * sx, 6.5, -18), Vector3(1.6, 1.6, 1.6), Color(0.6, 0.3, 0.75), 8)
-	# mağara ağzını saran taş yılan (ref: girişin üstüne kavis yapan oyma yılan gövdesi, açık ağızlı baş)
-	var sk = Color(0.4, 0.42, 0.38)
-	var pts = []
-	for k in 46:
-		var t = float(k) / 45.0
-		var ang = PI * t
-		pts.append(Vector3(-cos(ang) * 17.0, sin(ang) * 18.0 + 1.0 - (1.0 - sin(ang)) * 1.5, -20.5 - sin(ang * 2.0) * 1.2))
-	for k in pts.size():
-		var th = 4.6 - 1.4 * absf(float(k) / pts.size() - 0.35)
-		b.sphere(pts[k], Vector3(th, th, th), sk.darkened(0.06 * (k % 3)), 10, k % 4 == 0)
-		if k % 3 == 0:   # pul sırtı
-			b.box(pts[k] + Vector3(0, th * 0.42, 0), Vector3(1.2, 0.5, 1.6), sk.darkened(0.2), 0, false)
-	var hp = Vector3(0, 25.0, -28.0)
-	var hs = 1.7   # baş: kemerin tepesinden öne uzanır, aşağı bakar
-	b.sphere(Vector3(0, 21.5, -23.0), Vector3(6.4, 6.0, 8.0), sk, 10)
-	var ux = b.w(hp + Vector3(0, 0.8, -1.0) * hs)
-	b._mb(ux).add("sphere", ux, Vector3(6.0, 2.8, 8.6) * hs, sk.darkened(0.04), Vector3(16, 0, 0), 12)        # üst çene / kafatası
-	var lx = b.w(hp + Vector3(0, -2.2, -0.6) * hs)
-	b._mb(lx).add("sphere", lx, Vector3(4.8, 1.5, 7.2) * hs, sk.darkened(0.12), Vector3(-10, 0, 0), 10)       # alt çene
-	b.sphere(hp + Vector3(0, -0.8, -1.2) * hs, Vector3(4.2, 1.8, 6.4) * hs, Color(0.32, 0.12, 0.14), 10)          # ağız içi
+		# yere inen eğimli kanat: orta gövdenin saçağından (x 5.5, y 10) yere (x 19, y 0.6)
+		var wx: float = sx * 12.3
+		var ang := rad_to_deg(atan2(9.4, 13.5))
+		b.box(Vector3(wx, hy + 5.4, -1.0), Vector3(16.6, 0.7, 10.6), tile, 0.0, true, Vector3(0, 0, -sx * ang))
+		b.box(Vector3(wx, hy + 5.85, -6.3), Vector3(16.6, 0.25, 0.3), tile.lightened(0.08), 0.0, false, Vector3(0, 0, -sx * ang))   # saçak kenarı
+		b.box(Vector3(sx * 9.0, hy + 2.4, -1.0), Vector3(7.0, 4.2, 9.0), stn.darkened(0.06))      # kanadın altındaki duvar
+		b.box(Vector3(sx * 14.5, hy + 1.2, -1.0), Vector3(5.0, 1.8, 9.0), stn.darkened(0.1))
+	b.box(Vector3(0, hy + 3.2, -6.05), Vector3(4.2, 5.6, 0.2), Color(0.06, 0.05, 0.07), 0, false)   # kapı karanlığı
 	for sx in [-1.0, 1.0]:
-		var f = b.w(hp + Vector3(1.5 * sx, -1.0, -4.4) * hs)
-		b._mb(f).add("cone", f, Vector3(0.55, 2.0, 0.55) * hs, Color(0.92, 0.9, 0.84), Vector3(180, 0, 0), 6)   # diş
-		b.sphere(hp + Vector3(2.3 * sx, 1.8, -1.0) * hs, Vector3(1.0, 0.8, 1.2) * hs, Color(0.92, 0.78, 0.2), 8)      # göz
-		b.box(hp + Vector3(2.1 * sx, 2.6, -0.6) * hs, Vector3(1.6, 0.5, 2.4) * hs, sk.darkened(0.25), 0, false, Vector3(0, 0, -20 * sx))   # kaş
-	b.interact(Vector3(0, 0, -24), 7, "oto_lair", "[F] Ses Sığınağı")
-	await _fill(b, float(v["r"]) * 0.8, 180, 30, "rock", rng, [[0, 40, 110]], 90)
+		b.box(Vector3(sx * 2.3, hy + 3.2, -6.15), Vector3(0.4, 6.0, 0.3), stn.darkened(0.25), 0, false)
+	b.box(Vector3(0, hy + 6.4, -6.15), Vector3(5.0, 0.5, 0.35), stn.darkened(0.25), 0, false)
+	b.box(Vector3(0, hy + 8.2, -6.12), Vector3(5.6, 0.18, 0.08), stn.darkened(0.3), 0, false)        # alınlık çizgileri
+	for sx in [-1.0, 1.0]:   # alınlıkta iki yılan işareti (S kıvrımı)
+		for q in 7:
+			var t := float(q) / 6.0
+			b.box(Vector3(sx * 3.4 + sin(t * TAU) * 0.45, hy + 6.9 + t * 1.6, -6.12), Vector3(0.3, 0.3, 0.06), Color(0.28, 0.2, 0.34), 0, false)
+	for st in 4:
+		b.box(Vector3(0, hy + 0.5 - st * 0.12, -7.4 - st * 0.7), Vector3(6.0, 0.24, 0.7), stn.darkened(0.05 * st))
+	LazyFx.g("KageHall").door(b, 0.0, -8.5, hy, "oto", "[F] Gir: Ses Sığınağı (lider, görevler)", 7.0)
+	keep.append([0.0, 2.0, 40.0])
+	await _yield()
+	# --- SİVRİ KAYA TEPELERİ (ref: yosunlu, dikine katmanlı turuncu-kahve / gri kayalar)
+	var spires: Array = []
+	var tries := 0
+	while spires.size() < 22 and tries < 400:
+		tries += 1
+		var a := rng.randf() * TAU
+		var rr := rng.randf_range(90.0, r * 0.92)
+		var q := Vector2(sin(a), cos(a)) * rr
+		var d := rng.randf_range(16.0, 34.0)
+		var ok := not _on_road(b, q.x, q.y, d * 0.6 + 6.0)
+		for k in keep:
+			if q.distance_to(Vector2(float(k[0]), float(k[1]))) < float(k[2]) + d * 0.6:
+				ok = false
+		for sp2 in spires:
+			if q.distance_to(Vector2(sp2[0], sp2[1])) < (d + float(sp2[2])) * 0.55 + 10.0:
+				ok = false
+		if not ok:
+			continue
+		var h := rng.randf_range(35.0, 85.0)
+		var gy: float = b._ground_off(q.x, q.y, d * 0.4).x
+		var col := rock.lerp(Color(0.6, 0.44, 0.32), rng.randf()).lerp(Color(0.52, 0.5, 0.46), rng.randf() * 0.35).darkened(rng.randf() * 0.1)
+		b.crag(Vector3(q.x, gy - 3.0, q.y), d, h, col, 70 + spires.size() % 12, true, rng.randf() * 360.0)
+		b.crag(Vector3(q.x + rng.randf_range(-d, d) * 0.5, gy - 3.0, q.y + rng.randf_range(-d, d) * 0.5), d * 0.6, h * rng.randf_range(0.45, 0.7), col.darkened(0.08), 82 + spires.size() % 8, true, rng.randf() * 360.0)
+		for m in 4:   # yosun / çalı öbekleri yamaçta
+			var mo := Vector2(sin(rng.randf() * TAU), cos(rng.randf() * TAU)) * d * 0.42
+			b.sphere(Vector3(q.x + mo.x, gy + rng.randf_range(0.2, 0.85) * h - 3.0, q.y + mo.y), Vector3(5, 2.6, 5) * rng.randf_range(0.6, 1.2), Color(0.24, 0.36, 0.2).darkened(rng.randf() * 0.15), 8)
+		for m in 5:   # tepede ağaçlık / çalı (ref: sivri kayaların tepesi yeşil)
+			var mo2 := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * d * 0.18
+			var ms := rng.randf_range(4.0, 7.0)
+			b.sphere(Vector3(q.x + mo2.x, gy + h - 3.5 + rng.randf_range(-1.5, 1.0), q.y + mo2.y), Vector3(ms, ms * 0.7, ms), Color(0.26, 0.42, 0.22).darkened(rng.randf() * 0.15), 8)
+		spires.append([q.x, q.y, d, h, gy])
+		keep.append([q.x, q.y, d * 0.6 + 4.0])
+		if spires.size() % 6 == 0:
+			await _yield()
+	# --- ASMA KÖPRÜLER: yakın kaya çiftleri arasında, alçak olanın %70'inde; uçlarda ahşap sahanlık
+	var bridges := 0
+	for i2 in spires.size():
+		for j2 in range(i2 + 1, spires.size()):
+			var A: Array = spires[i2]
+			var C: Array = spires[j2]
+			var dd := Vector2(A[0], A[1]).distance_to(Vector2(C[0], C[1]))
+			if dd > 95.0 or bridges >= 7:
+				continue
+			var by := minf(float(A[4]) + float(A[3]), float(C[4]) + float(C[3])) * 0.7 - 3.0
+			var dirv := (Vector2(C[0], C[1]) - Vector2(A[0], A[1])).normalized()
+			var pa := Vector2(A[0], A[1]) + dirv * float(A[2]) * 0.38
+			var pc := Vector2(C[0], C[1]) - dirv * float(C[2]) * 0.38
+			var yw := rad_to_deg(atan2(dirv.x, dirv.y))
+			for e in [[pa, -1.0], [pc, 1.0]]:
+				var ep: Vector2 = e[0]
+				var eo := ep - dirv * 2.5 * float(e[1])
+				b.box(Vector3(eo.x, by - 0.2, eo.y), Vector3(5.0, 0.4, 6.0), Color(0.45, 0.32, 0.2), yw)
+				for sx in [-1.0, 1.0]:
+					var po := Builder.rot(sx * 2.3, 0, yw)
+					b.box(Vector3(eo.x + po.x, by - 4.0, eo.y + po.y), Vector3(0.35, 8.0, 0.35), Color(0.36, 0.25, 0.16), yw, false)
+			LazyFx.g("VillageStyles").rope_bridge(b, Vector3(pa.x, by, pa.y), Vector3(pc.x, by, pc.y), 2.6, dd * 0.05)
+			bridges += 1
+	await _yield()
+	# --- UÇURUM TAPINAĞI + KUBBELİ KULE (ref Otogakure.png): en yüksek kayanın güney yüzüne yaslanan iki katlı ahşap tapınak,
+	# tepesinde yeşil bakır kubbeli yuvarlak kule
+	var big: Array = []
+	for sp3 in spires:
+		if big.is_empty() or float(sp3[3]) > float(big[3]):
+			big = sp3
+	if not big.is_empty():
+		var bx2: float = big[0]
+		var bn2: float = big[1]
+		var top: float = float(big[4]) + float(big[3]) - 3.0
+		var to := Vector2(bx2, bn2).normalized() * -1.0   # merkeze bakan yüz
+		var tp := Vector2(bx2, bn2) + to * (float(big[2]) * 0.45 + 5.0)
+		var tyw := rad_to_deg(atan2(-to.x, -to.y))
+		var ty: float = float(big[4]) + float(big[3]) * 0.45
+		b.box(Vector3(tp.x, ty - 1.0, tp.y), Vector3(16.0, 2.0, 10.0), Color(0.42, 0.4, 0.38), tyw)
+		for k in 4:   # kayadan çıkan payanda kirişler
+			var po := Builder.rot(-6.0 + k * 4.0, 0, tyw)
+			b.box(Vector3(tp.x + po.x, ty - 6.0, tp.y + po.y), Vector3(0.6, 10.0, 0.6), Color(0.36, 0.22, 0.13), tyw, false, Vector3(18, 0, 0))
+		var yo = b.yoff
+		b.yoff = ty
+		LazyFx.g("VillageStyles").oto_house(b, tp.x, tp.y, 16.0, 11.0, 4, tyw, rng)
+		b.yoff = yo
+		b.cyl(Vector3(bx2, top + 4.0, bn2), 9.0, 8.0, Color(0.86, 0.82, 0.72), true, 16)
+		for k in 8:
+			var a3 := TAU * k / 8.0
+			b.box(Vector3(bx2 + sin(a3) * 4.55, top + 4.0, bn2 + cos(a3) * 4.55), Vector3(0.3, 8.0, 0.3), Color(0.36, 0.22, 0.13), rad_to_deg(a3), false)
+		b.cyl(Vector3(bx2, top + 8.2, bn2), 10.0, 0.5, Color(0.62, 0.24, 0.16), false, 16)
+		b.dome(Vector3(bx2, top + 8.4, bn2), 9.4, 5.0, Color(0.38, 0.6, 0.52))
+		b.cyl(Vector3(bx2, top + 14.6, bn2), 0.4, 3.0, Color(0.3, 0.5, 0.44), false, 6)
+	# --- YILAN BAŞI OYMA GİRİŞ (ref Eastern Hideout): batıda bir kayanın dibinde, açık ağızlı taş yılan başı; içi karanlık
+	var sk = Color(0.4, 0.43, 0.38)
+	var sq := Vector2(-r * 0.55, r * 0.12)
+	for t2 in 20:
+		if not _on_road(b, sq.x, sq.y, 22.0):
+			break
+		sq = sq.rotated(0.12)
+	var sgy: float = b._ground_off(sq.x, sq.y, 10.0).x
+	var syaw := rad_to_deg(atan2(-sq.x, -sq.y))   # ağzı köy merkezine
+	var SP := func(lx: float, ly: float, ln: float) -> Vector3:
+		var o := Builder.rot(lx, ln, syaw)
+		return Vector3(sq.x + o.x, sgy + ly, sq.y + o.y)
+	b.crag(SP.call(0, -3.0, 14.0), 30.0, 26.0, rock.darkened(0.1), 91, true, syaw)
+	b.sphere(SP.call(0, 6.0, 2.0), Vector3(13.0, 11.0, 16.0), sk, 12, true)                            # kafatası
+	b.sphere(SP.call(0, 1.6, -4.0), Vector3(10.0, 3.0, 10.0), sk.darkened(0.12), 10)                     # alt çene
+	b.box(SP.call(0, 3.4, -3.0), Vector3(6.0, 4.6, 6.0), Color(0.05, 0.04, 0.06), syaw, false)           # ağız içi karanlık
+	for sx in [-1.0, 1.0]:
+		var fp: Vector3 = SP.call(sx * 2.4, 4.6, -6.2)
+		var fw = b.w(fp)
+		b._mb(fw).add("cone", fw, Vector3(0.9, 3.0, 0.9), Color(0.9, 0.88, 0.8), Vector3(180, 0, 0), 6)   # diş
+		b.sphere(SP.call(sx * 4.6, 8.6, -2.6), Vector3(2.2, 1.6, 2.6), Color(0.3, 0.32, 0.3), 8)            # göz çukuru
+		b.box(SP.call(sx * 4.4, 9.6, -2.0), Vector3(3.4, 0.9, 4.0), sk.darkened(0.2), syaw, false, Vector3(0, 0, -18 * sx))
+		for q2 in 8:   # pul sırası
+			b.box(SP.call(sx * (3.0 + q2 * 0.2), 10.8 - q2 * 0.3, 0.0 + q2 * 1.6), Vector3(2.0, 0.4, 1.4), sk.darkened(0.15), syaw, false)
+	keep.append([sq.x, sq.y, 26.0])
+	await _yield()
+	# --- köyün havası: alçak sis, mor fenerler yollarda (ref: kasvetli, gizli)
+	LazyFx.g("VillageStyles").mist(b, 46, 40, r * 0.9, 1, 14, 36, rng, 0.2, Color(0.82, 0.8, 0.88))
+	await _fill(b, r * 0.85, 70.0, 28, "oto", rng, keep, 90)
+	await _streets(b, v, "oto", rng)
 	b.finish()
 
 
 # ------------------------------------------------------------------ Kusagakure: dev mantar ormanı + çimen köyü
-static func kusa(parent: Node3D, v: Dictionary) -> void:
-	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Kusa")
-	var rng = _rng(8)
-	var r = float(v["r"])
-	# dev mantar koruları (Narutopedia: Çimen Ülkesi'nde dev mantar ormanları). 2026-12-01: tek tek dizilmiş beyaz boru + düz şemsiye
-	# yerine 9 koru; her koruda bir büyük + 2-4 küçük mantar (kavisli şişkin gövde, etek halkası, yuvarlak kenarlı şapka, solungaç
-	# halkası, kırmızılarda beyaz benek). Şapkanın altı katı disk: üstüne çıkılır, içinden geçilmez.
-	for g in 9:
-		var ga = TAU * g / 9.0 + rng.randf_range(-0.25, 0.25)
-		var gr = rng.randf_range(r * 0.35, r * 0.85)
-		var gx = gr * sin(ga)
-		var gn = gr * cos(ga)
-		var cnt = rng.randi_range(3, 5)
-		for m in cnt:
-			var big = m == 0
-			var h = rng.randf_range(28, 46) if big else rng.randf_range(7, 20)
-			var ma = rng.randf() * TAU
-			var md = 0.0 if big else rng.randf_range(h * 0.6 + 5.0, h * 0.9 + 12.0)
-			_giant_mushroom(b, gx + md * sin(ma), gn + md * cos(ma), h, rng)
-		await _yield()
-		if not is_instance_valid(b.root):
-			return
-	# Kusa hastanesi / meclis (anime ref): beton gri-kahve bloklar, kızıl-kahve kırma çatılar, önde "医" yuvarlak armalı kule,
-	# bloklar arası camlı köprü, kapıda "草隠れ病院" taş levhası
+## Kusa hastanesi (anime ref refs/kusa/Kusagakure.png): beton gri-kahve bloklar, kızıl-kahve kırma çatılar, önde "医" yuvarlak armalı
+## kule, bloklar arası camlı köprü, kapıda "草隠れ" taş levhası. 2026-12-02: köy merkezinden hastane alanına taşındı (merkez = meclis).
+## Kapı yerel -n (güney) yüzünde, (2, -7.5).
+static func kusa_hospital(b: Builder) -> void:
 	var con = Color(0.56, 0.52, 0.46)
 	var rf = Color(0.48, 0.26, 0.22)
+	# Kusa hastanesi (anime ref): beton gri-kahve bloklar, kızıl-kahve kırma çatılar, önde "医" yuvarlak armalı kule,
+	# bloklar arası camlı köprü, kapıda "草隠れ病院" taş levhası
 	b.box(Vector3(-16, 9, 4), Vector3(22, 18, 18), con)                      # sol blok (3 kat)
 	b.box(Vector3(18, 7, 6), Vector3(20, 14, 16), con.darkened(0.05))         # sağ blok
 	b.roof(Vector3(18, 14, 6), Vector3(22, 5, 18), rf)
@@ -1265,6 +1489,111 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 	b.interact(Vector3(2, 0, -7.5), 4, "enter", "[F] Gir: Kusagakure Hastanesi", {"room": "hospital", "vid": "kusa", "out": b.w(Vector3(2, 0, -10.0))})
 	b.box(Vector3(-6, 2.6, -14), Vector3(2.6, 5.2, 1.0), Color(0.6, 0.6, 0.58), 0)      # taş levha
 	b.kanji(Vector3(-6, 3.4, -14.6), "草隠れ", 0.9, Color(0.2, 0.2, 0.2), 0)
+
+
+## KUSA KÖY MECLİSİ (dış): köyün en büyük binası (2026-12-02 kullanıcı: "köyün en büyük binası, devleti oradan yönetiyoruz").
+## Kaynakta görünmüyor: köyün kendi dili (hastane ref'i: beton bloklar, kızıl kırma çatı, camlı köprü, armalı kule) büyütülmüş.
+## Ana blok 3 kat + önde 30 m giriş kulesi (büyük 草 arması) + iki yan kanat (camlı köprüyle bağlı) + geniş basamak + bayraklı meydan.
+## Kapı güneye (-n) bakar; iç mekân Interiors._kusa_council.
+static func _kusa_council_hall(b: Builder, con: Color, rf: Color) -> void:
+	var lt = con.lightened(0.12)
+	var glass = Color(0.24, 0.3, 0.36)
+	var grn = Color(0.3, 0.46, 0.26)
+	b.box(Vector3(0, 0.4, 12), Vector3(46, 0.8, 28), con.darkened(0.3))          # kaide
+	b.box(Vector3(0, 8.4, 13), Vector3(44, 16, 26), lt)                            # ana blok
+	b.roof(Vector3(0, 16.4, 13), Vector3(46, 6.0, 28), rf)
+	b.box(Vector3(0, 16.5, 13), Vector3(44.6, 0.8, 26.6), con.darkened(0.2), 0, false)
+	for f in 3:   # ön cephe pencere sıraları (kule önü hariç)
+		for k in 8:
+			var wx = -19.0 + k * 5.4
+			if absf(wx) < 6.0:
+				continue
+			b.box(Vector3(wx, 3.4 + f * 4.6, -0.05), Vector3(3.4, 2.4, 0.3), glass, 0, false)
+			b.box(Vector3(wx, 2.05 + f * 4.6, -0.2), Vector3(3.8, 0.25, 0.35), con.darkened(0.15), 0, false)
+	for sx in [-1.0, 1.0]:   # yan cephe pencereleri
+		for f in 3:
+			for k in 4:
+				b.box(Vector3(sx * 22.05, 3.4 + f * 4.6, 4.0 + k * 5.5), Vector3(0.3, 2.4, 3.0), glass, 0, false)
+	# giriş kulesi
+	b.box(Vector3(0, 15, -3.0), Vector3(11, 30, 9), con.darkened(0.06))
+	b.roof(Vector3(0, 30.0, -3.0), Vector3(13, 4.0, 11), rf)
+	b.box(Vector3(0, 30.1, -3.0), Vector3(11.6, 0.6, 9.6), con.darkened(0.22), 0, false)
+	b.disc(Vector3(0, 21.5, -7.6), 8.0, 0.5, grn, 0, 24)
+	b.disc(Vector3(0, 21.5, -7.9), 6.6, 0.3, Color(0.93, 0.91, 0.85), 0, 24)
+	b.kanji(Vector3(0, 21.5, -8.2), "草", 5.0, Color(0.22, 0.36, 0.2), 0)
+	for f in 2:   # kule pencereleri
+		b.box(Vector3(0, 12.5 + f * 13.5, -7.55), Vector3(2.2, 2.6, 0.3), glass, 0, false)
+	# giriş: çerçeveli geniş kapı + saçak + "草隠れ里 議会" levhası
+	b.box(Vector3(0, 3.6, -7.55), Vector3(7.4, 7.2, 0.3), Color(0.62, 0.32, 0.22), 0, false)   # kızıl çerçeve (ref'teki kule kapısı gibi)
+	b.box(Vector3(0, 2.9, -7.7), Vector3(5.6, 5.8, 0.3), Color(0.34, 0.23, 0.16), 0, false)    # çift kanat kapı
+	b.box(Vector3(0, 2.9, -7.88), Vector3(0.14, 5.8, 0.1), Color(0.2, 0.14, 0.1), 0, false)
+	b.roof(Vector3(0, 7.6, -9.6), Vector3(10.0, 1.6, 4.6), rf)
+	for sx in [-1.0, 1.0]:
+		b.box(Vector3(sx * 4.4, 3.8, -11.2), Vector3(0.9, 7.6, 0.9), con.darkened(0.12))
+	b.box(Vector3(0, 9.6, -7.75), Vector3(6.4, 1.3, 0.2), Color(0.42, 0.28, 0.18), 0, false)
+	b.kanji(Vector3(0, 9.6, -7.9), "草隠れの里 議会", 0.85, Color(0.95, 0.9, 0.78), 0)
+	for k in 3:   # geniş basamaklar
+		b.box(Vector3(0, 0.25 + k * 0.25, -13.5 + k * 1.3), Vector3(14.0 - k * 1.6, 0.5 + k * 0.5, 1.3), con.darkened(0.25 - k * 0.04))
+	# yan kanatlar + camlı köprüler
+	for sx in [-1.0, 1.0]:
+		var wx = sx * 31.0
+		b.box(Vector3(wx, 5.4, 12), Vector3(14, 10.8, 18), con)
+		b.roof(Vector3(wx, 10.8, 12), Vector3(16, 4.0, 20), rf)
+		for f in 2:
+			for k in 2:
+				b.box(Vector3(wx - 3.2 + k * 6.4, 3.4 + f * 4.4, 2.95), Vector3(3.2, 2.3, 0.3), glass, 0, false)
+		b.box(Vector3(sx * 23.0, 8.8, 8.0), Vector3(2.2, 3.4, 6.0), lt, 0, false)                 # köprü (iki bina arası 2 m boşluk)
+		b.box(Vector3(sx * 23.0, 8.9, 4.95), Vector3(2.0, 2.0, 0.2), Color(0.5, 0.62, 0.7), 0, false)
+		# meydan: bayrak direkleri + fener
+		b.cyl(Vector3(sx * 9.0, 6.0, -20.0), 0.35, 12.0, Color(0.7, 0.7, 0.68), true, 8)
+		b.box(Vector3(sx * 9.0 + sx * 1.6, 10.6, -20.0), Vector3(3.0, 2.0, 0.08), grn, 0, false)
+		b.kanji(Vector3(sx * 9.0 + sx * 1.6, 10.6, -20.06), "草", 1.3, Color(0.95, 0.93, 0.86), 0)
+		b.lantern(sx * 6.0, -15.0)
+	# meydan zemini çimensiz + kapıya kadar
+	LazyFx.g("KageHall").grass_mask(b, 0.0, -26.0, -6.0, 16.0)
+	LazyFx.g("KageHall").door(b, 0.0, -12.0, 0.0, "kusa", "[F] Gir: Kusa Köy Meclisi (görevler, köy yönetimi)", 6.0)
+
+
+static func kusa(parent: Node3D, v: Dictionary) -> void:
+	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Kusa")
+	var rng = _rng(8)
+	var r = float(v["r"])
+	# köyün yapı alanları (akademi, antrenman, kule, gizli birlik: BuildVillageStory, küçük köyde stadyum/hastane yok):
+	# ev, mantar korusu, dev ağaç bu çemberlere girmez (2026-12-02 kullanıcı: "akademinin içinde bina var")
+	var BVS = LazyFx.g("BuildVillageStory")
+	var st_sites: Dictionary = BVS._sites(v)
+	var kc := []
+	for k in ["academy", "training", "lookout", "anbu", "hospital"]:
+		kc.append([st_sites[k].x - float(v["x"]), st_sites[k].y - float(v["y"]), float(BVS.CLEAR[k])])
+	kc.append([0.0, 2.0, 48.0])   # köy meclisi (merkez: ana blok, kanatlar, ön meydan)
+	var in_site := func(x: float, n: float, pad: float) -> bool:
+		for q in kc:
+			if Vector2(x - float(q[0]), n - float(q[1])).length() < float(q[2]) + pad:
+				return true
+		return false
+	# dev mantar koruları (Narutopedia: Çimen Ülkesi'nde dev mantar ormanları). 2026-12-01: tek tek dizilmiş beyaz boru + düz şemsiye
+	# yerine 9 koru; her koruda bir büyük + 2-4 küçük mantar (kavisli şişkin gövde, etek halkası, yuvarlak kenarlı şapka, solungaç
+	# halkası, kırmızılarda beyaz benek). Şapkanın altı katı disk: üstüne çıkılır, içinden geçilmez.
+	for g in 9:
+		var ga = TAU * g / 9.0 + rng.randf_range(-0.25, 0.25)
+		var gr = rng.randf_range(r * 0.35, r * 0.85)
+		var gx = gr * sin(ga)
+		var gn = gr * cos(ga)
+		var cnt = rng.randi_range(3, 5)
+		for m in cnt:
+			var big = m == 0
+			var h = rng.randf_range(28, 46) if big else rng.randf_range(7, 20)
+			var ma = rng.randf() * TAU
+			var md = 0.0 if big else rng.randf_range(h * 0.6 + 5.0, h * 0.9 + 12.0)
+			if in_site.call(gx + md * sin(ma), gn + md * cos(ma), h * 0.85 + 6.0):   # şapka çapı ~h + kavisli sapın kayması
+				continue   # yapı alanına girmez (zar sırası korunur: diğer korular yerinde kalır)
+			_giant_mushroom(b, gx + md * sin(ma), gn + md * cos(ma), h, rng)
+		await _yield()
+		if not is_instance_valid(b.root):
+			return
+	var con = Color(0.56, 0.52, 0.46)
+	var rf = Color(0.48, 0.26, 0.22)
+	_kusa_council_hall(b, con, rf)   # köyün en büyük binası: Osa'nın meclisi (merkez); hastane BuildVillageStory hastane alanında
 	# dev ağaç gövdeleri + gövdeye raf gibi yapışmış kırmızı mantarlar (ref)
 	for k in 14:
 		var ta = rng.randf() * TAU
@@ -1273,6 +1602,8 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 		var tn = tr * cos(ta)
 		var th = rng.randf_range(40, 70)
 		var td = rng.randf_range(9, 15)
+		if in_site.call(tx, tn, td * 1.6 + 6.0):   # yaprak kümesi gövdenin ~1.5 katı yayılır
+			continue
 		b.crag(Vector3(tx, -2, tn), td, th, Color(0.48, 0.38, 0.28).darkened(rng.randf() * 0.15), 120 + k, true, rng.randf() * 360.0)
 		var leaf = Color(0.28, 0.48, 0.24).darkened(rng.randf() * 0.12)
 		for q in 7:   # tek top yerine yaprak kümeleri: ortada yüksek, çevrede sarkan
@@ -1291,8 +1622,6 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 			await _yield()
 			if not is_instance_valid(b.root):
 				return
-	# köy meclisi = Kusa no Osa'nın ofisi (büyük köylerin Kage ofisi gibi: görevler + oyuncu lider olunca köy yönetimi)
-	LazyFx.g("KageHall").door(b, 0.0, -18.0, 0.0, "kusa", "[F] Gir: Kusa Köy Meclisi (görevler, köy yönetimi)", 7.0)
 	# kapı taş levhaları (ref Kusagakure.png: kapı yanında "草隠れ" yazılı yıpranmış dik taş): her kapının iç yanında
 	for ga in v.get("gates", []):
 		var ar = deg_to_rad(float(ga))
@@ -1305,7 +1634,66 @@ static func kusa(parent: Node3D, v: Dictionary) -> void:
 		b.box(Vector3(sp.x, 3.6, sp.y), Vector3(2.4, 6.0, 1.2), stone, yaw)
 		var fo = Builder.rot(0, -0.64, yaw)
 		b.kanji(Vector3(sp.x + fo.x, 3.7, sp.y + fo.y), "草\n隠\nれ\nの\n里", 0.95, Color(0.18, 0.17, 0.16), yaw)   # dikey yazı
-	await _fill(b, r * 0.8, 50, 22, "kusa", rng, [], 200)
+	# KÖY ORMANIN İÇİNDE (kusa-card, ep 431: evlerin arasında yaşlı ağaçlar, çalı; ülke bambu ormanlarıyla dolu): evlerden önce ağaç
+	# ve bambu yerleri seçilir, evler bunların yerine kurulmaz (kc). Yol / yapı alanı üstüne konmaz.
+	var vrng := RandomNumberGenerator.new()
+	vrng.seed = 9113
+	var road_free := func(lx: float, ln: float, pad: float) -> bool:
+		var wp: Vector3 = b.w(Vector3(lx, 0, ln))
+		return Game.road_dist(wp.x, wp.z) > pad
+	var placed := 0
+	var tries := 0
+	while placed < 200 and tries < 2400:   # orta boy yaşlı ağaçlar: köyün içinde (evler ağaçların arasında)
+		tries += 1
+		var ta := vrng.randf() * TAU
+		var tr := vrng.randf_range(60.0, r * 0.82)
+		var tx := tr * sin(ta)
+		var tn := tr * cos(ta)
+		if in_site.call(tx, tn, 6.0) or not road_free.call(tx, tn, 9.0):
+			continue
+		var gy: float = Game.terrain_height(b.origin.x + tx, b.origin.z - tn) - b.origin.y
+		b.pack_mesh(AnimeTree.mesh("broad", "forest", vrng.randi() % 6), Vector3(tx, gy, tn), vrng.randf() * 360.0, vrng.randf_range(1.1, 1.6), 1.0)
+		b._collide_cyl(b.w(Vector3(tx, gy + 3.0, tn)), 0.45, 6.0)
+		kc.append([tx, tn, 6.5])
+		placed += 1
+	placed = 0
+	tries = 0
+	while placed < 34 and tries < 900:   # bambu kümeleri: köyün dış halkası
+		tries += 1
+		var ba := vrng.randf() * TAU
+		var br := vrng.randf_range(r * 0.6, r * 0.9)
+		var bx0 := br * sin(ba)
+		var bn0 := br * cos(ba)
+		if in_site.call(bx0, bn0, 8.0) or not road_free.call(bx0, bn0, 10.0):
+			continue
+		for q in vrng.randi_range(4, 8):
+			var qx := bx0 + vrng.randf_range(-5.0, 5.0)
+			var qn := bn0 + vrng.randf_range(-5.0, 5.0)
+			var gy2: float = Game.terrain_height(b.origin.x + qx, b.origin.z - qn) - b.origin.y
+			b.pack_mesh(AnimeTree.mesh("bamboo", "bamboo", vrng.randi() % 4), Vector3(qx, gy2, qn), vrng.randf() * 360.0, vrng.randf_range(0.9, 1.3), 1.0)
+			b._collide_cyl(b.w(Vector3(qx, gy2 + 3.0, qn)), 0.2, 6.0)
+		kc.append([bx0, bn0, 9.0])
+		placed += 1
+	placed = 0
+	tries = 0
+	while placed < 160 and tries < 1600:   # çalı öbekleri (otlu alanlarda)
+		tries += 1
+		var ca := vrng.randf() * TAU
+		var cr := vrng.randf_range(40.0, r * 0.9)
+		var cx := cr * sin(ca)
+		var cn := cr * cos(ca)
+		if in_site.call(cx, cn, 3.0) or not road_free.call(cx, cn, 6.0):
+			continue
+		var gy3: float = Game.terrain_height(b.origin.x + cx, b.origin.z - cn) - b.origin.y
+		var bs := vrng.randf_range(1.2, 2.4)
+		var bc := Color(0.23, 0.33, 0.16).darkened(vrng.randf() * 0.15)
+		for q in vrng.randi_range(2, 4):
+			var qo := Vector2(vrng.randf_range(-1.2, 1.2), vrng.randf_range(-1.2, 1.2)) * bs
+			var qs := bs * vrng.randf_range(0.6, 1.0)
+			b.sphere(Vector3(cx + qo.x, gy3 + qs * 0.32, cn + qo.y), Vector3(qs * 1.4, qs * 0.85, qs * 1.3), bc.lightened(vrng.randf() * 0.08), 8)
+		kc.append([cx, cn, 3.0])
+		placed += 1
+	await _fill(b, r * 0.8, 50, 22, "kusa", rng, kc, 200)
 	b.finish()
 
 
@@ -1337,65 +1725,144 @@ static func _giant_mushroom(b: Builder, x: float, n: float, h: float, rng: Rando
 
 # ------------------------------------------------------------------ Takigakure: göl ortasında dev ağaç, arkada şelaleli uçurumlar
 static func taki(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-02 YENİDEN (kaynak kartı: refs/taki/*.png, Narutopedia Takigakure; anime ep 54-56 + Shippuden Fū sahneleri):
+	# köy, ortadaki gölün kök adasında yükselen dev ağacın çevresine kurulu; ağacın taçı göle taşar, aralarından ışık huzmeleri
+	# iner, su yüzü parıldar. Köyü yüksek uçurumlar ve şelaleler saklar (Narutopedia: hiç işgal edilmemiş; giriş şelale
+	# mağaralarından). Evler ahşap, pembe-kızıl kiremit çatılı, verandalı (lider evi ref). Kahraman Suyu kök adasındaki köşkte.
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Taki")
 	b.view_dist = 6000.0
 	var rng = _rng(9)
 	var r = float(v["r"])
-	LazyFx.g("VillageStyles").water(b, Vector3(0, -0.5, 0), Vector2(420, 420))
-	var bark = Color(0.42, 0.29, 0.19)
-	# gövde: pürüzlü kabuk sütunu + kök payandaları
-	b.crag(Vector3(0, -6, 0), 80, 256, bark, 5, true, 0)
-	for k in 9:
-		var a = k * 40.0 + rng.randf_range(-10, 10)
-		var o = Builder.rot(0, 42, a)
-		var wp = b.w(Vector3(o.x, 10, o.y))
-		b._mb(wp).add("crag", wp, Vector3(18, 60, 18), bark.darkened(0.1), Vector3(-55, a, 0), k)
-	# taç: kat kat yaprak kümeleri
-	for k in 18:
-		var a = rng.randf() * 360.0
-		var rr = rng.randf_range(0, 150)
-		var o = Builder.rot(0, rr, a)
-		var y = rng.randf_range(215, 285) - rr * 0.18
-		var s = rng.randf_range(70, 130)
-		var wp2 = b.w(Vector3(o.x, y, o.y))
-		b._mb(wp2).add_grad("sphere", wp2, Vector3(s, s * 0.5, s), Color(0.34, 0.62, 0.3), Color(0.16, 0.38, 0.18), Vector3.ZERO, 12)
-	# gövdeye sarılan merdiven-platformlar + dallara asılı evler
-	for k in 14:
-		var a = k * 26.0
-		var o = Builder.rot(0, 41 - k * 0.6, a)
-		b.box(Vector3(o.x, 16 + k * 14, o.y), Vector3(22, 1.5, 16), Color(0.55, 0.4, 0.25), a)
-		if k % 3 == 1:
-			var ho = Builder.rot(0, 50, a)
-			b.box(Vector3(ho.x, 15.2 + k * 14, ho.y), Vector3(12, 1.2, 12), Color(0.5, 0.36, 0.22), a)
-			var yo = b.yoff
-			b.yoff = 15.8 + k * 14
-			b._house_body(ho.x, ho.y, 9, 8, 1, a, "wood", rng)
-			b.yoff = yo
+	var LR: float = Game.TAKI_LAKE
+	var IR: float = Game.TAKI_ISLAND
+	var wy: float = Game.taki_water - b.origin.y
+	LazyFx.g("VillageStyles").water(b, Vector3(0, wy, 0), Vector2(LR * 2.0 + 20.0, LR * 2.0 + 20.0), 0.0, Color(0.16, 0.42, 0.42, 0.86))
+	# dev ağaç (AnimeTree "taki": ormandaki ağaçlarla aynı yaprak kartı tekniği, gerçek boyutta)
+	var gy: float = Game.terrain_height(b.origin.x, b.origin.z) - b.origin.y
+	var tm: ArrayMesh = AnimeTree.mesh("taki", "forest", 0)
+	var tmi := MeshInstance3D.new()
+	tmi.mesh = tm
+	tmi.visibility_range_end = 9000.0
+	b.root.add_child(tmi)
+	tmi.global_position = b.w(Vector3(0, gy - 0.5, 0))
+	b.tree_limbs(tm, Vector3(0, gy - 0.5, 0), 0.0, 1.0)
+	for sg in [[0.0, 22.0, 18.0], [22.0, 26.0, 13.5], [48.0, 24.0, 11.0], [72.0, 20.0, 8.5]]:   # gövde katı (parça parça silindir)
+		b._collide_cyl(b.w(Vector3(0, gy + sg[0] + sg[1] * 0.5, 0)), sg[2], sg[1])
 	await _yield()
+	# gövdeye sarılan merdiven-platformlar (ağaç köyü): gövdenin kalınlığına göre dışında, yukarı döner; bazılarında ağaç evi
+	var plank := Color(0.55, 0.4, 0.26)
+	for k in 16:
+		var a = k * 32.0
+		var hy: float = 10.0 + k * 4.6
+		var tr: float = lerpf(19.0, 10.0, clampf(hy / 92.0, 0.0, 1.0))
+		var o = Builder.rot(0, tr + 4.0, a)
+		b.box(Vector3(o.x, gy + hy, o.y), Vector3(9.0, 0.5, 7.0), plank.darkened(0.05 * float(k % 2)), a)
+		var ro = Builder.rot(0, tr + 7.4, a)
+		b.box(Vector3(ro.x, gy + hy + 0.6, ro.y), Vector3(9.0, 0.1, 0.1), plank.darkened(0.3), a, false)
+		if k % 4 == 2:
+			var ho = Builder.rot(0, tr + 9.0, a)
+			b.box(Vector3(ho.x, gy + hy - 0.25, ho.y), Vector3(10, 0.5, 9), plank.darkened(0.1), a)
+			var yo = b.yoff
+			b.yoff = gy + hy
+			LazyFx.g("VillageStyles").taki_house(b, ho.x, ho.y, 9.0, 8.0, 3, a + 180.0, rng)
+			b.yoff = yo
+	# KAHRAMAN SUYU KÖŞKÜ (Narutopedia: "ağacın köklerinin derininde küçük bir köşk"): kök adasının güneyinde, köklerin arasında
+	var sp := Vector2(0, -34.0)
+	var sy: float = Game.terrain_height(b.w(Vector3(sp.x, 0, sp.y)).x, b.w(Vector3(sp.x, 0, sp.y)).z) - b.origin.y
+	var shw := Color(0.5, 0.36, 0.24)
+	b.box(Vector3(sp.x, sy + 0.4, sp.y), Vector3(6.0, 0.8, 6.0), Color(0.55, 0.55, 0.5))
+	for cx in [-1.0, 1.0]:
+		for cn in [-1.0, 1.0]:
+			b.box(Vector3(sp.x + cx * 2.4, sy + 2.2, sp.y + cn * 2.4), Vector3(0.35, 2.8, 0.35), shw.darkened(0.2))
+	b.roof(Vector3(sp.x, sy + 3.6, sp.y), Vector3(7.0, 2.2, 7.0), Color(0.7, 0.36, 0.34))
+	b.cyl(Vector3(sp.x, sy + 1.25, sp.y), 1.6, 0.9, Color(0.6, 0.6, 0.56), true, 12)
+	b.cyl(Vector3(sp.x, sy + 1.72, sp.y), 1.3, 0.06, Color(0.5, 0.85, 0.9), false, 12)
+	b.box(Vector3(sp.x, sy + 3.25, sp.y - 3.6), Vector3(2.6, 0.7, 0.12), Color(0.92, 0.88, 0.76), 0, false)
+	b.kanji(Vector3(sp.x, sy + 3.25, sp.y - 3.68), "英雄の水", 0.5, Color(0.15, 0.12, 0.1), 0)
+	b.interact(Vector3(sp.x, sy, sp.y - 4.5), 4, "plaque", "[F] Eiyū no Mizu köşkü", {"title": "Eiyū no Mizu", "text": "Eiyū no Mizu (Kahraman Suyu): yüz yılda bir bu ağacın köklerinde birikir. İçen kişinin chakrası on katına çıkar; ama bedeni bunu kaldıramazsa ölür. Köyün en büyük sırrı."})
+	# yollar gölü alçak set üstündeki ahşap güverteyle geçer (set Game._taki_patch'te)
+	var cmap := Vector2(float(v["x"]), float(v["y"]))
+	for rd in Game.roads:
+		var pts: PackedVector2Array = rd["pts"]
+		for si in pts.size() - 1:
+			var pa: Vector2 = pts[si]
+			var pb: Vector2 = pts[si + 1]
+			if pa.distance_to(cmap) > LR + 60.0 and pb.distance_to(cmap) > LR + 60.0:
+				continue
+			var L := pa.distance_to(pb)
+			var dir := (pb - pa) / maxf(L, 0.01)
+			var yaw := rad_to_deg(atan2(dir.x, dir.y))
+			var t := 0.0
+			while t < L:
+				var q := pa + dir * t
+				var rr := q.distance_to(cmap)
+				if rr > IR - 8.0 and rr < LR + 6.0:
+					var lx: float = q.x - b.origin.x
+					var ln: float = q.y + b.origin.z
+					b.box(Vector3(lx, wy + 1.05, ln), Vector3(6.4, 0.3, 2.1), plank.darkened(0.04 * float(int(t / 2.0) % 2)), yaw)
+					var tn := int(t / 2.0)
+					if tn % 3 == 0:
+						for sx in [-1.0, 1.0]:
+							var po := Builder.rot(sx * 3.0, 0, yaw)
+							b.box(Vector3(lx + po.x, wy + 0.2, ln + po.y), Vector3(0.3, 2.4, 0.3), plank.darkened(0.3), yaw, false)
+							b.box(Vector3(lx + po.x, wy + 2.0, ln + po.y), Vector3(0.18, 1.2, 0.18), plank.darkened(0.25), yaw, false)
+					for sx in [-1.0, 1.0]:
+						var po2 := Builder.rot(sx * 3.0, 0, yaw)
+						b.box(Vector3(lx + po2.x, wy + 2.4, ln + po2.y), Vector3(0.12, 0.1, 2.1), plank.darkened(0.2), yaw)
+				t += 2.0
+	await _yield()
+	# kıyı: sazlık + yosunlu kaya + nilüfer
+	for k in 90:
+		var a = rng.randf() * TAU
+		var rr = LR + rng.randf_range(-6.0, 4.0)
+		var q = Vector2(sin(a), cos(a)) * rr
+		if _on_road(b, q.x, q.y, 6.0):
+			continue
+		var qy: float = Game.terrain_height(b.w(Vector3(q.x, 0, q.y)).x, b.w(Vector3(q.x, 0, q.y)).z) - b.origin.y
+		if k % 3 == 0:
+			b.crag(Vector3(q.x, maxf(qy, wy) - 0.8, q.y), rng.randf_range(2.0, 4.5), rng.randf_range(1.2, 2.6), Color(0.4, 0.42, 0.36), 60 + k % 8, true, rng.randf() * 360.0)
+		else:
+			for q2 in 7:   # saz öbeği: açık yeşil yaprak şeritleri (dışa eğik) + kahve püskül
+				var rh := rng.randf_range(1.0, 1.9)
+				var rx: float = q.x + rng.randf_range(-1.0, 1.0)
+				var rz: float = q.y + rng.randf_range(-1.0, 1.0)
+				b.box(Vector3(rx, maxf(qy, wy) + rh * 0.5 - 0.1, rz), Vector3(0.12, rh, 0.03), Color(0.5, 0.62, 0.3).darkened(rng.randf() * 0.15), rng.randf() * 360.0, false, Vector3(rng.randf_range(-16, 16), 0, rng.randf_range(-16, 16)))
+				if q2 % 3 == 0:
+					b.box(Vector3(rx, maxf(qy, wy) + rh + 0.05, rz), Vector3(0.09, 0.3, 0.09), Color(0.42, 0.3, 0.18), 0.0, false)
+	for k in 40:
+		var a = rng.randf() * TAU
+		var q = Vector2(sin(a), cos(a)) * rng.randf_range(IR + 6.0, LR - 10.0)
+		for q3 in rng.randi_range(2, 5):   # nilüfer yaprak öbeği (yuvarlak, koyu yeşil), bazen beyaz-pembe çiçek
+			var lq: Vector2 = q + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
+			b.cyl(Vector3(lq.x, wy + 0.03, lq.y), rng.randf_range(0.7, 1.3), 0.03, Color(0.2, 0.4, 0.22).lightened(rng.randf() * 0.1), false, 10)
+		if rng.randf() < 0.4:
+			b.sphere(Vector3(q.x, wy + 0.12, q.y), Vector3(0.3, 0.2, 0.3), Color(0.95, 0.82, 0.86), 6)
+	# uçurumlar + şelaleler (köyü saklayan, ref 'Takigakure's Waterfall')
 	for k in 3:
 		var a = k * 120.0 + 30.0
 		var o = Builder.rot(0, r * 0.8, a)
-		b.crag(Vector3(o.x, -6, o.y), 150, 140, Color(0.5, 0.48, 0.44), 30 + k, true, a)
-		b.crag(Vector3(o.x + 60, -6, o.y + 20), 110, 110, Color(0.46, 0.45, 0.42), 33 + k, true, a + 40)
+		b.crag(Vector3(o.x, -6, o.y), 150, 140, Color(0.42, 0.44, 0.38), 30 + k, true, a)
+		b.crag(Vector3(o.x + 60, -6, o.y + 20), 110, 110, Color(0.4, 0.42, 0.37), 33 + k, true, a + 40)
 		if not _fx_done.has("taki_%d" % k):
 			_fx_done["taki_%d" % k] = true
 			var fo = Builder.rot(0, r * 0.8 - 62, a)
 			Waterfalls.add(b.w(Vector3(fo.x, 0, fo.y)), 120.0, 40.0, a)
-	LazyFx.g("VillageStyles").mist(b, 30, 150, r * 0.8, 2, 20, 40, rng, 0.25)
+	LazyFx.g("VillageStyles").mist(b, 40, 60, r * 0.8, 2, 24, 44, rng, 0.22, Color(0.85, 0.97, 0.95))
 	# ref: tacın arasından göle inen ışık huzmeleri + suyun yüzünde parıltılar
 	var shafts = []
-	for k in 22:
-		var so = Builder.rot(0, rng.randf_range(40, 170), rng.randf() * 360.0)
-		shafts.append(Vector3(so.x, rng.randf_range(80, 130), so.y))
-	LazyFx.g("VillageStyles").light_shafts(b, shafts, 210.0, 18.0, rng, Color(0.85, 1.0, 0.92, 0.22))
+	for k in 26:
+		var so = Builder.rot(0, rng.randf_range(30, 170), rng.randf() * 360.0)
+		shafts.append(Vector3(so.x, rng.randf_range(70, 110), so.y))
+	LazyFx.g("VillageStyles").light_shafts(b, shafts, 190.0, 14.0, rng, Color(0.82, 1.0, 0.92, 0.2))
 	var glints = []
-	for k in 160:
-		var go = Builder.rot(0, rng.randf_range(50, 200), rng.randf() * 360.0)
-		glints.append(Vector3(go.x, 0.3, go.y))
-	LazyFx.g("VillageStyles").mist_points(b, glints, 2.2, rng, 0.75, Color(0.8, 1.0, 0.95))
-	# lider evi (anime ref): ahşap iki katlı, sivri pembe-kızıl çatılı kuleler, cephede 滝 levhası, merdivenli tepe
-	var hx = -88.0
-	var hn = -232.0
+	for k in 220:
+		var go = Builder.rot(0, rng.randf_range(IR + 2.0, LR - 4.0), rng.randf() * 360.0)
+		glints.append(Vector3(go.x, wy + 0.25, go.y))
+	LazyFx.g("VillageStyles").mist_points(b, glints, 2.0, rng, 0.75, Color(0.8, 1.0, 0.95))
+	# lider evi (anime ref 'Village Head's Residence'): ahşap iki katlı, sivri pembe-kızıl çatılı kuleler, cephede 滝 levhası,
+	# merdivenli çimenli tepe. Köy meclisi bu evde (KageHall.door).
+	var hx = -96.0
+	var hn = -262.0
 	var hy = b._ground_off(hx, hn, 20.0).x
 	var wd = Color(0.52, 0.36, 0.24)
 	var pk = Color(0.74, 0.38, 0.36)
@@ -1404,6 +1871,10 @@ static func taki(parent: Node3D, v: Dictionary) -> void:
 	b.box(Vector3(hx, hy + 6.5, hn - 8.3), Vector3(24, 0.4, 1.2), wd.darkened(0.25), 0, false)   # balkon korkuluğu
 	for k in 6:
 		b.box(Vector3(hx - 11 + k * 4.4, hy + 4.2, hn - 8.6), Vector3(0.5, 4.4, 0.5), wd.darkened(0.3), 0, false)
+	var yy: float = hy + 2.4
+	while yy < hy + 9.8:   # tahta çizgileri
+		b.box(Vector3(hx, yy, hn - 8.03), Vector3(26, 0.05, 0.03), wd.darkened(0.22), 0, false)
+		yy += 0.5
 	b.roof(Vector3(hx, hy + 10.0, hn), Vector3(30, 7.0, 20), pk)
 	for sx in [-1.0, 1.0]:   # sivri çatılı yan kuleler
 		b.box(Vector3(hx + 11 * sx, hy + 12.0, hn - 4), Vector3(6, 6, 6), wd.lightened(0.04))
@@ -1414,38 +1885,288 @@ static func taki(parent: Node3D, v: Dictionary) -> void:
 	b.box(Vector3(hx, hy + 11.8, hn - 9.6), Vector3(5.0, 2.4, 0.4), Color(0.95, 0.88, 0.5), 0, false)
 	b.kanji(Vector3(hx, hy + 11.8, hn - 9.9), "滝", 2.0, Color(0.15, 0.15, 0.2), 0)
 	b.box(Vector3(hx, hy + 4.0, hn - 8.1), Vector3(3.2, 6.0, 0.3), Color(0.25, 0.18, 0.14), 0, false)
-	b.interact(Vector3(hx, hy, hn - 12), 7, "mission_board", "[F] Taki Liderleri (görevler)")
-	await _fill(b, r * 0.75, 240, 26, "wood", rng, [[hx, hn, 30]], 180)
+	for st in 4:   # ön merdiven
+		b.box(Vector3(hx, hy + 1.6 - st * 0.5, hn - 11.0 - st * 0.8), Vector3(5.0, 0.3, 0.8), Color(0.62, 0.6, 0.56))
+	LazyFx.g("KageHall").door(b, hx, hn - 12.0, hy, "taki", "[F] Gir: Lider Evi (görevler, köy yönetimi)", 7.0)
+	var keep := _site_clear(v)
+	keep.append([hx, hn, 30.0])
+	await _fill(b, r * 0.8, LR + 42.0, 26, "taki", rng, keep, 160)
+	await _streets(b, v, "taki", rng)
 	b.finish()
 
 
 # ------------------------------------------------------------------ Yugakure: kaplıca kasabası, kayalarla çevrili havuzlar, fenerler
 static func yu(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-02 YENİDEN (kaynak: Narutopedia Yugakure / Land of Hot Water + refs/yu/Yugakure.PNG): "savaşı unutmuş köy" —
+	# her yanı kaplıca, köyün üstünde kalın buhar, her yerde kaplıca otelleri; giriş: yeşil, boynuz süslemeli kemer + "hoş geldiniz"
+	# tabelası, kırmızı fenerler, yanında hediyelik dükkânı. Ülkenin iki ürünü: şifalı kaplıca suyu + patates (Konoha Shinden).
+	# Köyün görmezden geldiği karanlık: kenarda gizli Jashin sunağı (Hidan buradan çıktı). Sur yok (barışçı köy).
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Yu")
+	b.view_dist = 5000.0
 	var rng = _rng(10)
-	for k in 10:
-		var a = k * 36.0
-		var o = Builder.rot(0, 110, a)
-		LazyFx.g("VillageStyles").water(b, Vector3(o.x, 0.05, o.y), Vector2(24, 24), a)
-		for j in 14:
-			var ja = j * 360.0 / 14.0
-			var jo = Builder.rot(0, 13.5, ja)
-			b.boulder(Vector3(o.x + jo.x, 0.4, o.y + jo.y), Vector3(rng.randf_range(2.5, 4.5), rng.randf_range(1.5, 2.6), rng.randf_range(2.5, 4.0)), Color(0.5, 0.48, 0.45).darkened(rng.randf() * 0.15), j, true)
+	var r = float(v["r"])
+	var keep := _site_clear(v)
+	# --- MECLİS: büyük hamam-otel (Yu Yakuba), merkezde; uzun baca, ♨ levhası
+	var hy: float = b._ground_off(0, 0, 18.0).x
+	var yo0 = b.yoff
+	b.yoff = hy
+	LazyFx.g("VillageStyles").yu_house(b, 0, 0, 30.0, 20.0, 4, 0.0, rng)
+	b.yoff = yo0
+	b.cyl(Vector3(9.0, hy + 16.0, 4.0), 2.2, 22.0, Color(0.55, 0.32, 0.24), false, 12)
+	b.box(Vector3(0, hy + 9.2, -8.6), Vector3(6.0, 2.4, 0.3), Color(0.95, 0.92, 0.84), 0, false)
+	b.kanji(Vector3(0, hy + 9.2, -8.8), "湯ノ里", 1.4, Color(0.6, 0.12, 0.1), 0)
+	if not _fx_done.has("yu_baca"):
+		_fx_done["yu_baca"] = true
+		Steam.add(b.w(Vector3(9.0, hy + 27.5, 4.0)))
+	LazyFx.g("KageHall").door(b, 0.0, -9.5, hy, "yu", "[F] Gir: Yu Meclisi (lider, görevler)", 7.0)
+	keep.append([0.0, 0.0, 34.0])
+	# --- KAPLICA HAVUZLARI: taş kenarlı yükseltilmiş havuzlar (taban taşı çimeni örter), süt turkuaz su, bambu paravan, fener, buhar
+	var pools := 0
+	var tries := 0
+	var milky := Color(0.5, 0.74, 0.72, 0.88)
+	while pools < 12 and tries < 300:
+		tries += 1
+		var a := rng.randf() * TAU
+		var rr := rng.randf_range(60.0, r * 0.7)
+		var q := Vector2(sin(a), cos(a)) * rr
+		var pr := rng.randf_range(7.0, 12.0)
+		var ok := not _on_road(b, q.x, q.y, pr + 6.0)
+		for k in keep:
+			if q.distance_to(Vector2(float(k[0]), float(k[1]))) < float(k[2]) + pr + 4.0:
+				ok = false
+		if not ok:
+			continue
+		var gy: float = b._ground_off(q.x, q.y, pr).x
+		var pa := rng.randf() * 360.0
+		b.cyl(Vector3(q.x, gy + 0.2, q.y), pr * 2.0, 0.4, Color(0.32, 0.3, 0.28), true, 20)          # havuz tabanı
+		LazyFx.g("VillageStyles").water(b, Vector3(q.x, gy + 0.62, q.y), Vector2(pr * 1.9, pr * 1.9), pa, milky)
+		var nst := int(pr * 2.6)
+		for j in nst:   # taş kenar (dışı yükseltilmiş): suyun kare kenarını örter
+			var ja := TAU * j / nst
+			var jo := Vector2(sin(ja), cos(ja)) * pr
+			b.boulder(Vector3(q.x + jo.x, gy + 0.55, q.y + jo.y), Vector3(rng.randf_range(2.2, 3.6), rng.randf_range(1.2, 1.9), rng.randf_range(2.0, 3.2)), Color(0.5, 0.48, 0.45).darkened(rng.randf() * 0.18), j, true)
+		for cx in [-1.0, 1.0]:   # su yüzeyinin kare köşelerini dış taş halkası örter
+			for cz in [-1.0, 1.0]:
+				var co := Vector2(cx, cz).rotated(deg_to_rad(-pa)) * pr * 0.85
+				b.boulder(Vector3(q.x + co.x, gy + 0.5, q.y + co.y), Vector3(3.2, 1.4, 3.2), Color(0.46, 0.44, 0.42), 7, true)
+		var so := Builder.rot(0, pr + 2.5, pa)   # bambu paravan (bir yanda)
+		b.box(Vector3(q.x + so.x, gy + 1.3, q.y + so.y), Vector3(pr * 1.8, 2.6, 0.25), Color(0.66, 0.58, 0.34), pa)
+		var k3 := -pr * 0.9
+		while k3 < pr * 0.9:
+			var bo := Builder.rot(k3, pr + 2.35, pa)
+			b.box(Vector3(q.x + bo.x, gy + 1.3, q.y + bo.y), Vector3(0.12, 2.7, 0.3), Color(0.55, 0.48, 0.26), pa, false)
+			k3 += 0.5
 		for sx in [-1.0, 1.0]:
-			var lo = Builder.rot(16 * sx, 0, a)
-			LazyFx.g("BuildFeatures")._build(b, {"t": "lantern", "x": o.x + lo.x, "y": o.y + lo.y, "g": 0.0, "yaw": a}, rng)
-		# bambu paravan
-		var so = Builder.rot(0, 17, a)
-		b.box(Vector3(o.x + so.x, 1.2, o.y + so.y), Vector3(20, 2.4, 0.3), Color(0.62, 0.55, 0.32), a)
-		if not _fx_done.has("yu_%d" % k):
-			_fx_done["yu_%d" % k] = true
-			Steam.add(b.w(Vector3(o.x, 0.3, o.y)))
-	# büyük han (iki katlı, noren, fenerler)
-	b.house(0, 0, 28, 18, 2, 0, "konoha", rng)
-	b.house(-30, 6, 16, 12, 2, 0, "konoha", rng)
-	b.house(30, 6, 16, 12, 2, 0, "konoha", rng)
-	b.interact(Vector3(0, 0, -14), 7, "onsen", "[F] Kaplıcaya gir (tam iyileşme)")
-	await _fill(b, float(v["r"]) * 0.8, 170, 22, "konoha", rng, [], 180)
+			var lo := Builder.rot(sx * (pr + 1.5), -1.0, pa)
+			LazyFx.g("BuildFeatures")._build(b, {"t": "lantern", "x": q.x + lo.x, "y": q.y + lo.y, "g": gy, "yaw": pa}, rng)
+		var key := "yu_p%d" % pools
+		if not _fx_done.has(key):
+			_fx_done[key] = true
+			Steam.add(b.w(Vector3(q.x, gy + 0.8, q.y)))
+		var mp := []
+		for m in 10:
+			var mo := Vector2(sin(rng.randf() * TAU), cos(rng.randf() * TAU)) * rng.randf() * pr * 0.8
+			mp.append(Vector3(q.x + mo.x, gy + 1.4 + rng.randf() * 2.0, q.y + mo.y))
+		LazyFx.g("VillageStyles").mist_points(b, mp, 5.0, rng, 0.3, Color(1.0, 1.0, 1.0))
+		if pools == 0:
+			b.interact(Vector3(q.x, gy, q.y - pr - 1.5), 6, "onsen", "[F] Kaplıcaya gir (tam iyileşme)")
+		keep.append([q.x, q.y, pr + 5.0])
+		pools += 1
+		if pools % 4 == 0:
+			await _yield()
+	# --- GİRİŞ KEMERLERİ (ref): her kapı yolunda köyün girişinde; yeşil kemer, kıvrık boynuz süsleri, "ようこそ!! 温泉郷へ" tabelası,
+	# iki yanda kırmızı fenerler; ilk kapının yanında hediyelik dükkânı (おみやげ, kırmızı bez afişler)
+	var gates: Array = v.get("gates", [])
+	var grn := Color(0.26, 0.4, 0.3)
+	for gi in gates.size():
+		var ga := float(gates[gi])
+		var gd: float = r * 0.9
+		var gp := Builder.rot(0, gd, ga)
+		var gy2: float = b._ground_off(gp.x, gp.y, 6.0).x
+		var gyaw := ga + 180.0
+		var GP := func(lx: float, ly: float, ln: float) -> Vector3:
+			var o := Builder.rot(lx, ln, gyaw)
+			return Vector3(gp.x + o.x, gy2 + ly, gp.y + o.y)
+		for sx in [-1.0, 1.0]:
+			b.box(GP.call(sx * 6.0, 4.5, 0), Vector3(1.1, 9.0, 1.1), grn.darkened(0.15), gyaw)
+			b.box(GP.call(sx * 6.0, 0.3, 0), Vector3(1.8, 0.6, 1.8), Color(0.45, 0.42, 0.38), gyaw)
+			for q4 in 4:   # kıvrık boynuz süsü (yukarı-dışa kıvrılan dilimler)
+				var t4 := float(q4) / 3.0
+				b.box(GP.call(sx * (7.2 + t4 * 1.2), 10.4 + t4 * 1.8, 0), Vector3(0.5, 1.2, 0.4), grn.lightened(0.1), gyaw, false, Vector3(0, 0, -sx * (20.0 + t4 * 40.0)))
+			var lp: Vector3 = GP.call(sx * 4.6, 7.2, -0.6)
+			b.sphere(lp, Vector3(0.7, 1.0, 0.7), Color(0.996, 0.302, 0.302), 8)
+		b.box(GP.call(0, 9.4, 0), Vector3(15.0, 0.9, 1.6), grn, gyaw, false, Vector3(0, 0, 0))     # üst kiriş (kemer)
+		b.box(GP.call(0, 10.2, 0), Vector3(13.0, 0.6, 1.2), grn.darkened(0.1), gyaw, false)
+		for q5 in 7:   # tepe dikenleri
+			b.box(GP.call(-3.0 + q5 * 1.0, 10.9, 0), Vector3(0.2, 0.9, 0.2), grn.lightened(0.15), gyaw, false)
+		b.box(GP.call(0, 7.6, -0.2), Vector3(7.6, 2.4, 0.3), Color(0.55, 0.44, 0.3), gyaw, false)   # tabela
+		b.kanji(GP.call(0, 8.2, -0.4), "ようこそ温泉郷へ", 0.55, Color(0.15, 0.1, 0.06), gyaw)
+		b.kanji(GP.call(0, 7.2, -0.4), "隠れ湯の里", 0.7, Color(0.15, 0.1, 0.06), gyaw)
+		if gi == 0:   # hediyelik dükkânı
+			var sp2: Vector3 = GP.call(10.0, 0, 6.0)
+			var syo = b.yoff
+			b.yoff = gy2
+			LazyFx.g("VillageStyles").yu_house(b, sp2.x, sp2.z, 10.0, 8.0, 3, gyaw + 90.0, rng)
+			b.yoff = syo
+			for q6 in 3:
+				b.box(GP.call(8.2, 1.6, 2.0 + q6 * 1.2), Vector3(0.1, 2.4, 0.7), Color(0.8, 0.14, 0.12), gyaw, false)
+		keep.append([gp.x, gp.y, 12.0])
+	await _yield()
+	# --- PATATES TARLALARI (köy kenarı): sıra sıra tümsekler + yeşil yapraklar
+	for f in 3:
+		var fa := rng.randf() * TAU
+		var fq: Vector2 = Vector2(sin(fa), cos(fa)) * r * rng.randf_range(0.72, 0.84)
+		if _on_road(b, fq.x, fq.y, 22.0):
+			continue
+		var fy: float = b._ground_off(fq.x, fq.y, 14.0).x
+		var fyaw := rng.randf() * 180.0
+		for row in 10:
+			var ro := Builder.rot(-12.0 + row * 2.6, 0, fyaw)
+			b.box(Vector3(fq.x + ro.x, fy + 0.2, fq.y + ro.y), Vector3(1.2, 0.4, 22.0), Color(0.42, 0.3, 0.2), fyaw)
+			for pl in 9:
+				var po := Builder.rot(-12.0 + row * 2.6, -10.0 + pl * 2.5, fyaw)
+				b.sphere(Vector3(fq.x + po.x, fy + 0.55, fq.y + po.y), Vector3(0.9, 0.5, 0.9), Color(0.3, 0.5, 0.24), 6)
+		keep.append([fq.x, fq.y, 20.0])
+	# --- GİZLİ JASHIN SUNAĞI (Narutopedia / Sasuke Shinden: köy Jashin'cileri görmezden geldi; Hidan Yugakure'den): köyün en
+	# kenarında kayaların arasında taş levha, üstünde kan kırmızısı daire + ters üçgen, önünde kurumuş kan lekesi
+	var ja := float(gates[0]) + 120.0 if not gates.is_empty() else 300.0
+	var jq := Builder.rot(0, r * 0.9, ja)
+	var jy: float = b._ground_off(jq.x, jq.y, 6.0).x
+	var jyaw := ja + 180.0
+	for k4 in 6:
+		var co := Builder.rot(rng.randf_range(-7.0, 7.0), rng.randf_range(2.0, 7.0), jyaw)
+		b.boulder(Vector3(jq.x + co.x, jy + 1.0, jq.y + co.y), Vector3(rng.randf_range(4.0, 7.0), rng.randf_range(3.0, 5.0), rng.randf_range(4.0, 6.0)), Color(0.4, 0.38, 0.36), 20 + k4, true)
+	var JP := func(lx: float, ly: float, ln: float) -> Vector3:
+		var o := Builder.rot(lx, ln, jyaw)
+		return Vector3(jq.x + o.x, jy + ly, jq.y + o.y)
+	b.box(JP.call(0, 1.4, 0), Vector3(3.0, 2.8, 0.5), Color(0.36, 0.35, 0.34), jyaw)
+	var red := Color(0.5, 0.06, 0.06)
+	for q7 in 20:   # daire
+		var aa := TAU * q7 / 20.0
+		b.box(JP.call(sin(aa) * 1.0, 1.5 + cos(aa) * 1.0, -0.27), Vector3(0.22, 0.22, 0.04), red, jyaw, false, Vector3(0, 0, -rad_to_deg(aa)))
+	for e in [[Vector2(-0.85, 2.0), Vector2(0.85, 2.0)], [Vector2(0.85, 2.0), Vector2(0, 0.55)], [Vector2(0, 0.55), Vector2(-0.85, 2.0)]]:   # ters üçgen
+		var m: Vector2 = (e[0] + e[1]) * 0.5
+		var dv: Vector2 = e[1] - e[0]
+		b.box(JP.call(m.x, m.y, -0.28), Vector3(dv.length(), 0.16, 0.04), red, jyaw, false, Vector3(0, 0, rad_to_deg(atan2(dv.y, dv.x))))
+	b.box(JP.call(0.3, 0.03, -1.6), Vector3(2.2, 0.02, 1.6), Color(0.32, 0.05, 0.05), jyaw + 20.0, false)
+	b.interact(JP.call(0, 0, -2.0), 3.5, "plaque", "[F] Kayaların arasındaki sunak", {"title": "Jashin Sunağı", "text": "Taşa kanla çizilmiş bir daire ve ters üçgen. Yugakure savaşı unuttuğunu söyler; ama bazı köylüler geceleri buraya gelir. Köyün bunu görmezden geldiği söylenir: zor konulardan kaçmak, bu köyün eski huyu."})
+	keep.append([jq.x, jq.y, 14.0])
+	# --- köyün havası: alçak, kalın buhar (köyün her yanında)
+	LazyFx.g("VillageStyles").mist(b, 70, 20, r * 0.85, 1, 6, 30, rng, 0.26, Color(1.0, 0.98, 0.95))
+	await _fill(b, r * 0.85, 46.0, 26, "yu", rng, keep, 150)
+	await _streets(b, v, "yu", rng)
+	b.finish()
+
+
+## ------------------------------------------------------------------ Shimogakure (2026-12-02; kaynak yok — Narutopedia: Ayaz Ülkesi,
+## Shimogakure no Jutsu = havayı dondurup kırağı sisinde görünmez olma; Itachi Shinden: Konoha ile ittifak görüşmesi kanla bitti):
+## kırağılı ova üstünde taş-ahşap evler, köyün ortasında liderin uzun meclis evi + önünde kırık antlaşma taşı, doğuda donmuş gölet
+## (çatlak buz + kırağı kristalleri), kırağı tutmuş çam ve köknarlar, yerde süzülen soğuk mavi-beyaz kırağı sisi. Sur yok.
+static func shimo(parent: Node3D, v: Dictionary) -> void:
+	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Shimo")
+	b.view_dist = 5000.0
+	var rng = _rng(hash("shimo"))
+	var r = float(v["r"])
+	var keep := _site_clear(v)
+	# --- MECLİS UZUN EVİ: taş kaide, koyu ahşap, iki kademeli kırağılı çatı, önünde sundurma; KageHall kapısı
+	var hy: float = b._ground_off(0, 0, 20.0).x
+	var tar := Color(0.24, 0.2, 0.18)
+	var stone := Color(0.5, 0.52, 0.55)
+	var frost := Color(0.86, 0.92, 0.98)
+	b.box(Vector3(0, hy + 0.6, 0), Vector3(36, 1.2, 20), stone.darkened(0.1))
+	b.box(Vector3(0, hy + 4.2, 0), Vector3(32, 6.0, 16), tar)
+	for sx in [-1.0, 1.0]:
+		var k := -15.0
+		while k <= 15.0:
+			b.box(Vector3(k, hy + 4.2, sx * 8.05), Vector3(0.3, 6.0, 0.12), tar.darkened(0.3), 0, false)
+			k += 2.5
+	b.roof(Vector3(0, hy + 7.2, 0), Vector3(35, 6.0, 19), Color(0.22, 0.24, 0.28))
+	b.roof(Vector3(0, hy + 7.4, 0), Vector3(35.2, 6.0, 19.2), frost)
+	b.box(Vector3(0, hy + 13.6, 0), Vector3(14, 3.0, 8), tar)
+	b.roof(Vector3(0, hy + 15.1, 0), Vector3(16, 3.2, 10), frost)
+	b.box(Vector3(0, hy + 3.4, -10.4), Vector3(12, 0.3, 4.6), tar, 0, false)
+	for sx in [-1.0, 1.0]:
+		b.box(Vector3(sx * 5.6, hy + 1.7, -12.4), Vector3(0.5, 3.4, 0.5), tar.darkened(0.2))
+	b.box(Vector3(0, hy + 3.7, -10.4), Vector3(12.4, 0.1, 4.8), frost, 0, false)
+	b.box(Vector3(0, hy + 5.6, -8.15), Vector3(4.0, 1.4, 0.2), Color(0.9, 0.92, 0.95), 0, false)
+	b.kanji(Vector3(0, hy + 5.6, -8.3), "霜", 1.2, Color(0.2, 0.3, 0.42), 0)
+	for k2 in 8:   # sundurma saçağı buz sarkıtları
+		var wi = b.w(Vector3(-5.2 + k2 * 1.5, hy + 3.0, -12.6))
+		b._mb(wi).add("cone", wi, Vector3(0.2, 0.9, 0.2), Color(0.8, 0.9, 1.0), Vector3(180, 0, 0), 5)
+	LazyFx.g("KageHall").door(b, 0.0, -13.5, hy, "shimo", "[F] Gir: Shimo Meclisi (lider, görevler)", 7.0)
+	# kırık antlaşma taşı (Itachi Shinden): ikiye çatlamış dikili taş, üstünde silinmiş iki köy işareti
+	var tq := Vector2(-12.0, -22.0)
+	var ty: float = b._ground_off(tq.x, tq.y, 3.0).x
+	b.box(Vector3(tq.x - 0.5, ty + 1.2, tq.y), Vector3(1.0, 2.4, 0.6), stone.darkened(0.15), 0, true, Vector3(0, 0, 6))
+	b.box(Vector3(tq.x + 0.55, ty + 0.9, tq.y), Vector3(1.0, 1.8, 0.6), stone.darkened(0.2), 0, true, Vector3(0, 0, -9))
+	b.box(Vector3(tq.x + 1.6, ty + 0.25, tq.y - 0.4), Vector3(0.9, 0.5, 0.7), stone.darkened(0.2), 30)
+	b.kanji(Vector3(tq.x - 0.5, ty + 1.7, tq.y - 0.32), "盟", 0.55, Color(0.25, 0.25, 0.28), 0)
+	b.interact(Vector3(tq.x, ty, tq.y - 1.6), 3.0, "plaque", "[F] Çatlak taş", {"title": "Kırık Antlaşma Taşı", "text": "Bir zamanlar Ateş Ülkesi ile ittifak için dikilmiş taş. Görüşme yapılamadı; elçiler birbirine kılıç çekti, kar kanla kırmızıya döndü. Taşı kimse onarmadı. Shimo halkı der ki: kırağı her şeyi örter, ama hiçbir şeyi unutturmaz."})
+	keep.append([0.0, 0.0, 36.0])
+	keep.append([tq.x, tq.y, 6.0])
+	await _yield()
+	# --- DONMUŞ GÖLET: çatlak buz yüzeyi, kenarda kar, buz kristali kümeleri
+	var pa := deg_to_rad(float((v.get("gates", [90.0]) as Array)[0]) + 100.0)
+	var pq: Vector2 = Vector2(sin(pa), cos(pa)) * r * 0.42
+	for t2 in 16:
+		if not _on_road(b, pq.x, pq.y, 46.0):
+			break
+		pq = pq.rotated(0.18)
+	var py: float = b._ground_off(pq.x, pq.y, 30.0).x
+	b.cyl(Vector3(pq.x, py + 0.08, pq.y), 64.0, 0.16, Color(0.72, 0.84, 0.9), true, 28)
+	b.cyl(Vector3(pq.x, py + 0.12, pq.y), 56.0, 0.04, Color(0.82, 0.9, 0.96), false, 28)
+	for k3 in 22:   # çatlaklar
+		var ca := rng.randf() * TAU
+		var cl := rng.randf_range(4.0, 14.0)
+		var cc := Vector2(sin(ca), cos(ca)) * rng.randf_range(0.0, 22.0)
+		b.box(Vector3(pq.x + cc.x, py + 0.17, pq.y + cc.y), Vector3(0.08, 0.02, cl), Color(0.55, 0.68, 0.76), rng.randf() * 180.0, false)
+	for k4 in 34:   # kenar karı
+		var ea := TAU * k4 / 34.0
+		var eo := Vector2(sin(ea), cos(ea)) * rng.randf_range(31.0, 34.0)
+		b.dome(Vector3(pq.x + eo.x, py, pq.y + eo.y), rng.randf_range(3.0, 6.0), rng.randf_range(0.5, 1.2), Color(0.93, 0.96, 1.0), 10)
+	for k5 in 7:   # buz kristali kümeleri (kırağı: altıgen dikenler)
+		var xa := rng.randf() * TAU
+		var xo := Vector2(sin(xa), cos(xa)) * rng.randf_range(8.0, 26.0)
+		for q in 5:
+			var hh := rng.randf_range(1.0, 3.4)
+			var wi2 = b.w(Vector3(pq.x + xo.x + rng.randf_range(-0.8, 0.8), py + hh * 0.5, pq.y + xo.y + rng.randf_range(-0.8, 0.8)))
+			b._mb(wi2).add("cone", wi2, Vector3(0.6, hh, 0.6), Color(0.78, 0.9, 1.0), Vector3(rng.randf_range(-25, 25), rng.randf() * 360.0, rng.randf_range(-25, 25)), 6)
+	keep.append([pq.x, pq.y, 40.0])
+	# --- köyün havası: yerde süzülen kırağı sisi (Shimogakure no Jutsu), uçuşan buz parıltısı
+	LazyFx.g("VillageStyles").mist(b, 90, 10, r * 0.95, 0, 4, 34, rng, 0.3, Color(0.86, 0.92, 1.0))
+	var gl := []
+	for k7 in 160:
+		var ga := rng.randf() * TAU
+		var gq: Vector2 = Vector2(sin(ga), cos(ga)) * rng.randf_range(10.0, r * 0.9)
+		gl.append(Vector3(gq.x, b._ground_off(gq.x, gq.y, 1.0).x + rng.randf_range(0.5, 6.0), gq.y))
+	LazyFx.g("VillageStyles").mist_points(b, gl, 0.4, rng, 0.8, Color(0.9, 0.96, 1.0))
+	await _fill(b, r * 0.85, 48.0, 26, "shimo", rng, keep, 130)
+	await _streets(b, v, "shimo", rng)
+	# --- KIRAĞILI ÇAM / KÖKNAR korusu (köy içinde, yol ve yapı dışı)
+	var trees := 0
+	var tt := 0
+	while trees < 140 and tt < 900:
+		tt += 1
+		var a6 := rng.randf() * TAU
+		var q6: Vector2 = Vector2(sin(a6), cos(a6)) * rng.randf_range(40.0, r * 0.95)
+		if _on_road(b, q6.x, q6.y, 6.0):
+			continue
+		var bad := false
+		for k in keep:
+			if q6.distance_to(Vector2(float(k[0]), float(k[1]))) < float(k[2]) + 4.0:
+				bad = true
+				break
+		for gx in range(-1, 2):   # evlerin içine / çatısına dikilmesin (Builder.tree ile aynı ızgara denetimi)
+			for gz in range(-1, 2):
+				for h in b.house_grid.get(Vector2i(floori(q6.x / 32.0) + gx, floori(q6.y / 32.0) + gz), []):
+					if Vector2(q6.x - float(h[0]), q6.y - float(h[1])).length() < maxf(float(h[2]), float(h[3])) * 0.5 + 3.5:
+						bad = true
+		if bad:
+			continue
+		var g6: float = b._ground_off(q6.x, q6.y, 2.0).x
+		b.pack_mesh(AnimeTree.mesh("fir" if rng.randf() < 0.6 else "pine", "frost", rng.randi() % 4), Vector3(q6.x, g6, q6.y), rng.randf() * 360.0, rng.randf_range(0.9, 1.4), 1.0)
+		trees += 1
+	await _yield()
 	b.finish()
 
 
@@ -1465,50 +2186,147 @@ static func small_town(parent: Node3D, v: Dictionary, style: String) -> void:
 
 # ------------------------------------------------------------------ Tanigakure: dev kanyon duvarlarına oyulmuş
 static func tani(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-02 YENİDEN (Narutopedia: Nehirler Ülkesi'nin "vadilerde gizlenen" köyü; ateşkesten iki hafta sonra Kagerō köyünü
+	# pusuya düşürüp yok etti — kaynak görseli yok): iki yanda kumtaşı kanyon duvarları ve duvarlara oyulmuş kat kat evler (ahşap
+	# yürüme yolları + merdivenlerle bağlı), vadinin tabanında nehir (Game._tani_patch), ahşap köprüler, su çarkları, toprak renkli
+	# vadi evleri; batı duvarına oyulmuş meclis cephesi; girişte Kagerō baskınını anlatan "zafer" taşı. Sur yok (kanyon korur).
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Tani")
+	b.view_dist = 5000.0
 	var rng = _rng(11)
-	var L = float(v["r"]) * 1.6
+	var L: float = float(v["r"]) * 1.6
+	var RX: float = Game.TANI_RIVER_X
+	var RW: float = Game.TANI_RIVER_HW
+	var wy: float = Game.tani_water - b.origin.y
+	var tim := Color(0.36, 0.25, 0.16)
+	var sand := Color(0.62, 0.48, 0.35)
+	# --- kanyon duvarları + oyma evler (kat kat), her katta ahşap yürüme yolu, katlar arası merdiven
 	for sx in [-1.0, 1.0]:
 		for k in 14:
 			var n = -L * 0.5 + (k + 0.5) * L / 14.0
-			b.crag(Vector3(150 * sx + rng.randf_range(-15, 15), -6, n), 120, rng.randf_range(110, 150), Color(0.58, 0.46, 0.35).darkened(rng.randf() * 0.12), k + (20 if sx > 0 else 0), true, rng.randf() * 360.0)
+			b.crag(Vector3(150 * sx + rng.randf_range(-15, 15), -6, n), 120, rng.randf_range(110, 150), sand.darkened(rng.randf() * 0.12), k + (20 if sx > 0 else 0), true, rng.randf() * 360.0)
+		for lvl in 4:
+			var y: float = 10.0 + lvl * 22.0
+			b.box(Vector3(97.5 * sx, y - 4.4, 0), Vector3(5.0, 0.4, L * 0.9), tim, 0)                            # yürüme yolu
+			b.box(Vector3(95.2 * sx, y - 3.5, 0), Vector3(0.12, 0.12, L * 0.9), tim.lightened(0.1), 0)            # korkuluk
+			var q := -L * 0.45
+			while q < L * 0.45:
+				b.box(Vector3(95.2 * sx, y - 3.95, q), Vector3(0.14, 1.0, 0.14), tim, 0, false)
+				q += 3.0
+			if lvl > 0:   # merdivenler: alttaki yoldan üst yola zikzak
+				for m in 5:
+					var mn := -L * 0.4 + m * L * 0.2 + float(lvl) * 13.0
+					for st in 22:
+						var t := float(st) / 22.0
+						b.box(Vector3(98.5 * sx, y - 26.4 + t * 22.0, mn + t * 18.0), Vector3(2.4, 0.25, 0.9), tim.lightened(0.05), 0)
 		for k in 30:
 			var n = -L * 0.45 + k * L * 0.9 / 30.0
 			var y = 10 + (k % 4) * 22
 			b.box(Vector3(102 * sx, y, n), Vector3(4, 8, 12), LazyFx.g("VillageStyles").DARK, 0, false)
-			b.box(Vector3(99 * sx, y - 4.3, n), Vector3(9, 0.6, 16), Color(0.45, 0.33, 0.22))
+			b.box(Vector3(100.2 * sx, y, n), Vector3(0.3, 6.0, 9.0), Color(0.5, 0.36, 0.22), 0, false)           # ahşap cephe
+			b.box(Vector3(100.0 * sx, y - 0.8, n), Vector3(0.2, 3.2, 1.6), LazyFx.g("VillageStyles").DARK, 0, false)   # kapı
+			for w in [-3.0, 3.0]:
+				b.box(Vector3(100.0 * sx, y + 0.8, n + w), Vector3(0.2, 1.2, 1.4), Color(0.996, 0.749, 0.502) if rng.randf() < 0.4 else Color(0.18, 0.14, 0.11), 0, false)
 			b.box(Vector3(99 * sx, y + 4.6, n), Vector3(10, 0.4, 17), Color(0.55, 0.25, 0.18), 0, false)
-			if k % 3 == 0:
-				for j in 4:
-					b.box(Vector3(95 * sx, y - 4.3 - j * 5.5, n + 8 + j * 1.5), Vector3(3, 0.4, 3), Color(0.45, 0.33, 0.22), 0, false)
-	b.interact(Vector3(0, 0, -30), 7, "mission_board", "[F] Tani Muhtarı (görevler)")
-	await _fill(b, 90, 0, 20, "wood", rng, [], 60)
-	# vadi boyunca iki sıra ev/dükkân (ortada cadde), arada ara sokaklar
+	await _yield()
+	# --- nehir: su yüzeyi, kıyıda taşlar, ahşap köprüler (yollar setle geçer), su çarkları
+	LazyFx.g("VillageStyles").water(b, Vector3(RX, wy, 0), Vector2(RW * 2.0 + 2.0, L * 0.92), 0.0, Color(0.26, 0.46, 0.5, 0.86))
+	for side in [-1.0, 1.0]:
+		var q2 := -L * 0.45
+		while q2 < L * 0.45:
+			if not _on_road(b, RX + side * (RW + 1.0), q2, 5.0):
+				b.boulder(Vector3(RX + side * (RW + rng.randf_range(0.0, 1.5)), wy + 0.3, q2), Vector3(rng.randf_range(1.5, 3.0), rng.randf_range(0.8, 1.6), rng.randf_range(1.5, 3.0)), Color(0.5, 0.47, 0.42).darkened(rng.randf() * 0.15), int(q2) % 12, true)
+			q2 += rng.randf_range(3.0, 7.0)
+	var bn := -L * 0.4
+	while bn < L * 0.42:
+		if not _on_road(b, RX, bn, 10.0):
+			for k3 in 9:   # hafif kemerli ahşap köprü
+				var t3 := float(k3) / 8.0
+				var bx3 := RX - RW - 2.0 + t3 * (RW * 2.0 + 4.0)
+				b.box(Vector3(bx3, wy + 1.3 + sin(t3 * PI) * 1.0, bn), Vector3((RW * 2.0 + 4.0) / 8.0 + 0.1, 0.3, 3.0), tim.lightened(0.08), 0, true, Vector3(0, 0, -cos(t3 * PI) * 14.0))
+			for sz in [-1.0, 1.0]:
+				b.box(Vector3(RX, wy + 2.8, bn + sz * 1.45), Vector3(RW * 2.0 + 2.0, 0.12, 0.12), tim, 0)
+				for k4 in 6:
+					b.box(Vector3(RX - RW + k4 * RW * 0.4, wy + 2.2, bn + sz * 1.45), Vector3(0.12, 1.2, 0.12), tim, 0, false)
+		bn += 110.0
+	for k5 in 4:   # su çarkı: nehir kıyısında, çarkın alt kanatları suda
+		var wn := -L * 0.33 + k5 * L * 0.22
+		if _on_road(b, RX + RW + 2.0, wn, 10.0):
+			continue
+		var wx := RX + RW - 0.5
+		var c0 := Vector3(wx, wy + 2.6, wn)
+		b.disc(c0 + Vector3(-0.6, 0, 0), 6.0, 0.25, tim, 90.0, 18)
+		b.disc(c0 + Vector3(0.6, 0, 0), 6.0, 0.25, tim, 90.0, 18)
+		for k6 in 12:
+			var aa := TAU * k6 / 12.0
+			b.box(c0 + Vector3(0, sin(aa) * 2.8, cos(aa) * 2.8), Vector3(1.4, 0.12, 0.9), tim.lightened(0.1), 0, false, Vector3(rad_to_deg(aa), 0, 0))
+		b.cyl(c0 + Vector3(2.0, 0, 0), 0.5, 4.0, tim.darkened(0.2), false, 8, -1.0)
+		var yo2 = b.yoff
+		b.yoff = b._ground_off(wx + 9.0, wn, 6.0).x
+		LazyFx.g("VillageStyles").tani_house(b, wx + 9.0, wn, 10.0, 9.0, 2, 90.0, rng)
+		b.yoff = yo2
+	await _yield()
+	# --- MECLİS: batı kanyon duvarına oyulmuş cephe (kalın taş sütunlar, ahşap balkon, büyük kapı), önünde basamaklar
+	var hx := -88.0
+	var hy: float = b._ground_off(hx + 10.0, 0.0, 6.0).x
+	b.box(Vector3(hx - 8.0, hy + 11.0, 0), Vector3(16.0, 22.0, 34.0), sand.darkened(0.05))
+	for k7 in 5:
+		var cn := -12.0 + k7 * 6.0
+		b.box(Vector3(hx + 0.4, hy + 7.0, cn), Vector3(2.0, 14.0, 2.0), sand.lightened(0.08))
+		b.box(Vector3(hx + 0.4, hy + 14.3, cn), Vector3(2.6, 0.6, 2.6), sand.darkened(0.12))
+	b.box(Vector3(hx + 0.6, hy + 15.0, 0), Vector3(2.4, 1.2, 30.0), sand.darkened(0.08))
+	b.box(Vector3(hx - 0.1, hy + 3.6, 0), Vector3(0.4, 7.2, 5.0), LazyFx.g("VillageStyles").DARK, 0, false)
+	b.box(Vector3(hx + 2.0, hy + 9.0, 0), Vector3(3.0, 0.3, 26.0), tim)       # balkon
+	b.box(Vector3(hx + 3.4, hy + 9.8, 0), Vector3(0.14, 0.14, 26.0), tim.lightened(0.1), 0, false)
+	b.box(Vector3(hx + 0.8, hy + 18.0, 0), Vector3(0.3, 3.0, 6.0), Color(0.92, 0.88, 0.76), 0, false)
+	b.kanji(Vector3(hx + 1.0, hy + 18.0, 0), "谷", 2.2, Color(0.3, 0.16, 0.1), 270.0)
+	for st in 4:
+		b.box(Vector3(hx + 2.0 + st * 0.8, hy + 0.15 - st * 0.0, 0), Vector3(0.8, 0.3 + (3 - st) * 0.3, 10.0), sand.darkened(0.1))
+	LazyFx.g("KageHall").door(b, hx + 4.5, 0.0, hy, "tani", "[F] Gir: Tani Meclisi (lider, görevler)", 7.0)
+	# --- KAGERŌ TAŞI (Narutopedia): girişte dikili taş; Tani'nin gözünde zafer, okuyanın gözünde ihanet
+	var gq := Vector2(-22.0, -L * 0.4)
+	var gy: float = b._ground_off(gq.x, gq.y, 3.0).x
+	b.box(Vector3(gq.x, gy + 1.8, gq.y), Vector3(1.4, 3.6, 0.7), Color(0.45, 0.42, 0.38))
+	b.box(Vector3(gq.x, gy + 0.2, gq.y), Vector3(2.4, 0.4, 1.6), Color(0.4, 0.38, 0.35))
+	b.kanji(Vector3(gq.x, gy + 2.2, gq.y - 0.37), "陽\n炎", 0.6, Color(0.2, 0.16, 0.14), 0)
+	b.interact(Vector3(gq.x, gy, gq.y - 1.8), 3.0, "plaque", "[F] Dikili taş", {"title": "Kagerō Taşı", "text": "\"Kagerō köyü burada sona erdi.\" Tani'nin yaşlıları bu taşı zafer diye diker. Ama herkes bilir: Kagerō, Konoha ile ateşkes imzalayalı iki hafta olmuştu; baskın gece yapıldı. Kurtulan tek kişi o gün Konoha'daydı."})
+	await _yield()
+	_shop_row(b, "tani", rng, 40.0)   # dükkânlar + oyuncu evi (vadi ekseni boyunca)
+	# --- vadi tabanında evler: caddenin iki yanında (nehir ve meclis dışında)
 	var k2 = 0
 	for sx in [-1.0, 1.0]:
 		for row in 2:
 			var nn = -L * 0.42
 			while nn < L * 0.42:
-				var hx = sx * (34.0 + row * 24.0) + rng.randf_range(-2.0, 2.0)
+				var hx2 = sx * (34.0 + row * 24.0) + rng.randf_range(-2.0, 2.0)
 				var ww = rng.randf_range(10.0, 14.0)
-				if absf(nn) > 100.0 or absf(hx) > 60.0:
-					b.house(hx, nn, ww, rng.randf_range(8.0, 11.0), [1, 2, 2, 3].pick_random(), 90.0 * sx, "wood", rng)
+				var near_river: bool = absf(hx2 - RX) < RW + 10.0
+				var near_hall: bool = sx < 0.0 and absf(nn) < 30.0
+				if not near_river and not near_hall:
+					b.house(hx2, nn, ww, rng.randf_range(8.0, 11.0), [2, 2, 3].pick_random(), 90.0 * sx, "tani", rng)
 					k2 += 1
 					if k2 % 10 == 0:
 						await _yield()
 						if not is_instance_valid(b.root):
 							return
 				nn += ww + rng.randf_range(4.0, 9.0) + (8.0 if rng.randf() < 0.18 else 0.0)
+	# vadi havası: nehirden yükselen alçak sis, toz
+	LazyFx.g("VillageStyles").mist(b, 40, 10, L * 0.45, 0, 4, 30, rng, 0.18, Color(0.95, 0.92, 0.86))
 	b.finish()
 
 
 # ------------------------------------------------------------------ Dalga Ülkesi kasabası: denize uzanan kazık evler, iskeleler, Büyük Köprü
 static func nami(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-02 YENİDEN (ref refs/nami/*.png + Narutopedia Land of Waves): Dalga Ülkesi'nin ninja köyü YOKTUR (kanon) — sıradan,
+	# Gatō'nun deniz yolunu kesmesiyle yoksullaşmış, Büyük Naruto Köprüsü ile kurtulmuş balıkçı kasabası. Sık, pas kırmızısı kiremit
+	# çatılı tahta evler, ortada çok katlı pagoda kulesi, kıyıda kazık evler + iskeleler, limanda balıkçı tekneleri, balık kurutma
+	# sehpaları, iskele ucunda deniz feneri, Gatō Şirketi'nin terk edilmiş deposu, köprünün başında levhalı kapı, denizden gelen sis.
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Nami")
+	b.view_dist = 5000.0
 	var rng = _rng(12)
 	var r = float(v["r"])
+	var keep := []
 	# denizin olduğu yönü bul (en alçak kıyı)
-	var sea_a = 0.0
+	var sea_a: float = 0.0
 	var lowest = 1e9
 	for k in 24:
 		var a = 360.0 * k / 24.0
@@ -1518,40 +2336,118 @@ static func nami(parent: Node3D, v: Dictionary) -> void:
 			if g < lowest:
 				lowest = g
 				sea_a = a
-	var shore = -1.0
-	for k in 40:
+	var shore: float = -1.0
+	for k in 140:
 		var o = Builder.rot(0, r * 0.6 + k * 30.0, sea_a)
 		if b._ground_off(o.x, o.y, 1.0).x < -1.5:
 			shore = r * 0.6 + k * 30.0 - 30.0
 			break
-	await _fill(b, r * 0.6, 20, 20, "wood", rng, [], 160)
+	if OS.has_environment("DBG_NAMI"):
+		print("NAMI shore=%.0f sea_a=%.0f" % [shore, sea_a])
+	var tim := Color(0.36, 0.28, 0.22)
+	var red := Color(0.62, 0.28, 0.2)
+	# --- PAGODA KULESİ (ref): kasabanın ortasında beş katlı, kat kat kızıl saçaklı, tepede direk
+	var py: float = b._ground_off(0, -40.0, 10.0).x
+	for t in 5:
+		var w := 11.0 - t * 1.6
+		var ty := py + t * 5.2
+		b.box(Vector3(0, ty + 2.2, -40.0), Vector3(w, 4.4, w), Color(0.82, 0.76, 0.64) if t % 2 == 0 else Color(0.74, 0.66, 0.54))
+		b.roof(Vector3(0, ty + 4.4, -40.0), Vector3(w + 3.2, 1.6, w + 3.2), red)
+		b.roof(Vector3(0, ty + 4.4, -40.0), Vector3(w + 3.2, 1.6, w + 3.2), red, 90.0)
+	b.cyl(Vector3(0, py + 30.0, -40.0), 0.5, 6.0, Color(0.6, 0.5, 0.2), false, 6)
+	for q in 5:
+		b.disc(Vector3(0, py + 28.0 + q * 0.9, -40.0), 1.4 - q * 0.15, 0.12, Color(0.6, 0.5, 0.2), 0.0, 10)
+	keep.append([0.0, -40.0, 14.0])
+	# --- yoksul pazar sokağı: kasaba meydanında boş tezgâhlar, eğreti gölgelikler, boş kasalar
 	b.interact(Vector3(0, 0, 0), 7, "mission_board", "[F] Kasaba Halkı (görevler)")
-	if shore < 0.0 or shore > 1400.0:
+	for k in 10:
+		var sa2 := TAU * k / 10.0
+		var sp := Vector2(sin(sa2), cos(sa2)) * 22.0
+		if _on_road(b, sp.x, sp.y, 4.0):
+			continue
+		var gy: float = b._ground_off(sp.x, sp.y, 3.0).x
+		var syaw := rad_to_deg(sa2) + 180.0
+		b.box(Vector3(sp.x, gy + 0.5, sp.y), Vector3(3.0, 1.0, 1.4), tim, syaw)
+		for sx in [-1.0, 1.0]:
+			var po := Builder.rot(sx * 1.4, 0.6, syaw)
+			b.box(Vector3(sp.x + po.x, gy + 1.2, sp.y + po.y), Vector3(0.1, 2.4, 0.1), tim, syaw, false)
+		b.box(Vector3(sp.x, gy + 2.4, sp.y), Vector3(3.4, 0.06, 2.0), [Color(0.7, 0.66, 0.56), Color(0.5, 0.56, 0.6), Color(0.62, 0.5, 0.4)][k % 3], syaw, false, Vector3(8, 0, 0))
+		if k % 3 == 0:   # tezgâhta birkaç balık / boş kasalar
+			for q in 3:
+				var fo2 := Builder.rot(-0.8 + q * 0.8, 0, syaw)
+				b.box(Vector3(sp.x + fo2.x, gy + 1.05, sp.y + fo2.y), Vector3(0.5, 0.08, 0.16), Color(0.66, 0.66, 0.62), syaw + 10.0 * q, false)
+		else:
+			b.box(Vector3(sp.x, gy + 1.15, sp.y), Vector3(0.8, 0.3, 0.6), Color(0.6, 0.48, 0.3), syaw, false)
+	keep.append([0.0, 0.0, 28.0])
+	await _fill(b, r * 0.6, 34.0, 20, "nami", rng, keep, 160)
+	await _streets(b, v, "nami", rng)
+	# kasaba üstünde denizden gelen sis (ref: ilk bölümler)
+	LazyFx.g("VillageStyles").mist(b, 50, 10, r * 0.9, 1, 8, 34, rng, 0.22, Color(0.9, 0.94, 0.96))
+	if shore < 0.0 or shore > 4400.0:
 		b.finish()   # yakında deniz yok: kazık evler ve köprü kurulmaz
 		return
-	# kıyıda ve suyun üstünde kazık evler + yürüme iskeleleri
+	# --- kıyıda ve suyun üstünde kazık evler + yürüme iskeleleri
 	for k in 30:
 		var lx = -150.0 + (k % 10) * 32.0
 		var ln = shore + 10.0 + int(k / 10) * 28.0
 		var o = Builder.rot(lx, ln, sea_a)
 		var g = b._ground_off(o.x, o.y, 6.0).y
 		var deck = maxf(g, -1.0) + 2.6
-		b.box(Vector3(o.x, deck, o.y), Vector3(13, 0.6, 13), Color(0.45, 0.34, 0.24), sea_a)
+		b.box(Vector3(o.x, deck, o.y), Vector3(13, 0.6, 13), Color(0.45, 0.38, 0.3), sea_a)
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
 				var po = Builder.rot(lx + 5.5 * sx, ln + 5.5 * sz, sea_a)
-				b.cyl(Vector3(po.x, deck - 6.0, po.y), 0.7, 12.0, Color(0.32, 0.24, 0.17), false, 6)
+				b.cyl(Vector3(po.x, deck - 6.0, po.y), 0.7, 12.0, Color(0.32, 0.26, 0.2), false, 6)
 		var yo = b.yoff
 		b.yoff = deck + 0.3
-		b._house_body(o.x, o.y, 9, 8, 1, sea_a + 180.0, "wood", rng)
+		LazyFx.g("VillageStyles").nami_house(b, o.x, o.y, 10, 9, 2, sea_a + 180.0, rng)
 		b.yoff = yo
 		var wo = Builder.rot(lx, ln - 12.0, sea_a)
-		b.box(Vector3(wo.x, deck, wo.y), Vector3(3, 0.4, 12), Color(0.45, 0.34, 0.24), sea_a, false)
+		b.box(Vector3(wo.x, deck, wo.y), Vector3(3, 0.4, 12), Color(0.45, 0.38, 0.3), sea_a)
 		if k % 10 == 9:
 			await _yield()
 			if not is_instance_valid(b.root):
 				return
-	# Büyük Köprü: kıyıdan denize uzanan geniş köprü, ayaklar ve kemer kirişleri
+	# --- LİMAN: balıkçı tekneleri (iskele dibinde), balık kurutma sehpaları, ağ yığınları
+	for k in 12:
+		var lx2 := 180.0 + (k % 6) * 14.0 - 40.0 + rng.randf_range(-3.0, 3.0)
+		var ln2 := shore + 18.0 + float(k / 6) * 16.0
+		var o2 := Builder.rot(lx2, ln2, sea_a)
+		var byaw: float = sea_a + rng.randf_range(-20.0, 20.0)
+		b.box(Vector3(o2.x, -0.1, o2.y), Vector3(2.6, 0.9, 8.0), Color(0.42, 0.34, 0.26), byaw)
+		b.box(Vector3(o2.x, 0.4, o2.y), Vector3(2.2, 0.15, 7.2), Color(0.52, 0.42, 0.3), byaw, false)
+		var bo := Builder.rot(0, 4.2, byaw)
+		var bw2 = b.w(Vector3(o2.x + bo.x, 0.0, o2.y + bo.y))
+		b._mb(bw2).add("cone", bw2, Vector3(2.6, 1.6, 2.6), Color(0.42, 0.34, 0.26), Vector3(90, -byaw, 0), 4)
+		if k % 3 == 0:
+			b.box(Vector3(o2.x, 2.6, o2.y), Vector3(0.15, 4.8, 0.15), tim, byaw, false)
+	for k in 6:
+		var o3 := Builder.rot(-60.0 + k * 22.0, shore - 14.0, sea_a)
+		var gy3: float = b._ground_off(o3.x, o3.y, 3.0).x
+		for sx in [-1.0, 1.0]:
+			var po3 := Builder.rot(sx * 2.0, 0, sea_a)
+			b.box(Vector3(o3.x + po3.x, gy3 + 1.0, o3.y + po3.y), Vector3(0.14, 2.0, 0.14), tim, sea_a, false)
+		b.box(Vector3(o3.x, gy3 + 1.9, o3.y), Vector3(4.2, 0.08, 0.08), tim, sea_a, false)
+		for q in 8:
+			var fo3 := Builder.rot(-1.8 + q * 0.5, 0, sea_a)
+			b.box(Vector3(o3.x + fo3.x, gy3 + 1.5, o3.y + fo3.y), Vector3(0.14, 0.7, 0.05), Color(0.7, 0.66, 0.58), sea_a, false)
+	# --- GATŌ ŞİRKETİ'NİN TERK EDİLMİŞ DEPOSU (kanon: deniz ticaretini ele geçiren şirket): kıyıda büyük, kırık camlı depo
+	var gq := Builder.rot(-260.0, shore - 30.0, sea_a)
+	var gg: float = b._ground_off(gq.x, gq.y, 14.0).x
+	b.box(Vector3(gq.x, gg + 5.0, gq.y), Vector3(30.0, 10.0, 18.0), Color(0.46, 0.44, 0.42), sea_a)
+	b.roof(Vector3(gq.x, gg + 10.0, gq.y), Vector3(32.0, 3.5, 20.0), Color(0.34, 0.32, 0.32), sea_a)
+	for q in 6:
+		var wq := Builder.rot(-12.0 + q * 4.8, -9.05, sea_a)
+		b.box(Vector3(gq.x + wq.x, gg + 6.5, gq.y + wq.y), Vector3(2.4, 1.6, 0.05), Color(0.14, 0.14, 0.15), sea_a, false)
+		if q % 2 == 0:
+			b.box(Vector3(gq.x + wq.x + 0.3, gg + 6.2, gq.y + wq.y), Vector3(0.8, 0.9, 0.06), Color(0.6, 0.66, 0.7), sea_a, false, Vector3(0, 0, 30))
+	var dq := Builder.rot(0, -9.1, sea_a)
+	b.box(Vector3(gq.x + dq.x, gg + 3.0, gq.y + dq.y), Vector3(6.0, 6.0, 0.1), Color(0.3, 0.26, 0.22), sea_a, false, Vector3(0, 0, 4))
+	b.box(Vector3(gq.x + dq.x, gg + 8.6, gq.y + dq.y), Vector3(8.0, 1.2, 0.1), Color(0.8, 0.78, 0.7), sea_a, false)
+	b.kanji(Vector3(gq.x + dq.x * 1.01, gg + 8.6, gq.y + dq.y * 1.01), "ガトーカンパニー", 0.7, Color(0.3, 0.1, 0.1), sea_a)
+	var pq := Builder.rot(4.0, -12.0, sea_a)
+	b.interact(Vector3(gq.x + pq.x, gg, gq.y + pq.y), 4.0, "plaque", "[F] Terk edilmiş depo", {"title": "Gatō Şirketi Deposu", "text": "Bir zamanlar bu kasabanın bütün deniz yolunu elinde tutan şirketin deposu. Gemiler yalnız onun izniyle çıkar, balıkçılar borca batardı; kasaba açlıktan kırılırken depo dolu dururdu. Köprü bitince ada nefes aldı. Şimdi kapısı kırık, içi fare dolu."})
+	# --- Büyük Köprü: kıyıdan denize uzanan geniş köprü, ayaklar, kemer kirişleri; başında levhalı kapı (ref)
 	var bl = 900.0
 	var bs = shore - 40.0
 	var mid = Builder.rot(180.0, bs + bl * 0.5, sea_a)
@@ -1567,6 +2463,24 @@ static func nami(parent: Node3D, v: Dictionary) -> void:
 				var to = Builder.rot(180.0 + 8 * sx, bs + k * bl / 15.0, sea_a)
 				b.box(Vector3(to.x, 15, to.y), Vector3(1.2, 12, 1.2), Color(0.45, 0.32, 0.22), sea_a, false)
 			b.box(Vector3(po.x, 21, po.y), Vector3(20, 1.2, 1.6), Color(0.45, 0.32, 0.22), sea_a, false)
+	var gate := Builder.rot(180.0, bs + 6.0, sea_a)
+	for sx in [-1.0, 1.0]:
+		var gp := Builder.rot(180.0 + 9.0 * sx, bs + 6.0, sea_a)
+		b.box(Vector3(gp.x, 14.0, gp.y), Vector3(1.6, 12.0, 1.6), Color(0.5, 0.36, 0.24), sea_a)
+	b.box(Vector3(gate.x, 20.4, gate.y), Vector3(21.0, 1.4, 2.0), Color(0.5, 0.36, 0.24), sea_a)
+	b.roof(Vector3(gate.x, 21.1, gate.y), Vector3(23.0, 1.8, 3.0), red, sea_a)
+	b.box(Vector3(gate.x, 18.6, gate.y), Vector3(9.0, 1.8, 0.3), Color(0.9, 0.86, 0.74), sea_a, false)
+	b.kanji(Vector3(gate.x, 18.6, gate.y), "ナルト大橋", 1.1, Color(0.2, 0.12, 0.1), sea_a + 180.0)
+	b.interact(Vector3(gate.x, 8.8, gate.y), 5.0, "plaque", "[F] Köprünün levhası", {"title": "Naruto Ōhashi", "text": "Adayı karaya bağlayan büyük köprü. Kasaba onu yapan yaşlı ustanın inadı ve onu koruyan ninjaların cesaretiyle bitirdi; adını da kasabaya umut getiren bir çocuktan aldı. Köprü bitince deniz yolunun zinciri koptu."})
+	# iskele ucunda deniz feneri (ref)
+	var lq := Builder.rot(60.0, shore + 120.0, sea_a)
+	b.box(Vector3(lq.x, 1.6, lq.y), Vector3(8.0, 1.0, 8.0), Color(0.5, 0.48, 0.45), sea_a)
+	b.cyl(Vector3(lq.x, 9.0, lq.y), 3.2, 14.0, Color(0.92, 0.9, 0.86), true, 12)
+	b.cyl(Vector3(lq.x, 16.6, lq.y), 3.8, 1.0, red, false, 12)
+	b.cyl(Vector3(lq.x, 18.0, lq.y), 2.4, 2.0, Color(1.0, 0.85, 0.5), false, 10)
+	b.cone(Vector3(lq.x, 20.0, lq.y), 3.4, 2.2, red, 12)
+	var lw := Builder.rot(60.0, shore + 60.0, sea_a)
+	b.box(Vector3(lw.x, 1.4, lw.y), Vector3(3.0, 0.4, 120.0), Color(0.45, 0.38, 0.3), sea_a)
 	b.finish()
 
 
@@ -1660,24 +2574,42 @@ static func tetsu(parent: Node3D, v: Dictionary) -> void:
 	var white = Color(0.95, 0.95, 0.95)
 	var roofc = Color(0.22, 0.26, 0.3)
 	var snow = Color(0.95, 0.97, 1.0)
-	# eğimli taş kaide (ishigaki) + sur
-	for t in 4:
-		var s = 170.0 - t * 12.0
-		b.box(Vector3(0, 3 + t * 6, 0), Vector3(s, 6, s), stone.darkened(0.04 * t))
-	b.wall_rect(0, 0, 230, 230, 10, stone.darkened(0.1), 14)
-	# beş katlı beyaz şato kulesi: her katta kavisli koyu çatı + kar
-	for t in 5:
-		var s = 100.0 - t * 17.0
-		var y = 24 + t * 16
-		b.box(Vector3(0, y + 6, 0), Vector3(s, 12, s), white)
-		for k in int(s / 9):
-			var lx = -s * 0.5 + (k + 0.5) * s / int(s / 9)
-			b.box(Vector3(lx, y + 7, -s * 0.5 - 0.1), Vector3(2.2, 3.0, 0.3), LazyFx.g("VillageStyles").DARK, 0, false)
-		b.roof(Vector3(0, y + 12, 0), Vector3(s + 16, 7, s + 16), roofc)
-		b.roof(Vector3(0, y + 12.4, 0), Vector3(s + 15, 6.6, s + 15), snow)
-		b.box(Vector3(0, y + 12, 0), Vector3(s + 18, 0.8, s + 18), roofc.darkened(0.2), 0, false)
-	b.cone(Vector3(0, 112, 0), 10, 8, Color(0.8, 0.65, 0.25), 8)
-	b.kanji(Vector3(0, 56, -59.5), "侍", 12.0, Color(0.12, 0.12, 0.14), 0)
+	# 2026-12-02 KANONA UYDURULDU (ref refs/tetsu/LandofIron.png, Samurai.png): Demir Ülkesi'nin zirve yapısı Japon şatosu DEĞİL —
+	# karlı dağların ortasında, gövdesi kaya-buz sütun, tepesi kırılan bir dalga / mantar gibi öne kıvrılan, kenarından dev buz
+	# sarkıtları sarkan üç büyük kar kulesi (ortadaki en büyük). Önde samurayların taş giriş salonu (zirve kapısı burada).
+	var ice := Color(0.86, 0.9, 0.95)
+	var shade := Color(0.6, 0.66, 0.74)
+	for tw in [[0.0, 10.0, 150.0, 1.0], [-78.0, 34.0, 118.0, 0.8], [78.0, 34.0, 118.0, 0.8]]:
+		var tx: float = tw[0]
+		var tn: float = tw[1]
+		var th: float = tw[2]
+		var sc: float = tw[3]
+		b.crag(Vector3(tx, -8.0, tn), 46.0 * sc, th * 0.8, shade.darkened(0.15), 140 + int(tx) % 7, true, tx)   # gövde
+		b.cyl(Vector3(tx, th * 0.45, tn), 30.0 * sc, th * 0.9, shade.darkened(0.05), true, 18)
+		var cy0: float = th * 0.86
+		b.sphere(Vector3(tx, cy0, tn + 4.0), Vector3(110.0, 44.0, 96.0) * sc, ice, 16, true)                    # kar şapka
+		b.sphere(Vector3(tx, cy0 - 12.0 * sc, tn - 30.0 * sc), Vector3(96.0, 30.0, 40.0) * sc, ice.darkened(0.04), 14)   # öne kıvrılan dudak
+		b.sphere(Vector3(tx, cy0 + 14.0 * sc, tn + 10.0), Vector3(70.0, 22.0, 60.0) * sc, ice.lightened(0.04), 12)
+		for k in 34:   # kenar boyunca dev buz sarkıtları (şapkanın altından)
+			var a := TAU * k / 34.0
+			var rx := sin(a) * 52.0 * sc
+			var rz := cos(a) * 44.0 * sc + 2.0 - (14.0 * sc if cos(a) < 0.0 else 0.0)
+			var ln := rng.randf_range(8.0, 26.0) * sc
+			var wi = b.w(Vector3(tx + rx, cy0 - 14.0 * sc - ln * 0.5, tn + rz))
+			b._mb(wi).add("cone", wi, Vector3(rng.randf_range(4.0, 8.0) * sc, ln, rng.randf_range(4.0, 8.0) * sc), shade.lightened(0.15), Vector3(180, rng.randf() * 360.0, 0), 6)
+	# giriş salonu (zirve kapısı): kalın gri taş, karlı çatı, iki yanda samuray sancakları
+	b.box(Vector3(0, 8.0, -70.0), Vector3(30.0, 16.0, 30.0), Color(0.42, 0.42, 0.45))
+	b.box(Vector3(0, 16.4, -70.0), Vector3(32.0, 1.0, 32.0), snow, 0, false)
+	b.roof(Vector3(0, 16.6, -70.0), Vector3(34.0, 6.0, 34.0), roofc)
+	b.roof(Vector3(0, 17.0, -70.0), Vector3(33.4, 5.6, 33.4), snow)
+	b.box(Vector3(0, 12.6, -85.3), Vector3(10.0, 3.0, 0.4), white, 0, false)
+	b.kanji(Vector3(0, 12.6, -85.55), "鉄の国", 2.0, Color(0.12, 0.12, 0.14), 0)
+	for sx in [-1.0, 1.0]:
+		for k in 4:
+			var bn := -96.0 - k * 14.0
+			b.cyl(Vector3(sx * 16.0, 4.0, bn), 0.3, 8.0, Color(0.3, 0.3, 0.32), false, 6)
+			b.box(Vector3(sx * 16.0 + sx * 0.8, 5.4, bn), Vector3(1.4, 4.4, 0.06), Color(0.82, 0.8, 0.78), 90.0, false)
+			b.kanji(Vector3(sx * 16.0 + sx * 0.84, 5.6, bn), "侍", 0.9, Color(0.15, 0.15, 0.18), 90.0 if sx < 0.0 else 270.0)
 	# kalenin önündeki açık zirve salonu (avluda, sur kapısının karşısında): sütunlar, kat kat çatı, yuvarlak masa, beş Kage koltuğu
 	var hn = -101.0
 	var plat = Color(0.62, 0.62, 0.64)
@@ -1710,7 +2642,7 @@ static func tetsu(parent: Node3D, v: Dictionary) -> void:
 		var a = rng.randf() * TAU
 		var rr = rng.randf_range(130, float(v["r"]) * 0.85)
 		b.dome(Vector3(rr * sin(a), -0.2, rr * cos(a)), rng.randf_range(6, 16), rng.randf_range(0.8, 2.0), snow, 10)
-	await _fill(b, float(v["r"]) * 0.8, 150, 26, "snow", rng, [], 200)
+	await _fill(b, float(v["r"]) * 0.8, 150, 26, "snow", rng, [[0.0, -100.0, 50.0], [0.0, 10.0, 75.0], [-78.0, 34.0, 50.0], [78.0, 34.0, 50.0]], 200)   # zirve meydanı + kar kulelerinin dibi boş
 	b.finish()
 
 

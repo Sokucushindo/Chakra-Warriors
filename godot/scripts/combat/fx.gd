@@ -204,6 +204,31 @@ func warm_ramp(cols: Array) -> bool:
 
 ## Genel amaçlı tek seferlik parçacık patlaması
 var _burst_res := {}
+var _bdbg := {}  # HPROF
+## Kameranın görmediği kısa efektler kurulmaz (2026-12-03, kalabalık savaş): ekran dışı (r m pay ile) ya da 60 m'den uzak.
+## Oyuncunun yakını (8 m) hep çizilir. Yalnız çizim; hasar / durum etkisi çağıranda işlenir
+var _seen_f := -1
+var _seen_pl: Array = []
+var _seen_cp := Vector3.ZERO
+func seen(pos: Vector3, r := 2.0) -> bool:
+	var f := Engine.get_process_frames()
+	if f != _seen_f:
+		_seen_f = f
+		var cam := get_viewport().get_camera_3d()
+		_seen_pl = cam.get_frustum() if cam != null else []
+		_seen_cp = cam.global_position if cam != null else Vector3.ZERO
+	if _seen_pl.is_empty():
+		return true
+	if Game.player != null and Game.player.global_position.distance_squared_to(pos) < 64.0:
+		return true
+	if _seen_cp.distance_squared_to(pos) > 3600.0:
+		return false
+	for pl in _seen_pl:
+		if pl.distance_to(pos) > r:
+			return false
+	return true
+
+
 func burst(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 	# cel bulut topakları (konturlu düz kart) -> 3B yumuşak topak (kullanıcı: 2D efekt yok). Kıvılcım/doku sprite'ları aynen kalır.
 	if cfg.get("cel", false) and (cfg.get("tex", null) == null or cfg.get("tex") == tex_smoke) and not cfg.get("local", false):
@@ -217,6 +242,15 @@ func burst(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 	# gizlenip aynı ayarlı bir sonraki patlamada yeniden kullanılır. Saniyede ~150 parçacık düğümü kurulup siliniyordu
 	# (silme kuyruğu ana çekirdeğin ~%6'sı). Ebeveyne bağlı / sürekli / uzun ömürlü olanlar eskisi gibi kurulur ve silinir.
 	var poolable: bool = not cfg.has("parent") and not cfg.get("local", false) and float(cfg.get("explosive", 0.95)) >= 0.9 and float(cfg.get("life", 0.6)) <= 1.2
+	if poolable and not seen(pos, 2.0 + float(cfg.get("radius", 0.2)) + float(cfg.get("vmax", 6.0)) * float(cfg.get("life", 0.6)) * 0.5):
+		return null
+	# yön 16'lık ızgaraya yuvarlanır (2026-12-03 ölçüm: her vuruşta farklı sıçrama yönü anahtarı değiştiriyor, havuz ve ortak
+	# malzeme hiç tutmuyordu — 40 sn yakın dövüşte 2204 yeni parçacık düğümü). Gözle fark edilmez.
+	if poolable and cfg.has("dir"):
+		var dv: Vector3 = cfg["dir"]
+		if dv.length_squared() > 0.0001:
+			cfg = cfg.duplicate()
+			cfg["dir"] = (dv.normalized() * 2.0).round().normalized() if (dv.normalized() * 2.0).round() != Vector3.ZERO else Vector3.UP
 	var pkey := cfg.hash() if poolable else 0
 	if poolable:
 		var pl = _burst_pool.get(pkey)
@@ -231,6 +265,12 @@ func burst(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 				old.emitting = true
 				_burst_return(old, pkey)
 				return old
+	if OS.has_environment("BURSTDBG"):  # HPROF
+		var stq := get_stack()  # HPROF
+		var kq := ("%s:%d" % [String(stq[1]["source"]).get_file(), stq[1]["line"]]) if stq.size() > 1 else "?"  # HPROF
+		if stq.size() > 2 and String(stq[1]["source"]).ends_with("fx.gd"): kq += " < %s:%d" % [String(stq[2]["source"]).get_file(), stq[2]["line"]]  # HPROF
+		kq += " pool=%s" % str(poolable)  # HPROF
+		_bdbg[kq] = int(_bdbg.get(kq, 0)) + 1  # HPROF
 	var p = GPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = cfg.get("explosive", 0.95)
@@ -328,14 +368,14 @@ func _burst_return(p: GPUParticles3D, pkey: int) -> void:
 		var o = instance_from_id(id)
 		if o == null or o.is_queued_for_deletion():
 			return
-		if _burst_pooled >= 400 or not o.is_inside_tree() or o.get_parent() != get_tree().current_scene:
+		if _burst_pooled >= 800 or not o.is_inside_tree() or o.get_parent() != get_tree().current_scene:
 			o.queue_free()
 			return
 		var pl = _burst_pool.get(pkey)
 		if pl == null:
 			pl = []
 			_burst_pool[pkey] = pl
-		if pl.size() >= 8:
+		if pl.size() >= 64:   # 8 / 32 kalabalık savaşta yetmiyordu (aynı anda çok vuruş: kan sıçraması yeniden kuruluyordu)
 			o.queue_free()
 			return
 		o.emitting = false
@@ -346,6 +386,8 @@ func _burst_return(p: GPUParticles3D, pkey: int) -> void:
 
 ## Genişleyen halka (yere paralel ya da kameraya dönük) — sert kenarlı anime şok dalgası
 func ring(pos: Vector3, col: Color, size := 4.0, dur := 0.35, flat := true, normal := Vector3.UP) -> void:
+	if dur <= 1.2 and not seen(pos, size + 1.0):
+		return
 	VFX.shockwave(pos, col, size, dur, flat, normal)
 
 
@@ -377,7 +419,7 @@ func light(pos: Vector3, col: Color, energy := 4.0, rng := 10.0, dur := 0.3) -> 
 func blood(pos: Vector3, dir: Vector3, amount := 0.5) -> void:
 	if not bool(Game.settings.get("blood", true)):
 		return
-	amount = clampf(amount, 0.15, 1.0)
+	amount = snappedf(clampf(amount, 0.15, 1.0), 0.25)   # dört kademe: parçacık havuzu / ortak malzeme tutsun
 	var d = dir.normalized() if dir.length() > 0.05 else Vector3.UP
 	d = (d + Vector3.UP * 0.35).normalized()
 	# sıçrama: koyu kan damlaları, yerçekimiyle yay çizip düşer
@@ -395,6 +437,14 @@ func blood(pos: Vector3, dir: Vector3, amount := 0.5) -> void:
 	# damlalar yere iner: sıçrama yönünde birkaç küçük leke (düşüş süresi kadar gecikmeli) + ana gölcük
 	var hd = Vector2(d.x, d.z).normalized() if Vector2(d.x, d.z).length() > 0.05 else Vector2.ZERO
 	var drops = int(2 + 5 * amount)
+	# kalabalıkta leke tavanı: saniyede ~25 (40 sn yakın dövüşte 3153 leke düğümü kuruluyordu)
+	var now := Time.get_ticks_msec()
+	if now - _bd_t0 > 1000:
+		_bd_t0 = now
+		_bd_n = 0
+	if _bd_n > 25:
+		drops = 0
+	_bd_n += drops + 1
 	for i in drops:
 		var dist = randf_range(0.3, 1.6) * (0.6 + amount)
 		var gp = Vector2(pos.x, pos.z) + hd * dist + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35))
@@ -449,26 +499,37 @@ func _puddle(i: int) -> Texture2D:
 
 ## Kan lekeleri: ceset kalkmadan silinmez (ceset en fazla 90 sn kalır → leke 100 sn), en eski leke üst sınırda söner
 var _blood_list: Array = []
+var _bd_t0 := 0
+var _bd_n := 0
 func _blood_decal(p: Vector3, r: float, life := 100.0) -> Node3D:
+	# üst sınırda en eski leke silinmez, yeni leke olarak yeniden kullanılır (düğüm kurma / silme yok: 2026-12-03 savaş profili)
+	var mi: Decal = null
 	if _blood_list.size() > 160:
 		var old = _blood_list.pop_front()
-		if is_instance_valid(old):
+		if is_instance_valid(old) and old.is_inside_tree() and not old.is_queued_for_deletion():
+			mi = old
+			var otw = mi.get_meta("tw", null)
+			if otw is Tween and otw.is_valid():
+				otw.kill()
+		elif is_instance_valid(old):
 			old.queue_free()
-	# Decal: eğimli kumu/taşı sarar (düz quad zemine gömülüp yarım kalıyordu)
-	var mi = Decal.new()
+	if mi == null:
+		# Decal: eğimli kumu/taşı sarar (düz quad zemine gömülüp yarım kalıyordu)
+		mi = Decal.new()
+		mi.cull_mask = 1 | 2   # 2: köy zemini/çimen örtüleri ve yapılar (Builder meshleri katman 2: kan orada görünmüyordu)
+		mi.upper_fade = 0.3
+		mi.lower_fade = 0.3
+		get_tree().current_scene.add_child(mi)
 	mi.texture_albedo = _puddle(randi())
 	mi.modulate = Color(0.4, 0.01, 0.025, 0.97)
 	mi.size = Vector3(r * randf_range(1.1, 1.5) * 2.0, 1.2, r * 2.0)
-	mi.cull_mask = 1 | 2   # 2: köy zemini/çimen örtüleri ve yapılar (Builder meshleri katman 2: kan orada görünmüyordu)
-	mi.upper_fade = 0.3
-	mi.lower_fade = 0.3
-	get_tree().current_scene.add_child(mi)
 	mi.global_position = p
 	mi.rotation.y = randf() * TAU
 	_blood_list.append(mi)
 	# sıvı yayılır: küçük başlayıp yavaşça genişler
 	mi.scale = Vector3.ONE * 0.35
 	var tw = mi.create_tween()
+	mi.set_meta("tw", tw)
 	tw.tween_property(mi, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if life > 0.0:
 		tw.tween_interval(life)
@@ -563,6 +624,8 @@ func puff3d(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 		_puff_mats[key] = m
 	# düğüm havuzu (burst ile aynı): kısa ömürlü topak bulutu bitince gizlenir, aynı ayarla yeniden kullanılır
 	var poolable: bool = float(cfg.get("life", 0.7)) <= 1.2 and not cfg.has("parent")
+	if poolable and not seen(pos, 2.0 + float(cfg.get("radius", 0.2)) + float(cfg.get("size", 1.0))):
+		return null
 	var pkey := hash(["p3", cfg.hash()]) if poolable else 0
 	if poolable:
 		var pl = _burst_pool.get(pkey)
@@ -675,6 +738,8 @@ func speed_lines(pos: Vector3, dir: Vector3) -> void:
 
 ## Vuruş kıvılcımı: sivri yıldız + kıvılcım çizgileri + küçük halka
 func hit_spark(pos: Vector3, col := Color(1.0, 0.85, 0.4), s := 1.0) -> void:
+	if not seen(pos, 2.0 * s + 1.0):
+		return
 	burst(pos, {"amount": int(14 * s), "life": 0.28, "tex": tex_spark, "size": 1.5 * s, "vmin": 8, "vmax": 16 * s,
 		"damp": 6.0, "colors": [Color(1, 1, 1, 1), col, Color(col.r, col.g, col.b, 0)]})
 	VFX.star(pos, col, 1.5 * s, 0.14)
