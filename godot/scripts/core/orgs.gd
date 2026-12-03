@@ -885,6 +885,10 @@ func _village_ban(dt: float) -> void:
 		_raid = {}
 		return
 	var vid: String = _raid["vid"]
+	# 2026-12-03 (kullanıcı: "Suna'ya saldırıyorum, muhafızlar saldırırken isimli karakterler selam veriyor"): kan alarmı 75 sn'de
+	# sönüyor, baskın dalgaları sürerken köyün gerçek ninjaları seni yeniden dost sayıyordu. Köyün içindeyken baskın sürdükçe alarm sönmez.
+	if not _blood.is_empty() and String(_blood["vid"]) == vid and LazyFx.g("VillageFall").vid_at(Game.player.global_position, 1.1) == vid:
+		_blood["until"] = maxf(float(_blood["until"]), Game.now() + 30.0)
 	# teslim olan savunucu bu baskında yenilmiş sayılır, sonraki dalgalarda yeniden çağrılmaz (2026-12-02 Discord: kuşatmada
 	# nüfus 4'te takılıyor, teslim olanlar dalga dalga yeniden doğuyordu, 20 dakika savaş bitmiyordu)
 	var beaten: Dictionary = _raid.get("beaten", {})

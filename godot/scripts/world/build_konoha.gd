@@ -309,7 +309,11 @@ static func _footbridges(b: Builder, canals: Array) -> int:
 				continue   # cadde köprüsünün / başka yaya köprüsünün dibinde olmasın (kanal noktaları seyrek: cadde 30 m içindeyse taş köprü yakındır)
 			since = 0.0
 			placed.append(hp)
-			if true:
+			if OS.get_environment("OLDB") == "":   # 2026-12-03: elle 3B kemerli lake yaya köprüsü (konoha_b/river.gd; yerleşim aynı)
+				var mq: Vector2 = a.lerp(e, 0.5)
+				load("res://scripts/world/konoha_b/river.gd").footbridge(b, mq, (e - a).normalized(), half, _gy(b, mq.x, mq.y))
+				made += 1
+			elif true:
 				var m: Vector2 = a.lerp(e, 0.5)
 				var dir: Vector2 = (e - a).normalized()
 				var nr = Vector2(-dir.y, dir.x)
@@ -407,31 +411,32 @@ const HAMLETS := [[-1040.0, 250.0, 200.0], [-800.0, -500.0, 120.0], [900.0, -560
 ## ahşap çerçeveli pencere sıraları + kat kirişi, iki arka kapı (kiremit saçaklı), yağmur boruları, yanlarda pencere + alınlık
 ## menfezi, silindirin arka yarısında beyaz çerçeveli pencereler; arka avluda kiremit çatılı alet kulübesi, odun yığını,
 ## okul bostanı (çitli sebze sıraları), sandıklar.
-static func _academy_back(b: Builder, ax: float, an: float, mcx: float, mcn: float, tan: Color, tile: Color, red: Color, white: Color, wood: Color) -> void:
+static func _academy_back(b: Builder, ax: float, an: float, mcx: float, mcn: float, tan: Color, tile: Color, red: Color, white: Color, wood: Color, facades := true) -> void:
 	if not FacadeKit.on():
 		return
 	var glass = Color(0.5, 0.68, 0.82)
 	var pipe = Color(0.55, 0.42, 0.3)
-	var skip_cyl = [[mcx - ax - 9.5, mcx - ax + 9.5], [29.6, 34.4]]
-	FacadeKit.dress(b, ax, an + 17.0, 0.0, 100.0, 0.0, 14.0, {"floors": 2, "fh": 7.0, "win": Vector2(2.4, 2.0), "pitch": 6.55,
-		"frame": wood, "glass": glass, "band": wood, "skip": skip_cyl, "door": -30.0, "door_w": 2.4, "door_h": 3.0,
-		"awning": tile, "pipes": pipe, "props": "service", "seed": 71, "flower": 0.0})
-	FacadeKit.back_door(b, ax, an + 17.0, 0.0, 32.0, 0.0, {"door_w": 2.0, "door_h": 2.8, "frame": wood, "awning": tile, "lamp": false})
-	for sx in [-1.0, 1.0]:
-		var fc = 90.0 if sx > 0.0 else 270.0
-		var xw = ax + sx * 50.0
-		# ön kanat (tek kat, 9 m) + arka kanat (iki kat, 14 m); u yüzün sağ eli: 90'da güney, 270'te kuzey
-		FacadeKit.dress(b, xw, an - 8.5, fc, 17.0, 0.0, 9.0, {"floors": 1, "win": Vector2(2.1, 1.7), "pitch": 5.5, "frame": wood,
-			"glass": glass, "band": wood, "vents": wood, "margin": 2.6, "seed": 72 + int(sx)})
-		FacadeKit.dress(b, xw, an + 8.5, fc, 17.0, 0.0, 14.0, {"floors": 2, "fh": 7.0, "win": Vector2(2.1, 1.7), "pitch": 5.5,
-			"frame": wood, "glass": glass, "band": wood, "vents": wood, "pipes": pipe, "margin": 2.6, "seed": 74 + int(sx),
-			"props": "service" if sx < 0.0 else ""})
-	# kırmızı silindirin arka yarısı (arka kanat çatısının üstünden görünür): ön yüzdeki beyaz çerçeveli pencerelerin devamı
-	for k in 7:
-		var wa = deg_to_rad(110.0 + k * 23.3)
-		var wpn = Vector3(mcx + sin(wa) * 17.05, 21.5, mcn - cos(wa) * 17.05)
-		b.box(wpn, Vector3(2.4, 2.8, 0.5), white, rad_to_deg(wa), false)
-		b.box(wpn + Vector3(sin(wa), 0, -cos(wa)) * 0.12, Vector3(1.8, 2.2, 0.5), Color(0.22, 0.26, 0.34), rad_to_deg(wa), false)
+	if facades:   # 2026-12-03: yeni 3B akademi kendi arka / yan cephelerini kuruyor
+		var skip_cyl = [[mcx - ax - 9.5, mcx - ax + 9.5], [29.6, 34.4]]
+		FacadeKit.dress(b, ax, an + 17.0, 0.0, 100.0, 0.0, 14.0, {"floors": 2, "fh": 7.0, "win": Vector2(2.4, 2.0), "pitch": 6.55,
+			"frame": wood, "glass": glass, "band": wood, "skip": skip_cyl, "door": -30.0, "door_w": 2.4, "door_h": 3.0,
+			"awning": tile, "pipes": pipe, "props": "service", "seed": 71, "flower": 0.0})
+		FacadeKit.back_door(b, ax, an + 17.0, 0.0, 32.0, 0.0, {"door_w": 2.0, "door_h": 2.8, "frame": wood, "awning": tile, "lamp": false})
+		for sx in [-1.0, 1.0]:
+			var fc = 90.0 if sx > 0.0 else 270.0
+			var xw = ax + sx * 50.0
+			# ön kanat (tek kat, 9 m) + arka kanat (iki kat, 14 m); u yüzün sağ eli: 90'da güney, 270'te kuzey
+			FacadeKit.dress(b, xw, an - 8.5, fc, 17.0, 0.0, 9.0, {"floors": 1, "win": Vector2(2.1, 1.7), "pitch": 5.5, "frame": wood,
+				"glass": glass, "band": wood, "vents": wood, "margin": 2.6, "seed": 72 + int(sx)})
+			FacadeKit.dress(b, xw, an + 8.5, fc, 17.0, 0.0, 14.0, {"floors": 2, "fh": 7.0, "win": Vector2(2.1, 1.7), "pitch": 5.5,
+				"frame": wood, "glass": glass, "band": wood, "vents": wood, "pipes": pipe, "margin": 2.6, "seed": 74 + int(sx),
+				"props": "service" if sx < 0.0 else ""})
+		# kırmızı silindirin arka yarısı (arka kanat çatısının üstünden görünür): ön yüzdeki beyaz çerçeveli pencerelerin devamı
+		for k in 7:
+			var wa = deg_to_rad(110.0 + k * 23.3)
+			var wpn = Vector3(mcx + sin(wa) * 17.05, 21.5, mcn - cos(wa) * 17.05)
+			b.box(wpn, Vector3(2.4, 2.8, 0.5), white, rad_to_deg(wa), false)
+			b.box(wpn + Vector3(sin(wa), 0, -cos(wa)) * 0.12, Vector3(1.8, 2.2, 0.5), Color(0.22, 0.26, 0.34), rad_to_deg(wa), false)
 	# arka avlu: alet kulübesi (katı), yanında odun yığını
 	var shx = ax - 38.0; var shn = an + 28.0
 	var g = FacadeKit.ground(b, shx, shn)
@@ -903,7 +908,10 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 		var wa = rad_to_deg(atan2(ex.x, ex.y))
 		gaps.append([wa, 2.4])
 		water_gates.append(wa)
-	b.wall_ring(R, WALL_H, 5.0, wall_c, gaps, 1.2, Color(0.5, 0.2, 0.15), 6.0, WALL_H)
+	if OS.get_environment("OLDB") == "":   # 2026-12-03: elle 3B sur (konoha_b/village_wall.gd: panel derzi, burunlu başlık, korkuluk, payanda, gece fenerleri)
+		load("res://scripts/world/konoha_b/village_wall.gd").ring(b, R, WALL_H, 5.0, wall_c, gaps, 1.2, Color(0.5, 0.2, 0.15), 6.0, WALL_H)
+	else:
+		b.wall_ring(R, WALL_H, 5.0, wall_c, gaps, 1.2, Color(0.5, 0.2, 0.15), 6.0, WALL_H)
 	# kaya ile birleşim: sur her uçta kayanın içine 45 m uzar (gömülen kısmı kayada saklı; son parça ile kaya yüzü arasında
 	# gökyüzü görünen çentik kalıyordu). Taban / tepe birleşim noktasındaki zeminden: kayanın yamacına göre yükselmez
 	for si2 in 2:
@@ -987,7 +995,10 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 		if absf(float(ga) - 180.0) < 1.0:
 			_aun_gate(b, decor)
 		else:
-			b.village_gate(float(ga), R, 16.0, 24.0, Color(0.22, 0.42, 0.26), Color(0.16, 0.3, 0.2), "konoha", 1.6)
+			if OS.get_environment("OLDB") == "":   # elle 3B yan kapı (ana kapının küçük kardeşi)
+				load("res://scripts/world/konoha_b/village_wall.gd").gate(b, float(ga), R, 1.6, 1.2)
+			else:
+				b.village_gate(float(ga), R, 16.0, 24.0, Color(0.22, 0.42, 0.26), Color(0.16, 0.3, 0.2), "konoha", 1.6)
 			var ga_r = deg_to_rad(float(ga))
 			_site(b, "guard", (R - 14) * sin(ga_r) + 8 * cos(ga_r), (R - 14) * cos(ga_r) - 8 * sin(ga_r), {"face": _face(sin(ga_r), cos(ga_r))})
 
@@ -996,7 +1007,7 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 
 	# ---- merkez: Hokage Kulesi + tören meydanı (KageHall)
 	var tn = 600.0
-	var tfront = KageHall.konoha_tower(b, decor, tn)
+	var tfront: float = load("res://scripts/world/konoha_b/hokage_tower.gd").place(b, 0.0, tn, -1.0) if OS.get_environment("OLDB") == "" else KageHall.konoha_tower(b, decor, tn)   # 2026-12-03: elle 3B Hokage Kulesi (iki davul kule)
 	_door(b, 0, tn - 37, 5.0, "hokage", "[F] Gir: Hokage Kulesi (Hokage ile görüş, görevler)", "mission_board")
 	Interact.items[Interact.items.size() - 1]["vid"] = "konoha"
 	KageHall.plaza(b, {"vid": "konoha", "front": tfront, "hw": 58.0, "depth": 74.0, "climate": "green", "stone": Color(0.8, 0.74, 0.64),
@@ -1018,66 +1029,71 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	var a_white = Color(0.93, 0.93, 0.9)
 	var a_wood = Color(0.38, 0.26, 0.16)
 	# ön kanat (tek kat, sokağa bakan) + arka kanat (iki kat): ikisi de kiremit beşik çatı
-	b.box(Vector3(ax, 4.5, an - 8.5), Vector3(100, 9, 17), a_tan)
-	b.roof(Vector3(ax, 9.0, an - 8.5), Vector3(104, 4.2, 20.5), a_tile)
-	b.box(Vector3(ax, 7.0, an + 8.5), Vector3(100, 14, 17), a_tan.darkened(0.06))
-	b.roof(Vector3(ax, 14.0, an + 8.5), Vector3(104, 5.0, 20.5), a_tile.darkened(0.05))
-	b.box(Vector3(ax, 9.15, an - 17.2), Vector3(104, 0.5, 0.5), a_wood, 0, false)   # saçak kirişi
-	for i in 15:   # ön kanat pencereleri (ahşap çerçeveli) — ortada kapıya yer
-		var wx = ax - 46.0 + i * 6.55
-		if absf(wx - ax) < 7.0:
-			continue
-		b.box(Vector3(wx, 5.0, an - 17.08), Vector3(2.6, 2.2, 0.2), a_wood, 0, false)
-		b.box(Vector3(wx, 5.0, an - 17.16), Vector3(2.1, 1.7, 0.2), Color(0.5, 0.68, 0.82), 0, false)
-		b.box(Vector3(wx, 5.0, an - 17.22), Vector3(0.14, 1.7, 0.2), a_wood, 0, false)
-	for i in 9:   # arka kanat üst kat pencereleri (ön çatının üstünden görünür)
-		b.box(Vector3(ax - 44.0 + i * 11.0, 11.6, an - 0.08), Vector3(2.4, 1.6, 0.2), Color(0.5, 0.68, 0.82), 0, false)
-	# giriş: ahşap kapı, üstünde küçük kiremit saçak ve tabela
-	b.box(Vector3(ax, 3.2, an - 17.4), Vector3(7, 6.4, 0.6), a_wood, 0, false)
-	b.roof(Vector3(ax, 6.9, an - 18.6), Vector3(11, 1.6, 4.0), a_tile)
-	for sx in [-4.8, 4.8]:
-		b.box(Vector3(ax + sx, 3.45, an - 20.2), Vector3(0.5, 6.9, 0.5), a_red, 0, false)
-	b.box(Vector3(ax, 8.1, an - 20.3), Vector3(9.0, 1.9, 0.25), a_white, 0, false)
-	b.kanji(Vector3(ax, 8.1, an - 20.46), "忍者学校", 1.4, Color(0.12, 0.1, 0.1), 0.0)
-	# ana bina: kırmızı silindir, ortasında ve üstünde kiremit etek, tepe tamburu
+	# 2026-12-03: gövde, çatılar, silindir, kule, giriş ve arka / yan cepheler elle modellenmiş 3B (konoha_b/academy.gd); eski kutu gövde yedek
 	var mcx = ax + 14.0; var mcn = an + 2.0
-	b.cyl(Vector3(mcx, 13.0, mcn), 34.0, 26.0, a_red, true, 24)
-	b.cone(Vector3(mcx, 15.5, mcn), 52.0, 9.0, a_tile, 24)
-	b.cone(Vector3(mcx, 28.6, mcn), 39.0, 7.2, a_tile, 24)
-	b.cyl(Vector3(mcx, 25.1, mcn), 39.4, 0.45, Color(0.6, 0.62, 0.64), false, 24)   # saçak kenar bandı
-	b.cyl(Vector3(mcx, 11.1, mcn), 52.4, 0.45, Color(0.6, 0.62, 0.64), false, 24)
-	b.cyl(Vector3(mcx, 29.5, mcn), 25.0, 7.0, a_red, false, 24)
-	b.cyl(Vector3(mcx, 33.3, mcn), 27.0, 0.8, a_tile.darkened(0.12), false, 24)
-	for k in 8:   # silindirin çevresinde beyaz çerçeveli pencereler (üst kat)
-		var wa = deg_to_rad(-70.0 + k * 20.0)
-		var wpn = Vector3(mcx + sin(wa) * 17.05, 21.5, mcn - cos(wa) * 17.05)
-		b.box(wpn, Vector3(2.4, 2.8, 0.5), a_white, rad_to_deg(wa), false)
-		b.box(wpn + Vector3(sin(wa), 0, -cos(wa)) * 0.12, Vector3(1.8, 2.2, 0.5), Color(0.22, 0.26, 0.34), rad_to_deg(wa), false)
-	# tepe kenarında gri-mavi boynuzlar (anime: çatı çemberinden yükselen dişler; öndeki en uzun)
-	var a_horn = Color(0.66, 0.74, 0.8)
-	for k in 5:
-		var ha = deg_to_rad(-80.0 + k * 40.0)
-		var hh = [9.0, 14.0, 17.0, 14.0, 9.0][k]
-		b.cone(Vector3(mcx + sin(ha) * 10.6, 33.6 + hh * 0.5, mcn - cos(ha) * 10.6), 2.6, hh, a_horn, 10)
-	# çatıdaki yuvarlak 火 levhası (silindirin sol önünde, direk üstünde)
-	var plx = mcx - 15.0; var pln = mcn - 12.5
-	b.box(Vector3(plx, 14.0, pln + 0.6), Vector3(0.6, 9.0, 0.6), a_wood, 0, false)
-	b.disc(Vector3(plx, 20.5, pln + 0.3), 9.4, 0.5, a_red, 0.0, 20)
-	b.disc(Vector3(plx, 20.5, pln), 8.2, 0.5, a_white, 0.0, 20)
-	b.kanji(Vector3(plx, 20.5, pln - 0.32), "火", 5.2, a_red, 0.0)
-	# beyaz sivri kule (solda): mavi-gri etek çatı, koyu bantlar, soğan başlık
-	var tx = ax - 22.0; var ttn = an + 3.0
-	b.cyl(Vector3(tx, 10.0, ttn), 13.0, 20.0, a_white, true, 16)
-	b.cone(Vector3(tx, 18.0, ttn), 23.0, 8.0, Color(0.42, 0.6, 0.7), 16)
-	b.cyl(Vector3(tx, 25.5, ttn), 8.0, 11.0, a_white, false, 16)
-	for k in 3:
-		b.cyl(Vector3(tx, 23.0 + k * 3.0, ttn), 8.5, 0.7, Color(0.62, 0.3, 0.24), false, 16)
-	b.cone(Vector3(tx, 34.0, ttn), 8.0, 6.0, a_white, 16)
-	b.cyl(Vector3(tx, 35.4, ttn), 3.4, 0.5, Color(0.62, 0.3, 0.24), false, 12)
-	b.sphere(Vector3(tx, 38.2, ttn), Vector3(5.4, 5.4, 5.4), Color(0.78, 0.8, 0.84))
-	for k in 5:   # sol ön köşede havalandırma boruları
-		b.cyl(Vector3(ax - 48.0 + k * 1.9, 9.8 + (k % 2) * 0.7, an - 12.0), 1.3, 2.4 + (k % 2) * 1.4, a_white, false, 10)
-	_academy_back(b, ax, an, mcx, mcn, a_tan, a_tile, a_red, a_white, a_wood)
+	var acad_new := OS.get_environment("OLDB") == ""
+	if acad_new:
+		load("res://scripts/world/konoha_b/academy.gd").build(b, ax, an, -1.0)
+	else:
+		b.box(Vector3(ax, 4.5, an - 8.5), Vector3(100, 9, 17), a_tan)
+		b.roof(Vector3(ax, 9.0, an - 8.5), Vector3(104, 4.2, 20.5), a_tile)
+		b.box(Vector3(ax, 7.0, an + 8.5), Vector3(100, 14, 17), a_tan.darkened(0.06))
+		b.roof(Vector3(ax, 14.0, an + 8.5), Vector3(104, 5.0, 20.5), a_tile.darkened(0.05))
+		b.box(Vector3(ax, 9.15, an - 17.2), Vector3(104, 0.5, 0.5), a_wood, 0, false)   # saçak kirişi
+		for i in 15:   # ön kanat pencereleri (ahşap çerçeveli) — ortada kapıya yer
+			var wx = ax - 46.0 + i * 6.55
+			if absf(wx - ax) < 7.0:
+				continue
+			b.box(Vector3(wx, 5.0, an - 17.08), Vector3(2.6, 2.2, 0.2), a_wood, 0, false)
+			b.box(Vector3(wx, 5.0, an - 17.16), Vector3(2.1, 1.7, 0.2), Color(0.5, 0.68, 0.82), 0, false)
+			b.box(Vector3(wx, 5.0, an - 17.22), Vector3(0.14, 1.7, 0.2), a_wood, 0, false)
+		for i in 9:   # arka kanat üst kat pencereleri (ön çatının üstünden görünür)
+			b.box(Vector3(ax - 44.0 + i * 11.0, 11.6, an - 0.08), Vector3(2.4, 1.6, 0.2), Color(0.5, 0.68, 0.82), 0, false)
+		# giriş: ahşap kapı, üstünde küçük kiremit saçak ve tabela
+		b.box(Vector3(ax, 3.2, an - 17.4), Vector3(7, 6.4, 0.6), a_wood, 0, false)
+		b.roof(Vector3(ax, 6.9, an - 18.6), Vector3(11, 1.6, 4.0), a_tile)
+		for sx in [-4.8, 4.8]:
+			b.box(Vector3(ax + sx, 3.45, an - 20.2), Vector3(0.5, 6.9, 0.5), a_red, 0, false)
+		b.box(Vector3(ax, 8.1, an - 20.3), Vector3(9.0, 1.9, 0.25), a_white, 0, false)
+		b.kanji(Vector3(ax, 8.1, an - 20.46), "忍者学校", 1.4, Color(0.12, 0.1, 0.1), 0.0)
+		# ana bina: kırmızı silindir, ortasında ve üstünde kiremit etek, tepe tamburu
+		b.cyl(Vector3(mcx, 13.0, mcn), 34.0, 26.0, a_red, true, 24)
+		b.cone(Vector3(mcx, 15.5, mcn), 52.0, 9.0, a_tile, 24)
+		b.cone(Vector3(mcx, 28.6, mcn), 39.0, 7.2, a_tile, 24)
+		b.cyl(Vector3(mcx, 25.1, mcn), 39.4, 0.45, Color(0.6, 0.62, 0.64), false, 24)   # saçak kenar bandı
+		b.cyl(Vector3(mcx, 11.1, mcn), 52.4, 0.45, Color(0.6, 0.62, 0.64), false, 24)
+		b.cyl(Vector3(mcx, 29.5, mcn), 25.0, 7.0, a_red, false, 24)
+		b.cyl(Vector3(mcx, 33.3, mcn), 27.0, 0.8, a_tile.darkened(0.12), false, 24)
+		for k in 8:   # silindirin çevresinde beyaz çerçeveli pencereler (üst kat)
+			var wa = deg_to_rad(-70.0 + k * 20.0)
+			var wpn = Vector3(mcx + sin(wa) * 17.05, 21.5, mcn - cos(wa) * 17.05)
+			b.box(wpn, Vector3(2.4, 2.8, 0.5), a_white, rad_to_deg(wa), false)
+			b.box(wpn + Vector3(sin(wa), 0, -cos(wa)) * 0.12, Vector3(1.8, 2.2, 0.5), Color(0.22, 0.26, 0.34), rad_to_deg(wa), false)
+		# tepe kenarında gri-mavi boynuzlar (anime: çatı çemberinden yükselen dişler; öndeki en uzun)
+		var a_horn = Color(0.66, 0.74, 0.8)
+		for k in 5:
+			var ha = deg_to_rad(-80.0 + k * 40.0)
+			var hh = [9.0, 14.0, 17.0, 14.0, 9.0][k]
+			b.cone(Vector3(mcx + sin(ha) * 10.6, 33.6 + hh * 0.5, mcn - cos(ha) * 10.6), 2.6, hh, a_horn, 10)
+		# çatıdaki yuvarlak 火 levhası (silindirin sol önünde, direk üstünde)
+		var plx = mcx - 15.0; var pln = mcn - 12.5
+		b.box(Vector3(plx, 14.0, pln + 0.6), Vector3(0.6, 9.0, 0.6), a_wood, 0, false)
+		b.disc(Vector3(plx, 20.5, pln + 0.3), 9.4, 0.5, a_red, 0.0, 20)
+		b.disc(Vector3(plx, 20.5, pln), 8.2, 0.5, a_white, 0.0, 20)
+		b.kanji(Vector3(plx, 20.5, pln - 0.32), "火", 5.2, a_red, 0.0)
+		# beyaz sivri kule (solda): mavi-gri etek çatı, koyu bantlar, soğan başlık
+		var tx = ax - 22.0; var ttn = an + 3.0
+		b.cyl(Vector3(tx, 10.0, ttn), 13.0, 20.0, a_white, true, 16)
+		b.cone(Vector3(tx, 18.0, ttn), 23.0, 8.0, Color(0.42, 0.6, 0.7), 16)
+		b.cyl(Vector3(tx, 25.5, ttn), 8.0, 11.0, a_white, false, 16)
+		for k in 3:
+			b.cyl(Vector3(tx, 23.0 + k * 3.0, ttn), 8.5, 0.7, Color(0.62, 0.3, 0.24), false, 16)
+		b.cone(Vector3(tx, 34.0, ttn), 8.0, 6.0, a_white, 16)
+		b.cyl(Vector3(tx, 35.4, ttn), 3.4, 0.5, Color(0.62, 0.3, 0.24), false, 12)
+		b.sphere(Vector3(tx, 38.2, ttn), Vector3(5.4, 5.4, 5.4), Color(0.78, 0.8, 0.84))
+		for k in 5:   # sol ön köşede havalandırma boruları
+			b.cyl(Vector3(ax - 48.0 + k * 1.9, 9.8 + (k % 2) * 0.7, an - 12.0), 1.3, 2.4 + (k % 2) * 1.4, a_white, false, 10)
+	_academy_back(b, ax, an, mcx, mcn, a_tan, a_tile, a_red, a_white, a_wood, not acad_new)
 	b.yoff = 0.0
 	# avlu: duvar + kapı, taş yol, fenerler, antrenman alanı, gölet, salıncak ağacı, oyun parkı, sundurma
 	var arng = RandomNumberGenerator.new()
@@ -1104,7 +1120,10 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 		var aw = [Color(0.85, 0.3, 0.25), Color(0.25, 0.5, 0.75), Color(0.95, 0.75, 0.3), Color(0.35, 0.6, 0.35)][i % 4]
 		var srng = RandomNumberGenerator.new()
 		srng.seed = 900 + i   # ayrı tohum: köyün ana dizisi (ev yerleşimi) kaymasın
-		_market_stall(b, decor, sx, cn, side, aw, i % 4, srng)
+		if OS.get_environment("OLDB") == "":   # 2026-12-03 yeni 3B tezgâh (konoha_b/stalls.gd); OLDB=1 eskisi
+			load("res://scripts/world/konoha_b/stalls.gd").stall(b, decor, sx, cn, side, aw, i % 4, srng)
+		else:
+			_market_stall(b, decor, sx, cn, side, aw, i % 4, srng)
 		_site(b, "stall", sx, cn, {"back": _gp(b, sx, cn + side * 1.7), "front": _gp(b, sx, cn - side * 1.9), "face": _face(0, side), "kind": i % 4})
 		if i % 3 == 0:
 			CityDecor.banner(decor, _gp(b, sx - 3.4, cn - side * 1.4), 0.0, aw, Color(0.98, 0.95, 0.88))
@@ -1117,7 +1136,10 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 				lx += 8.0 if lx > dk[0] else -8.0   # direk kapının önüne düşmesin
 		if absf(lx) < 20:
 			continue
-		CityDecor.lantern_string(decor, _gp(b, lx, -14.5), _gp(b, lx, 14.5), 7, [Color(0.95, 0.3, 0.25), Color(1.0, 0.95, 0.85)])
+		if OS.get_environment("OLDB") == "":   # yeni fener ipi (taş ayaklı direk, sık küçük chōchin)
+			load("res://scripts/world/konoha_b/stalls.gd").lantern_string(b, decor, lx, -14.5, lx, 14.5, [Color(0.95, 0.3, 0.25), Color(1.0, 0.95, 0.85)])
+		else:
+			CityDecor.lantern_string(decor, _gp(b, lx, -14.5), _gp(b, lx, 14.5), 7, [Color(0.95, 0.3, 0.25), Color(1.0, 0.95, 0.85)])
 	occupied.append([0, 0, 320, 22])
 	# dükkânlar: [x, n, oda, etiket, levha rengi, alias, genişlik]
 	var shops = [[-170.0, -23.0, "pharmacy", "[F] Gir: Eczane", Color(0.3, 0.6, 0.4), "shop_items", 14.0],
@@ -1134,7 +1156,10 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 		var dn = -1.0 if face_south else 1.0
 		var hd = 14.0
 		sh = sh.duplicate()
-		SpecialBuildings.shop_building(b, sh[0], sh[1], sh[6] + 4.0, hd, dn, sh[2])
+		if OS.get_environment("OLDB") == "":   # 2026-12-03: elle 3B çarşı dükkânları (konoha_b/shops.gd, 8 tür)
+			load("res://scripts/world/konoha_b/shops.gd").build_shop(b, sh[0], sh[1], sh[6] + 4.0, hd, dn, sh[2])
+		else:
+			SpecialBuildings.shop_building(b, sh[0], sh[1], sh[6] + 4.0, hd, dn, sh[2])
 		var _unused_yaw = yaw
 		SpecialBuildings.shop_front(b, decor, sh[0], sh[1] + dn * hd * 0.5, dn, sh[2], sh[4], sh[6])
 		_door(b, sh[0], sh[1] + dn * (hd * 0.5 + 1.2), 3.0, sh[2], sh[3], sh[5])
@@ -1190,7 +1215,12 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 		b._collide(b.w(Vector3(ix, 0.65, inn + 1.5)), Vector3(9, 1.3, 1.2), 0.0)  # tezgâh ve arka duvar çarpışması
 		b._collide(b.w(Vector3(ix, 1.8, inn - 2.2)), Vector3(9, 3.6, 4.5), 0.0)
 	else:
-		_ichiraku_boxes(b, ix, inn)
+		# 2026-12-03: elle modellenmiş 3B Ichiraku (konoha_b/ichiraku.gd; önü kuzeye = dn +1, tabure / usta noktaları aynı)
+		if OS.get_environment("OLDB") != "":
+			_ichiraku_boxes(b, ix, inn)
+		else:
+			load("res://scripts/world/konoha_b/ichiraku.gd").build(b, ix, inn, 1.0)
+		b._grass_clear(b.w(Vector3(ix, 0.0, inn - 0.85)), Vector3(11.2, 0.1, 9.5), 0.0)
 	b.yoff = 0.0
 	var seats = []
 	for i in 4:
@@ -1216,7 +1246,13 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	# referans (Konoha stadyumu): nervürlü eğimli dış duvar, tribünler, ağaçlı saha, katlı çatılı ana bina + Kage locası (kuzeyde)
 	var srng = RandomNumberGenerator.new()
 	srng.seed = 7123
-	Stadium.build(b, sx0, sn0, _gy(b, sx0, sn0), Stadium.style_for("konoha"), srng, 0.0)
+	if OS.get_environment("OLDB") == "":   # 2026-12-03: sıfırdan 3B Chūnin stadyumu (konoha_b/stadium.gd; başka köyler eski ortak stadyumu kullanır)
+		var syo = b.yoff
+		b.yoff = _gy(b, sx0, sn0)
+		load("res://scripts/world/konoha_b/stadium.gd").build(b, sx0, sn0, -1.0)
+		b.yoff = syo
+	else:
+		Stadium.build(b, sx0, sn0, _gy(b, sx0, sn0), Stadium.style_for("konoha"), srng, 0.0)
 	_act(b, sx0, sn0 - 84, 8, "chunin_exam", "[F] Chunin Sınavı başvurusu")
 	occupied.append([sx0, sn0, 86, 86, 25.0])
 
@@ -1225,14 +1261,18 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	var _tu = Time.get_ticks_msec()
 	HouseKit.ensure()
 	print("SURE sablon ", Time.get_ticks_msec() - _tu, " ms")
-	b.wall_ring_at(ux, un, 125.0, 5.0, Color(0.9, 0.88, 0.84), [[45.0, 10.0]])
+	var new_uchiha = OS.get_environment("OLDB") == ""   # 2026-12-03: elle 3B Uchiha bölgesi (konoha_b/uchiha.gd: sur, armalı kapı, 36 ev, cadde, fenerler)
+	if new_uchiha:
+		load("res://scripts/world/konoha_b/uchiha.gd").build(b, ux, un, -1.0, rng)
+	else:
+		b.wall_ring_at(ux, un, 125.0, 5.0, Color(0.9, 0.88, 0.84), [[45.0, 10.0]])
 	# Konoha Askerî Polis Birliği binası: Uchiha Bölgesi kapısının dışında, kapıya giden caddeye bakar
 	SpecialBuildings.police_hq(b, ux + 160.0, un + 82.0, 1.0)
 	occupied.append([ux + 160.0, un + 82.0, 17.0, 13.0])
 	var pox = ux + 160.0; var pon = un + 82.0 + 8.0   # ön cephe (kuzeye bakar)
 	_site(b, "police", pox, pon + 5.0, {"guards": [[_gp(b, pox - 6.0, pon + 4.6), _face(0, 1)], [_gp(b, pox + 6.0, pon + 4.6), _face(0, 1)]],
 		"ring": [_gp(b, pox - 22.0, pon + 9.0), _gp(b, pox + 22.0, pon + 9.0), _gp(b, pox + 22.0, pon + 16.0), _gp(b, pox - 22.0, pon + 16.0)]})
-	for ring in [[95.0, 22], [62.0, 14]]:
+	for ring in ([] if new_uchiha else [[95.0, 22], [62.0, 14]]):
 		for k in ring[1]:
 			var a = k * 360.0 / ring[1]
 			var rr: float = ring[0]
@@ -1246,7 +1286,9 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	var _tt = Time.get_ticks_msec()
 	var tm = null   # hazır tapınak modeli (jp_temple) pakete girmiyor: oyunda görünmez tapınak + çarpışma kalıyordu -> kendi modelimiz
 	print("SURE tapinak ", Time.get_ticks_msec() - _tt, " ms")
-	if tm != null:
+	if OS.get_environment("OLDB") == "":   # 2026-12-03: elle modellenmiş 3B Naka tapınağı (konoha_b/naka.gd)
+		load("res://scripts/world/konoha_b/naka.gd").build(b, ux, un, -1.0)
+	elif tm != null:
 		b.pack_mesh(tm, Vector3(ux, 0, un + 4), 180.0, 1.0, 1.5)
 		b._collide(b.w(Vector3(ux, 4.0, un + 4)), Vector3(14, 8, 14), 0.0)
 		for sx2 in [-7.0, 7.0]:
@@ -1320,70 +1362,75 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	# ---- Hyuga Konağı (batı)
 	var yx = -1050.0; var yn = 250.0
 	b.yoff = _gy(b, yx, yn)
-	b.wall_rect(yx, yn, 150, 110, 5.0, Color(0.9, 0.88, 0.82), 14.0)
-	# geleneksel konak (animede Hyūga evi: beyaz sıvalı, koyu ahşap çatkılı, gri kiremitli, geniş verandalı, ahşap dōjō zeminli avlu)
-	var h_wall = Color(0.93, 0.91, 0.85)
-	var h_wood = Color(0.34, 0.24, 0.17)
-	var h_roof = Color(0.3, 0.31, 0.36)
-	var h_floor = Color(0.62, 0.46, 0.3)
-	# ana ev: yükseltilmiş ahşap zemin + veranda, çatkılı duvar, iki kademeli çatı
-	b.box(Vector3(yx, 0.6, yn + 13), Vector3(88, 1.2, 40), h_floor)
-	b.box(Vector3(yx, 5.2, yn + 15), Vector3(78, 8, 30), h_wall)
-	for i in 14:
-		b.box(Vector3(yx - 39.0 + i * 6.0, 5.2, yn - 0.05), Vector3(0.45, 8.0, 0.3), h_wood, 0, false)
-		if i < 13 and i != 6:   # shōji kayar kapılar (kâğıt panolar)
-			b.box(Vector3(yx - 36.0 + i * 6.0, 3.6, yn - 0.1), Vector3(4.6, 4.4, 0.16), Color(0.97, 0.95, 0.86), 0, false)
-			b.box(Vector3(yx - 36.0 + i * 6.0, 3.6, yn - 0.2), Vector3(0.1, 4.4, 0.1), h_wood, 0, false)
-			b.box(Vector3(yx - 36.0 + i * 6.0, 3.6, yn - 0.2), Vector3(4.6, 0.1, 0.1), h_wood, 0, false)
-	for yy in [1.3, 6.0, 9.1]:
-		b.box(Vector3(yx, yy, yn - 0.05), Vector3(78.2, 0.4, 0.3), h_wood, 0, false)
-	b.box(Vector3(yx, 3.8, yn - 0.15), Vector3(5.0, 5.0, 0.3), h_wood.lightened(0.1), 0, false)   # ana kapı
-	for i in 9:   # veranda direkleri
-		b.box(Vector3(yx - 42.0 + i * 10.5, 3.7, yn - 6.2), Vector3(0.5, 5.0, 0.5), h_wood)
-	b.box(Vector3(yx, 6.3, yn - 3.5), Vector3(90, 0.4, 7.5), h_roof.darkened(0.1), 0, false, Vector3(-8.0, 0, 0))   # veranda saçağı
-	b.roof(Vector3(yx, 9.2, yn + 15), Vector3(90, 5.0, 40), h_roof)
-	b.box(Vector3(yx, 14.3, yn + 15), Vector3(40, 3.0, 14), h_wall)
-	b.roof(Vector3(yx, 15.8, yn + 15), Vector3(48, 5.5, 22), h_roof.darkened(0.05))
-	b.box(Vector3(yx, 21.4, yn + 15), Vector3(44, 0.7, 1.2), h_roof.darkened(0.3), 0, false)
-	b.box(Vector3(yx, 0.3, yn - 8.5), Vector3(8.0, 0.6, 2.0), Color(0.66, 0.66, 0.64))   # veranda basamağı
-	_hyuga_back(b, yx, yn, h_wall, h_wood, h_roof, h_floor)
-	# yan ev (misafir / yan kol): aynı dil
-	b.box(Vector3(yx + 48, 4.0, yn - 22), Vector3(28, 7, 20), h_wall)
-	for i in 6:
-		b.box(Vector3(yx + 34.0 + i * 5.6, 4.0, yn - 32.05), Vector3(0.4, 7.0, 0.3), h_wood, 0, false)
-	for yy in [1.0, 4.6, 7.3]:
-		b.box(Vector3(yx + 48, yy, yn - 32.05), Vector3(28.2, 0.35, 0.3), h_wood, 0, false)
-	b.roof(Vector3(yx + 48, 7.5, yn - 22), Vector3(33, 5, 25), h_roof)
-	# dōjō avlusu: ahşap antrenman zemini + kenarında vuruş kütükleri, sancakta klan arması
-	b.box(Vector3(yx - 25, 0.2, yn - 28), Vector3(50, 0.4, 30), h_floor.lightened(0.08))
-	for k in 9:
-		b.box(Vector3(yx - 47.0 + k * 5.5, 0.42, yn - 28), Vector3(0.12, 0.04, 30.0), h_floor.darkened(0.2), 0, false)
-	for k in 4:
-		b.cyl(Vector3(yx - 46.0 + k * 4.0, 1.5, yn - 45.5), 0.6, 2.4, h_wood.lightened(0.2), true, 8)
-		b.cyl(Vector3(yx - 46.0 + k * 4.0, 2.0, yn - 45.5), 0.72, 0.5, Color(0.86, 0.8, 0.62), false, 8)
-	# arma: beyaz diskte alev kıvrımı (sade: disk + koyu halka + orta nokta), ana kapının üstünde
-	b.disc(Vector3(yx, 7.6, yn - 0.3), 2.4, 0.2, h_wood, 0.0, 16)
-	b.disc(Vector3(yx, 7.6, yn - 0.4), 2.0, 0.2, Color(0.97, 0.96, 0.92), 0.0, 16)
-	b.disc(Vector3(yx, 7.6, yn - 0.5), 0.8, 0.2, Color(0.75, 0.2, 0.16), 0.0, 12)
-	# dış kapı: iki kalın direk, kiremit çatı, kiriş
-	for sxk in [-1.0, 1.0]:
-		b.box(Vector3(yx + sxk * 7.2, 3.6, yn - 55.0), Vector3(1.2, 7.2, 1.6), h_wood)
-	b.box(Vector3(yx, 6.6, yn - 55.0), Vector3(16.5, 0.7, 1.2), h_wood, 0, false)
-	b.roof(Vector3(yx, 7.2, yn - 55.0), Vector3(20.0, 2.6, 6.0), h_roof)
-	# bahçe: taş yol (dış kapıdan verandaya), taş fenerler, gölet + kayalar, çam / akçaağaç
-	b.box(Vector3(yx, 0.06, yn - 31.0), Vector3(4.0, 0.12, 44.0), Color(0.7, 0.69, 0.66), 0, false)
-	for k in 4:
+	if OS.get_environment("OLDB") == "":   # 2026-12-03: elle 3B Hyūga konağı (konoha_b/hyuga.gd: sur, kapı, ana ev + engawa, dōjō, avlu, bahçe)
+		load("res://scripts/world/konoha_b/hyuga.gd").build(b, yx, yn, -1.0)
+		KageHall.tree(b, yx + 62.0, yn + 30.0, 0.0, "green", rng, 1.3)   # sur dışı ağaçlar (içtekiler yeni avluda / dōjō salonunda kalıyordu)
+		KageHall.tree(b, yx - 58.0, yn + 38.0, 0.0, "green", rng, 1.1)
+	else:
+		b.wall_rect(yx, yn, 150, 110, 5.0, Color(0.9, 0.88, 0.82), 14.0)
+		# geleneksel konak (animede Hyūga evi: beyaz sıvalı, koyu ahşap çatkılı, gri kiremitli, geniş verandalı, ahşap dōjō zeminli avlu)
+		var h_wall = Color(0.93, 0.91, 0.85)
+		var h_wood = Color(0.34, 0.24, 0.17)
+		var h_roof = Color(0.3, 0.31, 0.36)
+		var h_floor = Color(0.62, 0.46, 0.3)
+		# ana ev: yükseltilmiş ahşap zemin + veranda, çatkılı duvar, iki kademeli çatı
+		b.box(Vector3(yx, 0.6, yn + 13), Vector3(88, 1.2, 40), h_floor)
+		b.box(Vector3(yx, 5.2, yn + 15), Vector3(78, 8, 30), h_wall)
+		for i in 14:
+			b.box(Vector3(yx - 39.0 + i * 6.0, 5.2, yn - 0.05), Vector3(0.45, 8.0, 0.3), h_wood, 0, false)
+			if i < 13 and i != 6:   # shōji kayar kapılar (kâğıt panolar)
+				b.box(Vector3(yx - 36.0 + i * 6.0, 3.6, yn - 0.1), Vector3(4.6, 4.4, 0.16), Color(0.97, 0.95, 0.86), 0, false)
+				b.box(Vector3(yx - 36.0 + i * 6.0, 3.6, yn - 0.2), Vector3(0.1, 4.4, 0.1), h_wood, 0, false)
+				b.box(Vector3(yx - 36.0 + i * 6.0, 3.6, yn - 0.2), Vector3(4.6, 0.1, 0.1), h_wood, 0, false)
+		for yy in [1.3, 6.0, 9.1]:
+			b.box(Vector3(yx, yy, yn - 0.05), Vector3(78.2, 0.4, 0.3), h_wood, 0, false)
+		b.box(Vector3(yx, 3.8, yn - 0.15), Vector3(5.0, 5.0, 0.3), h_wood.lightened(0.1), 0, false)   # ana kapı
+		for i in 9:   # veranda direkleri
+			b.box(Vector3(yx - 42.0 + i * 10.5, 3.7, yn - 6.2), Vector3(0.5, 5.0, 0.5), h_wood)
+		b.box(Vector3(yx, 6.3, yn - 3.5), Vector3(90, 0.4, 7.5), h_roof.darkened(0.1), 0, false, Vector3(-8.0, 0, 0))   # veranda saçağı
+		b.roof(Vector3(yx, 9.2, yn + 15), Vector3(90, 5.0, 40), h_roof)
+		b.box(Vector3(yx, 14.3, yn + 15), Vector3(40, 3.0, 14), h_wall)
+		b.roof(Vector3(yx, 15.8, yn + 15), Vector3(48, 5.5, 22), h_roof.darkened(0.05))
+		b.box(Vector3(yx, 21.4, yn + 15), Vector3(44, 0.7, 1.2), h_roof.darkened(0.3), 0, false)
+		b.box(Vector3(yx, 0.3, yn - 8.5), Vector3(8.0, 0.6, 2.0), Color(0.66, 0.66, 0.64))   # veranda basamağı
+		_hyuga_back(b, yx, yn, h_wall, h_wood, h_roof, h_floor)
+		# yan ev (misafir / yan kol): aynı dil
+		b.box(Vector3(yx + 48, 4.0, yn - 22), Vector3(28, 7, 20), h_wall)
+		for i in 6:
+			b.box(Vector3(yx + 34.0 + i * 5.6, 4.0, yn - 32.05), Vector3(0.4, 7.0, 0.3), h_wood, 0, false)
+		for yy in [1.0, 4.6, 7.3]:
+			b.box(Vector3(yx + 48, yy, yn - 32.05), Vector3(28.2, 0.35, 0.3), h_wood, 0, false)
+		b.roof(Vector3(yx + 48, 7.5, yn - 22), Vector3(33, 5, 25), h_roof)
+		# dōjō avlusu: ahşap antrenman zemini + kenarında vuruş kütükleri, sancakta klan arması
+		b.box(Vector3(yx - 25, 0.2, yn - 28), Vector3(50, 0.4, 30), h_floor.lightened(0.08))
+		for k in 9:
+			b.box(Vector3(yx - 47.0 + k * 5.5, 0.42, yn - 28), Vector3(0.12, 0.04, 30.0), h_floor.darkened(0.2), 0, false)
+		for k in 4:
+			b.cyl(Vector3(yx - 46.0 + k * 4.0, 1.5, yn - 45.5), 0.6, 2.4, h_wood.lightened(0.2), true, 8)
+			b.cyl(Vector3(yx - 46.0 + k * 4.0, 2.0, yn - 45.5), 0.72, 0.5, Color(0.86, 0.8, 0.62), false, 8)
+		# arma: beyaz diskte alev kıvrımı (sade: disk + koyu halka + orta nokta), ana kapının üstünde
+		b.disc(Vector3(yx, 7.6, yn - 0.3), 2.4, 0.2, h_wood, 0.0, 16)
+		b.disc(Vector3(yx, 7.6, yn - 0.4), 2.0, 0.2, Color(0.97, 0.96, 0.92), 0.0, 16)
+		b.disc(Vector3(yx, 7.6, yn - 0.5), 0.8, 0.2, Color(0.75, 0.2, 0.16), 0.0, 12)
+		# dış kapı: iki kalın direk, kiremit çatı, kiriş
 		for sxk in [-1.0, 1.0]:
-			b.lantern(yx + sxk * 4.0, yn - 14.0 - k * 10.0, 3.2 + 0.0)
-	KageHall._water_disc(b, Vector3(yx + 22.0, 0.12, yn - 40.0), 16.0)
-	for k in 7:
-		var ra = k * 51.0
-		var rq = Builder.rot(0, 8.6, ra)
-		b.sphere(Vector3(yx + 22.0 + rq.x, 0.5, yn - 40.0 + rq.y), Vector3(2.2 + (k % 3) * 0.7, 1.4 + (k % 2) * 0.5, 2.0), Color(0.5, 0.5, 0.48), 8, true)
-	KageHall.tree(b, yx + 32.0, yn - 44.0, 0.0, "green", rng, 1.2)
-	KageHall.tree(b, yx - 60.0, yn - 5.0, 0.0, "green", rng, 1.4)
-	KageHall.tree(b, yx + 62.0, yn + 30.0, 0.0, "green", rng, 1.3)
-	KageHall.tree(b, yx - 58.0, yn + 38.0, 0.0, "green", rng, 1.1)
+			b.box(Vector3(yx + sxk * 7.2, 3.6, yn - 55.0), Vector3(1.2, 7.2, 1.6), h_wood)
+		b.box(Vector3(yx, 6.6, yn - 55.0), Vector3(16.5, 0.7, 1.2), h_wood, 0, false)
+		b.roof(Vector3(yx, 7.2, yn - 55.0), Vector3(20.0, 2.6, 6.0), h_roof)
+		# bahçe: taş yol (dış kapıdan verandaya), taş fenerler, gölet + kayalar, çam / akçaağaç
+		b.box(Vector3(yx, 0.06, yn - 31.0), Vector3(4.0, 0.12, 44.0), Color(0.7, 0.69, 0.66), 0, false)
+		for k in 4:
+			for sxk in [-1.0, 1.0]:
+				b.lantern(yx + sxk * 4.0, yn - 14.0 - k * 10.0, 3.2 + 0.0)
+		KageHall._water_disc(b, Vector3(yx + 22.0, 0.12, yn - 40.0), 16.0)
+		for k in 7:
+			var ra = k * 51.0
+			var rq = Builder.rot(0, 8.6, ra)
+			b.sphere(Vector3(yx + 22.0 + rq.x, 0.5, yn - 40.0 + rq.y), Vector3(2.2 + (k % 3) * 0.7, 1.4 + (k % 2) * 0.5, 2.0), Color(0.5, 0.5, 0.48), 8, true)
+		KageHall.tree(b, yx + 32.0, yn - 44.0, 0.0, "green", rng, 1.2)
+		KageHall.tree(b, yx - 60.0, yn - 5.0, 0.0, "green", rng, 1.4)
+		KageHall.tree(b, yx + 62.0, yn + 30.0, 0.0, "green", rng, 1.3)
+		KageHall.tree(b, yx - 58.0, yn + 38.0, 0.0, "green", rng, 1.1)
 	b.yoff = 0.0
 	_act(b, yx, yn - 56, 6, "hyuga", "[F] Hyuga Konağı")
 	occupied.append([yx, yn, 80, 60, 25.0])
@@ -1414,12 +1461,32 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	# ---- Antrenman Alanı 3 (TrainingGround: çan kütükleri, Anıt Taşı, şelaleli gölet, dere + köprü, hedefler, parkur, sakura...)
 	var tgx = 1050.0; var tgn = 560.0
 	TG.road_check = func(x: float, n: float) -> bool: return _on_road(b, x, n, 12.0)
-	TG.build(b, decor, tgx, tgn, rng, func(x: float, n: float) -> float: return _gy(b, x, n), _act, _site)
+	if OS.get_environment("OLDB") == "":   # 2026-12-03: elle 3B çan kütükleri, Anıt Taşı, gölet, dere + köprü (konoha_b/training3.gd); oyun noktaları aynı
+		load("res://scripts/world/konoha_b/training3.gd").place(b, decor, tgx, tgn, rng, func(x: float, n: float) -> float: return _gy(b, x, n), _act, _site)
+	else:
+		TG.build(b, decor, tgx, tgn, rng, func(x: float, n: float) -> float: return _gy(b, x, n), _act, _site)
 	occupied.append([tgx, tgn, 72, 58, 25.0])
 
 	# ---- oyuncunun evi (başlangıç noktasının yakınında) + inşaat alanı + park
-	b.house(-150, 110, 10, 9, 2, 0, "konoha", rng)
-	var phd = float(b.last_house.get("d", 9.0))
+	var NEWB = OS.get_environment("OLDB") == ""
+	var HP = load("res://scripts/world/konoha_b/home_park.gd") if NEWB else null
+	var phd = 9.0
+	if NEWB:
+		# 2026-12-04: elle 3B oyuncu evi; eski b.house'un zar tüketimi birebir taklit edilir (sonraki park ağaçları / köy dizilimi kaymasın)
+		rng.randi(); rng.randi()
+		if rng.randf() >= 0.75:
+			rng.randi(); rng.randi()
+		rng.randi(); rng.randi()
+		var nfit = 0
+		for tk in HouseKit.templates:
+			if float(tk["w"]) <= 10.0 and float(tk["d"]) <= 9.0:
+				nfit += 1
+		if nfit > 0:
+			rng.randi()
+		phd = HP.home(b, -150, 110)
+	else:
+		b.house(-150, 110, 10, 9, 2, 0, "konoha", rng)
+		phd = float(b.last_house.get("d", 9.0))
 	# (isim levhası kaldırıldı 2026-12-02: ev şablonunun ön yüzü / kapısı ortada değil, levha duvardan kopuk havada duruyordu)
 	_door(b, -150, 110 - phd * 0.5 - 1.0, 2.6, "home_player", "[F] Evine gir (uyu, kaydet)")
 	Interact.items[-1]["home_of"] = "konoha"
@@ -1427,15 +1494,18 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	occupied.append([-150, 110, 8, 7])
 	var cx0 = 520.0; var cn0 = -620.0
 	var cg = _gy(b, cx0, cn0)
-	for px in [-4.0, 0.0, 4.0]:
-		for pn in [-3.0, 3.0]:
-			b.box(Vector3(cx0 + px, cg + 3.0, cn0 + pn), Vector3(0.25, 6.0, 0.25), Color(0.62, 0.48, 0.3))
-	for py in [2.0, 4.2]:
-		b.box(Vector3(cx0, cg + py, cn0 - 3), Vector3(8.5, 0.15, 0.6), Color(0.55, 0.42, 0.26), 0, false)
-	b.box(Vector3(cx0 - 2, cg + 1.2, cn0 + 3), Vector3(4.0, 2.4, 0.3), Color(0.9, 0.86, 0.76))
-	b.box(Vector3(cx0 + 3, cg + 0.6, cn0 + 3), Vector3(2.0, 1.2, 0.3), Color(0.9, 0.86, 0.76))
-	for k in 6:
-		b.box(Vector3(cx0 + 7, cg + 0.15 + k * 0.22, cn0 - 2 + (k % 2) * 0.2), Vector3(0.3, 0.2, 4.0), Color(0.68, 0.52, 0.32), 0, false)
+	if NEWB:
+		HP.construction(b, cx0, cn0, cg)
+	else:
+		for px in [-4.0, 0.0, 4.0]:
+			for pn in [-3.0, 3.0]:
+				b.box(Vector3(cx0 + px, cg + 3.0, cn0 + pn), Vector3(0.25, 6.0, 0.25), Color(0.62, 0.48, 0.3))
+		for py in [2.0, 4.2]:
+			b.box(Vector3(cx0, cg + py, cn0 - 3), Vector3(8.5, 0.15, 0.6), Color(0.55, 0.42, 0.26), 0, false)
+		b.box(Vector3(cx0 - 2, cg + 1.2, cn0 + 3), Vector3(4.0, 2.4, 0.3), Color(0.9, 0.86, 0.76))
+		b.box(Vector3(cx0 + 3, cg + 0.6, cn0 + 3), Vector3(2.0, 1.2, 0.3), Color(0.9, 0.86, 0.76))
+		for k in 6:
+			b.box(Vector3(cx0 + 7, cg + 0.15 + k * 0.22, cn0 - 2 + (k % 2) * 0.2), Vector3(0.3, 0.2, 4.0), Color(0.68, 0.52, 0.32), 0, false)
 	_site(b, "work", cx0, cn0 - 5)
 	occupied.append([cx0, cn0, 12, 10])
 	var pkx = -520.0; var pkn = -250.0  # park: ağaçlar, banklar, top oynayan çocuklar
@@ -1444,9 +1514,12 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 		b.tree(pkx + cos(a) * pr, pkn + sin(a) * pr, rng.randf_range(1.0, 1.6), rng, _gy(b, pkx + cos(a) * pr, pkn + sin(a) * pr))
 	_site(b, "ball", pkx, pkn)
 	_site(b, "pigeons", pkx + 10, pkn - 8)
+	if NEWB:
+		HP.park(b, pkx, pkn, func(px, pn): return _gy(b, px, pn))
 	for k in 4:
 		var bx2 = pkx - 20 + k * 13.0
-		b.box(Vector3(bx2, _gy(b, bx2, pkn - 30) + 0.45, pkn - 30), Vector3(2.2, 0.08, 0.45), Color(0.5, 0.34, 0.2), 0, false)
+		if not NEWB:
+			b.box(Vector3(bx2, _gy(b, bx2, pkn - 30) + 0.45, pkn - 30), Vector3(2.2, 0.08, 0.45), Color(0.5, 0.34, 0.2), 0, false)
 		_site(b, "bench", bx2, pkn - 30.4, {"face": _face(0, 1)})
 	occupied.append([pkx, pkn, 75, 75])
 
@@ -1478,7 +1551,10 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	naka.append(ctrl[ctrl.size() - 1])
 	var crng = RandomNumberGenerator.new()
 	crng.seed = 777
-	Canal.build(b, naka, 12.0, func(x, n): return _on_road(b, x, n, 4.0), crng)   # 4 m: açılı kesişen yol 3 m örnek aralığında 0.5 m'ye hiç düşmüyor, köprüsüz kalıyordu
+	if OS.get_environment("OLDB") == "":   # 2026-12-03: elle 3B taş set, baş taşları, basamaklar, kemerli cadde köprüsü (konoha_b/river.gd); örnekleme/köprü yeri aynı
+		load("res://scripts/world/konoha_b/river.gd").river(b, naka, 12.0, func(x, n): return _on_road(b, x, n, 4.0), crng)
+	else:
+		Canal.build(b, naka, 12.0, func(x, n): return _on_road(b, x, n, 4.0), crng)   # 4 m: açılı kesişen yol 3 m örnek aralığında 0.5 m'ye hiç düşmüyor, köprüsüz kalıyordu
 	_fish_sites(b, naka, 6.0)
 	# doğu deresi (Antrenman Alanı göletinden)
 	var east: Array = []
@@ -1491,7 +1567,10 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 			var t = k / 8.0
 			east.append(0.5 * ((2.0 * q1) + (-q0 + q2) * t + (2.0 * q0 - 5.0 * q1 + 4.0 * q2 - q3) * t * t + (-q0 + 3.0 * q1 - 3.0 * q2 + q3) * t * t * t))
 	east.append(east_ctrl[east_ctrl.size() - 1])
-	Canal.build(b, east, 6.0, func(x, n): return _on_road(b, x, n, 4.0), crng)
+	if OS.get_environment("OLDB") == "":
+		load("res://scripts/world/konoha_b/river.gd").river(b, east, 6.0, func(x, n): return _on_road(b, x, n, 4.0), crng)
+	else:
+		Canal.build(b, east, 6.0, func(x, n): return _on_road(b, x, n, 4.0), crng)
 	# 2026-11-27 (kullanıcı: "su kaynağı bir yere bağlanmıyor, köyün biraz dışına küçük göl"): iki kanal surdan çıkıp kendi gölüne dökülür
 	_gate_pond(b, decor, pond_n, 22.0, Vector2(-900, -1150).normalized(), crng)
 	_gate_pond(b, decor, pond_e, 16.0, Vector2(720, -1270).normalized(), crng)
@@ -2511,24 +2590,27 @@ static func _aun_gate(b: Builder, decor: Node3D) -> void:
 	var green = Color(0.2, 0.44, 0.27)
 	var dark = Color(0.13, 0.28, 0.18)
 	var s = 1.3
-	for sx in [-1.0, 1.0]:
-		b.box(Vector3(20 * s * sx, y0 + 17 * s, gn), Vector3(5 * s, 34 * s, 6 * s), dark)
-		b.box(Vector3(20 * s * sx, y0 + 1.2, gn), Vector3(7 * s, 2.4, 8 * s), Color(0.55, 0.52, 0.48))
-		b.box(Vector3(30 * s * sx, y0 + 14 * s, gn), Vector3(14 * s, 28 * s, 5), Color(0.86, 0.76, 0.58))
-		b.box(Vector3(17.2 * s * sx, y0 + 13.5 * s, gn + 8.5 * s), Vector3(1.2 * s, 26 * s, 15 * s), green)
-		b.disc(Vector3(16.4 * s * sx, y0 + 16 * s, gn + 8.5 * s), 7.0 * s, 0.3, Color(0.95, 0.92, 0.85), 90.0)
-		b.disc(Vector3(16.2 * s * sx, y0 + 16 * s, gn + 8.5 * s), 4.2 * s, 0.3, Color(0.75, 0.15, 0.12), 90.0)
-	b.box(Vector3(0, y0 + 32.5 * s, gn), Vector3(46 * s, 3.2 * s, 7 * s), dark)
-	b.box(Vector3(0, y0 + 35.0 * s, gn), Vector3(52 * s, 1.4 * s, 11 * s), Color(0.16, 0.33, 0.22), 0, false)
-	b.box(Vector3(0, y0 + 36.3 * s, gn), Vector3(46 * s, 1.2 * s, 7 * s), Color(0.12, 0.25, 0.17), 0, false)
-	b.box(Vector3(0, y0 + 28.5 * s, gn - 4.0 * s), Vector3(16 * s, 3.6 * s, 0.5), Color(0.95, 0.92, 0.85), 0, false)
-	b.box(Vector3(-3.2 * s, y0 + 28.5 * s, gn - 4.0 * s - 0.3), Vector3(2.4 * s, 2.4 * s, 0.1), Color(0.75, 0.15, 0.12), 0, false)
-	b.box(Vector3(3.2 * s, y0 + 28.5 * s, gn - 4.0 * s - 0.3), Vector3(2.4 * s, 2.4 * s, 0.1), Color(0.75, 0.15, 0.12), 0, false)
-	# nöbetçi kulübesi (içeride sağda)
-	var kg = _gy(b, 40, gn + 22)
-	b.box(Vector3(40, kg + 1.6, gn + 22), Vector3(10, 3.2, 5), Color(0.62, 0.46, 0.3))
-	b.box(Vector3(40, kg + 3.9, gn + 22), Vector3(11.5, 0.5, 6.5), Color(0.2, 0.36, 0.55), 0, false)
-	b.box(Vector3(40, kg + 2.4, gn + 19.4), Vector3(8, 0.15, 0.6), Color(0.85, 0.78, 0.6), 0, false)
+	if OS.get_environment("OLDB") == "":   # 2026-12-03: elle modellenmiş 3B A-Un kapısı + nöbetçi kulübesi (konoha_b/main_gate.gd)
+		load("res://scripts/world/konoha_b/main_gate.gd").place(b, 180.0, R, 2.4)
+	else:
+		for sx in [-1.0, 1.0]:
+			b.box(Vector3(20 * s * sx, y0 + 17 * s, gn), Vector3(5 * s, 34 * s, 6 * s), dark)
+			b.box(Vector3(20 * s * sx, y0 + 1.2, gn), Vector3(7 * s, 2.4, 8 * s), Color(0.55, 0.52, 0.48))
+			b.box(Vector3(30 * s * sx, y0 + 14 * s, gn), Vector3(14 * s, 28 * s, 5), Color(0.86, 0.76, 0.58))
+			b.box(Vector3(17.2 * s * sx, y0 + 13.5 * s, gn + 8.5 * s), Vector3(1.2 * s, 26 * s, 15 * s), green)
+			b.disc(Vector3(16.4 * s * sx, y0 + 16 * s, gn + 8.5 * s), 7.0 * s, 0.3, Color(0.95, 0.92, 0.85), 90.0)
+			b.disc(Vector3(16.2 * s * sx, y0 + 16 * s, gn + 8.5 * s), 4.2 * s, 0.3, Color(0.75, 0.15, 0.12), 90.0)
+		b.box(Vector3(0, y0 + 32.5 * s, gn), Vector3(46 * s, 3.2 * s, 7 * s), dark)
+		b.box(Vector3(0, y0 + 35.0 * s, gn), Vector3(52 * s, 1.4 * s, 11 * s), Color(0.16, 0.33, 0.22), 0, false)
+		b.box(Vector3(0, y0 + 36.3 * s, gn), Vector3(46 * s, 1.2 * s, 7 * s), Color(0.12, 0.25, 0.17), 0, false)
+		b.box(Vector3(0, y0 + 28.5 * s, gn - 4.0 * s), Vector3(16 * s, 3.6 * s, 0.5), Color(0.95, 0.92, 0.85), 0, false)
+		b.box(Vector3(-3.2 * s, y0 + 28.5 * s, gn - 4.0 * s - 0.3), Vector3(2.4 * s, 2.4 * s, 0.1), Color(0.75, 0.15, 0.12), 0, false)
+		b.box(Vector3(3.2 * s, y0 + 28.5 * s, gn - 4.0 * s - 0.3), Vector3(2.4 * s, 2.4 * s, 0.1), Color(0.75, 0.15, 0.12), 0, false)
+		# nöbetçi kulübesi (içeride sağda)
+		var kg = _gy(b, 40, gn + 22)
+		b.box(Vector3(40, kg + 1.6, gn + 22), Vector3(10, 3.2, 5), Color(0.62, 0.46, 0.3))
+		b.box(Vector3(40, kg + 3.9, gn + 22), Vector3(11.5, 0.5, 6.5), Color(0.2, 0.36, 0.55), 0, false)
+		b.box(Vector3(40, kg + 2.4, gn + 19.4), Vector3(8, 0.15, 0.6), Color(0.85, 0.78, 0.6), 0, false)
 	_act(b, 40, gn + 17, 5, "gate", "[F] Kapı nöbetçisiyle konuş")
 	for sx in [-1.0, 1.0]:
 		b.lantern(13 * sx, gn + 16, 4.0 + _gy(b, 13 * sx, gn + 16))

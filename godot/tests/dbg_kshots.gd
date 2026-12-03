@@ -4,12 +4,15 @@ var main: Node
 const VL = preload("res://scripts/world/village_life.gd")
 func _ready() -> void:
 	await get_tree().process_frame
-	main.creator_state = {"slot": 3, "name": "Test", "gender": "m", "clan": "none", "village": "konoha", "element": "katon", "hair_style": "diken", "hair": Color(0.85, 0.3, 0.12), "top": Color(0.9, 0.45, 0.12), "eye": Color(0.2, 0.4, 0.9), "skin": Color(0.96, 0.8, 0.66)}
+	main.creator_state = {"slot": 98, "name": "Test", "gender": "m", "clan": "none", "village": "konoha", "element": "katon", "hair_style": "diken", "hair": Color(0.85, 0.3, 0.12), "top": Color(0.9, 0.45, 0.12), "eye": Color(0.2, 0.4, 0.9), "skin": Color(0.96, 0.8, 0.66)}
 	await main._start_new_game()
 	await get_tree().create_timer(2.0).timeout
 	Hud.close_dialog()
+	if Interiors.inst.inside != "":   # yeni oyun evde başlar
+		Interiors.inst.exit()
+		await get_tree().create_timer(3.0).timeout
 	Hud.show_game_hud(false)
-	main.world.env.time_of_day = 0.42
+	main.world.env.time_of_day = float(OS.get_environment("TOD")) if OS.get_environment("TOD") != "" else 0.42
 	WorldDay.auto = false
 	var v = Game.village("konoha")
 	var c = Game.from_map(Vector2(v["x"], v["y"]))
@@ -68,5 +71,9 @@ func _ready() -> void:
 		cam.current = true
 		await get_tree().create_timer(0.5).timeout
 		await main.shot("kc_%02d" % i)
+		if OS.get_environment("FPS") != "":   # FPS=sn: bu kamerada ortalama kare hızı
+			var f0 = Engine.get_frames_drawn(); var t0 = Time.get_ticks_msec()
+			await get_tree().create_timer(float(OS.get_environment("FPS"))).timeout
+			print("KFPS %d %.1f" % [i, (Engine.get_frames_drawn() - f0) * 1000.0 / float(Time.get_ticks_msec() - t0)])
 		i += 1
 	get_tree().quit()

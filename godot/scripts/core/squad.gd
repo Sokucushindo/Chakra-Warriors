@@ -262,6 +262,7 @@ func _meet_tick() -> void:
 	sq.erase("meet")
 	sq.erase("pending")
 	sq["on_mission"] = true
+	sq["follow"] = true
 	if Game.profile.get("waypoint") is Array and "Takım buluşması" in String(Game.profile["waypoint"][3]):
 		Game.profile.erase("waypoint")
 	Game.profile["track"] = "mission"   # görev başladı: ok artık görevi gösterir
@@ -407,6 +408,8 @@ func _active() -> bool:
 	if sq.is_empty():
 		ensure_formed()   # eski kayıt: Genin ama takımı yok
 		sq = p["squad"]
+	if not bool(sq.get("follow", true)):
+		return false   # "köyde bekleyin" / takımı gönder: bu görevde gelmezler (yeni buluşmada yeniden gelir)
 	if sq.get("state", "") != "active" or not sq.get("on_mission", false):
 		return false   # takım yalnız hocanın görevlerinde birlikte (buluşmadan görev bitene kadar)
 	if Exams.cur != "" or int(ChuninExam.stage) != 0:

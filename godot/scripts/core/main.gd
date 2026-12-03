@@ -347,6 +347,16 @@ func _start_new_game(from_creator := false) -> void:
 		Progress.orphan_setup()   # Ame savaş yetimi: Rinnegan, ailesiz, yetim takımı
 	Progress.refresh_story()
 	await _begin_game(Progress.home_spawn())
+	# 2026-12-04 (kullanıcı: "oyuna evde başlayalım, rastgele sokak yerine"): kendi evinin içinde uyanırsın (ailen evde);
+	# yetim kökeninin evi yok, o kendi başlangıcında kalır
+	if not Game.profile.get("orphan_start", false):
+		var hd: Vector3 = HomeLife.door_pos()
+		if hd != Vector3.INF:
+			for it in Interact.items:
+				if String(it.get("room", "")) == "home_player" and not it.get("interior", false) and String(it.get("home_of", Progress.home())) == Progress.home():
+					Game.player.global_position = it.get("out", it["pos"]) + Vector3(0, 0.5, 0)
+					await Interiors.inst.enter(it)
+					break
 	var vname = String(Game.village(Progress.home()).get("name", "Konoha"))
 	if Game.profile.get("orphan_start", false):
 		Hud.banner(vname.to_upper(), "Savaş yetimi %s'nin hikâyesi başlıyor" % s["name"], LazyFx.g("UI").ACCENT)

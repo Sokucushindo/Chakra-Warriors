@@ -143,7 +143,11 @@ static func archetype(kind: String, i := 0) -> Dictionary:
 	if oarch == "chunin" and randf() < 0.3:
 		oarch = "jonin"
 	if oarch != "":
-		L.merge(LazyFx.g("Outfits").roll(oarch, String(L.get("village", "konoha"))), true)
+		# 2026-12-03 (kullanıcı: "herkese Konoha chūnin kıyafeti"): köyü belirtilmeyen Kumo / Kiri / Iwa / Suna / Oto düşmanı varsayılan
+		# Konoha'ya düşüp Konoha chūnin setini giyiyordu; köy düşmanı kendi köyünün setini giyer
+		var ovid := String(L.get("village", kind if kind in ["kumo", "kiri", "iwa", "suna", "oto", "konoha"] else "konoha"))
+		L["village"] = ovid
+		L.merge(LazyFx.g("Outfits").roll(oarch, ovid), true)
 	L["npc"] = true
 	L["npc_strict"] = true   # rastgele düşman: o yüz için hesaplanmamış saç tutamı yakın zamanda hesaplandıysa hazır bir saç seçilir (140+ ms donma olmasın)
 	base["look"] = L

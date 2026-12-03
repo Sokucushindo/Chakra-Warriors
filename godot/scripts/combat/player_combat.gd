@@ -998,6 +998,7 @@ func _update_guard() -> void:
 
 # ------------------------------------------------------------------ chakra şarjı
 var _chg_fx := 0.0
+var _chg_pose := false   # doldurma mühür pozu açık (bitince kapatılır; duvarda "plant" açılmadığı için eski işaret eller takılı bırakıyordu)
 
 
 ## Chakra toplama mührü (Kaplan): iki el göğsün önünde YAN YANA birleşik, parmaklar dik yukarı (kullanıcı yakından baktı:
@@ -1053,6 +1054,7 @@ func _update_charge(dt: float) -> void:
 			sp["crouch"] = 0.15
 			p.model.overlay.cast_pose = sp
 			p.model.overlay.set_pose("cast", 1.0)
+			_chg_pose = true
 			p.model.overlay.set_pose("plant", 0.0 if on_wall else 1.0)   # duvarda yere basma pozu yok
 			if aura == null:
 				aura = FX.chakra_aura(p, Color(0.3, 0.62, 1.0), p.model.age_scale if p.model and p.model.get("age_scale") else 1.0)
@@ -1072,7 +1074,8 @@ func _update_charge(dt: float) -> void:
 				"dir": Vector3.UP, "spread": 25.0, "gravity": Vector3(0, -2.0, 0), "colors": [Color(0.5, 0.45, 0.4, 1), Color(0.5, 0.45, 0.4, 0)]})
 	elif action == "charge":
 		action = ""
-	if action != "charge" and float(p.model.overlay.targets.get("plant", 0.0)) > 0.0:
+	if action != "charge" and (_chg_pose or float(p.model.overlay.targets.get("plant", 0.0)) > 0.0):
+		_chg_pose = false
 		p.model.overlay.set_pose("cast", 0.0)
 		p.model.overlay.set_pose("plant", 0.0)
 	if aura and action != "charge":

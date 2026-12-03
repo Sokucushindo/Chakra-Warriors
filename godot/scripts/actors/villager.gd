@@ -78,6 +78,7 @@ var bubble_t := 0.0
 var kick_t := -1.0
 var nav := {}               # NpcNav durumu (engelden dolaşma, takılma)
 var fading := false
+var route: Array = []      # sokak boyunca sıradaki ara noktalar (2026-12-03: yolu takip eder)
 var dest := Vector3.INF      # uzun yol hedefi (kapı, görev masası): sokak noktalarından geçerek gider, varınca kaybolur
 var follow: Node3D = null    # takım: liderin arkasında yürür
 var follow_off := Vector3.ZERO
@@ -291,6 +292,8 @@ func talk() -> void:
 		# tezgâhında ne varsa onu satar: al, tezgâhın önünde ye (para tezgâha, ürün elden, lokma lokma)
 		var sn: Array = MissionWork.SNACKS[stall_kind]
 		extra.append({"label": LazyFx.g("Lang").t("%s al (%d Ryō)") % [String(sn[0]), int(sn[1])], "tip": "Tezgâhın önünde yersin: can ve chakra biraz dolar.", "cb": func(): MissionWork.I().buy_snack(self, stall_kind)})
+	if has_meta("orphan_kid"):   # yuva bahçesindeki yetim: oyna, dango ısmarla, bağ yeterse evlat edin
+		extra += LazyFx.g("Adoption").opts(self)
 	if has_meta("jinchuriki_of"):   # köyün jinchūriki'si: saldırılabilir; yenilince canavar bedeninden fışkırır (mühürle / salıver)
 		extra.append({"label": "Saldır! (içindeki canavarı al — köyde suç)", "cb": func(): TailedBeasts.attack_host(self)})
 	Hud.dialog(display, line, LazyFx.g("Friends").options_for(self) + (LazyFx.g("Friends").small_talk(self) if fid == "" else []) + extra + ([] if has_meta("jinchuriki_of") or not HomeLife.kid_of(self).is_empty() else LazyFx.g("Crime").attack_option(self)))
@@ -860,6 +863,10 @@ func _physics_process(dt: float) -> void:
 		if going_home:
 			vanish()
 			return
+		if not route.is_empty():   # sokak boyunca sıradaki noktaya durmadan devam
+			goal = route.pop_front()
+			LazyFx.g("NpcNav").reset(self)
+			return
 		_new_goal()
 		return
 	var mv = LazyFx.g("NpcNav").steer(self, v.normalized(), dt)
@@ -1257,6 +1264,7 @@ func kick_ball() -> void:
 
 
 func _new_goal() -> void:
+	route.clear()
 	if dest != Vector3.INF:
 		_dest_goal()
 		return
@@ -1277,6 +1285,16 @@ func _new_goal() -> void:
 			if randf() < 0.3:
 				model.play("dance", 0.3)
 		_:
+			# 2026-12-03 (kullanıcı: "köyde NPC'ler rastgele sağa sola koşuyor, en azından yolu takip etsinler"): yakında sokak / yol
+			# varsa onun çizgisi boyunca, kendi sağ şeridinde 25-90 m yürür; kavşakta yeniden seçer. Yol yoksa eski davranış.
+			var sr := _street_route()
+			if not sr.is_empty():
+				goal = sr[0]
+				route = sr.slice(1)
+				wait = randf_range(0.5, 4.0) if role == "walker" else randf_range(0.0, 0.8)
+				_claim(goal)
+				LazyFx.g("NpcNav").reset(self)
+				return
 			# sokak noktalarından yakın (8-70 m) ve düz hattı açık olanı seç: köyün öbür ucuna,
 			# evlerin içinden geçen bir hatta yürüyüp duvara yapışmasın
 			var cands: Array = []
@@ -1306,6 +1324,59 @@ func _new_goal() -> void:
 			wait = randf_range(0.5, 6.0) if role == "walker" else randf_range(0.0, 1.0)
 	_claim(goal)
 	LazyFx.g("NpcNav").reset(self)
+
+
+## Sokak rotası: en yakın sokak / yol / patika çizgisi (35 m içinde) boyunca rastgele yönde 25-90 m; noktalar yolun sağ şeridinde
+## (herkes orta çizgide yürümesin), evinden 90 m'den uzağa çıkmaz. Dünya noktaları döner; yol yoksa boş.
+var _side := 0.0
+func _street_route() -> Array:
+	if OS.get_environment("OLDWALK") != "":   # karşılaştırma ölçümü (eski davranış)
+		return []
+	if _side == 0.0:
+		_side = randf_range(0.25, 0.7)
+	var m := Vector2(global_position.x, -global_position.z)
+	var best = null
+	var bd := 35.0
+	for e in Game.road_segments_near(m, 35.0):
+		var rl: Dictionary = Game.roads[e.x]
+		var pts: PackedVector2Array = rl["pts"]
+		var q: Vector2 = Geometry2D.get_closest_point_to_segment(m, pts[e.y], pts[e.y + 1])
+		var d := q.distance_to(m)
+		if d < bd:
+			bd = d
+			best = [e, q]
+	if best == null:
+		return []
+	var rl2: Dictionary = Game.roads[best[0].x]
+	var pts2: PackedVector2Array = rl2["pts"]
+	var half: float = float({"road": 8.0, "street": 9.0, "path": 2.6}.get(String(rl2["kind"]), 6.0)) * 0.9
+	var dirn := 1 if randf() < 0.5 else -1
+	var i: int = best[0].y + 1 if dirn > 0 else best[0].y
+	var prev: Vector2 = best[1]
+	var want := randf_range(25.0, 90.0)
+	var total := 0.0
+	var out: Array = []
+	var hm := Vector2(home.x, -home.z)
+	while i >= 0 and i < pts2.size() and total < want:
+		var p: Vector2 = pts2[i]
+		var seg := p - prev
+		var sl := seg.length()
+		if sl < 0.5:
+			prev = p
+			i += dirn
+			continue
+		var right := Vector2(seg.y, -seg.x) / sl   # yürüme yönünün sağı (harita x, y = kuzey)
+		var steps := maxi(1, int(sl / 12.0))
+		for k in steps:
+			var t := float(k + 1) / float(steps)
+			var c := prev.lerp(p, t) + right * half * _side
+			if c.distance_to(hm) > 90.0:
+				return out
+			out.append(Vector3(c.x, global_position.y, -c.y))
+		total += sl
+		prev = p
+		i += dirn
+	return out
 
 
 ## Takıldı: önce yeni hedef; art arda takılırsa başladığı sokak noktasına dön; görünmezken hâlâ

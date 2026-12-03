@@ -53,6 +53,11 @@ func ride_start(b) -> void:
 		return
 	if level > 0:
 		deactivate()   # kendi pelerinin açıksa önce kapanır (iki canavar aynı anda olmaz)
+	# 2026-12-03 Discord: Susanoo açıkken binince Susanoo kalıyor, karakter canavarın üstünde yanlış yere oturuyordu.
+	# Modlar üst üste binmez: binişte Susanoo dağılır
+	var ey = c.modes.eyes if c and c.modes else null
+	if ey != null and bool(ey.get("susanoo")):
+		ey._end_susanoo()
 	ride_id = String(b.id)
 	ride_life = float(b.ally_life)
 	ride_phase = int(b.get("phase")) if b.get("phase") != null else 1
@@ -408,6 +413,8 @@ func _full_transform() -> void:
 			tl[0].visible = false
 	var id = beast_id()
 	var h = maxf(22.0, float(LazyFx.g("BeastModels").INFO[id]["height"]) * 0.4)
+	if ride_id != "":
+		h = float(LazyFx.g("BeastModels").INFO[id]["height"])   # 2026-12-03 Discord: binilen canavar dışarıdaki boyuyla aynı (0.4'e küçülüyordu)
 	if id == "jubi" and ride_id == "jubi" and ride_phase > 1:
 		LazyFx.g("BeastModels").jubi_form = ride_phase
 	rig = LazyFx.g("BeastModels").build(id, h)

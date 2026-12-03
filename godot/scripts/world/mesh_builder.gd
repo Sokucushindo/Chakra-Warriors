@@ -260,6 +260,61 @@ func add_bevel(c: Vector3, size: Vector3, b: float, col: Color, bas := Basis.IDE
 			idx.append(base + t)
 
 
+## YUMUŞAK KENARLI KUTU (2026-12-03, kullanıcı: "her şey kutu kutu, smooth edge yok"): kenarlar r yarıçapıyla yuvarlanır ve
+## normaller kenar boyunca kıvrılır (düz pahın keskin ışık çizgisi yerine yumuşak geçiş). seg: kenar başına yay dilimi (1 = pah +
+## yumuşak normal, 2 = yuvarlak). Yüz başına (2*seg+1)^2 dörtgen. Bina duvarı / kirişi / pervazı için; r kalınlığa oranla (duvar 0.12-0.3,
+## kiriş 0.04-0.1). r <= 0.006 ya da çok ince parça: düz kutu.
+func add_soft(c: Vector3, size: Vector3, r: float, col: Color, bas := Basis.IDENTITY, seg := 1) -> void:
+	var h := size * 0.5
+	r = minf(r, minf(h.x, minf(h.y, h.z)) * 0.95)
+	if r <= 0.006:
+		add_xf("box", Transform3D(bas * Basis.from_scale(size), c), col)
+		return
+	col = _win_lit(col, c)
+	var inner := h - Vector3(r, r, r)
+	for ax in 3:
+		for sgn in [-1.0, 1.0]:
+			var a1 := (ax + 1) % 3
+			var a2 := (ax + 2) % 3
+			var s1 := _soft_samples(h[a1], r, seg)
+			var s2 := _soft_samples(h[a2], r, seg)
+			var base := verts.size()
+			for i in s1.size():
+				for j in s2.size():
+					var q := Vector3.ZERO
+					q[ax] = sgn * h[ax]
+					q[a1] = s1[i]
+					q[a2] = s2[j]
+					var inn := q.clamp(-inner, inner)
+					var d := q - inn
+					var nrm := d.normalized()
+					var pos := inn + nrm * r
+					verts.append(bas * pos + c)
+					normals.append((bas * nrm).normalized())
+					colors.append(col)
+					uvs.append(Vector2.ZERO)
+			var m := s2.size()
+			for i in s1.size() - 1:
+				for j in m - 1:
+					var v0 := base + i * m + j
+					var v1 := v0 + 1
+					var v2 := v0 + m
+					var v3 := v2 + 1
+					if (sgn > 0.0):
+						idx.append_array([v0, v1, v3, v0, v3, v2])
+					else:
+						idx.append_array([v0, v3, v1, v0, v2, v3])
+
+
+static func _soft_samples(hh: float, r: float, seg: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for k in seg + 1:
+		out.append(-hh + r * float(k) / float(seg))
+	for k in range(seg, -1, -1):
+		out.append(hh - r * float(k) / float(seg))
+	return out
+
+
 func add_xf(kind: String, xf: Transform3D, col: Color, seg := 8) -> void:
 	add_arrays(_prim_arrays(kind, seg), xf, col)
 

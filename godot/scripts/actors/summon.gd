@@ -274,6 +274,7 @@ func _physics_process(dt: float) -> void:
 		_ai(dt)
 	_animate(dt)
 	_follow_solids()
+	_unstick(dt)
 	if mounted:
 		_seat_rider()
 	_mount_check()
@@ -318,8 +319,74 @@ func _make_solid() -> void:
 		b.add_child(cs)
 		add_child(b)
 		add_collision_exception_with(b)
+		# çağıran kendi hayvanının gövdesinden geçer (2026-12-03: dev yılan sarmalı çağıranı 11 m duvarlı halkanın içine hapsediyordu;
+		# binerken zaten çarpışmasız). Düşmanlar için gövde katı kalır.
+		if is_instance_valid(owner_f) and owner_f is CharacterBody3D:
+			owner_f.add_collision_exception_with(b)
 		_solids.append([mi, b])
 	_follow_solids()
+
+
+## İÇİNDE SIKIŞMA (2026-12-03, oyuncu: "dev yılanın gövdesinin içinde kalıyorum; çağırınca ya da kafasından inince"): dev çağrının
+## gövdesi kendi şeklinden katı (sarmal yılan halkası, iç yüzler de katı). Biri gövdenin İÇİNDE kalırsa (çağrı üstüne doğdu, inişte
+## yanına bırakıldı, hayvan üstüne kıvrıldı) o kişi gövdeye çarpmaz, dışarı çıkınca (0.3 sn temiz) yeniden katı olur. Oyuncu ve NPC aynı.
+var _ghost := {}   # dövüşçü -> temiz geçen süre
+var _ghost_t := 0.0
+
+
+func _unstick(dt: float) -> void:
+	if _solids.is_empty():
+		return
+	_ghost_t -= dt
+	if _ghost_t <= 0.0:
+		_ghost_t = 0.25
+		var reach: float = float(radius) * 2.0 + float(height) + 6.0
+		for f in get_tree().get_nodes_in_group("fighters"):
+			if f == self or not f is CharacterBody3D or _ghost.has(f) or not is_instance_valid(f):
+				continue
+			if f.global_position.distance_to(global_position) > reach:
+				continue
+			if _inside(f):
+				for e in _solids:
+					if is_instance_valid(e[1]):
+						f.add_collision_exception_with(e[1])
+				_ghost[f] = 0.0
+	for f in _ghost.keys():
+		if not is_instance_valid(f):
+			_ghost.erase(f)
+			continue
+		if f == owner_f and mounted:
+			continue
+		_ghost[f] = 0.0 if _inside(f) else float(_ghost[f]) + dt
+		if float(_ghost[f]) > 0.3:
+			for e in _solids:
+				if is_instance_valid(e[1]):
+					f.remove_collision_exception_with(e[1])
+			_ghost.erase(f)
+
+
+## Dövüşçünün kendi çarpışma şekli şu an çağrının katı gövdesiyle kesişiyor mu
+func _inside(f: CharacterBody3D) -> bool:
+	var cs: CollisionShape3D = null
+	for ch in f.get_children():
+		if ch is CollisionShape3D and ch.shape and not ch.disabled:
+			cs = ch
+			break
+	if cs == null:
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cs.shape
+	q.transform = cs.global_transform
+	q.collision_mask = 1
+	q.exclude = [f.get_rid()]
+	var mine := {}
+	for e in _solids:
+		if is_instance_valid(e[1]):
+			mine[e[1].get_rid()] = true
+	for h in get_world_3d().direct_space_state.intersect_shape(q, 16):
+		if mine.has(h["rid"]):
+			return true
+	return false
 
 
 func _follow_solids() -> void:
@@ -1019,6 +1086,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			_dismount()
 			get_viewport().set_input_as_handled()
 		elif pl.global_position.distance_to(global_position) < radius + 3.0 + height * 0.2:
+			var bc = pl.combat.modes.cloak if pl.combat and pl.combat.modes else null
+			if bc != null and String(bc.ride_id) != "":
+				return   # kuyruklu canavarın tepesindeyken hayvana binilmez (önce canavardan in)
 			mounted = true
 			_seat = Vector3.INF
 			pl.set_meta("riding", self)

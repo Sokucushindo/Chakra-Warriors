@@ -152,7 +152,8 @@ static func _tab_beasts(main: Node, body: Control) -> void:
 	sc.add_child(v)
 	var held: Array = TailedBeasts.held()
 	var jar: Array = TailedBeasts.jarred()
-	if held.is_empty() and jar.is_empty():
+	var bound: Array = (Game.profile.get("beast_ms", []) as Array).filter(func(bid): return String(TailedBeasts.beasts().get(bid, {}).get("state", "")) == "ms_bound")
+	if held.is_empty() and jar.is_empty() and bound.is_empty():
 		v.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Hiç kuyruklu canavarın yok. Bir canavarı yenip [%s] ile mühürle: içine (Jinchūriki) ya da mühür kabına.") % Keys.name("interact"), 17, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 		return
 	var act = TailedBeasts.player_jinchuriki()
@@ -164,6 +165,11 @@ static func _tab_beasts(main: Node, body: Control) -> void:
 		v.add_child(LazyFx.g("UI").label("MÜHÜR KABINDAKİLER", 18, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
 		for id in jar:
 			v.add_child(_beast_row(main, id, "jar", false))
+	if not bound.is_empty():
+		v.add_child(HSeparator.new())
+		v.add_child(LazyFx.g("UI").label("MANGEKYŌ'YA BAĞLI", 18, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+		for id in bound:
+			v.add_child(_beast_row(main, id, "ms", false))
 
 
 static func _beast_row(main: Node, id: String, where: String, active: bool) -> Control:
@@ -177,7 +183,7 @@ static func _beast_row(main: Node, id: String, where: String, active: bool) -> C
 	h.add_child(tv)
 	tv.add_child(LazyFx.g("UI").label(String(inf.get("name", id)) + ("   — AKTİF" if active else ""), 20, col, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var tr = TailedBeasts.trust(id)
-	tv.add_child(LazyFx.g("UI").label(("Güven %d / 100" % int(tr)) if where == "held" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (güven sıfırdan başlar).", 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	tv.add_child(LazyFx.g("UI").label(("Güven %d / 100" % int(tr)) if where == "held" else ("Sharingan'ınla bağlı; Bijū Kuchiyose ile çağırırsın." if where == "ms" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (güven sıfırdan başlar)."), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	if where == "held" and not active:
 		h.add_child(LazyFx.g("UI").button("Aktif yap", func():
 			TailedBeasts.set_active(id)
@@ -186,6 +192,14 @@ static func _beast_row(main: Node, id: String, where: String, active: bool) -> C
 		h.add_child(LazyFx.g("UI").button("İçime aktar", func():
 			TailedBeasts.transfer_from_jar(id)
 			ninja_menu(main, "beasts"), 200, "seal"))
+	if where == "jar" or where == "ms":
+		h.add_child(LazyFx.g("UI").button("Serbest bırak", func():
+			var nm := String(inf.get("name", id)).split(" — ")[0]
+			Hud.dialog(nm, "Bağı çözersen canavar inine döner; yeniden yakalayabilirsin ama sana güveni az olur.", [
+				{"label": "Serbest bırak", "cb": func():
+					if TailedBeasts.release_owned(id):
+						ninja_menu(main, "beasts")},
+				{"label": "Vazgeç", "cb": func(): pass}]), 200, "close"))
 	return card
 
 
@@ -1111,6 +1125,7 @@ static func _tab_relations(main: Node, body: Control) -> void:
 		var av = LazyFx.g("UI").vbox(6)
 		ac.add_child(av)
 		av.add_child(LazyFx.g("UI").icon_label("heart", "AİLEN", 15, Color(1, 0.65, 0.78)))
+		av.add_child(_family_row("▶ Soy ağacını aç (Aile sekmesi)", func(): ninja_menu(main, "family")))
 		# her aile üyesi tıklanır: dost kaydı olanlar (eş, mezun çocuk) arkadaş kartında açılır + haritada işaretlenir;
 		# küçük çocuklar evinde yaşar, evin işaretlenir
 		var fids = fs.keys()
@@ -2365,8 +2380,8 @@ static func settings(back: Callable) -> void:
 
 # ================================================================== ninja menüsü [Tab]
 const TABS := [["inv", "bag", "Envanter"], ["wardrobe", "armor", "Ekipman"], ["eyes", "eye", "Gözler"], ["jutsu", "scroll", "Jutsular"], ["skills", "star", "Ustalık"],
-	["beasts", "flame", "Canavarlar"], ["summons", "seal", "Kuchiyose"], ["relations", "heart", "İlişkiler"], ["missions", "mission", "Görevler"], ["paths", "book", "Yollar"], ["map", "map", "Harita"]]
-const TAB_TITLES := {"beasts": "KUYRUKLU CANAVARLAR", "summons": "KUCHİYOSE SÖZLEŞMELERİ", "inv": "ENVANTER", "wardrobe": "EKİPMAN", "jutsu": "JUTSULAR", "skills": "USTALIK (YAPTIKÇA GELİŞME)", "missions": "GÖREVLER", "relations": "İLİŞKİLER", "eyes": "GÖZLER (DŌJUTSU)", "paths": "EFSANE YOLLARI"}
+	["beasts", "flame", "Canavarlar"], ["summons", "seal", "Kuchiyose"], ["relations", "heart", "İlişkiler"], ["family", "tree", "Aile"], ["missions", "mission", "Görevler"], ["paths", "book", "Yollar"], ["map", "map", "Harita"]]
+const TAB_TITLES := {"beasts": "KUYRUKLU CANAVARLAR", "summons": "KUCHİYOSE SÖZLEŞMELERİ", "inv": "ENVANTER", "wardrobe": "EKİPMAN", "jutsu": "JUTSULAR", "skills": "USTALIK (YAPTIKÇA GELİŞME)", "missions": "GÖREVLER", "relations": "İLİŞKİLER", "family": "AİLE — SOY AĞACI", "eyes": "GÖZLER (DŌJUTSU)", "paths": "EFSANE YOLLARI"}
 const SWATCHES := [Color(0.15, 0.2, 0.33), Color(0.12, 0.12, 0.14), Color(0.45, 0.15, 0.15), Color(0.95, 0.5, 0.12), Color(0.2, 0.38, 0.22),
 	Color(0.35, 0.25, 0.45), Color(0.85, 0.82, 0.75), Color(0.15, 0.4, 0.45), Color(0.55, 0.42, 0.3), Color(0.75, 0.2, 0.25),
 	# genişletilmiş renkler: açık / koyu tonlar, ninja kıyafetinin sık renkleri (çivit, haki, bordo, kül, mor, altın)
@@ -2479,6 +2494,8 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 			_tab_missions(main, body)
 		"relations":
 			_tab_relations(main, body)
+		"family":
+			LazyFx.g("FamilyTab").build(main, body)
 		"eyes":
 			_tab_eyes(main, body)
 		"paths":
@@ -3783,6 +3800,15 @@ static func _tab_missions(main: Node, body: Control) -> void:
 	var left = LazyFx.g("UI").vbox(16)
 	left.custom_minimum_size = Vector2(760, 0)
 	h.add_child(left)
+	# yanında takım varsa: hepsini gönder (2026-12-03 Discord)
+	var mates_n := 0
+	for f in main.get_tree().get_nodes_in_group("fighters"):
+		if is_instance_valid(f) and f.get_meta("teammate", false) == true and not f.is_dead():
+			mates_n += 1
+	if mates_n > 0 or not LazyFx.g("Friends").party_ids().is_empty():
+		left.add_child(LazyFx.g("UI").button("Takımdakileri gönder (tek başına devam et)", func():
+			main.resume()
+			Kage.dismiss_team(), 420, "close"))
 	# Genin takımı: köyde bekletildiyse geri çağır
 	var sqd: Dictionary = pr.get("squad", {})
 	if int(pr.get("rank", 0)) == 1 and String(sqd.get("state", "")) == "active":

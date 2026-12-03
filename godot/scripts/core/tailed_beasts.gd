@@ -447,6 +447,28 @@ func ms_pool() -> Array:
 	return out
 
 
+## Mangekyō'yla boyun eğdirilmiş ya da mühür kabındaki canavarı serbest bırak (2026-12-03 Discord: bırakmanın yolu yoktu).
+## Kanon: Obito'nun Sharingan bağı kalkınca canavar kendi başına kalır; inine döner, yeniden yakalanabilir.
+func release_owned(id: String) -> bool:
+	var b: Dictionary = beasts().get(id, {})
+	var st := String(b.get("state", ""))
+	if not st in ["ms_bound", "sealed_jar"]:
+		return false
+	if spawned.has(id) and is_instance_valid(spawned[id]):
+		Hud.msg("Canavar şu an dışarıda; önce geri dönmesini bekle.", Color(0.9, 0.8, 0.6))
+		return false
+	(Game.profile.get("beast_ms", []) as Array).erase(id)
+	if String(Game.profile.get("beast_ms_pick", "")) == id:
+		Game.profile.erase("beast_ms_pick")
+	b["state"] = "free"
+	b["trust"] = 10.0 if st == "ms_bound" else 20.0   # zorla bağlanan daha az güvenir
+	b.erase("ctrl_by")
+	LazyFx.g("SpecialSlots").refresh(Game.profile)
+	Hud.banner("SERBEST", LazyFx.g("Lang").t("%s inine döndü.") % String(LazyFx.g("BeastModels").INFO.get(id, {}).get("name", id)).split(" — ")[0], Color(0.7, 0.9, 1.0))
+	Game.save_game()
+	return true
+
+
 ## Çağrılacak canavar (menüden seçilir); seçili değilse / artık yoksa sırayla
 func ms_pick() -> String:
 	var lst = ms_pool()
@@ -492,6 +514,9 @@ func ride_toggle(pl) -> bool:
 	if cl.ride_id != "":
 		cl.ride_end(true)
 		return true
+	# 2026-12-03 Discord: çağrılan hayvanın sırtındayken canavara da biniliyordu (canavar hayvanın üstünde, sen canavarın)
+	if pl.has_meta("riding") and is_instance_valid(pl.get_meta("riding")):
+		return false   # F hayvandan inmeye gider
 	for n in get_tree().get_nodes_in_group("fighters"):
 		if n is TailedBeast and n.ally_owner == pl and not n.dead and n.global_position.distance_to(pl.global_position) < float(n.height) * 0.6 + 8.0:
 			cl.ride_start(n)

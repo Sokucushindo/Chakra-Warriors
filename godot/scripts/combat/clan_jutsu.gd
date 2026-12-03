@@ -1325,13 +1325,17 @@ func swarm_body(e: Node3D, dur: float, cover := 1.0, grow := 0.06) -> void:
 	m.set_shader_parameter("edge", 0.85 if cover < 1.0 else 0.72)
 	var mdl = e.get("model")
 	var meshes = []
-	var prev = []
+	# 2026-12-03 (oyuncu: "böcek etkisi hiç kalkmıyor, ancak kıyafet değişince"): üst üste binen darbeler birbirinin kaplamasını
+	# "eski kaplama" sanıp geri yüklüyordu. Asıl kaplama mesh'te bir kez saklanır, darbeler sayılır; sonuncusu bitince asıl geri gelir.
 	if mdl and is_instance_valid(mdl):
 		for mi in (mdl as Node).find_children("*", "MeshInstance3D", true, false):
-			if (mi as MeshInstance3D).visible:
-				prev.append((mi as MeshInstance3D).material_overlay)   # var olan kaplama (dış çizgi vb.) sonra geri gelir
-				(mi as MeshInstance3D).material_overlay = m
-				meshes.append(mi)
+			var g := mi as MeshInstance3D
+			if g.visible:
+				if int(g.get_meta("swarm_n", 0)) <= 0:
+					g.set_meta("swarm_base", g.material_overlay)   # var olan kaplama (dış çizgi vb.) sonra geri gelir
+				g.set_meta("swarm_n", int(g.get_meta("swarm_n", 0)) + 1)
+				g.material_overlay = m
+				meshes.append(g)
 	if meshes.is_empty():
 		var cmi = MeshInstance3D.new()
 		var cm = CapsuleMesh.new()
@@ -1340,15 +1344,20 @@ func swarm_body(e: Node3D, dur: float, cover := 1.0, grow := 0.06) -> void:
 		cmi.mesh = cm
 		cmi.material_override = m
 		attach(e, cmi, dur, Vector3.UP * e.height * 0.5, 2)
-	var tw = e.create_tween()
+	var tw = get_tree().create_tween()   # karaktere bağlı değil: karakter dursa / donsa da süre işler
 	tw.tween_method(func(v): m.set_shader_parameter("fade", v), 0.0, 1.0, 0.35)
 	tw.tween_interval(maxf(0.1, dur - 0.8))
 	tw.tween_method(func(v): m.set_shader_parameter("fade", v), 1.0, 0.0, 0.4)
 	tw.tween_callback(func():
-		for i in meshes.size():
-			var mi = meshes[i]
-			if is_instance_valid(mi) and (mi as MeshInstance3D).material_overlay == m:
-				(mi as MeshInstance3D).material_overlay = prev[i])
+		for g in meshes:
+			if not is_instance_valid(g):
+				continue
+			var k := int(g.get_meta("swarm_n", 1)) - 1
+			g.set_meta("swarm_n", k)
+			if k <= 0:
+				g.material_overlay = g.get_meta("swarm_base", null)
+				g.remove_meta("swarm_base")
+				g.remove_meta("swarm_n"))
 
 
 func _insects_cling(c: Node3D, e: Node3D, dur: float, id: String) -> void:

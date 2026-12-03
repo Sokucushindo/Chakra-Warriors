@@ -284,6 +284,43 @@ func _raid_rally() -> void:
 ## baskındaki gibi müttefike döner; düşman 6 sn görünmezse sokaktaki hallerine dönerler. Köyün kendi insanı (suç sonrası),
 ## düello / antrenman rakibi ve sınav dövüşleri hariç.
 var assist := {}
+var _assist_cd := 0.0
+
+
+## Takımdakileri gönder (2026-12-03 Discord: "katılmadığım halde takımdayım, takımdan çıkma seçeneği olmalı"):
+## dostlar köyde bekler, genin takımı / öğrenciler bu görevde gelmez, yardıma gelen muhafızlar dağılır, kalan yardımcılar çekilir.
+func dismiss_team() -> int:
+	var n := 0
+	if Exams.cur != "" or int(ChuninExam.stage) != 0:
+		Hud.msg("Sınav sürerken takımını gönderemezsin.", Color(1, 0.7, 0.4))
+		return 0
+	var F = LazyFx.g("Friends")
+	for id in F.party_ids():
+		if F.set_party(id, false):
+			n += 1
+	var sq: Dictionary = Game.profile.get("squad", {})
+	if not sq.is_empty():
+		sq["follow"] = false
+	var ps: Dictionary = Game.profile.get("pupils", {})
+	if ps is Dictionary and not ps.is_empty():
+		ps["follow"] = false
+	_assist_cd = 60.0
+	if not assist.is_empty():
+		assist["calm"] = 99.0
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f is Enemy and is_instance_valid(f) and not f.is_dead() and f.get_meta("teammate", false) == true:
+			if f.has_meta("escort") or f.has_meta("pain_path") or f.has_meta("kage_guard") or f.has_meta("on_talk"):
+				continue   # görevin korunan kişisi, kendi tekniğin (Altı Yol), Kage muhafızın, hikâye yol arkadaşı gönderilmez
+			FX.smoke_puff(f.global_position + Vector3.UP, 0.8, 10)
+			f.queue_free()
+			n += 1
+	for vg in assist.get("rallied", []):
+		if is_instance_valid(vg):
+			vg.visible = true
+			vg.process_mode = Node.PROCESS_MODE_INHERIT
+	assist = {}
+	Hud.msg("Takımındakiler gitti; tek başınasın." if n > 0 else "Yanında takım yok.", Color(0.7, 0.9, 1.0))
+	return n
 func _assist_tick(dt: float) -> void:
 	if not raid.is_empty() or Game.player == null:
 		return
@@ -298,7 +335,21 @@ func _assist_tick(dt: float) -> void:
 				continue
 			if String(e.get_meta("faction", "")) == home or Combat.friendly_bout(e) or e.global_position.distance_to(pp) > 35.0:
 				continue
+			# 2026-12-03 Discord ("rastgele muhafızlarla takımdayım, katılmadım"): hedefi hâlâ sen olan ama boşta duran / kaçan
+			# düşman (ör. otlukta izini kaybetmiş) tehdit sayılıyordu; muhafızlar hiç dağılmayıp takım panelinde kalıyordu
+			if String(e.get("state")) in ["idle", "flee"]:
+				continue
 			threats.append(e)
+	# muhafızların yardımı en çok 90 sn: sonra dağılır, 60 sn yeniden gelmez (bitmeyen kovalamaca takımı kalıcı yapmasın)
+	if not assist.is_empty():
+		assist["age"] = float(assist.get("age", 0.0)) + dt
+		if float(assist["age"]) > 90.0:
+			threats.clear()
+			assist["calm"] = 99.0
+			_assist_cd = 60.0
+	_assist_cd = maxf(0.0, _assist_cd - dt)
+	if _assist_cd > 0.0 and assist.is_empty():
+		return
 	if threats.is_empty():
 		if not assist.is_empty():
 			assist["calm"] = float(assist.get("calm", 0.0)) + dt

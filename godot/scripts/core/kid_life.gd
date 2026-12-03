@@ -158,7 +158,8 @@ static func stage_text(kid: Dictionary) -> String:
 		if skill(kid, k) > 0.0:
 			parts.append("%s %d" % [Lang.t(String(LESSONS[k])), int(skill(kid, k))])
 	var el = Lang.t(String(Elements.NAMES.get(String(kid.get("element", "")), "")))
-	return "%s%s%s  •  %s" % [t, (Lang.t("  •  doğası ") + el) if el != "" and s != "bebek" else "", ("  •  " + ", ".join(parts)) if not parts.is_empty() else "", Lang.t("%s benziyor") % Lang.t(String(kid.get("from", "sana")))]
+	var fr = Lang.t("evlatlığın") if kid.get("adopted", false) else Lang.t("%s benziyor") % Lang.t(String(kid.get("from", "sana")))
+	return "%s%s%s  •  %s" % [t, (Lang.t("  •  doğası ") + el) if el != "" and s != "bebek" else "", ("  •  " + ", ".join(parts)) if not parts.is_empty() else "", fr]
 
 
 ## Mezuniyet: dost kaydına kalıtım ve eğitim işlenir
@@ -168,6 +169,8 @@ static func graduate_into(kid: Dictionary, f: Dictionary) -> void:
 	f["pupil_lv"] = power(kid)
 	f["taught"] = []
 	f["child"] = true
+	if kid.get("adopted", false):
+		f["adopted"] = true   # evlatlık: soy ağacında "Evlatlığın", mirasçı olabilir
 	var cl: Array = kid.get("clans", [])
 	var kind = int(ClanWorld.EYE_KIND.get(String(cl[0]), 0)) if not cl.is_empty() else 0
 	if kind == 2 or kind == 3:

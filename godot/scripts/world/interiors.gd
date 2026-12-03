@@ -1131,6 +1131,10 @@ func staircase(x: float, d0: float, y0: float, d1: float, y1: float, w: float, w
 	ramp_col(x, minf(d0, d1), y0 if d0 < d1 else y1, maxf(d0, d1), y1 if d0 < d1 else y0, w)
 	for sx in rails:
 		var rx: float = x + float(sx) * (w * 0.5 - 0.06)
+		# 2026-12-03 (oyuncu görüntüsü: tırabzan gövdenin içinden geçiyor): tırabzan çizgisinde eğik ince duvar çarpışması
+		var ra: Vector3 = Vector3(rx, y0 + 0.55, d0)
+		var re: Vector3 = Vector3(rx, y1 + 0.55, d1)
+		col_box(rx, (ra.y + re.y) * 0.5, (d0 + d1) * 0.5, 0.1, 1.1, hyp, Vector3(ang, 0, 0))
 		var top := []
 		for k in n + 1:
 			var dk := d0 + dir * rd * k
@@ -1244,17 +1248,17 @@ func door_frame(x: float, d: float, along_x: bool, w: float, h: float, y: float,
 	if along_x:
 		bx(x, y + h + 0.08, d, w + 0.36, 0.16, t, frame)
 		bx(x, y + 0.01, d, w, 0.02, t, frame.darkened(0.2))
-		bx(x - w * 0.5 - 0.02, y + h * 0.5, d + 0.13, w * 0.5, h - 0.05, 0.04, panel)   # açık kanat (duvarın önüne çekili)
+		bx(x - w * 0.75 - 0.14, y + h * 0.5, d + 0.17, w * 0.5, h - 0.05, 0.04, panel)   # açık kanat: boşluğun ve kasanın dışında, duvara yaslı (2026-12-03 kasaya gömülüyordu)
 		if shoji:
 			for k in 4:
-				bx(x - w * 0.5 - 0.02, y + 0.4 + k * (h - 0.6) / 3.0, d + 0.155, w * 0.5, 0.03, 0.01, frame)
+				bx(x - w * 0.75 - 0.14, y + 0.4 + k * (h - 0.6) / 3.0, d + 0.195, w * 0.5, 0.03, 0.01, frame)
 	else:
 		bx(x, y + h + 0.08, d, t, 0.16, w + 0.36, frame)
 		bx(x, y + 0.01, d, t, 0.02, w, frame.darkened(0.2))
-		bx(x + 0.13, y + h * 0.5, d - w * 0.5 - 0.02, 0.04, h - 0.05, w * 0.5, panel)
+		bx(x + 0.17, y + h * 0.5, d - w * 0.75 - 0.14, 0.04, h - 0.05, w * 0.5, panel)
 		if shoji:
 			for k in 4:
-				bx(x + 0.155, y + 0.4 + k * (h - 0.6) / 3.0, d - w * 0.5 - 0.02, 0.01, 0.03, w * 0.5, frame)
+				bx(x + 0.195, y + 0.4 + k * (h - 0.6) / 3.0, d - w * 0.75 - 0.14, 0.01, 0.03, w * 0.5, frame)
 
 
 ## Duvar tabelası: ahşap çerçeveli levha + yazı, duvara düz (yaw: levhanın baktığı yön, kişi yönüyle aynı tanım)
@@ -2286,11 +2290,28 @@ func spiral_stair(cx: float, cd: float, y0: float, rise: float, turns: float, r_
 		mb.add_bevel(L(cx + cos(a) * rm, y - 0.05, cd + sin(a) * rm), Vector3(r_out - r_in, 0.1, r_out * da * 1.08), 0.02, stone.lightened(0.04 * (k % 2)), bas)
 		mb.add_bevel(L(cx + cos(a) * rm, y - 0.05 - step_h, cd + sin(a) * rm), Vector3(r_out - r_in - 0.06, step_h * 2.0, r_out * da * 1.0), 0.01, stone.darkened(0.15), bas)
 		col_box(cx + cos(a) * rm, y - step_h * 0.5 - 0.05, cd + sin(a) * rm, r_out - r_in, 0.12, rm * da * 1.15, Vector3(-rad_to_deg(slope), rad_to_deg(a + PI), 0))
+		# 2026-12-03 (kullanıcı: "korkuluk tam kapıya denk gelmiş"): kat çıkışının (a0) önünde dış korkuluk kesilir
+		var exit_gap: bool = absf(wrapf(rad_to_deg(a) - a0, -180.0, 180.0)) < 22.0 and k > 2
+		if exit_gap:
+			if top.size() > 1:
+				_lf().tube(mb, top, top.map(func(_p): return Vector2(0.045, 0.035)), rail, 8, 1, true, true)
+			top = []
+			continue
 		if k % 2 == 0:
 			_lf().limb(mb, L(cx + cos(a) * (r_out - 0.08), y, cd + sin(a) * (r_out - 0.08)), L(cx + cos(a) * (r_out - 0.08), y + 0.95, cd + sin(a) * (r_out - 0.08)), 0.022, 0.018, rail.darkened(0.1), 6, 1.0)
 		top.append(L(cx + cos(a) * (r_out - 0.08), y + 0.95, cd + sin(a) * (r_out - 0.08)))
 	if top.size() > 1:
 		_lf().tube(mb, top, top.map(func(_p): return Vector2(0.045, 0.035)), rail, 8, 1, true, true)
+	# kat sahanlıkları (kullanıcı: "merdiven çok erken bitmiş"): her tur sonunda son basamaktan kat döşemesine (dış kenarın 1 m ötesine)
+	# uzanan düz taş sahanlık; basamakla döşeme arasında boşluk / basamak kalmaz
+	for t in range(1, int(turns) + 1):
+		var ya := y0 + rise * t
+		var aa := deg_to_rad(a0) - da * 0.5
+		var sl_len := 1.5   # basamak bandının dış kenarından (son 0.3 m) kat döşemesine: basamakları örtmez, eşik çıkmaz
+		var sl_c := r_out + 0.45
+		var sl_w := r_out * da * 3.2
+		mb.add_bevel(L(cx + cos(aa) * sl_c, ya - 0.06, cd + sin(aa) * sl_c), Vector3(sl_len, 0.12, sl_w), 0.02, stone.lightened(0.06), Basis(Vector3.UP, aa + PI))
+		col_box(cx + cos(aa) * sl_c, ya - 0.06, cd + sin(aa) * sl_c, sl_len, 0.12, sl_w, Vector3(0, rad_to_deg(aa + PI), 0))
 
 
 ## Halka parapet (galeri kenarı): r yarıçaplı, th0..th1 açı (derece) arası alçak taş korkuluk + üst taş; açıklıklar ayrı çağrıyla
@@ -2388,7 +2409,7 @@ func _suna_tower(vid: String) -> void:
 	for q in 3:
 		cy(0, 0.012 + q * 0.002, C, 9.0 - q * 1.6, 0.01, [sand_d, floor_c.lightened(0.1), sand_d.darkened(0.05)][q], 36)
 	for lv in [FH, FH * 2.0]:   # kuyu kenarı taş parapet: merdiven çıkışı (270°) açık
-		ring_parapet(0, C, WR, lv, 285.0, 615.0, sand_d)
+		ring_parapet(0, C, WR, lv, 292.0, 608.0, sand_d)   # çıkış ağzı 248-292° (sahanlık + son basamaklar)
 	# ================= ZEMİN KAT
 	for k in 8:   # sivri kemerli revak (kuyunun çevresi); önde giriş ve merdiven ağzı açık
 		var th := 22.5 + k * 45.0

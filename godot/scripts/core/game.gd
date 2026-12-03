@@ -507,12 +507,28 @@ func _hozuki_road() -> void:
 	var c := Vector2(float(v["x"]), float(v["y"]))
 	var s := Vector2(H.MAP.x, H.MAP.y - (H.LAKE_R + 30.0))   # köprünün kara ayağının önü (kalenin güneyi)
 	var dir := (s - c).normalized()
-	var a0 := c + dir * float(v["r"]) * 0.95
-	var pts := PackedVector2Array()
+	var rr := float(v["r"])
+	# 2026-12-03: yol kalenin yönünde suru kapısız deliyordu -> köyün en yakın kapısından çıkar, surun 250 m dışından yay çizip kaleye iner
+	var ang_t := rad_to_deg(atan2(dir.x, dir.y))
+	var ga := ang_t
+	var bd := 1e9
+	for g in v.get("gates", []):
+		var dd := absf(fposmod(ang_t - float(g) + 180.0, 360.0) - 180.0)
+		if dd < bd:
+			bd = dd
+			ga = float(g)
+	var pol = func(ang: float, rad: float) -> Vector2:
+		return c + Vector2(sin(deg_to_rad(ang)), cos(deg_to_rad(ang))) * rad
+	var pts := PackedVector2Array([pol.call(ga, rr * 0.3), pol.call(ga, rr), pol.call(ga, rr + 250.0)])
+	var dang := fposmod(ang_t - ga + 180.0, 360.0) - 180.0
+	var steps := int(absf(dang) / 12.0)
+	for st in range(1, steps + 1):
+		pts.append(pol.call(ga + dang * st / float(steps + 1), rr + 250.0))
+	var a0: Vector2 = pts[pts.size() - 1]
 	var side := Vector2(-dir.y, dir.x)
-	for k in 9:
+	for k in range(1, 9):
 		var t := float(k) / 8.0
-		pts.append(a0.lerp(s, t) + side * sin(t * PI) * 90.0)   # hafif kıvrım (dümdüz cetvel yol olmasın)
+		pts.append(a0.lerp(s, t) + side * sin(t * PI) * 90.0 * (0.0 if steps > 0 else 1.0))   # hafif kıvrım (dümdüz cetvel yol olmasın)
 	roads.append({"a": "kusa", "b": "hozuki", "kind": "road", "pts": pts})
 	world_info["landmarks"].append({"id": "hozuki", "name": "Hōzuki-jō", "x": H.MAP.x, "y": H.MAP.y, "r": float(H.LAKE_R) + 40.0, "base": terrain_height(H.MAP.x, -H.MAP.y)})
 
@@ -1299,10 +1315,69 @@ func _fix_village_roads() -> void:
 				for st in range(1, steps + 1):
 					arc.append(polar.call(c, a0 + da * st / steps, r + 320.0))
 				q = q.slice(0, 4) + arc + q.slice(4)
+			# 2026-12-03 (kullanıcı: "bazı yollar şehrin dışına gidiyor ama kapı yok"): kapıdan çıktıktan sonra yol surun dibine yapışıp
+			# suru kapısız yeniden kesiyordu (ve güvenlik adımı yanlış açıda fazladan kapı açıyordu). Kapı dışındaki noktalar surdan en az
+			# 150 m uzakta tutulur (60 m aralıkla sıklaştırılıp dışa itilir); hedefin kendisi ve dibindeki noktalar oynamaz
+			var dq: Array = q.slice(0, 4)
+			var fin: Vector2 = q[q.size() - 1]
+			var oprev: Vector2 = q[3]
+			for i in range(4, q.size()):
+				var cur: Vector2 = q[i]
+				var nseg := maxi(1, int(oprev.distance_to(cur) / 60.0))
+				for si in range(1, nseg + 1):
+					var pp: Vector2 = oprev.lerp(cur, float(si) / nseg)
+					if pp.distance_to(fin) > 150.0 and pp.distance_to(c) < r + 150.0:
+						pp = c + (pp - c).normalized() * (r + 150.0)
+					dq.append(pp)
+				oprev = cur
+			q = dq
 			if end == 1:
 				q.reverse()
 			p = PackedVector2Array(q)
 		rd["pts"] = p
+	# 2026-12-03: köyün içinden kapıdan çıkan yol, kapıdan sonra surun 150 m içine bir daha girmez; köye hiç girmeyen yol da suru
+	# teğet sıyırmaz. (Uç noktası tam köy merkezinde olmayan veri yolları yukarıdaki düzeltmeden geçmiyordu: Konoha'da Sonun Vadisi
+	# yolu doğu kapısından çıkıp kuzeyde suru iki kez kapısız kesiyordu.)
+	for v in world_info["villages"]:
+		if (v.get("gates", []) as Array).is_empty():
+			continue
+		var c = Vector2(v["x"], v["y"])
+		var r = float(v["r"])
+		for rd in roads:
+			if rd["kind"] != "road":
+				continue
+			var p: PackedVector2Array = rd["pts"]
+			if p.size() < 2:
+				continue
+			var q: Array = Array(p)
+			var rev := false
+			if (q[q.size() - 1] as Vector2).distance_to(c) < r and (q[0] as Vector2).distance_to(c) >= r:
+				q.reverse()
+				rev = true
+			var start := 0
+			if (q[0] as Vector2).distance_to(c) < r:   # köyün içinden başlıyor: ilk sur geçişinden (kapı) sonrası korunur
+				while start < q.size() and (q[start] as Vector2).distance_to(c) < r + 150.0:
+					start += 1
+				if start >= q.size():
+					continue
+			var e0: Vector2 = q[0]
+			var e1: Vector2 = q[q.size() - 1]
+			var out: Array = q.slice(0, start + 1)
+			var moved := false
+			for i in range(start + 1, q.size()):
+				var a2: Vector2 = q[i - 1]
+				var b2: Vector2 = q[i]
+				var ns := maxi(1, int(a2.distance_to(b2) / 60.0))
+				for si in range(1, ns + 1):
+					var pp: Vector2 = a2.lerp(b2, float(si) / ns)
+					if pp.distance_to(e1) > 150.0 and pp.distance_to(e0) > 150.0 and pp.distance_to(c) < r + 150.0:
+						pp = c + (pp - c).normalized() * (r + 150.0)
+						moved = true
+					out.append(pp)
+			if moved:
+				if rev:
+					out.reverse()
+				rd["pts"] = PackedVector2Array(out)
 	# güvenlik: yolun sur çizgisini kestiği her açıda kapı
 	for v in world_info["villages"]:
 		if (v.get("gates", []) as Array).is_empty() and not CRAG_WALLS.has(v["id"]):

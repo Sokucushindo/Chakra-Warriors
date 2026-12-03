@@ -188,6 +188,8 @@ const PATHS := {
 	"Outfits": "res://scripts/actors/outfits.gd",
 	"PathJutsu": "res://scripts/combat/path_jutsu.gd",
 	"PathLairs": "res://scripts/world/path_lairs.gd",
+	"FamilyTab": "res://scripts/ui/family_tab.gd",
+	"Adoption": "res://scripts/core/adoption.gd",
 	"PathsTab": "res://scripts/ui/paths_tab.gd",
 	"PoiBuilder": "res://scripts/world/poi_builder.gd",
 	"Prof": "res://scripts/core/prof.gd",

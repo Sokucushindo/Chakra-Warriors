@@ -15,6 +15,13 @@ const KAMUI_OUT_CD := 10.0
 const KS = preload("res://scripts/world/kamui_space.gd")
 
 
+## Göz yuvası açıklaması: tekniğin kendi açıklaması (varsa) + kullanım notu; ikisi ayrı cümle, ayrı ayrı çevrilir
+static func _eye_desc(pr: Dictionary, side: String, k: int) -> String:
+	var use := Lang.t("%s gözünün tekniği. Gözler açıkken (V) slottan kullanılır.") % Lang.t(String(Eyes.KINDS.get(k, "Göz")))
+	var real := Eyes.eye_skill_desc(pr, side, k)
+	return use if real == "" else Lang.t(real) + " " + use
+
+
 ## Oyuncunun şu an sahip olduğu özel teknikleri Data.jutsu'ya yazar; artık sahip olmadıklarını siler. Kimlik listesi döner.
 static func refresh(pr: Dictionary) -> Array:
 	var out: Array = []
@@ -28,7 +35,7 @@ static func refresh(pr: Dictionary) -> Array:
 			var sk: Array = Eyes.SKILLS[k][i]
 			Data.jutsu[id] = {"name": "%s (%s göz)" % [Eyes.eye_skill_label(pr, side, k), "sağ" if i == 0 else "sol"], "cost": int(sk[1]), "cd": float(sk[2]), "element": "",
 				"category": "dojutsu", "canon_rank": "S" if k >= 4 else "A", "seals": [], "virtual": "eye:" + side,
-				"desc": "%s gözünün tekniği. Gözler açıkken (V) slottan kullanılır." % Eyes.KINDS.get(k, "Göz")}
+				"desc": _eye_desc(pr, side, k)}
 			out.append(id)
 		else:
 			Data.jutsu.erase(id)

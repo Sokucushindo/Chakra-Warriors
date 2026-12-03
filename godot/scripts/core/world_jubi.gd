@@ -82,6 +82,15 @@ static func world_tick() -> void:
 	if st != "" and st != "gather":
 		return
 	var p = collector()
+	# 2026-12-03 (Discord: "16 canavar yakaladılar ama her seferinde bir noktada sıfırlanıyor"): heykeli tutan Akatsuki lideri ölünce
+	# yerine geçen (onun Rinnegan'ını alan) yeni lider heykeli de devralır; eskiden sahibi "öldü" sayılıp bütün canavarlar salınıyordu.
+	# Kanon: Nagato'dan sonra Gedō Mazō Obito'da kaldı.
+	if p.is_empty() and String(d["by"]) != "" and WorldAkatsuki.exists():
+		var heir_id := String(WorldAkatsuki.D().get("leader", ""))
+		var heir = WorldPeople.get_p(heir_id) if heir_id != "" and heir_id != "player" else {}
+		if not heir.is_empty() and WorldPeople.alive(heir) and not heir.get("missing", false) and int((heir.get("eye", [0, 0]) as Array)[0]) == 6:
+			d["by"] = heir_id
+			p = heir
 	if p.is_empty():
 		if String(d["by"]) != "":
 			var old = WorldPeople.get_p(String(d["by"]))

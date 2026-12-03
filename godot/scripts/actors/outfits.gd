@@ -569,7 +569,7 @@ static func village_near(pos = null) -> String:
 		var d = Vector2(v["x"], v["y"]).distance_squared_to(m)
 		if d < bd:
 			bd = d; best = String(v["id"])
-	return best if VILLAGE.has(best) else "konoha"
+	return best if VILLAGE.has(best) or MINOR_UNIFORM.has(best) else "konoha"   # 2026-12-03: küçük köyler (Kusa, Ame, Taki...) Konoha'ya düşüp Konoha chūnin giyiyordu
 
 
 # ------------------------------------------------------------------ kaçak ninjaların setleri

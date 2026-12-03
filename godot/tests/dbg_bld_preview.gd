@@ -14,7 +14,7 @@ func _ready() -> void:
 	await get_tree().create_timer(2.0).timeout
 	Hud.close_dialog()
 	Hud.show_game_hud(false)
-	main.world.env.time_of_day = 0.42
+	main.world.env.time_of_day = 0.9 if OS.get_environment("NIGHT") != "" else 0.42
 	WorldDay.auto = false
 	var base: Vector3 = main.player.global_position + Vector3(0, 900, 0)
 	var plate := MeshInstance3D.new()

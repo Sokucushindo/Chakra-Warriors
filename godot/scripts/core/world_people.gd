@@ -63,6 +63,7 @@ func _process(dt: float) -> void:
 	if Time.get_ticks_usec() - __h0 > 20000: print("HP Aging.tick(dt) %.0f" % ((Time.get_ticks_usec() - __h0) / 1000.0))  # HPROF
 	var __h3 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldKin").tick(dt)
+	LazyFx.g("Adoption").tick(dt)   # yuva bahçesindeki yetimler (evlat edinme)
 	if Time.get_ticks_usec() - __h3 > 20000: print("HP LazyFx.g('WorldKin').tick(dt) %.0f" % ((Time.get_ticks_usec() - __h3) / 1000.0))  # HPROF
 	var __h6 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldNews").tick(dt)
@@ -89,6 +90,7 @@ func _process(dt: float) -> void:
 	if Time.get_ticks_usec() - __h25 > 20000: print("HP world_tick() %.0f" % ((Time.get_ticks_usec() - __h25) / 1000.0))  # HPROF
 	var __h28 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldKin").world_tick(TICK)
+	LazyFx.g("Adoption").world_tick(TICK)   # dünya çiftleri de yetim evlat edinir
 	if Time.get_ticks_usec() - __h28 > 20000: print("HP LazyFx.g('WorldKin').world_tick(TICK) %.0f" % ((Time.get_ticks_usec() - __h28) / 1000.0))  # HPROF
 	var __h31 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("WorldAmbition").world_tick()   # güce takmış kişiler hedeflerine doğru adım atar

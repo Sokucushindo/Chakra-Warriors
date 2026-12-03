@@ -87,6 +87,10 @@ static func ensure() -> void:
 				lk["hair"] = hair if randf() < 0.7 else hair.darkened(0.25)
 				lk["eye"] = eye
 		var given = String((ClanWorld.GIVEN_F if fem else ClanWorld.GIVEN_M).pick_random())
+		for _r in 8:   # aile içinde aynı ad olmaz (kardeş annesiyle aynı adı alıyordu)
+			if not ids.values().any(func(oid): return String(Friends.all()[oid]["name"]).ends_with(" " + given) or String(Friends.all()[oid]["name"]) == given):
+				break
+			given = String((ClanWorld.GIVEN_F if fem else ClanWorld.GIVEN_M).pick_random())
 		var id = Friends._make_friend(("%s %s" % [sur, given]) if sur != "" else given, clan, lk, int(df[4]), String(df[5]))
 		var f: Dictionary = Friends.all()[id]
 		f["kin"] = String(df[0])

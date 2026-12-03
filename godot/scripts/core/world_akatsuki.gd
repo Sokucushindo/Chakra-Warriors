@@ -725,6 +725,7 @@ static func _phase() -> void:
 	var long_wait: bool = Aging.clock() - float(d["kane_t"]) >= Aging.YEAR * KANE_YEARS
 	if (paid or long_wait) and full():
 		d["phase"] = "biju"
+		d["biju_why"] = "paid" if paid else "time"   # panel neden başladığını söyler
 		_news(LazyFx.g("Lang").t("Akatsuki artık kuyruklu canavarların peşinde: %s her takıma bir canavar verdi.") % String(l["name"]), true)
 
 

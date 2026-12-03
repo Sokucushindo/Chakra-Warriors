@@ -583,6 +583,27 @@ static func ms_eye_jutsu_of(pr: Dictionary, side: String, k: int) -> String:
 
 
 ## Statik: yuvada / menüde görünen göz tekniği adı — basınca çalışan teknikle aynı (eskiden hep "Amaterasu" yazıyordu)
+## Göz yuvası tekniğinin GERÇEK açıklaması (2026-12-03, oyuncu: "Tsukuyomi ve Amaterasu'da açıklama yok"): yuvada yalnız genel
+## "gözünün tekniği" yazıyordu. Tarzın tekniği ya da varsayılan tekniğin (adıyla eşleşen) jutsu açıklaması; yoksa "".
+static func eye_skill_desc(pr: Dictionary, side: String, k: int) -> String:
+	var mj = ms_eye_jutsu_of(pr, side, k)
+	if mj.begins_with("@"):
+		return ""
+	if mj != "":
+		return String(Data.jutsu.get(mj, {}).get("desc", ""))
+	if not SKILLS.has(k):
+		return ""
+	var nm := String(SKILLS[k][0 if side == "sag" else 1][0])
+	var guess := nm.to_lower().replace(" ", "_").replace(":", "").replace("'", "").replace("ō", "o").replace("ū", "u")
+	if Data.jutsu.has(guess) and not Data.jutsu[guess].has("virtual"):
+		return String(Data.jutsu[guess].get("desc", ""))
+	for jid in Data.jutsu:
+		var jd: Dictionary = Data.jutsu[jid]
+		if String(jd.get("name", "")) == nm and not jd.has("virtual"):
+			return String(jd.get("desc", ""))
+	return ""
+
+
 static func eye_skill_label(pr: Dictionary, side: String, k: int) -> String:
 	var mj = ms_eye_jutsu_of(pr, side, k)
 	if mj.begins_with("@"):
@@ -594,6 +615,13 @@ static func eye_skill_label(pr: Dictionary, side: String, k: int) -> String:
 
 # ------------------------------------------------------------------ teknikler
 ## Yetenek ağacı "Göz Gücü / Göz Efendisi": göz tekniklerinin hasar çarpanı
+## Göz tuşu tekniklerinin hasarı (2026-12-03): sabit sayı Güç / ustalıkla büyümüyordu (jutsular ~5 kata kadar büyürken göz
+## teknikleri hep aynı kalıyordu). Taban sayı aynı; üstüne jutsularla AYNI ustalık eğrisi (dōjutsu dalı) + göz gücü.
+func _eye_dmg(flat: float) -> float:
+	var br: String = LazyFx.g("Mastery").branch_of({"category": "dojutsu"})
+	return flat * _eye_pow() * LazyFx.g("Stats").jutsu_mult(Game.profile, br)
+
+
 func _eye_pow() -> float:
 	return 1.0 + LazyFx.g("Stats").skill(Game.profile, "eye_power")
 
@@ -643,7 +671,7 @@ func use_skill(side: String) -> void:
 					cd[side] = 1.0
 				else:
 					t.apply_status("bind", 3.0)
-					t.take_hit({"dmg": 14.0 * _eye_pow(), "knock": 0.0, "launch": 0.0, "kind": "light", "pierce_guard": true, "bleed": 3.0, "attacker": p})
+					t.take_hit({"dmg": _eye_dmg(14.0), "knock": 0.0, "launch": 0.0, "kind": "light", "pierce_guard": true, "bleed": 3.0, "attacker": p})
 					Combat.popup_text(t.global_position + Vector3.UP * 2.4, "Kanı kontrol ediliyor", Color(0.85, 0.1, 0.12))
 					VFX.debris(t.global_position + Vector3.UP, Color(0.6, 0.02, 0.04), 8, 3.0, 0.2)
 		4, 5:
@@ -708,9 +736,14 @@ func _amaterasu(t: Node3D, eternal: bool) -> void:
 	if t == null:
 		return
 	# ortak Amaterasu sistemi (jutsu ve düşmanla aynı kurallar): anında tutuşur, söndürülemez, yalnız hızla sıyrılınır
-	t.take_hit({"dmg": (25.0) * _eye_pow(), "knock": 0.0, "kind": "light", "dir": p.face_dir(), "element": "katon"})
+	# 2026-12-03 (oyuncu: "EMS Amaterasu çok az vuruyor, ustalıkla mı büyüyor?"): eskiden sabit 25 + tik 3 hasardı, Güç / ustalıkla
+	# hiç büyümüyordu; şimdi jutsu yuvasındaki Amaterasu ile AYNI hasar kuralı (JutsuEngine: rütbe + efsane + dōjutsu ustalığı) + göz gücü
+	p.set_meta("jid", "amaterasu")
+	p.set_meta("jid_t", Time.get_ticks_msec() / 1000.0)
+	var ep := _eye_pow()
+	t.take_hit(Jutsu._inf(p, "amaterasu", 0.3 * ep, {"knock": 0.0, "launch": 0.0, "kind": "light", "hitstop": 0.0, "dir": p.face_dir(), "element": "katon", "attacker": p}))
 	Amaterasu.focus_flash(p)
-	Amaterasu.ignite(p, t, t.global_position, 10.0 if eternal else 8.0, {"dmg": 3.0 * _eye_pow(), "knock": 0.0, "kind": "light", "element": "katon", "attacker": p})
+	Amaterasu.ignite(p, t, t.global_position, 10.0 if eternal else 8.0, Jutsu._inf(p, "amaterasu", 0.12 * ep, {"knock": 0.0, "launch": 0.0, "kind": "light", "hitstop": 0.0, "element": "katon", "attacker": p}))
 
 
 func _air_palm() -> void:
@@ -732,7 +765,7 @@ func _push(r: float, force: float) -> void:
 	for f in _enemies_in(r):
 		var d = (f.global_position - p.global_position)
 		d.y = 0
-		f.take_hit({"dmg": (20.0) * _eye_pow(), "knock": force, "launch": absf(force) * 0.3, "kind": "heavy", "dir": d.normalized() * signf(force), "element": ""})
+		f.take_hit({"dmg": _eye_dmg(20.0), "knock": force, "launch": absf(force) * 0.3, "kind": "heavy", "dir": d.normalized() * signf(force), "element": ""})
 	FX.ring(p.global_position + Vector3.UP * 0.5, Color(0.75, 0.65, 1.0), r, 0.5)
 	Sfx.play("boom", p.global_position, 0.7)
 
@@ -740,7 +773,7 @@ func _push(r: float, force: float) -> void:
 func _truth_orb(t: Node3D) -> void:
 	var dir = p.face_dir() if t == null else (t.global_position - p.global_position).normalized()
 	var at = p.global_position + Vector3.UP * 1.2 + dir * 3.0
-	Combat.hit_sphere(p, at + dir * 4.0, 3.5, {"dmg": (35.0) * _eye_pow(), "knock": 18.0, "kind": "heavy", "dir": dir, "element": ""})
+	Combat.hit_sphere(p, at + dir * 4.0, 3.5, {"dmg": _eye_dmg(35.0), "knock": 18.0, "kind": "heavy", "dir": dir, "element": ""})
 	FX.impact(at + dir * 4.0, Color(0.1, 0.1, 0.12), 1.4)
 
 
@@ -781,6 +814,10 @@ func _can_susanoo() -> bool:
 
 func _start_susanoo() -> void:
 	if not _can_susanoo() or susanoo:
+		return
+	var bcl = p.combat.modes.cloak if p.combat and p.combat.modes else null
+	if bcl != null and String(bcl.ride_id) != "":
+		Hud.msg("Kuyruklu canavarın tepesindeyken Susanoo çağrılmaz; önce in (F).", Color(1, 0.6, 0.45))
 		return
 	if blind() >= 1.0 and not _ems():
 		Hud.msg("Gözlerin kör: Susanoo'yu çağıramıyorsun.", Color(1, 0.45, 0.45))
@@ -1584,7 +1621,7 @@ func _shisui_shunshin(t: Node3D) -> void:
 		var d = tg.global_position - dest
 		d.y = 0
 		p.facing = atan2(-d.x, -d.z)
-		tg.take_hit({"dmg": 18.0 * _eye_pow(), "knock": 8.0, "kind": "heavy", "attacker": p, "dir": d.normalized(), "hitstop": 0.06})
+		tg.take_hit({"dmg": _eye_dmg(18.0), "knock": 8.0, "kind": "heavy", "attacker": p, "dir": d.normalized(), "hitstop": 0.06})
 		tg.apply_status("stun", 0.8)
 	VFX.screen_lines(0.3, 0.8, col)
 
