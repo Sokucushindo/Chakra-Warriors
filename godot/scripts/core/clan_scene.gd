@@ -623,7 +623,7 @@ func _build_devriye() -> void:
 		var lk: Dictionary
 		var nm: String
 		if sub == "anbu":
-			lk = Interiors.anbu_look(["anbu_kedi", "anbu_kurt", "anbu_kus"][k], absi(int(rec["id"])) + k)
+			lk = Interiors.anbu_look(["anbu_kedi", "anbu_kurt", "anbu_kus"][k], absi(int(rec["id"])) + k, vid)
 			nm = L().t("ANBU Muhafız")
 		elif sub == "polis":
 			lk = ClanWorld.clan_look("uchiha", "chunin", vid, k == 1, "adult")

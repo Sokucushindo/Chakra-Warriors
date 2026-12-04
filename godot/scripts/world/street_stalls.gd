@@ -45,6 +45,24 @@ static func stall(b, F: Transform3D, vid: String, idx: int, rng: RandomNumberGen
 	var wp := F * Vector3(0, 0, 1.9)
 	var o: Vector3 = b.origin
 	b.interact(Vector3(wp.x - o.x, wp.y - o.y - b.yoff, -(wp.z - o.z)), 2.4, "street_food", "[F] %s (%d Ryō)" % [inf[0], int(inf[2])], {"food": food, "vid": vid, "c": F.origin})
+	_vendor_site(vid, F)
+
+
+## Tezgâhın arkasına satıcı (VillageLife "stall" yeri: yaklaşınca satıcı gelir, müşteriye döner). 2026-12-05 kullanıcı: "Tani'de satıcı
+## yok, onigiri yedim" — yalnız Konoha'nın tezgâhları yer bildiriyordu. Köy yeniden kurulursa aynı yer ikinci kez eklenmez.
+static func _vendor_site(vid: String, F: Transform3D) -> void:
+	var VL = load("res://scripts/world/village_life.gd")
+	var back: Vector3 = F * Vector3(0, 0, -1.1)
+	var front: Vector3 = F * Vector3(0, 0, 1.9)
+	back.y = Game.terrain_height(back.x, back.z)
+	front.y = Game.terrain_height(front.x, front.z)
+	if not VL.sites.has(vid):
+		VL.sites[vid] = []
+	for s in VL.sites[vid]:
+		if String(s.get("type", "")) == "stall" and (s["back"] as Vector3).distance_to(back) < 0.5:
+			return
+	var d := back - front
+	VL.sites[vid].append({"type": "stall", "pos": F.origin, "back": back, "front": front, "face": atan2(-d.x, -d.z)})
 
 
 # ---------------------------------------------------------------- gövde

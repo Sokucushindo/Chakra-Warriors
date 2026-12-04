@@ -2282,8 +2282,7 @@ static func tani(parent: Node3D, v: Dictionary) -> void:
 	var hx := -88.0
 	var hy: float = b._ground_off(hx + 10.0, 0.0, 6.0).x
 	b.box(Vector3(hx - 8.0, hy + 11.0, 0), Vector3(16.0, 22.0, 34.0), sand.darkened(0.05))
-	for k7 in 5:
-		var cn := -12.0 + k7 * 6.0
+	for cn in [-13.0, -8.3, -3.7, 3.7, 8.3, 13.0]:   # kapı (n ±2.5) önü boş (2026-12-05 yarov.png: ortadaki sütun kapıyı ikiye bölüyordu)
 		b.box(Vector3(hx + 0.4, hy + 7.0, cn), Vector3(2.0, 14.0, 2.0), sand.lightened(0.08))
 		b.box(Vector3(hx + 0.4, hy + 14.3, cn), Vector3(2.6, 0.6, 2.6), sand.darkened(0.12))
 	b.box(Vector3(hx + 0.6, hy + 15.0, 0), Vector3(2.4, 1.2, 30.0), sand.darkened(0.08))
@@ -2304,7 +2303,11 @@ static func tani(parent: Node3D, v: Dictionary) -> void:
 	b.interact(Vector3(gq.x, gy, gq.y - 1.8), 3.0, "plaque", "[F] Dikili taş", {"title": "Kagerō Taşı", "text": "\"Kagerō köyü burada sona erdi.\" Tani'nin yaşlıları bu taşı zafer diye diker. Ama herkes bilir: Kagerō, Konoha ile ateşkes imzalayalı iki hafta olmuştu; baskın gece yapıldı. Kurtulan tek kişi o gün Konoha'daydı."})
 	await _yield()
 	_shop_row(b, "tani", rng, 40.0)   # dükkânlar + oyuncu evi (vadi ekseni boyunca)
-	# --- vadi tabanında evler: caddenin iki yanında (nehir ve meclis dışında)
+	# --- vadi tabanında evler: caddenin iki yanında (nehir, meclis ve köy yapılarının avlusu dışında)
+	var tsites := {}
+	var bsites: Dictionary = LazyFx.g("BuildVillageStory")._sites(v)
+	for sk in bsites:
+		tsites[sk] = (bsites[sk] as Vector2) - Vector2(float(v["x"]), float(v["y"]))
 	var k2 = 0
 	for sx in [-1.0, 1.0]:
 		for row in 2:
@@ -2314,7 +2317,11 @@ static func tani(parent: Node3D, v: Dictionary) -> void:
 				var ww = rng.randf_range(10.0, 14.0)
 				var near_river: bool = absf(hx2 - RX) < RW + 10.0
 				var near_hall: bool = sx < 0.0 and absf(nn) < 30.0
-				if not near_river and not near_hall:
+				var near_site := false   # akademi / hastane / antrenman... avlusuna ev girmez (2026-12-05: akademi ve hastane kapısının önünde ev)
+				for sk in tsites:
+					if Vector2(hx2, nn).distance_to(tsites[sk]) < float(LazyFx.g("BuildVillageStory").CLEAR[sk]) * 0.75 + ww * 0.5:
+						near_site = true
+				if not near_river and not near_hall and not near_site:
 					b.house(hx2, nn, ww, rng.randf_range(8.0, 11.0), [2, 2, 3].pick_random(), 90.0 * sx, "tani", rng)
 					k2 += 1
 					if k2 % 10 == 0:
@@ -2623,20 +2630,92 @@ static func tetsu(parent: Node3D, v: Dictionary) -> void:
 			b.cyl(Vector3(sx * 16.0, 4.0, bn), 0.3, 8.0, Color(0.3, 0.3, 0.32), false, 6)
 			b.box(Vector3(sx * 16.0 + sx * 0.8, 5.4, bn), Vector3(1.4, 4.4, 0.06), Color(0.82, 0.8, 0.78), 90.0, false)
 			b.kanji(Vector3(sx * 16.0 + sx * 0.84, 5.6, bn), "侍", 0.9, Color(0.15, 0.15, 0.18), 90.0 if sx < 0.0 else 270.0)
-	# kalenin önündeki açık zirve salonu (avluda, sur kapısının karşısında): sütunlar, kat kat çatı, yuvarlak masa, beş Kage koltuğu
+	# kalenin önündeki açık zirve köşkü (2026-12-05 elle 3B; kullanıcı bunehamina.png: "kutu, adam gibi 3D yap"). Samuray yapı dili:
+	# taş kaide + basamak, taş ayaklı kare cilalı direkler, iki kat yatay kiriş (nuki), direk başında konsol blokları, ALÇAK kırma çatı
+	# (sivri yok): kat kat incelen saçak levhaları + mertek uçları, üstünde kar örtüsü ve saçakta buz sarkıtları; çerçeveli 五影
+	# levhası, köşelerde demir fenerler. Zemin yerle aynı hiza, çarpışmasız (NPC'ler gömülmesin); arka açık (kale kapısı).
 	var hn = -101.0
 	var plat = Color(0.62, 0.62, 0.64)
-	b.box(Vector3(0, 0.02, hn), Vector3(44, 0.5, 22), plat, 0, false)   # zemin: yerle aynı hiza, çarpışmasız (NPC'ler gömülmesin)
+	var lac := Color(0.2, 0.12, 0.1)      # cilalı koyu ahşap
+	var beam := Color(0.28, 0.18, 0.12)
+	var iron := Color(0.2, 0.21, 0.23)
+	b.box(Vector3(0, 0.02, hn), Vector3(44, 0.5, 22), plat, 0, false)
+	for sz in [-1.0, 1.0]:   # kaide kenar taşları (ön / arka şerit) + yanlarda
+		b.box(Vector3(0, 0.18, hn + sz * 11.4), Vector3(45.6, 0.36, 0.8), stone.darkened(0.1), 0, false)
+	for sx0 in [-1.0, 1.0]:
+		b.box(Vector3(sx0 * 22.4, 0.18, hn), Vector3(0.8, 0.36, 23.6), stone.darkened(0.1), 0, false)
 	for k in 10:
 		var x = -20.0 + (k % 5) * 10.0
 		var n = hn + (9.0 if k < 5 else -9.0)
-		b.cyl(Vector3(x, 5.5, n), 1.1, 9.4, Color(0.32, 0.22, 0.14), true, 10)
-	b.box(Vector3(0, 10.3, hn), Vector3(46, 0.8, 24), roofc.darkened(0.1), 0, false)
-	b.roof(Vector3(0, 10.7, hn), Vector3(50, 5, 28), roofc)
-	b.roof(Vector3(0, 11.0, hn), Vector3(48, 4.6, 26), snow)
-	# çatı kirişinden sarkan "beş kage" levhası (arka duvar yok: kalenin kapısı açık kalsın)
-	b.box(Vector3(0, 8.6, hn - 9.2), Vector3(9, 2.6, 0.3), white, 0, false)
-	b.kanji(Vector3(0, 8.6, hn - 9.45), "五影", 2.2, Color(0.12, 0.12, 0.14), 0)
+		b.box(Vector3(x, 0.35, n), Vector3(1.6, 0.7, 1.6), stone.darkened(0.05), 0, false)     # taş ayak
+		b.box(Vector3(x, 5.0, n), Vector3(0.9, 8.6, 0.9), lac, 0, true)                      # direk
+		b.box(Vector3(x, 9.5, n), Vector3(1.5, 0.5, 1.5), beam, 0, false)                     # direk başı bloğu
+		for sd2 in [-1.0, 1.0]:   # konsol kolları (saçağa doğru)
+			b.box(Vector3(x, 9.95, n + sd2 * 0.9), Vector3(0.7, 0.4, 1.4), beam.lightened(0.05), 0, false)
+	for sz in [-1.0, 1.0]:   # ön / arka kirişler: üst kuşak + alçak nuki
+		b.box(Vector3(0, 9.0, hn + sz * 9.0), Vector3(41.0, 0.7, 0.6), beam, 0, false)
+		b.box(Vector3(0, 7.2, hn + sz * 9.0), Vector3(41.0, 0.35, 0.4), beam, 0, false)
+	for sx0 in [-1.0, 1.0]:
+		b.box(Vector3(sx0 * 20.0, 9.0, hn), Vector3(0.6, 0.7, 18.6), beam, 0, false)
+		b.box(Vector3(sx0 * 20.0, 7.2, hn), Vector3(0.4, 0.35, 18.6), beam, 0, false)
+	for k in 5:   # enine tavan kirişleri
+		b.box(Vector3(-20.0 + k * 10.0, 9.8, hn), Vector3(0.5, 0.6, 19.0), beam.darkened(0.1), 0, false)
+	# alçak kırma çatı (sivri yok, 16°): dört eğik yüz köşelerde üst üste biner, üstte kar katmanı, tepede düz kar sırtı
+	var rw := 50.0
+	var rd := 28.0
+	var ra := 16.0
+	var ry0 := 10.3
+	for sz in [-1.0, 1.0]:   # ön / arka yüz
+		var L := rd * 0.5 / cos(deg_to_rad(ra))
+		var cz: float = hn + sz * rd * 0.25
+		var cy := ry0 + rd * 0.25 * tan(deg_to_rad(ra))
+		b.box(Vector3(0, cy, cz), Vector3(rw, 0.45, L), roofc, 0, false, Vector3(sz * ra, 0, 0))
+		b.box(Vector3(0, cy + 0.3, cz), Vector3(rw - 1.2, 0.18, L - 0.8), snow, 0, false, Vector3(sz * ra, 0, 0))
+	for sx0 in [-1.0, 1.0]:   # yan yüzler (kısa, köşelerde ön/arka yüzün altına girer)
+		var L2 := rd * 0.5 / cos(deg_to_rad(ra))
+		var cx: float = sx0 * (rw * 0.5 - rd * 0.25)
+		var cy2 := ry0 + rd * 0.25 * tan(deg_to_rad(ra)) - 0.05
+		b.box(Vector3(cx, cy2, hn), Vector3(L2, 0.45, rd), roofc, 0, false, Vector3(0, 0, -sx0 * ra))
+		b.box(Vector3(cx, cy2 + 0.3, hn), Vector3(L2 - 0.8, 0.18, rd - 1.2), snow, 0, false, Vector3(0, 0, -sx0 * ra))
+	var ridge_y := ry0 + rd * 0.5 * tan(deg_to_rad(ra))
+	b.box(Vector3(0, ridge_y + 0.1, hn), Vector3(rw - rd + 1.0, 0.8, 1.6), roofc.darkened(0.15), 0, false)   # mahya
+	b.box(Vector3(0, ridge_y + 0.6, hn), Vector3(rw - rd + 0.6, 0.35, 1.9), snow, 0, false)
+	for sx0 in [-1.0, 1.0]:   # mahya uçlarında demir süs (onigawara yerine düz demir levha)
+		b.box(Vector3(sx0 * (rw - rd) * 0.5, ridge_y + 0.7, hn), Vector3(0.5, 1.4, 2.2), iron, 0, false)
+	var rq := 0
+	while rq < 24:   # mertek uçları (ön + arka saçak altı)
+		var x2 := -23.0 + rq * 2.0
+		for sz in [-1.0, 1.0]:
+			b.box(Vector3(x2, 10.05, hn + sz * 13.4), Vector3(0.3, 0.3, 1.2), beam.darkened(0.15), 0, false)
+		rq += 1
+	for k in 12:   # yan saçak mertekleri
+		var n2: float = hn - 11.0 + k * 2.0
+		for sx0 in [-1.0, 1.0]:
+			b.box(Vector3(sx0 * 24.4, 10.05, n2), Vector3(1.2, 0.3, 0.3), beam.darkened(0.15), 0, false)
+	for k in 26:   # saçaktan buz sarkıtları
+		var a3 := float(k) / 26.0
+		var ex := -24.0 + a3 * 48.0
+		var en: float = hn + (13.9 if k % 2 == 0 else -13.9)
+		var ln := rng.randf_range(0.6, 1.8)
+		var wi = b.w(Vector3(ex, 10.0 - ln * 0.5, en))
+		b._mb(wi).add("cone", wi, Vector3(0.35, ln, 0.35), ice, Vector3(180, 0, 0), 5)
+	# çerçeveli 五影 levhası (ön kirişten asılı)
+	b.box(Vector3(0, 8.0, hn - 9.25), Vector3(9.6, 3.0, 0.25), lac, 0, false)
+	b.box(Vector3(0, 8.0, hn - 9.4), Vector3(9.0, 2.5, 0.12), white, 0, false)
+	b.kanji(Vector3(0, 8.0, hn - 9.5), "五影", 2.1, Color(0.12, 0.12, 0.14), 0)
+	for sx0 in [-1.0, 1.0]:   # levha askıları
+		b.box(Vector3(sx0 * 4.2, 8.95, hn - 9.25), Vector3(0.12, 0.6, 0.12), iron, 0, false)
+	# köşelerde demir fenerler (taş kaide + demir kafes + sıcak ışık)
+	for q4 in [[-23.5, hn - 12.6], [23.5, hn - 12.6], [-23.5, hn + 12.6], [23.5, hn + 12.6]]:
+		var lx: float = q4[0]
+		var lnn: float = q4[1]
+		b.box(Vector3(lx, 0.5, lnn), Vector3(1.0, 1.0, 1.0), stone.darkened(0.1), 0, true)
+		b.box(Vector3(lx, 1.6, lnn), Vector3(0.3, 1.2, 0.3), iron, 0, false)
+		b.box(Vector3(lx, 2.6, lnn), Vector3(1.1, 1.0, 1.1), iron, 0, false)
+		b.box(Vector3(lx, 2.6, lnn), Vector3(1.14, 0.7, 0.7), Color(1.0, 0.82, 0.5), 0, false)
+		b.box(Vector3(lx, 2.6, lnn), Vector3(0.7, 0.7, 1.14), Color(1.0, 0.82, 0.5), 0, false)
+		b.box(Vector3(lx, 3.25, lnn), Vector3(1.5, 0.25, 1.5), iron, 0, false)
+		b.box(Vector3(lx, 3.42, lnn), Vector3(1.3, 0.12, 1.3), snow, 0, false)
 	b.cyl(Vector3(0, 1.3, hn), 12.0, 0.25, stone.darkened(0.15), true, 24)   # yuvarlak taş masa
 	b.cyl(Vector3(0, 1.0, hn), 10.8, 0.6, stone.darkened(0.3), true, 24)
 	var kcol = [Color(0.85, 0.3, 0.15), Color(0.25, 0.55, 0.85), Color(0.85, 0.8, 0.25), Color(0.55, 0.4, 0.25), Color(0.4, 0.75, 0.55)]

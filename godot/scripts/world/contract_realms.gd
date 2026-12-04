@@ -267,6 +267,8 @@ static func _keepers(parent: Node3D) -> void:
 		var a = deg_to_rad(205.0)
 		var r = float(v.get("r", 300)) * 0.33
 		var m = Vector2(float(v["x"]) + cos(a) * r, float(v["y"]) + sin(a) * r)
+		if vid == "tani":   # dar vadi: 205°'de kanyon duvarının içine / sekiye düşüyordu (2026-12-05 "Tani sözleşme ustasına gidiş yok") → vadi tabanı, batı yaka
+			m = Vector2(float(v["x"]) - 46.0, float(v["y"]) - 190.0)
 		var wp = Game.from_map(m)
 		wp.y = Game.terrain_height(wp.x, wp.z)
 		var hall = _hall_node()

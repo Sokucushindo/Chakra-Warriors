@@ -105,7 +105,7 @@ static func messenger(vid: String, c: String, msg: String, anbu := false, wp_vid
 		v.look_extra = look
 	elif anbu:
 		v.display_override = LazyFx.g("Lang").t("ANBU Ulak")
-		v.look_extra = Interiors.anbu_look("anbu_kurt", randi())
+		v.look_extra = Interiors.anbu_look("anbu_kurt", randi(), vid)
 	elif not p.is_empty():
 		v.display_override = CF().pname(p, c)
 		v.look_extra = ClanWorld.clan_look(c, "chunin" if int(p["r"]) > 0 else "civ", vid, bool(p["f"]), Aging.stage(CF().years(p)))

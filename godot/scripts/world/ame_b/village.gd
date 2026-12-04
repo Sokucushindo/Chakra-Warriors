@@ -237,8 +237,8 @@ static func _pain_tower(b) -> void:
 		b.cyl(Vector3(-12 + k * 5, 302 + ch + 0.2, 0), 3.1, 0.4, CORE_D, false, 8)
 	_crown(b, 0.0, 0.0, 302.0, 12.0, rng)
 	# iki yanda iblis başları (ref Pain's Tower: üçüncü katın tepesinde, dışa bakar; doğudaki dil çıkarır + pençe)
-	_demon_head(b, Vector3(25.5, 222.0, 0), 1.0, true)
-	_demon_head(b, Vector3(-25.5, 222.0, 0), -1.0, false)
+	_demon_head(b, Vector3(-27.0, 236.0, 0), -1.0, true)    # batı: göz bağlı, dil çıkaran (ref: solda)
+	_demon_head(b, Vector3(27.0, 236.0, 0), 1.0, false)    # doğu: boynuzlu, yukarı bakan, el kavrar (ref: sağda)
 	_door(b)
 
 
@@ -262,50 +262,84 @@ static func _door(b) -> void:
 	b.box(Vector3(0, 2.0, -36.4), Vector3(12.0, 4.0, 3.4), CORE_D, 0, true)
 
 
-## İblis başı (ref Pain's Tower): yontulmuş yüzey — yumurta kafatası, ağır kaş çıkıntısı, derin göz çukurları + sarı bebek, uzun
-## burun, elmacık, açık ağız (koyu iç, sivri dişler), çıkık çene; şakaktan çıkıp dışa ve yukarı kıvrılan sivri boynuzlar.
-## tongue: ağızdan sarkan uzun dil + kuleyi kavrayan pençe (doğudaki baş)
+## İblis başları (2026-12-05 baştan, kullanıcı: "iğrenç, referanstan adam gibi modelle"; ref _tmp/ameref Pain's Tower):
+## kulenin üst katlarının iki yanında, damdan yükselen kalın boyunlu, YANA (dışa) bakan iri insan yüzlü taş başlar (mor-gri sıva).
+##  - batı (tongue=true): kel, gözleri bezle bağlı (kafayı saran bant + ense düğümü), yanakta kırmızı çapraz çizgiler, açık ağız,
+##    aşağı-dışa sarkan uzun kırmızı dil; baş hafif öne eğik.
+##  - doğu: yukarı bakar (başı geriye atık), kısık gözler, kapalı ağız; tepeden geriye kıvrılan büyük mor boynuz + şakaktan öne
+##    kıvrılan fildişi boynuz; kule tarafından kafayı kavrayan iskelet el (boğumlu uzun parmaklar); çeneden kuleye inen boru.
+## Gövde: elipsoit kafatası yerel (ileri, yukarı, yan) koordinatta şekillenir: kafatası arkası dolgun, çene daralır, kaş
+## çıkıntısı, göz çukurları, üçgen burun + kanatlar, elmacık, dudaklar, çene, kulaklar.
 static func _demon_head(b, c: Vector3, sd: float, tongue: bool) -> void:
-	var F := Vector3(sd, 0, 0)          # yüz yönü (yerel)
-	var S := Vector3(0, 0, 1)           # yan
-	var U := Vector3.UP
-	var rx := 11.0
-	var ry := 15.0
-	var rz := 10.5
+	var F0 := Vector3(sd, 0, 0)
+	var S0 := Vector3(0, 0, 1)
+	var pitch := deg_to_rad(-8.0 if tongue else 24.0)   # + = yüz yukarı
+	var F: Vector3 = (F0 * cos(pitch) + Vector3.UP * sin(pitch)).normalized()
+	var U: Vector3 = (Vector3.UP * cos(pitch) - F0 * sin(pitch)).normalized()
+	var S := S0
+	var RD := 12.0   # derinlik (ön-arka yarı)
+	var RH := 14.5   # yükseklik yarı
+	var RW := 8.6    # genişlik yarı
 	var mb = b._mb(b.w(c), 40.0)
-	var NT := 26
-	var NP := 40
+	var NT := 40
+	var NP := 56
 	var st: int = mb.verts.size()
-	var g := func(a: float, a0: float, w: float) -> float: return exp(-pow((a - a0) / w, 2.0))
+	var g := func(v: float, v0: float, w: float) -> float: return exp(-pow((v - v0) / w, 2.0))
+	var RED := Color(0.72, 0.18, 0.16)
+	var CLOTH := Color(0.28, 0.24, 0.3)
 	var grid := []
 	for i in NT + 1:
 		var th := PI * float(i) / NT
 		var row := []
 		for j in NP + 1:
-			var ph := TAU * float(j) / NP - PI     # 0 = yüz ortası
-			var fr: float = maxf(0.0, cos(ph))       # ön yarı
-			var d: float = 0.0
-			var col: Color = DEMON
-			d += 0.24 * g.call(th, 0.36 * PI, 0.07 * PI) * g.call(ph, 0.0, 0.75)                     # kaş çıkıntısı
+			var ph := TAU * float(j) / NP - PI
+			# birim küre yönü: x ileri, y yukarı, z yan
+			var x := sin(th) * cos(ph)
+			var y := cos(th)
+			var z := sin(th) * sin(ph)
+			var fr: float = maxf(0.0, x)
+			# temel biçim: kafatası arkası dolgun, alt yüz ve çene daralır, çene öne çıkar
+			var sx := (0.82 if x < 0.0 else 0.9) + 0.06 * maxf(0.0, -x) * maxf(0.0, y + 0.2)   # arka kısa, ön yüz düz
+			var sz := 1.0 - 0.26 * smoothstep(0.1, -0.9, y)
+			var sy := 1.0
+			var dx := 0.0
+			dx += 0.17 * g.call(y, 0.29, 0.06) * g.call(z, 0.0, 0.5) * fr          # kaş çıkıntısı
 			var eye: float = 0.0
 			for es in [-1.0, 1.0]:
-				eye = maxf(eye, g.call(th, 0.45 * PI, 0.055 * PI) * g.call(ph, es * 0.36, 0.16))
-			d -= 0.2 * eye                                                                                # göz çukuru
-			d += 0.34 * g.call(th, 0.55 * PI, 0.07 * PI) * g.call(ph, 0.0, 0.13)                        # burun
-			d += 0.1 * g.call(th, 0.56 * PI, 0.06 * PI) * (g.call(ph, 0.62, 0.2) + g.call(ph, -0.62, 0.2))   # elmacık
-			var mouth: float = g.call(th, 0.72 * PI, 0.05 * PI) * g.call(ph, 0.0, 0.42)
-			d -= 0.2 * mouth
-			d += 0.14 * g.call(th, 0.86 * PI, 0.06 * PI) * g.call(ph, 0.0, 0.5)                         # çene
-			d -= 0.06 * g.call(th, 0.64 * PI, 0.05 * PI) * fr                                           # ağız üstü çukuru
-			d += 0.03 * sin(th * 9.0 + ph * 5.0) * (1.0 - fr)                                           # kafa arkası kırışık
-			if eye > 0.45:
-				col = Color(0.06, 0.04, 0.06)
-			elif mouth > 0.5:
-				col = Color(0.12, 0.03, 0.05)
-			elif d > 0.08:
-				col = DEMON_D.lightened(0.08)
-			var rr: float = 1.0 + d * fr + (d if fr <= 0.0 else 0.0) * 0.3
-			var lp: Vector3 = F * (rx * sin(th) * cos(ph) * rr) + S * (rz * sin(th) * sin(ph) * rr) + U * (ry * cos(th) * (1.0 + 0.08 * g.call(th, 0.86 * PI, 0.1 * PI)))
+				eye = maxf(eye, g.call(y, 0.16, 0.07) * g.call(z, es * 0.34, 0.13))
+			dx -= 0.24 * eye * fr                                                   # göz çukuru
+			var nose: float = smoothstep(0.26, -0.18, y) * smoothstep(-0.34, -0.2, y) * g.call(z, 0.0, 0.07 + 0.12 * smoothstep(0.2, -0.25, y))
+			dx += 0.55 * nose * fr                                                  # burun (aşağı doğru genişler)
+			dx += 0.06 * g.call(y, -0.24, 0.05) * (g.call(z, 0.15, 0.06) + g.call(z, -0.15, 0.06)) * fr   # burun kanatları
+			dx += 0.13 * g.call(y, 0.0, 0.09) * (g.call(z, 0.58, 0.14) + g.call(z, -0.58, 0.14))             # elmacık
+			dx -= 0.08 * g.call(y, -0.25, 0.1) * (g.call(z, 0.5, 0.14) + g.call(z, -0.5, 0.14)) * fr   # yanak çukuru
+			var lip: float = g.call(y, -0.47, 0.06) * g.call(z, 0.0, 0.3) * fr
+			var mouth: float = g.call(y, -0.47, 0.045 if not tongue else 0.08) * g.call(z, 0.0, 0.22 if not tongue else 0.26) * fr
+			dx += 0.14 * lip
+			dx -= (0.06 if not tongue else 0.22) * mouth                             # ağız yarığı / açık ağız
+			dx += 0.2 * g.call(y, -0.76, 0.09) * g.call(z, 0.0, 0.3) * fr            # çene ucu
+			var ear: float = g.call(y, 0.08, 0.13) * g.call(x, -0.05, 0.16) * smoothstep(0.75, 0.95, absf(z))
+			var r := 1.0 + dx + 0.2 * ear
+			var band: float = 0.0
+			if tongue:   # göz bağı: kafayı saran kumaş bant (biraz kabarık)
+				band = smoothstep(0.03, 0.06, y) * smoothstep(0.3, 0.27, y)
+				r += 0.035 * band
+			var lp: Vector3 = F * (RD * x * sx * r) + U * (RH * y * sy * (1.0 + 0.04 * maxf(0.0, -y))) + S * (RW * z * sz * r)
+			# renk: çıkıntı açık, çukur koyu
+			var col: Color = DEMON.lightened(clampf(dx * 1.6, 0.0, 0.2)).darkened(clampf(-dx * 2.4, 0.0, 0.4))
+			if eye > 0.5 and fr > 0.3:
+				col = col.darkened(0.3)
+			if nose > 0.3 and absf(y + 0.27) < 0.03 and absf(z) > 0.05:
+				col = DEMON_D.darkened(0.4)   # burun delikleri
+			if tongue and band > 0.5:
+				col = CLOTH.darkened(0.08 * float((i + j / 3) % 2))
+			elif not tongue and eye > 0.55 and x > 0.3 and absf(y - 0.16) < 0.035:
+				col = Color(0.08, 0.05, 0.08)   # kısık göz yarığı
+			if mouth > 0.55:
+				col = Color(0.14, 0.04, 0.06) if tongue else DEMON_D.darkened(0.35)
+			if tongue and x > -0.1 and absf(z) > 0.35 and absf(z) < 0.85 and y < 0.0 and y > -0.42:
+				if fposmod((y * 1.3 + absf(z) * 0.9) * 7.0, 1.0) < 0.28:
+					col = RED   # yanakta kırmızı çapraz çizgiler
 			row.append([c + lp, col])
 		grid.append(row)
 	for i in NT + 1:
@@ -316,8 +350,7 @@ static func _demon_head(b, c: Vector3, sd: float, tongue: bool) -> void:
 			var nrm := pv.cross(pu).normalized()
 			if nrm.dot(p - c) < 0.0:
 				nrm = -nrm
-			var wp: Vector3 = b.w(p)
-			mb.verts.append(wp)
+			mb.verts.append(b.w(p))
 			mb.normals.append(Vector3(nrm.x, nrm.y, -nrm.z))
 			mb.colors.append(grid[i][j][1])
 			mb.uvs.append(Vector2.ZERO)
@@ -327,53 +360,69 @@ static func _demon_head(b, c: Vector3, sd: float, tongue: bool) -> void:
 			var b0 := a0 + NP + 1
 			_tri(mb, a0, b0, a0 + 1)
 			_tri(mb, a0 + 1, b0, b0 + 1)
-	# gözler: çukurun dibinde sarı bebek
-	for es in [-1.0, 1.0]:
-		var th := 0.45 * PI
-		var ph: float = es * 0.36
-		var ep: Vector3 = c + F * (rx * sin(th) * cos(ph) * 0.9) + S * (rz * sin(th) * sin(ph) * 0.9) + U * (ry * cos(th))
-		b.sphere(ep, Vector3(1.8, 1.4, 1.8), Color(0.98, 0.78, 0.18), 8)
-		b.sphere(ep + F * 0.7, Vector3(0.5, 1.0, 0.5), Color(0.05, 0.03, 0.03), 6)
-	# dişler: ağzın üst ve alt kenarı
-	for k in 7:
-		var ph2 := -0.36 + k * 0.12
-		for lip in [[0.685 * PI, -1.0], [0.765 * PI, 1.0]]:
-			var th2: float = lip[0]
-			var tp: Vector3 = c + F * (rx * sin(th2) * cos(ph2) * 0.97) + S * (rz * sin(th2) * sin(ph2) * 0.97) + U * (ry * cos(th2))
-			var tm = b._mb(b.w(tp))
-			var bas := Basis(Quaternion(Vector3.UP, Vector3(0, float(lip[1]), 0)))
-			tm.add_xf("cone", Transform3D(bas.scaled(Vector3(0.9, 1.8, 0.9)), b.w(tp + U * float(lip[1]) * 0.8)), Color(0.92, 0.9, 0.82), 5)
-	# boynuzlar: şakaktan dışa, sonra yukarı-arkaya kıvrılan sivri tüp
-	for hs in [-1.0, 1.0]:
-		var pts := []
-		var p0: Vector3 = c + U * 9.0 + S * hs * 7.5 + F * 2.0
-		var dirv: Vector3 = (S * hs * 0.9 + U * 0.35).normalized()
-		var q: Vector3 = p0
-		for k in 12:
-			pts.append(q)
-			q += dirv * 1.7
-			dirv = (dirv + U * 0.16 - F * 0.04 - S * hs * 0.05).normalized()
-		_tube(b, mb, pts, 3.3, 0.15, Color(0.8, 0.7, 0.5), Color(0.55, 0.45, 0.32))
-	if tongue:   # ağızdan dışa çıkıp aşağı sarkan yassı uzun dil
+	# boyun: çene altından geriye-aşağı, kulenin damına (iç tarafa) gömülür
+	var np0: Vector3 = c - U * (RH * 0.55) - F * (RD * 0.25)
+	var np1: Vector3 = Vector3(sd * 19.0, 212.0, c.z)
+	var npts := []
+	for k in 9:
+		var tt := float(k) / 8.0
+		npts.append(np0.lerp(np1, tt) + F0 * sin(tt * PI) * 1.5)
+	_tube(b, mb, npts, 6.2, 7.6, DEMON, DEMON_D)
+	if tongue:
+		# göz bağının ense düğümü + sarkan iki uç
+		var kn: Vector3 = c - F * (RD * 1.0) + U * (RH * 0.16)
+		b.sphere(kn, Vector3(2.4, 2.0, 2.4), CLOTH, 8)
+		for e in [-1.0, 1.0]:
+			_tube(b, mb, [kn, kn - F * 1.6 - U * 2.0 + S * e * 0.8, kn - F * 2.2 - U * 4.8 + S * e * 1.2], 0.7, 0.4, CLOTH, CLOTH.darkened(0.1), 0.35)
+		# dil: açık ağızdan dışa, sonra aşağı sarkar, uçta hafif kıvrılır (yassı)
 		var tpts := []
-		var q2: Vector3 = c + F * (rx * 0.62) + U * (ry * cos(0.73 * PI))
-		var dv: Vector3 = (F * 0.8 - U * 0.4).normalized()
-		for k in 12:
+		var q2: Vector3 = c + F * (RD * 0.86) - U * (RH * 0.47)
+		var dv: Vector3 = (F * 0.9 - U * 0.25).normalized()
+		for k in 13:
 			tpts.append(q2)
-			q2 += dv * 2.0
-			dv = (dv - U * 0.22 + S * 0.03 * sin(k * 1.3)).normalized()
-		_tube(b, mb, tpts, 2.0, 0.9, Color(0.85, 0.3, 0.24), Color(0.7, 0.22, 0.2), 0.45)
-		# pençe: kulenin köşesini kavrayan dört boğumlu parmak (bilekten kuleye doğru kıvrılır)
+			q2 += dv * 1.5
+			dv = (dv - U * 0.16 - F * 0.02).normalized()
+		_tube(b, mb, tpts, 1.7, 0.5, Color(0.82, 0.28, 0.24), Color(0.74, 0.22, 0.2), 0.42)
+	else:
+		# büyük mor boynuz: tepeden geriye-yukarı kıvrılır
+		var pts := []
+		var q: Vector3 = c + U * (RH * 0.82) + F * (RD * 0.2) - S * 2.0
+		var dirv: Vector3 = (U * 0.9 + F * 0.3).normalized()
+		for k in 14:
+			pts.append(q)
+			q += dirv * 1.9
+			dirv = (dirv + F * 0.16 - U * 0.05).normalized()
+		_tube(b, mb, pts, 2.8, 0.12, DEMON_D, DEMON.lightened(0.1))
+		# fildişi boynuz: şakaktan dışa, sonra öne kıvrılır
+		var pts2 := []
+		var q3: Vector3 = c + U * (RH * 0.5) + F * (RD * 0.25) + S * (RW * 0.75)
+		var d3: Vector3 = (S * 0.6 + U * 0.6 + F * 0.2).normalized()
+		for k in 12:
+			pts2.append(q3)
+			q3 += d3 * 1.5
+			d3 = (d3 + F * 0.2 - S * 0.06).normalized()
+		_tube(b, mb, pts2, 1.9, 0.1, Color(0.62, 0.5, 0.36), Color(0.92, 0.84, 0.64))
+		# iskelet el: kule tarafından (içeri) başın arkasını ve yanını kavrar; avuç ensede, dört boğumlu parmak kafanın
+		# güney yanını sarar, başparmak altta
+		var palm: Vector3 = c - F * (RD * 0.95) - S * (RW * 0.4) + U * 1.0
+		b.sphere(palm, Vector3(7.0, 11.0, 5.0), DEMON_D, 10)
+		_tube(b, mb, [palm - F0 * 2.0 - U * 3.0, palm - F0 * 6.0 - U * 10.0, Vector3(sd * 17.5, 214.0, c.z - 6.0)], 2.2, 2.6, DEMON_D, DEMON_D.darkened(0.1))   # kol (dama)
 		for k in 4:
-			var fp: Vector3 = c + F * (-2.0) + U * (-17.0 + k * 0.3) + S * (-7.0 + k * 4.4)
-			var fd: Vector3 = (F * 0.7 - U * 0.5).normalized()
+			var fp: Vector3 = palm + U * (5.5 - k * 3.4) - S * 2.2
+			var fd: Vector3 = (-S * 0.8 + F * 0.6).normalized()
 			var fpts := []
-			for qq in 6:
+			for qq in 7:
 				fpts.append(fp)
-				fp += fd * 1.6
-				fd = (fd - F * 0.35 - U * 0.25).normalized()
-			_tube(b, mb, fpts, 1.4, 0.15, DEMON, Color(0.18, 0.14, 0.16))
-		b.sphere(c + F * (-3.0) + U * (-15.0) + S * 1.0, Vector3(8.0, 5.0, 18.0), DEMON_D, 10)   # el sırtı
+				fp += fd * 2.4
+				fd = (fd + F * 0.3 + S * 0.2).normalized()
+			_tube(b, mb, fpts, 1.25, 0.55, DEMON, DEMON_D.darkened(0.2))
+			for jn in [2, 4]:   # boğumlar
+				b.sphere(fpts[jn], Vector3(2.8, 2.8, 2.8), DEMON.lightened(0.05), 6)
+		var thp: Vector3 = palm - U * 5.0
+		_tube(b, mb, [thp, thp - S * 3.0 + F * 2.0, thp - S * 4.6 + F * 5.5 + U * 1.5], 1.3, 0.55, DEMON, DEMON_D)
+		# çeneden kuleye inen boru (ref)
+		var jp: Vector3 = c - U * (RH * 0.8) + F * (RD * 0.3)
+		_tube(b, mb, [jp, jp - U * 6.0 + F * 1.0, jp - U * 12.0 - F0 * 2.0, Vector3(sd * 22.5, 214.5, c.z + 3.0)], 0.7, 0.7, PIPE, PIPE)
 
 
 ## Dönen kesitli eğri tüp (boynuz / dil / parmak): r0 -> r1 incelir, col0 -> col1; flat < 1 = yassı (dil)

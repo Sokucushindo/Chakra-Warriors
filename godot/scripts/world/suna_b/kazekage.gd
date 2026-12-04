@@ -36,6 +36,12 @@ static func place(b, x := 0.0, n := 0.0) -> void:
 		var L := TAU * 69.0 / seg + 0.3
 		K.box(c, d * 69.0 + Vector3(0, 2.0, 0), Vector3(L, 4.0, 3.4), SAND_D, rad_to_deg(-a), true)
 		K.box(c, d * 69.0 + Vector3(0, 4.15, 0), Vector3(L + 0.1, 0.35, 3.9), BAND, rad_to_deg(-a))
+	# kaide halkası ile iç set arasındaki kanal: zemin yoktu (altta arazi deliği, oyuncu düşüyordu; 2026-12-05) → halka duvarı
+	# yüksekliğinde (4 m) katı teras, meydan rampası bu terasa çıkar
+	for k in seg:
+		var a2 := TAU * (k + 0.5) / seg
+		var d2 := K.dir(a2)
+		K.box(c, d2 * 63.6 + Vector3(0, 2.0, 0), Vector3(TAU * 63.6 / seg + 0.6, 4.0, 11.4), SAND_D.lightened(0.03), rad_to_deg(-a2), true)
 	K.lathe(c, Vector3.ZERO, [Vector2(58.4, 0.0), Vector2(58.0, 7.4), Vector2(57.0, 8.0), Vector2(0.0, 8.0)], SAND_D.lightened(0.05), 48)
 	K.prim(c, "cyl", Vector3(0, 7.7, 0), Vector3(118.6, 0.6, 118.6), BAND, Vector3.ZERO, 48)
 	# gövde: basık küre (yatay 57, düşey 48), tabanı setin içinde
@@ -87,11 +93,17 @@ static func place(b, x := 0.0, n := 0.0) -> void:
 		K.lathe(c, Vector3(sx * 8.0, 0, -62.0), [Vector2(1.5, 0.0), Vector2(1.3, 15.6), Vector2(1.9, 16.0), Vector2(1.9, 16.8), Vector2(0.0, 16.8)], SAND_L, 14)
 	K.box(c, Vector3(0, 17.6, -60.0), Vector3(20.0, 2.0, 6.0), BAND, 0.0, true)
 	K.lathe(c, Vector3(0, 18.6, -60.0), [Vector2(6.0, 0.0), Vector2(5.4, 2.0), Vector2(3.4, 3.6), Vector2(0.0, 4.2)], SAND_L, 22)
-	K.box(c, Vector3(0, 9.0, -58.6), Vector3(9.0, 9.0, 0.3), GREEN)
-	_kanji2(b, c, Vector3(0, 10.5, -58.9), "風影", 2.4)
-	K.box(c, Vector3(0, 3.5, -58.2), Vector3(12.0, 7.0, 1.0), K.DARK)
-	for k in 3:
-		K.box(c, Vector3(0, 0.25 + k * 0.5, -66.5 + k * 1.2), Vector3(18.0 - k * 2.0, 0.5, 1.4), SAND_D, 0.0, true)
+	# kapı (2026-12-05 kullanıcı DUZELTamk.png + "yine aşağı düşüyoruz"): meydan rampası 4 m yükseklikte bitiyor, altında zemin
+	# yoktu (kapı yerde, araya üç basamak konmuştu). Şimdi rampanın ucundan kapıya kadar 4 m yüksek katı taş sahanlık, kapı
+	# sahanlık seviyesinden açılır; yeşil 風影 perdesi kapının üstünde, revak kirişinin altında
+	K.box(c, Vector3(0, 2.0, -64.4), Vector3(14.0, 4.0, 12.4), SAND_D, 0.0, true)
+	K.box(c, Vector3(0, 4.06, -64.4), Vector3(14.4, 0.12, 12.8), BAND)
+	K.box(c, Vector3(0, 14.3, -58.6), Vector3(9.0, 4.2, 0.3), GREEN)
+	_kanji2(b, c, Vector3(0, 14.3, -58.9), "風影", 2.0)
+	K.box(c, Vector3(0, 7.4, -59.7), Vector3(6.4, 6.8, 1.0), K.DARK)   # set kuşağının (r 59.3) önünde
+	for sx2 in [-1.0, 1.0]:
+		K.box(c, Vector3(sx2 * 3.6, 7.6, -60.0), Vector3(0.8, 7.2, 0.8), BAND)
+	K.box(c, Vector3(0, 11.3, -60.0), Vector3(8.0, 0.8, 0.8), BAND)
 	# kuleden çevreye gerilmiş ipler (anime): tepe kuşaktan aşağı, köy yönüne
 	for k in 6:
 		var a := TAU * (k + 0.3) / 6.0

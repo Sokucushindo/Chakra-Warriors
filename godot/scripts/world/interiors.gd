@@ -3737,8 +3737,12 @@ func _mizukage_office(vid: String) -> void:
 				k += 2.2
 			yy += 0.9
 			row += 1
-	for yy2 in [0.9, 1.8, 2.7, 3.6, 4.5, 5.4]:
-		bx(0, yy2, 0.03, W, 0.05, 0.03, stone.darkened(0.25))
+	for yy2 in [0.9, 1.8, 2.7, 3.6, 4.5, 5.4]:   # ön duvar derzleri: kapı boşluğunda kesik (2026-12-05 bunudala.png: kapıdan iki çizgi geçiyordu)
+		if yy2 < 2.7:
+			for sx3 in [-1.0, 1.0]:
+				bx(sx3 * (W * 0.5 + 1.2) * 0.5, yy2, 0.03, W * 0.5 - 1.2, 0.05, 0.03, stone.darkened(0.25))
+		else:
+			bx(0, yy2, 0.03, W, 0.05, 0.03, stone.darkened(0.25))
 	for sx in [-1.0, 1.0]:   # halının sarı kenarı
 		bx(sx * (W * 0.5 - 1.6), 0.02, D * 0.5, 0.18, 0.02, D - 1.0, Color(0.86, 0.7, 0.3))
 	bx(0, 0.02, D - 4.6, W - 3.0, 0.02, 0.18, Color(0.86, 0.7, 0.3))
@@ -4749,7 +4753,7 @@ func _office_people(vid: String, lay: Dictionary) -> void:
 		if player_is_kage:
 			act(sx * float(lay.get("anbu_x", 4.6)), float(lay.get("seat_d", D - 1.6)) + 0.4, 2.0, "anbu_report", "[F] ANBU komutanıyla konuş", {"vid": vid, "y": y})
 		person("guard", sx * float(lay.get("anbu_x", 4.6)), float(lay.get("seat_d", D - 1.6)) + 0.4, sx * 25.0, "ANBU Muhafız", ["...", "%s-sama'nın güvenliği bizden sorulur." % title, "Masaya fazla yaklaşma."],
-			{"look_extra": anbu_look(mk, absi(hash(vid)) + int(sx + 1.0)), "y": y})
+			{"look_extra": anbu_look(mk, absi(hash(vid)) + int(sx + 1.0), vid), "y": y})
 	var clerk = "Raporlar sıraya kondu, efendim." if player_is_kage else "%s seni bekliyor; görevleri bizzat dağıtır." % kn
 	# görev masasında köyün üniformalı chūnin'i oturur (kanon: Iruka / Izumo / Kotetsu); 2026-11-30 kullanıcı: "neden köylü?"
 	var clk: Vector2 = P.call("clerk", Vector2(5.6, 4.3))
@@ -4862,8 +4866,8 @@ func _summit_hall(host: String) -> void:
 	_kj(th[3], Vector3(0, 4.4, D - 0.13), 1.6, acc)
 	for k in 3:
 		lamp(-5.0 + k * 5.0, H - 0.6, c, Color(1.0, 0.94, 0.85), 1.4, 12.0)
-	person("guard", -W * 0.5 + 1.6, 2.0, -40.0, "ANBU Muhafız", ["Zirve süresince salon mühürlüdür."], {"look_extra": anbu_look("anbu_kedi", absi(hash(host)))})
-	person("guard", W * 0.5 - 1.6, 2.0, 40.0, "ANBU Muhafız", ["Kage'lerin güvenliği ev sahibi köyden sorulur."], {"look_extra": anbu_look("anbu_kurt", absi(hash(host)) + 1)})
+	person("guard", -W * 0.5 + 1.6, 2.0, -40.0, "ANBU Muhafız", ["Zirve süresince salon mühürlüdür."], {"look_extra": anbu_look("anbu_kedi", absi(hash(host)), host)})
+	person("guard", W * 0.5 - 1.6, 2.0, 40.0, "ANBU Muhafız", ["Kage'lerin güvenliği ev sahibi köyden sorulur."], {"look_extra": anbu_look("anbu_kurt", absi(hash(host)) + 1, host)})
 	if LazyFx.g("KageSummit").here(host):
 		_summit_people(c, 4.9, 0.56, [], true)
 	act(2.2, 0.9, 1.4, "office_back", "[F] Kage makamına dön", {"vid": host})
@@ -5019,7 +5023,14 @@ static func envoy_look(vid: String) -> Dictionary:
 
 
 ## ANBU muhafız görünüşü: oyundaki gerçek ANBU takımlarından biri (Gear.ANBU_SETS; eski elle yazılmış gri yelek yerine) + maske
-static func anbu_look(mask: String, pick: int) -> Dictionary:
+## vid verilirse o köyün kendi ANBU takımı + maskesi (SecretUnits.look; 2026-12-05 kullanıcı: "Kage'lerin arkasındaki ANBU'lar köye özgü değil").
+## vid yoksa (köysüz sahne) eski genel takım + verilen maske.
+static func anbu_look(mask: String, pick: int, vid := "") -> Dictionary:
+	if vid != "":
+		var vl: Dictionary = LazyFx.g("SecretUnits").look(vid, pick)
+		vl["gender"] = "f" if pick % 3 == 0 else "m"
+		vl["whole"] = true
+		return vl
 	var sets: Array = Gear.ANBU_SETS.filter(func(s): return s != "set_anbu_byakue")
 	var base: Dictionary = CharacterModel.default_look()
 	base["gender"] = "f" if pick % 3 == 0 else "m"

@@ -168,7 +168,11 @@ func plan_look() -> void:
 	# rol kıyafet seti (özel görünüm verilmişse — Kage, ANBU... — dokunma)
 	if look_extra.is_empty():
 		oarch = _outfit_arch()
-		lk.merge(LazyFx.g("Outfits").roll(oarch, LazyFx.g("Outfits").village_near()), true)
+		var ovid: String = LazyFx.g("Outfits").village_near()
+		lk.merge(LazyFx.g("Outfits").roll(oarch, ovid), true)
+		if role in ["patrol", "roof"] and display_override == "":   # 2026-12-05 nealaka.png: Iwa'daki devriye "Konoha Chunin" yazıyordu
+			var vn := String(Game.village(LazyFx.g("Outfits").annexed_by(ovid)).get("name", ovid)).trim_suffix("gakure")
+			display = (Lang.t("%s Jōnin") if oarch == "jonin" else Lang.t("%s Chūnin")) % vn
 		if role == "job":
 			lk = VillagerJobs.finish_look(self, lk)
 	if look_extra.get("whole", false):

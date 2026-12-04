@@ -51,9 +51,12 @@ static func house_body(b, x: float, n: float, wdt: float, dep: float, floors: in
 	var ti := _pick(zone, wdt + 1.5, dep + 1.5, rng, 0.4 if floors >= 3 else 0.0)
 	var pw: Array = PAL_W[sector]
 	var pr: Array = PAL_R[sector]
+	var shop: bool = String(b.key) == "tani" and b.has_meta("shops") and b.shift_off_road
+	if shop:   # dükkân / oyuncu evi: tente, noren, levha ön duvara oturur → kapalı önlü toprak ev (avlulu evde havada kalıyordu, ucuyor.png)
+		ti = 0
 	var t: Dictionary = templates[ti]
 	_placer(b).sadd(b.w(Vector3(x, 0, n)), yaw, (pw[rng.randi() % pw.size()] as Color).darkened(rng.randf_range(0.0, 0.05)), pr[rng.randi() % pr.size()], ti, int(t["dti"]))
-	b.last_house = {"w": t["w"], "d": t["d"], "h": t["h"], "cols": []}
+	b.last_house = {"w": t["w"], "d": 6.5 if shop else t["d"], "h": t["h"], "cols": []}   # dükkânda gerçek ön duvar (sundurma hariç)
 	return true
 
 
