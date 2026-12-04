@@ -5,6 +5,34 @@ const FacadeKit = preload("res://scripts/world/facade_kit.gd")
 ## basamakları ve gri iç duvar, kenarı ağaçlı çim/kum saha; bir yanda katlı çatılı ana bina + Kage locası, karşısında giriş kapısı.
 ## Builder ile kurulur (Konoha köy kurulumunda; diğer köylerde final günü çalışma anında).
 
+## Kage locası işareti (2026-12-04, kullanıcı ileride bir mekanikte kullanacak): her köyün arenasındaki Kage izleme yeri
+## "kage_box" grubunda Marker3D; meta: vid, seats (dünya konumlu koltuklar), face (sahaya bakan yön, dünya). Bulmak için:
+## get_tree().get_nodes_in_group("kage_box") ya da Stadium.kage_box(vid)
+## Konumlar DÜNYA koordinatı (Builder yerelinden: b.w(Vector3(x, y, n)))
+static func mark_kage_box(b, wp: Vector3, look_at: Vector3, seats: Array, vid: String) -> Marker3D:
+	var m := Marker3D.new()
+	m.name = "KageLocasi_" + vid
+	b.root.add_child(m)
+	m.global_position = wp
+	var face: Vector3 = look_at - wp
+	face.y = 0.0
+	m.set_meta("vid", vid)
+	m.set_meta("seats", seats)
+	m.set_meta("face", face.normalized())
+	m.add_to_group("kage_box", true)
+	return m
+
+
+static func kage_box(vid: String) -> Marker3D:
+	var t := Engine.get_main_loop() as SceneTree
+	if t == null:
+		return null
+	for m in t.get_nodes_in_group("kage_box"):
+		if is_instance_valid(m) and String(m.get_meta("vid", "")) == vid:
+			return m
+	return null
+
+
 const R_FIELD := 58.0
 const R_OUT := 78.0
 

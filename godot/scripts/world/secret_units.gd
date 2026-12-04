@@ -7,19 +7,30 @@ extends RefCounted
 const UNITS := {
 	"konoha": {"name": "Anbu", "kanji": "暗部", "full": "Ansatsu Senjutsu Tokushu Butai", "mask": ["anbu_kedi", "anbu_kurt", "anbu_kus", "anbu_ayi"],
 		"wall": Color(0.24, 0.24, 0.27), "roof": Color(0.08, 0.08, 0.1), "acc": Color(0.75, 0.1, 0.12), "vest": Color(0.78, 0.78, 0.8), "cloth": Color(0.1, 0.1, 0.13)},
-	"kiri": {"name": "Oinin Butai", "kanji": "追忍", "full": "Kirigakure Oinin Butai", "mask": ["anbu_kus", "anbu_kurt"],
+	"kiri": {"name": "Oinin Butai", "kanji": "追忍", "full": "Kirigakure Oinin Butai", "mask": ["kiri_anbu", "avci_maske", "kiri_anbu_same"],
 		"wall": Color(0.36, 0.42, 0.46), "roof": Color(0.16, 0.24, 0.34), "acc": Color(0.3, 0.55, 0.75), "vest": Color(0.62, 0.7, 0.76), "cloth": Color(0.16, 0.24, 0.34)},
-	"suna": {"name": "Sajin Butai", "kanji": "砂塵", "full": "Sunagakure Sajin Butai (Kum Fırtınası Birliği)", "mask": ["anbu_kedi", "anbu_kus"],
+	"suna": {"name": "Sajin Butai", "kanji": "砂塵", "full": "Sunagakure Sajin Butai (Kum Fırtınası Birliği)", "mask": ["suna_hannya", "suna_anbu", "suna_anbu_sasori", "suna_anbu"], "head": ["sarashi_zukin", Color(0.9, 0.88, 0.82)],
 		"wall": Color(0.62, 0.5, 0.34), "roof": Color(0.4, 0.3, 0.2), "acc": Color(0.55, 0.3, 0.18), "vest": Color(0.82, 0.72, 0.52), "cloth": Color(0.36, 0.28, 0.2)},
-	"kumo": {"name": "Raiun Butai", "kanji": "雷雲", "full": "Kumogakure Raiun Butai (Fırtına Bulutu Birliği)", "mask": ["anbu_kurt", "anbu_ayi"],
+	"kumo": {"name": "Raiun Butai", "kanji": "雷雲", "full": "Kumogakure Raiun Butai (Fırtına Bulutu Birliği)", "mask": ["kumo_anbu_kaptan", "kumo_anbu", "kumo_anbu_kumo"],
 		"wall": Color(0.82, 0.83, 0.8), "roof": Color(0.2, 0.32, 0.55), "acc": Color(0.92, 0.75, 0.15), "vest": Color(0.9, 0.9, 0.86), "cloth": Color(0.18, 0.2, 0.26)},
-	"iwa": {"name": "Ganpeki Butai", "kanji": "岩壁", "full": "Iwagakure Ganpeki Butai (Kaya Duvarı Birliği)", "mask": ["anbu_ayi", "anbu_kurt"],
+	"iwa": {"name": "Ganpeki Butai", "kanji": "岩壁", "full": "Iwagakure Ganpeki Butai (Kaya Duvarı Birliği)", "mask": ["iwa_anbu_kaptan", "iwa_anbu", "iwa_anbu_yama"],
 		"wall": Color(0.46, 0.4, 0.34), "roof": Color(0.42, 0.18, 0.14), "acc": Color(0.6, 0.22, 0.15), "vest": Color(0.62, 0.2, 0.15), "cloth": Color(0.26, 0.22, 0.2)},
-	"ame": {"name": "Kirisame Butai", "kanji": "霧雨", "full": "Amegakure Kirisame Butai (Çisenti Birliği)", "mask": ["anbu_kus"],
+	"ame": {"name": "Kirisame Butai", "kanji": "霧雨", "full": "Amegakure Kirisame Butai (Çisenti Birliği)", "mask": ["ame_anbu", "ame_anbu_sansho", "ame_anbu_kasa"],
 		"wall": Color(0.28, 0.3, 0.33), "roof": Color(0.18, 0.2, 0.22), "acc": Color(0.45, 0.4, 0.62), "vest": Color(0.4, 0.42, 0.48), "cloth": Color(0.2, 0.2, 0.24)},
 	# Kusagakure: Hōzuki-jō efendilerinin (Mui'nin klanı, Katon: Tenrō) Çimen Ülkesi'ni gözeten birliği (2026-12-01, kullanıcı isteği)
-	"kusa": {"name": "Tenrō-shū", "kanji": "天牢衆", "full": "Kusagakure Tenrō-shū (Göksel Zindan Birliği)", "mask": ["anbu_kedi", "anbu_kus"],
+	"kusa": {"name": "Tenrō-shū", "kanji": "天牢衆", "full": "Kusagakure Tenrō-shū (Göksel Zindan Birliği)", "mask": ["kusa_anbu", "kusa_anbu_kamakiri", "kusa_anbu_hozuki"],
 		"wall": Color(0.36, 0.4, 0.3), "roof": Color(0.2, 0.26, 0.18), "acc": Color(0.75, 0.3, 0.12), "vest": Color(0.42, 0.5, 0.34), "cloth": Color(0.16, 0.2, 0.14)},
+	# küçük köylerin gizli birlikleri (2026-12-05: köye özel ANBU takımı + maskesi; animede adları geçmez, köyün doğasına göre Japonca ad)
+	"oto": {"name": "Onkyō Butai", "kanji": "音響", "full": "Otogakure Onkyō Butai (Yankı Birliği)", "mask": ["oto_anbu", "oto_anbu_hebi", "oto_anbu_ju"],
+		"wall": Color(0.3, 0.28, 0.34), "roof": Color(0.2, 0.17, 0.26), "acc": Color(0.38, 0.22, 0.5), "vest": Color(0.62, 0.6, 0.66), "cloth": Color(0.17, 0.16, 0.2)},
+	"taki": {"name": "Bakuryū Butai", "kanji": "瀑流", "full": "Takigakure Bakuryū Butai (Çağlayan Birliği)", "mask": ["taki_anbu", "taki_anbu_kabuto", "taki_anbu_nami"],
+		"wall": Color(0.34, 0.4, 0.4), "roof": Color(0.14, 0.3, 0.32), "acc": Color(0.2, 0.5, 0.52), "vest": Color(0.2, 0.5, 0.52), "cloth": Color(0.1, 0.15, 0.2)},
+	"yu": {"name": "Yukemuri Butai", "kanji": "湯煙", "full": "Yugakure Yukemuri Butai (Buhar Birliği)", "mask": ["yu_anbu", "yu_anbu_tanuki", "yu_anbu_kappa"],
+		"wall": Color(0.5, 0.42, 0.34), "roof": Color(0.3, 0.2, 0.16), "acc": Color(0.5, 0.2, 0.16), "vest": Color(0.72, 0.62, 0.46), "cloth": Color(0.22, 0.17, 0.14)},
+	"shimo": {"name": "Sōjin Butai", "kanji": "霜刃", "full": "Shimogakure Sōjin Butai (Kırağı Kılıcı Birliği)", "mask": ["shimo_anbu", "shimo_anbu_usagi", "shimo_anbu_yuki"],
+		"wall": Color(0.5, 0.54, 0.58), "roof": Color(0.26, 0.3, 0.36), "acc": Color(0.42, 0.62, 0.8), "vest": Color(0.42, 0.5, 0.58), "cloth": Color(0.18, 0.21, 0.26)},
+	"tani": {"name": "Kyōkoku Butai", "kanji": "峡谷", "full": "Tanigakure Kyōkoku Butai (Kanyon Birliği)", "mask": ["tani_anbu", "tani_anbu_washi", "tani_anbu_tokage"],
+		"wall": Color(0.6, 0.44, 0.3), "roof": Color(0.42, 0.26, 0.18), "acc": Color(0.55, 0.32, 0.22), "vest": Color(0.7, 0.5, 0.3), "cloth": Color(0.28, 0.2, 0.14)},
 }
 
 
@@ -35,6 +46,10 @@ static func look(vid: String, i := 0) -> Dictionary:
 		L["top"] = u["cloth"]; L["top2"] = u["cloth"]; L["pants"] = u["cloth"]
 		L["vest"] = u["vest"]
 	L["face_style"] = u["mask"][i % u["mask"].size()]
+	if u.has("head"):   # Suna ANBU: başı beyaz sargıyla sarılı (ref Suna_Assassin_Captain)
+		L["head_style"] = u["head"][0]
+		L["headgear"] = u["head"][1]
+		L["band_style"] = "none"
 	return L
 
 

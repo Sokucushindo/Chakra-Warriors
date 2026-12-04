@@ -949,16 +949,18 @@ func _finish_job(sq: Dictionary) -> void:
 		Missions._rep(Progress.home(), {"D": 1, "C": 2, "B": 4, "A": 7, "S": 12}[req["rank"]])
 		sq["status"] = "hazır"
 		add_log(LazyFx.g("Lang").t("✔ %s başarıyla döndü: %s (ücret %d, köyün payı +%d Ryō)") % [sq["name"], req["title"], int(req["pay"]), cut])
-		Hud.msg(LazyFx.g("Lang").t("Kage masası: %s görevi başardı (köyün payı +%d Ryō)") % [sq["name"], cut], LazyFx.g("UI").GOOD)
+		sq["report"] = {"ok": true, "title": req["title"], "rank": req["rank"], "client": req["client"], "pay": int(req["pay"]), "cut": cut, "lost": "", "heal": 0.0, "day": int(k["day"])}
 	else:
 		sq["morale"] = maxi(10, int(sq["morale"]) - 20)
 		var heal_days = maxf(0.5, 2.0 - int(k["upg"].get("hastane", 0)) * 0.5)
 		sq["status"] = "yaralı"
 		sq["busy"] = heal_days * DAY_LEN
 		var lost = ""
+		var lost_name := ""
 		if randf() < (0.25 - int(k["upg"].get("hastane", 0)) * 0.07) and (sq["members"] as Array).size() > 2:
 			var who = (sq["members"] as Array).pop_back()
 			lost = " — %s şehit düştü. Adı Anıt Taşı'na yazıldı." % who["name"]
+			lost_name = String(who["name"])
 			if who.has("pid"):   # gerçek kişi: klan kaydından düşer (şehit derdi, yas, nüfus)
 				var CFk = LazyFx.g("ClanFolk")
 				var pp: Dictionary = CFk.rec(Progress.home(), String(who["cid"])).get("m", {}).get(String(who["pid"]), {})
@@ -967,8 +969,10 @@ func _finish_job(sq: Dictionary) -> void:
 		sq["power"] = _sum_pow(sq)
 		Missions._rep(Progress.home(), -3)
 		add_log("✘ %s başarısız: %s%s" % [sq["name"], req["title"], lost])
-		Hud.msg("Kage masası: %s görevde başarısız oldu%s" % [sq["name"], lost], LazyFx.g("UI").BAD)
+		sq["report"] = {"ok": false, "title": req["title"], "rank": req["rank"], "client": req["client"], "pay": int(req["pay"]), "cut": 0, "lost": lost_name, "heal": heal_days, "day": int(k["day"])}
 	sq["job"] = {}
+	# 2026-12-05 kullanıcı: "göreve gönderdiğimiz kişiler gelip görevle ilgili rapor versin" — lider gelir, raporu bizzat verir
+	LazyFx.g("KageOffice").report_arrived((k["squads"] as Array).find(sq))
 
 
 func _sum_pow(sq: Dictionary) -> int:

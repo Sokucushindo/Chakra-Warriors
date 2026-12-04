@@ -388,14 +388,13 @@ static func taki_house(b: Builder, x: float, n: float, wdt: float, dep: float, f
 	b.box(P.call(0, 0, top + 0.1), Vector3(bw + 2.2, 0.2, bd + 2.2), rc.darkened(0.3), yaw, false)
 	b.roof(P.call(0, 0, top + 0.18), Vector3(bw + 2.0, rh, bd + 2.0), rc, yaw)
 	b.box(P.call(0, 0, top + 0.18 + rh), Vector3(bw * 0.6, 0.22, 0.4), Color(0.3, 0.4, 0.22), yaw, false)
-	if rng.randf() < 0.45:   # sivri köşe kulesi
+	if rng.randf() < 0.45:   # köşe kulesi (alçak çatılı)
 		var sx2 := -1.0 if rng.randf() < 0.5 else 1.0
 		var tp: Vector3 = P.call(sx2 * (bw * 0.5 - 1.6), -bd * 0.5 + 1.6, 0.0)
 		b.box(Vector3(tp.x, top + 1.6, tp.z), Vector3(3.2, 3.2, 3.2), c.lightened(0.04), yaw)
 		for q in 3:
 			b.box(P.call(sx2 * (bw * 0.5 - 1.6) - 0.8 + q * 0.8, -bd * 0.5 - 0.02, top + 1.7), Vector3(0.08, 1.4, 0.05), post, yaw, false)
-		var cp := b.w(Vector3(tp.x, top + 3.2 + 2.6, tp.z))
-		b._mb(cp).add("cone", cp, Vector3(5.0, 5.2, 5.0), rc.lightened(0.04), Vector3(0, 45 - yaw, 0), 4)
+		b.roof(Vector3(tp.x, top + 3.2, tp.z), Vector3(4.6, 1.5, 4.6), rc.lightened(0.04), yaw)   # alçak kırma (sivri külah kaldırıldı 2026-12-05)
 	# nem: duvar dibi yosun, saçaktan sarmaşık, eğrelti öbekleri
 	var moss := Color(0.28, 0.4, 0.22)
 	for side in [-1.0, 1.0]:

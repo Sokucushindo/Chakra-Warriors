@@ -91,14 +91,99 @@ static func event_talk(eid: int) -> void:
 	Hud.dialog(String(r["who"]), "%s\n%s" % [L().t(String(ev["title"])), L().t(String(ev["text"]))], opts)
 
 
-## Makamda bekleyen takım liderleri (hazır takımlar)
+## Makamda bekleyen takım liderleri: hazır takımlar + raporunu henüz vermemiş dönen takımlar (yaralı da olsa lider raporla gelir)
 static func ready_squads() -> Array:
 	var out := []
 	var sq: Array = Kage.st()["squads"]
 	for i in sq.size():
-		if sq[i]["status"] == "hazır" and not (sq[i]["members"] as Array).is_empty():
+		if (sq[i]["members"] as Array).is_empty():
+			continue
+		if sq[i]["status"] == "hazır" or not (sq[i].get("report", {}) as Dictionary).is_empty():
 			out.append(i)
 	return out
+
+
+# ------------------------------------------------------------------ GÖREV RAPORU (2026-12-05)
+## Görev biten takımın lideri Kage'yi bulur: köydeysen (dışarıda) yürüyüp gelir ve raporu yüz yüze verir; değilsen ulak şahin
+## haber getirir, lider makamda raporuyla bekler. Rapor: görev, müşteri, yolda olanlar, sonuç, ücret / köy payı, kayıp, yaralılar.
+## Kage'nin tepkisi takımın moralini etkiler (öv / prim / teselli / hesap sor).
+const OK_LINES := [
+	"Yolda bir haydut çetesine rastladık; kimseye zarar gelmeden dağıttık.",
+	"Hedefe gece vardık, kimse bizi görmeden işi bitirdik.",
+	"Sınırda yabancı bir köyün ninjalarıyla burun buruna geldik; çatışmaya girmeden çekildiler.",
+	"Müşteri çok memnun kaldı, köyümüze selam ve teşekkür gönderdi.",
+	"İş sanıldığından uzun sürdü ama plana sadık kaldık.",
+	"Yağmur yüzünden iz kaybettik, %s izi yeniden buldu.",
+	"%s bu görevde gerçekten göze çarptı; terfiyi hak ediyor.",
+]
+const FAIL_LINES := [
+	"Hedef beklediğimizden çok daha güçlüydü.",
+	"Pusuya düştük; takımı kurtarmak için geri çekilme emri verdim.",
+	"İstihbarat yanlıştı: karşımızda bir jōnin vardı.",
+	"Müşteri bize her şeyi anlatmamış; tuzağın içine yürüdük.",
+	"Kötü hava ve yorgunluk... hata benim, Kage-sama.",
+]
+
+
+static func _report_text(sq: Dictionary, rp: Dictionary) -> String:
+	var mem: Array = sq["members"]
+	var other: String = String(mem[randi() % mem.size()]["name"]) if mem.size() > 0 else ""
+	var lines: Array = OK_LINES if bool(rp["ok"]) else FAIL_LINES
+	var ln: String = L().t(String(lines[randi() % lines.size()]))
+	if "%s" in ln:
+		ln = ln % other
+	var head: String = L().t("Kage-sama, %s döndü. Görev: %s (%s-rank, müşteri: %s).") % [String(sq["name"]), L().t(String(rp["title"])), String(rp["rank"]), L().t(String(rp["client"]))]
+	var tail := ""
+	if bool(rp["ok"]):
+		tail = L().t("Görev başarılı. Ücret %d Ryō; köyün payı %d Ryō hazineye girdi.") % [int(rp["pay"]), int(rp["cut"])]
+	else:
+		tail = L().t("Görevi başaramadık. Takım yaralı; hastanede %.1f gün dinlenecekler.") % float(rp["heal"])
+		if String(rp["lost"]) != "":
+			tail += " " + L().t("%s şehit düştü... Onu geri getiremedim.") % String(rp["lost"])
+	return "%s\n%s\n%s" % [head, ln, tail]
+
+
+static func _report_opts(i: int, who: String) -> Array:
+	var sq: Dictionary = Kage.st()["squads"][i]
+	var rp: Dictionary = sq.get("report", {})
+	var done := func(mor: int, cost: int, reply: String):
+		var s2: Dictionary = Kage.st()["squads"][i]
+		if cost > 0:
+			if int(Kage.st()["funds"]) < cost:
+				Hud.msg(L().t("Hazinede yeterli Ryō yok."), LazyFx.g("UI").BAD)
+				return
+			Kage.st()["funds"] = int(Kage.st()["funds"]) - cost
+		s2["morale"] = clampi(int(s2["morale"]) + mor, 10, 100)
+		s2.erase("report")
+		Kage.add_log(L().t("%s raporunu verdi.") % String(s2["name"]))
+		Hud.dialog(who, L().t(reply), [])
+	if bool(rp.get("ok", false)):
+		return [
+			{"label": L().t("Takımı öv (moral +5)"), "cb": func(): done.call(5, 0, "Sağ olun, Kage-sama! Takım bunu duyunca çok sevinecek.")},
+			{"label": L().t("Prim ver (−2.000 Ryō, moral +12)"), "cb": func(): done.call(12, 2000, "Bu cömertliğinizi unutmayacağız, Kage-sama!")},
+			{"label": L().t("Raporu al, devam et"), "cb": func(): done.call(0, 0, "Emredersiniz.")},
+		]
+	return [
+		{"label": L().t("Teselli et (moral +8)"), "cb": func(): done.call(8, 0, "...Teşekkürler, Kage-sama. Bir dahakine sizi utandırmayacağız.")},
+		{"label": L().t("Hesap sor (moral −5)"), "cb": func(): done.call(-5, 0, "Haklısınız. Hatamızın bedelini ödeyeceğiz.")},
+	]
+
+
+static func report_arrived(i: int) -> void:
+	if i < 0 or not Kage.is_kage():
+		return
+	var sq: Dictionary = Kage.st()["squads"][i]
+	var rp: Dictionary = sq.get("report", {})
+	if rp.is_empty() or (sq["members"] as Array).is_empty():
+		return
+	var who: String = String(sq["members"][0]["name"])
+	var home := Progress.home()
+	var pl = Game.player
+	var in_village: bool = pl != null and LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) == home and (Interiors.inst == null or Interiors.inst.inside == "")
+	if in_village and not Missions.quiet():
+		LazyFx.g("ClanIssues").messenger(home, "", _report_text(sq, rp), false, home, "%s — %s" % [who, String(sq["name"])], leader_look(sq), _report_opts(i, who))
+	else:
+		Hud.banner(L().t("ULAK ŞAHİN"), L().t("%s döndü; lider %s raporunu vermek için makamınızda bekliyor.") % [String(sq["name"]), who], Color(1, 0.8, 0.4))
 
 
 static func leader_look(sq: Dictionary) -> Dictionary:
@@ -118,13 +203,19 @@ static func squad_talk(i: int) -> void:
 		return
 	var sq: Dictionary = k["squads"][i]
 	var who: String = String(sq["members"][0]["name"])
+	if not (sq.get("report", {}) as Dictionary).is_empty():   # önce görev raporu
+		Hud.dialog(who, _report_text(sq, sq["report"]), _report_opts(i, who))
+		return
+	if sq["status"] != "hazır":
+		Hud.dialog(who, L().t("Takım hâlâ hastanede, Kage-sama. Toparlanınca emrinizi bekleyeceğiz."), [])
+		return
 	var names: Array = (sq["members"] as Array).slice(1).map(func(m): return "%s (%s)" % [m["name"], L().t(String(m["rank"]))])
 	var txt: String = L().t("%s hazır, Kage-sama. Yanımda %s. Takım gücü %d, moral %d.") % [String(sq["name"]), ", ".join(PackedStringArray(names)), int(sq["power"]), int(sq["morale"])]
 	var opts := []
 	for rq in k["requests"]:
 		var rid := int(rq["id"])
 		var ch: float = Kage.success_chance(sq, rq)
-		opts.append({"label": L().t("[%s] %s — %s, %d Ryō (başarı %%%d)") % [rq["rank"], L().t(String(rq["title"])), L().t(String(rq["client"])), int(rq["pay"]), int(ch * 100)], "cb": func():
+		opts.append({"label": L().t("[%s] %%%d başarı · %s — %s, %d Ryō") % [rq["rank"], int(ch * 100), L().t(String(rq["title"])), L().t(String(rq["client"])), int(rq["pay"])], "cb": func():
 			Kage.assign(i, rid)
 			Hud.dialog(who, L().t("Emredersiniz. Takım hemen yola çıkıyor.") if ch >= 0.4 else L().t("...Zor bir iş. Ama emredersiniz; yola çıkıyoruz."), [])
 			for n in Game.get_tree().get_nodes_in_group("talkers"):

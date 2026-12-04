@@ -931,6 +931,9 @@ func dialog(title: String, text: String, options: Array) -> void:
 	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(grad)
 	var many = options.size() > 4
+	for o in options:   # 2026-12-04 Discord: uzun seçenek dar sütunda kesiliyordu (görev başarı şansı görünmüyordu) -> geniş düzen
+		if Lang.t(String(o.get("label", ""))).length() > 40:
+			many = true
 	var box = PanelContainer.new()
 	box.add_theme_stylebox_override("panel", LazyFx.g("UI").ink_panel(0.88, 22))
 	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -1025,6 +1028,7 @@ func _pill(text: String, cb: Callable, w: float, muted := false) -> Button:
 	b.custom_minimum_size = Vector2(w, 44)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.clip_text = true
+	b.tooltip_text = text if text.length() > 60 else ""   # kesilirse üzerine gelince tamamı
 	b.add_theme_font_override("font", LazyFx.g("UI").font(not muted))
 	b.add_theme_font_size_override("font_size", 16)
 	var n = LazyFx.g("UI").brush(Color(0, 0, 0, 0.3 if muted else 0.6), "a", 8)

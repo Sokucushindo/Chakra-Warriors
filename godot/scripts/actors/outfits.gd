@@ -338,12 +338,21 @@ static func roll(arch: String, village := "") -> Dictionary:
 	if CIV_WEAR.has(arch):
 		var opts: Array = CIV_WEAR[arch]
 		var csid: String = String(opts[randi() % opts.size()])
+		# köyün kendi sivil kıyafetleri (core/village_wear, köy temasında 10 set): sokak halkının çoğu bunları giyer; kendi renkleriyle kalır
+		var vw: Dictionary = load("res://scripts/core/village_wear.gd").VILLAGE
+		var own := false
+		if vw.has(village) and randf() < float({"civ": 0.75, "farmer": 0.5, "worker": 0.5, "merchant": 0.55, "elder": 0.6, "traveler": 0.2}.get(arch, 0.0)):
+			var vl: Array = vw[village]
+			csid = String(vl[randi() % vl.size()])
+			if arch == "elder":
+				csid = String(vl[vl.size() - 1])
+			own = true
 		if arch == "guard" and village != "tetsu":
 			csid = ""
 		if csid != "":
 			var clean := wear_set(L, csid)
 			var pal: Array = CIV_DYE.get(arch, [])
-			if not pal.is_empty():
+			if not pal.is_empty() and not own:
 				var d1: Color = _p(pal)
 				var d2: Color = _p(pal).darkened(0.35)
 				clean["set_dye"] = [d1.to_html(false), d2.to_html(false)]
@@ -456,9 +465,21 @@ const CIV_DYE := {
 const ANBU_WEAR := ["set_anbu_konoha", "set_anbu_konoha", "set_anbu_yami", "set_anbu_kasumi", "set_anbu_wakate"]
 
 
+## Köylerin kendi ANBU maskesi: [kaptan, er]
+const ANBU_MASK := {"suna": ["suna_hannya", "suna_anbu", "suna_anbu_sasori"], "kiri": ["kiri_anbu", "avci_maske", "kiri_anbu_same"], "kumo": ["kumo_anbu_kaptan", "kumo_anbu", "kumo_anbu_kumo"], "iwa": ["iwa_anbu_kaptan", "iwa_anbu", "iwa_anbu_yama"], "kusa": ["kusa_anbu", "kusa_anbu_kamakiri", "kusa_anbu_hozuki"], "ame": ["ame_anbu", "ame_anbu_sansho", "ame_anbu_kasa"], "oto": ["oto_anbu", "oto_anbu_hebi", "oto_anbu_ju"], "taki": ["taki_anbu", "taki_anbu_kabuto", "taki_anbu_nami"], "yu": ["yu_anbu", "yu_anbu_tanuki", "yu_anbu_kappa"], "shimo": ["shimo_anbu", "shimo_anbu_usagi", "shimo_anbu_yuki"], "tani": ["tani_anbu", "tani_anbu_washi", "tani_anbu_tokage"]}   # [kaptan, erler...] (en az 3 maske; 2026-12-05)
+
+
 static func anbu_wear(L: Dictionary, captain := false) -> Dictionary:
 	var pool: Array = ANBU_WEAR.filter(func(sid): return not Gear.item(sid).is_empty() and not (Gear.item(sid).get("parts", []) as Array).is_empty())
 	var sid := "set_anbu_kaptan" if captain and not Gear.item("set_anbu_kaptan").is_empty() else (String(_p(pool)) if not pool.is_empty() else "")
+	var vsets := []   # köyün kendi ANBU takımları (her köyde 3 çeşit): kaptan "Taichō" çeşidini, erler ilk ikisinden birini giyer
+	for vs in Gear.ANBU_VID:
+		if String(vs).begins_with("set_") and Gear.ANBU_VID[vs] == String(L.get("village", "")) and not Gear.item(vs).is_empty():
+			vsets.append(vs)
+	if not vsets.is_empty():
+		var cap3: Array = vsets.filter(func(s): return String(s).ends_with("_3"))
+		var er: Array = vsets.filter(func(s): return not String(s).ends_with("_3"))
+		sid = String(cap3[0]) if captain and not cap3.is_empty() else String(_p(er if not er.is_empty() else vsets))
 	if sid == "":
 		return L
 	var out := wear_set(L, sid)
@@ -468,6 +489,14 @@ static func anbu_wear(L: Dictionary, captain := false) -> Dictionary:
 	out["face_style"] = L.get("face_style")
 	out["facegear"] = L.get("facegear")
 	out["village"] = L.get("village")
+	var vm: Array = ANBU_MASK.get(String(L.get("village", "")), [])
+	if not vm.is_empty() and String(L.get("face_style", "")).begins_with("anbu_"):   # köyün kendi ANBU maskesi [kaptan, er]
+		out["face_style"] = vm[0] if captain else String(_p(vm.slice(1)))
+	if String(L.get("village", "")) == "suna" and String(L.get("face_style", "")).begins_with("anbu_"):   # Suna ANBU kendi maskesi + beyaz baş sargısı
+		out["face_style"] = "suna_hannya" if captain else String(_p(["suna_anbu", "suna_anbu_sasori"]))
+		out["head_style"] = "sarashi_zukin"
+		out["headgear"] = Color(0.9, 0.88, 0.82)
+		out["band_style"] = "none"
 	return out
 
 

@@ -1,5 +1,6 @@
 class_name BuildSites
 extends RefCounted
+const STREET_STALLS = preload("res://scripts/world/street_stalls.gd")
 const FacadeKit = preload("res://scripts/world/facade_kit.gd")
 const GardenKit = preload("res://scripts/world/garden_kit.gd")
 ## Konoha dışındaki köyler ve önemli yerler (anime ölçeği: köyler kilometrelerce, simge yapılar yüzlerce metre).
@@ -209,7 +210,7 @@ static func _gates(parent: Node3D, v: Dictionary) -> void:
 	var st: Array = GATE_STYLE.get(v["id"], [Color(0.45, 0.3, 0.2), Color(0.62, 0.2, 0.18)])
 	var r = float(v["r"]) * 0.95
 	# kayalık surlu köy (Suna, Kiri): kapı kanatları sur boşluğunu kayalara kadar kapatır (eskiden boşluğun ortasında yalnız duruyordu)
-	var gap = {"suna": 9.0, "kiri": 13.0}.get(v["id"], 0.0)
+	var gap = {"suna": 0.001, "kiri": 13.0}.get(v["id"], 0.0)   # Suna: kapı dar kanyon geçidinin içinde, kanat yok (2026-12-05)
 	var ring = RING_WALLS.get(v["id"])
 	if ring != null:
 		# örülü sur: kapı dikmeleri surun boşluğuna tam oturur (kanat/kule gerekmez)
@@ -366,6 +367,28 @@ static func _shop_row(b: Builder, style: String, rng: RandomNumberGenerator, inn
 		b.kanji(Vector3(q.x + so.x * 1.01, g + 4.3, q.y + so.y * 1.01), String(sh[4]), 0.8, Color(0.12, 0.1, 0.1), yaw)
 		var door = q + fd * (hd * 0.5 + 1.4)
 		b.interact(Vector3(door.x, g, door.y), 3.0, "enter", String(sh[1]), {"room": sh[0], "alias": sh[3], "vid": v["id"], "out": b.w(Vector3(door.x, g, door.y))})
+	# küçük köylerin kendi yemeği (2026-12-05): ilk kapı caddesinin iki yanında birer yemek tezgâhı (StreetStalls; büyük beşin kendi pazarı var)
+	if not String(v["id"]) in ["konoha", "suna", "kiri", "kumo", "iwa"]:
+		var frng := RandomNumberGenerator.new()
+		frng.seed = hash(String(v["id"]) + "_yemek")
+		var fdir := Vector2(sin(deg_to_rad(ga)), cos(deg_to_rad(ga)))
+		if b.key == "tani":
+			fdir = Vector2(0, 1)
+		var fn := Vector2(-fdir.y, fdir.x)
+		var put := 0
+		for k in 16:
+			if put >= 2:
+				break
+			var s := 1.0 if k % 2 == 0 else -1.0
+			var fq: Vector2 = fdir * (d0 * 0.7 + float(k / 2) * 9.0) + fn * s * 9.5
+			var wf: Vector3 = b.w(Vector3(fq.x, 0, fq.y))
+			wf.y = Game.terrain_height(wf.x, wf.z)
+			if Game.road_edge_dist(wf.x, wf.z) < 1.0 or not b.area_free(Vector2(wf.x, wf.z), 3.4):
+				continue
+			var fw: Vector3 = b.w(Vector3(fq.x - fn.x * s, 0, fq.y - fn.y * s)) - b.w(Vector3(fq.x, 0, fq.y))
+			STREET_STALLS.stall(b, STREET_STALLS.frame(wf, fw), String(v["id"]), put, frng)
+			b.add_solid(wf, 3.0, 2.0, atan2(fw.x, fw.z))
+			put += 1
 	# bu köyde doğanların evi (Konoha'nınki kendi kurulumunda): kapı yalnız köyün kendi ninjasına açılır
 	if String(v["id"]) != "konoha" and (r >= 700.0 or Progress.HOME_VILLAGES.has(String(v["id"]))):   # başlangıç köyünde (Kusa) de oyuncu evi
 		var hr = RandomNumberGenerator.new()
@@ -554,6 +577,10 @@ static func far_silhouette(parent: Node3D, v: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Sunagakure: katmanlı kaya krateri içinde kerpiç kubbe şehir
 static func suna(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-04 gece: köy baştan elle 3B (suna_b/village.gd: şehir planı, ekonomik bölgeler, binalar, arena); OLDB=1 eski köy
+	if OS.get_environment("OLDB") == "" and ResourceLoader.exists("res://scripts/world/suna_b/village.gd"):
+		await load("res://scripts/world/suna_b/village.gd").build(parent, v)
+		return
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Suna")
 	b.view_dist = 2500.0   # köy içinden/surdan tümü görünür; uzakta siluet devralır (6000 m'de 14M üçgen hep çiziliyordu)
 	var rng = _rng(2)
@@ -741,6 +768,10 @@ static func _crag_ring(b: Builder, r: float, hmin: float, hmax: float, thick: fl
 
 # ------------------------------------------------------------------ Kirigakure: göl kıyısında sisli kule şehri, kanallar, iskeleler
 static func kiri(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-04 gece: köy baştan elle 3B (kiri_b/village.gd: şehir planı, ekonomik bölgeler, binalar, arena); OLDB=1 eski köy
+	if OS.get_environment("OLDB") == "" and ResourceLoader.exists("res://scripts/world/kiri_b/village.gd"):
+		await load("res://scripts/world/kiri_b/village.gd").build(parent, v)
+		return
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Kiri")
 	b.view_dist = 6000.0
 	var rng = _rng(3)
@@ -845,6 +876,10 @@ static func kiri(parent: Node3D, v: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Kumogakure: bulutlar arasında katmanlı kaya sütunları, tepelerinde şehir
 static func kumo(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-04 gece: köy baştan elle 3B (kumo_b/village.gd: şehir planı, ekonomik bölgeler, binalar, arena); OLDB=1 eski köy
+	if OS.get_environment("OLDB") == "" and ResourceLoader.exists("res://scripts/world/kumo_b/village.gd"):
+		await load("res://scripts/world/kumo_b/village.gd").build(parent, v)
+		return
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Kumo")
 	b.view_dist = 6000.0
 	var rng = _rng(4)
@@ -1017,6 +1052,10 @@ static func kumo(parent: Node3D, v: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Iwagakure: kayaya oyulmuş kule şehir, asma köprüler
 static func iwa(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-04 gece: köy baştan elle 3B (iwa_b/village.gd: şehir planı, ekonomik bölgeler, binalar, arena); OLDB=1 eski köy
+	if OS.get_environment("OLDB") == "" and ResourceLoader.exists("res://scripts/world/iwa_b/village.gd"):
+		await load("res://scripts/world/iwa_b/village.gd").build(parent, v)
+		return
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Iwa")
 	b.view_dist = 6000.0
 	var rng = _rng(5)
@@ -1156,6 +1195,10 @@ static func iwa(parent: Node3D, v: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Amegakure: göl üstünde koyu sanayi kuleleri, borular, yüzlü merkez kule
 static func ame(parent: Node3D, v: Dictionary) -> void:
+	# 2026-12-05 gece: köy baştan elle 3B (ame_b/village.gd: boru demetli kuleler, Pain kulesi iblis başları, Ame evleri); OLDB=1 eski köy
+	if OS.get_environment("OLDB") == "" and ResourceLoader.exists("res://scripts/world/ame_b/village.gd"):
+		await load("res://scripts/world/ame_b/village.gd").build(parent, v)
+		return
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Ame")
 	b.view_dist = 6000.0
 	var rng = _rng(6)
@@ -1875,27 +1918,10 @@ static func taki(parent: Node3D, v: Dictionary) -> void:
 	var hx = -96.0
 	var hn = -262.0
 	var hy = b._ground_off(hx, hn, 20.0).x
-	var wd = Color(0.52, 0.36, 0.24)
-	var pk = Color(0.74, 0.38, 0.36)
 	b.box(Vector3(hx, hy + 1.0, hn), Vector3(30, 2.0, 20), Color(0.5, 0.47, 0.42))
-	b.box(Vector3(hx, hy + 6.0, hn), Vector3(26, 8.0, 16), wd)
-	b.box(Vector3(hx, hy + 6.5, hn - 8.3), Vector3(24, 0.4, 1.2), wd.darkened(0.25), 0, false)   # balkon korkuluğu
-	for k in 6:
-		b.box(Vector3(hx - 11 + k * 4.4, hy + 4.2, hn - 8.6), Vector3(0.5, 4.4, 0.5), wd.darkened(0.3), 0, false)
-	var yy: float = hy + 2.4
-	while yy < hy + 9.8:   # tahta çizgileri
-		b.box(Vector3(hx, yy, hn - 8.03), Vector3(26, 0.05, 0.03), wd.darkened(0.22), 0, false)
-		yy += 0.5
-	b.roof(Vector3(hx, hy + 10.0, hn), Vector3(30, 7.0, 20), pk)
-	for sx in [-1.0, 1.0]:   # sivri çatılı yan kuleler
-		b.box(Vector3(hx + 11 * sx, hy + 12.0, hn - 4), Vector3(6, 6, 6), wd.lightened(0.04))
-		var cp = b.w(Vector3(hx + 11 * sx, hy + 18.5, hn - 4))
-		b._mb(cp).add("cone", cp, Vector3(8.0, 7.0, 8.0), pk, Vector3(0, 45, 0), 4)
-	var cp2 = b.w(Vector3(hx, hy + 19.0, hn + 2))
-	b._mb(cp2).add("cone", cp2, Vector3(7.0, 8.0, 7.0), pk.darkened(0.06), Vector3(0, 45, 0), 4)
-	b.box(Vector3(hx, hy + 11.8, hn - 9.6), Vector3(5.0, 2.4, 0.4), Color(0.95, 0.88, 0.5), 0, false)
-	b.kanji(Vector3(hx, hy + 11.8, hn - 9.9), "滝", 2.0, Color(0.15, 0.15, 0.2), 0)
-	b.box(Vector3(hx, hy + 4.0, hn - 8.1), Vector3(3.2, 6.0, 0.3), Color(0.25, 0.18, 0.14), 0, false)
+	# 2026-12-05: kutu gövde + yapıştırma çatılar yerine elle 3B konak (taki_b/houses.gd head, ref'ten)
+	load("res://scripts/world/taki_b/houses.gd").head(b, hx, hn, hy + 2.0)
+	b.kanji(Vector3(hx, hy + 2.0 + 6.79, hn - 6.06), "滝", 1.3, Color(0.12, 0.12, 0.16), 0)
 	for st in 4:   # ön merdiven
 		b.box(Vector3(hx, hy + 1.6 - st * 0.5, hn - 11.0 - st * 0.8), Vector3(5.0, 0.3, 0.8), Color(0.62, 0.6, 0.56))
 	LazyFx.g("KageHall").door(b, hx, hn - 12.0, hy, "taki", "[F] Gir: Lider Evi (görevler, köy yönetimi)", 7.0)
@@ -2210,34 +2236,10 @@ static func tani(parent: Node3D, v: Dictionary) -> void:
 	var wy: float = Game.tani_water - b.origin.y
 	var tim := Color(0.36, 0.25, 0.16)
 	var sand := Color(0.62, 0.48, 0.35)
-	# --- kanyon duvarları + oyma evler (kat kat), her katta ahşap yürüme yolu, katlar arası merdiven
-	for sx in [-1.0, 1.0]:
-		for k in 14:
-			var n = -L * 0.5 + (k + 0.5) * L / 14.0
-			b.crag(Vector3(150 * sx + rng.randf_range(-15, 15), -6, n), 120, rng.randf_range(110, 150), sand.darkened(rng.randf() * 0.12), k + (20 if sx > 0 else 0), true, rng.randf() * 360.0)
-		for lvl in 4:
-			var y: float = 10.0 + lvl * 22.0
-			b.box(Vector3(97.5 * sx, y - 4.4, 0), Vector3(5.0, 0.4, L * 0.9), tim, 0)                            # yürüme yolu
-			b.box(Vector3(95.2 * sx, y - 3.5, 0), Vector3(0.12, 0.12, L * 0.9), tim.lightened(0.1), 0)            # korkuluk
-			var q := -L * 0.45
-			while q < L * 0.45:
-				b.box(Vector3(95.2 * sx, y - 3.95, q), Vector3(0.14, 1.0, 0.14), tim, 0, false)
-				q += 3.0
-			if lvl > 0:   # merdivenler: alttaki yoldan üst yola zikzak
-				for m in 5:
-					var mn := -L * 0.4 + m * L * 0.2 + float(lvl) * 13.0
-					for st in 22:
-						var t := float(st) / 22.0
-						b.box(Vector3(98.5 * sx, y - 26.4 + t * 22.0, mn + t * 18.0), Vector3(2.4, 0.25, 0.9), tim.lightened(0.05), 0)
-		for k in 30:
-			var n = -L * 0.45 + k * L * 0.9 / 30.0
-			var y = 10 + (k % 4) * 22
-			b.box(Vector3(102 * sx, y, n), Vector3(4, 8, 12), LazyFx.g("VillageStyles").DARK, 0, false)
-			b.box(Vector3(100.2 * sx, y, n), Vector3(0.3, 6.0, 9.0), Color(0.5, 0.36, 0.22), 0, false)           # ahşap cephe
-			b.box(Vector3(100.0 * sx, y - 0.8, n), Vector3(0.2, 3.2, 1.6), LazyFx.g("VillageStyles").DARK, 0, false)   # kapı
-			for w in [-3.0, 3.0]:
-				b.box(Vector3(100.0 * sx, y + 0.8, n + w), Vector3(0.2, 1.2, 1.4), Color(0.996, 0.749, 0.502) if rng.randf() < 0.4 else Color(0.18, 0.14, 0.11), 0, false)
-			b.box(Vector3(99 * sx, y + 4.6, n), Vector3(10, 0.4, 17), Color(0.55, 0.25, 0.18), 0, false)
+	# --- kanyon (2026-12-05 baştan, elle 3B): katmanlı kumtaşı duvar, kat kat kaya sekileri, sekilerde kaya evleri, oyma merdivenler
+	await load("res://scripts/world/tani_b/canyon.gd").build(b, L)
+	if not is_instance_valid(b.root):
+		return
 	await _yield()
 	# --- nehir: su yüzeyi, kıyıda taşlar, ahşap köprüler (yollar setle geçer), su çarkları
 	LazyFx.g("VillageStyles").water(b, Vector3(RX, wy, 0), Vector2(RW * 2.0 + 2.0, L * 0.92), 0.0, Color(0.26, 0.46, 0.5, 0.86))

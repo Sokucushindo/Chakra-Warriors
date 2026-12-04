@@ -17,10 +17,11 @@ var biome_img: Image
 
 var settings := {
 	"sens": 1.0, "ui_scale": 1.0, "fov": 70.0, "music": 0.5, "sfx": 0.8, "view": 1.0, "fullscreen": false, "display": "", "win_mode": "", "resolution": "",
-	"shadows": true, "outline": true, "dreamy": false, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
+	"shadows": true, "outline": false, "dreamy": false, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
 	"vsync": true, "max_fps": 60, "frame_v": 1,   # dikey eşitleme, FPS sınırı (0: sınırsız; 2026-12-02 varsayılan 60: kart boşuna 144 çizip ısınıyordu)
 	"master": 1.0,   # ana ses düzeyi (müzik ve efektlerin üstünde)
 	"ui_vol": 1.0, "bg_mute": false,   # arayüz tık sesleri; pencere arka plandayken sessiz
+	"save_dir": "",   # 2026-12-04: kayıt klasörü (boş = AppData; C dolu oyuncu için başka sürücü seçilebilir)
 	"autosave": 10, "shake": 2,   # otomatik kayıt (dakika, 0: kapalı); kamera sarsıntısı (0 kapalı, 1 az, 2 normal)
 	"lang": "",   # arayüz dili: "tr" / "en" ("": bilgisayarın diline göre)
 	# ayrıntılı grafik (kalite ön ayarı bunları birlikte kurar; tek tek de değişir)
@@ -270,7 +271,7 @@ func _ready() -> void:
 	_load_build_info()
 	load_settings()
 	_load_world()
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	DirAccess.make_dir_recursive_absolute(save_dir())
 
 
 func _load_build_info() -> void:
@@ -338,6 +339,7 @@ func _load_world() -> void:
 	_hokage_stair_roads()
 	_ravines_setup()   # Kannabi / Tenchi köprü yarıkları: arazi yaması + yol köprünün üstünden
 	_hozuki_road()     # Kusa -> Hōzuki-jō (kaleyi Kusagakure yönetir)
+	_extra_gate_streets()   # yolsuz ek kapılar (Suna güneybatı kanyonu): merkezden geçidin dışına cadde
 	for ri in range(roads.size()):
 		var pts: PackedVector2Array = roads[ri]["pts"]
 		for si in range(pts.size() - 1):
@@ -1405,8 +1407,23 @@ func _fix_village_roads() -> void:
 		v["gates"] = gl
 
 
+## Ek kapıya (EXTRA_GATES) köy merkezinden geçidin dışına uzanan cadde: evler kapıyı tıkamasın, yürünür yol olsun
+func _extra_gate_streets() -> void:
+	for v in world_info["villages"]:
+		for eg in EXTRA_GATES.get(v["id"], []):
+			var c := Vector2(float(v["x"]), float(v["y"]))
+			var d := Vector2(sin(deg_to_rad(float(eg))), cos(deg_to_rad(float(eg))))
+			var pts := PackedVector2Array()
+			for f in [0.0, 0.3, 0.6, 0.85, 1.0, 1.15, 1.3, 1.45]:
+				pts.append(c + d * float(v["r"]) * f)
+			roads.append({"a": v["id"], "b": v["id"], "kind": "street", "pts": pts})
+
+
 func _default_gates() -> void:
 	for v in world_info["villages"]:
+		for eg in EXTRA_GATES.get(v["id"], []):
+			if not float(eg) in (v.get("gates", []) as Array):
+				v["gates"] = (v.get("gates", []) as Array) + [float(eg)]
 		if not CRAG_WALLS.has(v["id"]) or not (v.get("gates", []) as Array).is_empty():
 			continue
 		var best := 180.0
@@ -1427,7 +1444,9 @@ func _default_gates() -> void:
 
 
 ## Kayalık surlu köyler (Suna, Kiri): sur halkası yarıçap oranı ve yarı kalınlığı (m). Bu bantta hiçbir şey doğmaz
-const CRAG_WALLS := {"suna": [0.97, 95.0], "kiri": [0.97, 75.0]}
+const CRAG_WALLS := {"suna": [0.995, 100.0], "kiri": [0.97, 75.0]}
+## Yolu olmayan ek kapılar (kanyon geçidi): Suna üç geçitli (kullanıcı 2026-12-05)
+const EXTRA_GATES := {"suna": [215.0]}
 
 
 ## Bu nokta bir köyün kayalık surunun içinde mi (görev/olay/NPC yerleşimi için)
@@ -1575,7 +1594,7 @@ func set_quality(q: int) -> void:
 	settings["quality"] = clampi(q, 0, 2)
 	settings["view"] = [0.65, 1.0, 1.3][settings["quality"]]
 	settings["shadows"] = settings["quality"] > 0
-	settings["outline"] = settings["quality"] > 0
+	# anime çizgileri kalite ön ayarıyla açılmaz (2026-12-04 kullanıcı: ilk açılışta çizgi + yumuşak filtre kapalı; isteyen ayardan açar)
 	_quality_details(settings["quality"])
 	apply_graphics()
 
@@ -1819,8 +1838,61 @@ func _fps_tick() -> void:
 
 
 # ------------------------------------------------------------------ kayıt
+## Kayıt klasörü: ayardaki yer (yoksa oluşturulur), olmazsa varsayılan user://kayitlar
+func save_dir() -> String:
+	var d := str(settings.get("save_dir", ""))
+	if d != "" and (DirAccess.dir_exists_absolute(d) or DirAccess.make_dir_recursive_absolute(d) == OK):
+		return d
+	return SAVE_DIR
+
+
+## Seçilebilir kayıt yerleri: [yol, görünen ad]; varsayılan, oyunun klasörü, C dışındaki sürücüler, ayardaki özel yol
+func save_dir_options() -> Array:
+	var out: Array = [["", Lang.t("Varsayılan (AppData)")]]
+	if not OS.has_feature("editor"):
+		out.append([OS.get_executable_path().get_base_dir().path_join("ChakraWarriors_Kayitlar"), Lang.t("Oyunun klasörü")])
+	if OS.get_name() == "Windows":
+		for i in DirAccess.get_drive_count():
+			var dn := DirAccess.get_drive_name(i)
+			if dn.to_upper().begins_with("C"):
+				continue
+			out.append([dn + "/ChakraWarriors_Kayitlar", Lang.t("%s sürücüsü") % dn])
+	var cur := str(settings.get("save_dir", ""))
+	var found := false
+	for o in out:
+		if o[0] == cur:
+			found = true
+	if not found:
+		out.append([cur, cur])
+	return out
+
+
+## Kayıt yerini değiştir: yeni klasör yazılabilir mi dene, eski kayıtları (yedekleriyle) oraya kopyala; eskiler silinmez
+func set_save_dir(path: String) -> bool:
+	var old := save_dir()
+	var nd := SAVE_DIR if path == "" else path
+	if DirAccess.make_dir_recursive_absolute(nd) != OK and not DirAccess.dir_exists_absolute(nd):
+		return false
+	var probe := nd.path_join(".yazma_denemesi")
+	var f := FileAccess.open(probe, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string("ok")
+	f.close()
+	DirAccess.remove_absolute(probe)
+	if ProjectSettings.globalize_path(old) != ProjectSettings.globalize_path(nd):
+		var da := DirAccess.open(old)
+		if da != null:
+			for fn in da.get_files():
+				if fn.begins_with("kayit_") and not FileAccess.file_exists(nd.path_join(fn)):
+					da.copy(old.path_join(fn), nd.path_join(fn))
+	settings["save_dir"] = path
+	save_settings()
+	return true
+
+
 func save_path(slot: int) -> String:
-	return "%s/kayit_%d.json" % [SAVE_DIR, slot]
+	return "%s/kayit_%d.json" % [save_dir(), slot]
 
 
 ## Kayıt yuvasını kalıcı olarak sil
@@ -1828,6 +1900,8 @@ func delete_slot(slot: int) -> void:
 	var p := save_path(slot)
 	if FileAccess.file_exists(p):
 		DirAccess.remove_absolute(p)
+	if FileAccess.file_exists(p + ".bak"):
+		DirAccess.remove_absolute(p + ".bak")
 
 
 ## Kayda yazılan konum: iç mekândaysa (oda dünyanın üstünde kurulur, yüklemede yoktur) kapının dışı — eskiden Hokage
@@ -1849,8 +1923,47 @@ func save_game() -> void:
 		profile["time"] = world.get_time_of_day()
 	profile["saved_at"] = Time.get_datetime_string_from_system(false, true)
 	profile["world_ver"] = WORLD_VERSION
-	var f := FileAccess.open(save_path(int(profile.get("slot", 1))), FileAccess.WRITE)
-	f.store_string(JSON.stringify(profile, " "))
+	var path := save_path(int(profile.get("slot", 1)))
+	if not _write_save(path, JSON.stringify(profile, " ")):
+		Hud.msg(Lang.t("Kayıt yazılamadı! Disk dolu olabilir ya da kayıt klasörüne yazma izni yok. Eski kaydın korunuyor."), Color(1, 0.4, 0.35), 6.0)
+
+
+## Kaydı güvenli yaz (2026-12-04 Discord: "kaydettim, menüye döndüm, her şey gitti"): sayı olmayan değerler (nan / inf)
+## JSON'u bozuyordu -> yükleme kaydı okuyamıyordu. Temizlenir; önce geçici dosyaya yazılır, eski kayıt .bak olarak kalır.
+static func _json_clean(txt: String) -> String:
+	if not ("nan" in txt or "inf" in txt):
+		return txt
+	var re := RegEx.new()
+	re.compile(r"([:\[,]\s*)-?(?:nan|inf)(?=\s*[,\]\}])")
+	return re.sub(txt, "$1 0", true)
+
+
+func _write_save(path: String, txt: String) -> bool:
+	txt = _json_clean(txt)
+	if not DirAccess.dir_exists_absolute(save_dir()):
+		DirAccess.make_dir_recursive_absolute(save_dir())
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_warning("KAYIT yazılamadı: %s (%d)" % [path, FileAccess.get_open_error()])
+		return false   # eski kayıt yerinde kalır (doğrudan üstüne yazmak yarım dosya bırakabilir)
+	f.store_string(txt)
+	f.close()
+	# disk doluysa dosya yarım yazılır (2026-12-04 Discord: C sürücüsünde yer yoktu, kayıt "kayboldu"): boyu tutmazsa
+	# eski kayda dokunulmaz, oyuncu uyarılır
+	if FileAccess.get_file_as_bytes(tmp).size() != txt.to_utf8_buffer().size():
+		DirAccess.remove_absolute(tmp)
+		push_warning("KAYIT yarım yazıldı (disk dolu?): %s" % path)
+		return false
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(path + ".bak"):
+			DirAccess.remove_absolute(path + ".bak")
+		DirAccess.rename_absolute(path, path + ".bak")
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		if FileAccess.file_exists(path + ".bak") and not FileAccess.file_exists(path):
+			DirAccess.rename_absolute(path + ".bak", path)   # yerine koyamadık: eskisi geri
+		return false
+	return true
 
 
 ## Otomatik kayıt (dakikada bir): ana akışta yalnız profilin kopyası alınır; metne çevirme + diske yazma iş parçacığında.
@@ -1877,17 +1990,7 @@ func save_game_async() -> void:
 
 
 func _save_worker(snap: Dictionary, path: String) -> void:
-	var txt := JSON.stringify(snap)
-	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f != null:
-		f.store_string(txt)
-		f.close()
-		if DirAccess.rename_absolute(tmp, path) != OK:
-			var f2 := FileAccess.open(path, FileAccess.WRITE)
-			if f2 != null:
-				f2.store_string(txt)
-				f2.close()
+	_write_save(path, JSON.stringify(snap))
 	_save_done.call_deferred()
 
 
@@ -1899,7 +2002,9 @@ func load_game(slot: int) -> bool:
 	var p := save_path(slot)
 	if not FileAccess.file_exists(p):
 		return false
-	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+	var d = _read_save(p)
+	if d == null and FileAccess.file_exists(p + ".bak"):
+		d = _read_save(p + ".bak")   # son kayıt bozuksa bir önceki
 	if d == null:
 		return false
 	profile = d
@@ -1957,11 +2062,21 @@ func _migrate_jutsu_ids() -> void:
 			inv.erase(k)
 
 
+func _read_save(p: String):
+	var txt := FileAccess.get_file_as_string(p)
+	var d = JSON.parse_string(txt)
+	if d == null and txt != "":
+		d = JSON.parse_string(_json_clean(txt))   # eski bozuk kayıt (nan / inf) kurtarılır
+	return d if d is Dictionary else null
+
+
 func slot_summary(slot: int) -> String:
 	var p := save_path(slot)
 	if not FileAccess.file_exists(p):
 		return ""
-	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+	var d = _read_save(p)
+	if d == null and FileAccess.file_exists(p + ".bak"):
+		d = _read_save(p + ".bak")
 	if d == null:
 		return ""
 	return "%s — %s, Güç %d  (%s)" % [d.get("name", "?"), Data.RANKS[int(d.get("rank", 0))], int(d.get("level", 1)), d.get("saved_at", "")]

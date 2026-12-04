@@ -361,6 +361,105 @@ const SETS := {
 	"set_anbu_byakue": {"name": "ANBU Shōzoku: Byakue", "slot": "set", "price": 3600, "rank": 4, "desc": "Beyaz uzun ANBU paltosu: kapüşon gibi bol yaka, geniş kollar, önü kapalı; altında boğazlı siyah üst, koyu pantolon, baldırda koyu sargı, sandalet.",
 		"stats": {"def": 16, "chakra": 40, "speed": 0.04}, "c1": Color(0.08, 0.08, 0.1), "c2": Color(0.12, 0.12, 0.18),
 		"parts": [["anbu_ayak_sargi", Color(0.1, 0.1, 0.14), Color(0.13, 0.12, 0.2)]]},
+	"set_anbu_kiri": {"name": "ANBU Shōzoku: Kiri", "slot": "set", "price": 3400, "rank": 4, "desc": "Kirigakure ANBU takımı: indirilmiş başlıklı uzun kömür rengi cübbe, gri göğüs zırhı ve iki karın lamı, köşeli omuz levhaları, sargılı kolluklar. Yalnız Kiri ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 19, "chakra": 20, "speed": 0.04}, "c1": Color(0.5, 0.5, 0.52), "c2": Color(0.21, 0.21, 0.23),
+		"parts": [["sandalet", Color(0.12, 0.12, 0.13), Color(0.26, 0.26, 0.28)]]},
+	"set_anbu_kumo": {"name": "ANBU Shōzoku: Kumo", "slot": "set", "price": 3400, "rank": 4, "desc": "Kumogakure Raiun Butai takımı: koyu dar giysi, iki sarı şimşek şeritli beyaz göğüs zırhı, solda iri yuvarlak omuzluk, beyaz kolluk ve tozluk, sarı kuşak. Yalnız Kumo ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 18, "speed": 0.06, "melee": 0.03}, "c1": Color(0.9, 0.9, 0.87), "c2": Color(0.1, 0.11, 0.15),
+		"parts": [["sandalet", Color(0.1, 0.11, 0.15), Color(0.9, 0.9, 0.87)]]},
+	"set_anbu_iwa": {"name": "ANBU Shōzoku: Iwa", "slot": "set", "price": 3400, "rank": 4, "desc": "Iwagakure Ganpeki Butai takımı: kaya katmanı gibi dört kalın lamlı kızıl-kahve zırh, kaba taş omuz blokları, ip kuşak, ağır kalça levhaları, sağ kolu omuza kadar sargılı. Yalnız Iwa ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 23, "hp": 30}, "c1": Color(0.36, 0.17, 0.13), "c2": Color(0.2, 0.15, 0.12),
+		"parts": [["sandalet", Color(0.16, 0.12, 0.1), Color(0.72, 0.66, 0.54)]]},
+	"set_anbu_kusa": {"name": "ANBU Shōzoku: Kusa", "slot": "set", "price": 3400, "rank": 4, "desc": "Kusagakure Tenrō-shū takımı: koyu zeytin giysi, omuzları ve sırtı örten saçaklı hasır pelerin, yeşil göğüs levhası, ot ipi kuşak. Yalnız Kusa ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 17, "speed": 0.07}, "c1": Color(0.32, 0.4, 0.24), "c2": Color(0.16, 0.19, 0.13),
+		"parts": [["sandalet", Color(0.16, 0.19, 0.13), Color(0.32, 0.4, 0.24)]]},
+	"set_anbu_ame": {"name": "ANBU Shōzoku: Ame", "slot": "set", "price": 3400, "rank": 4, "desc": "Amegakure Kirisame Butai takımı: kapüşonlu uzun yağmur pançosu, oluklu mor-gri göğüs levhası, sırta uzanan solunum hortumu. Yalnız Ame ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 19, "chakra": 30}, "c1": Color(0.3, 0.31, 0.36), "c2": Color(0.16, 0.16, 0.19),
+		"parts": [["sandalet", Color(0.16, 0.16, 0.19), Color(0.3, 0.31, 0.36)]]},
+	"set_anbu_oto": {"name": "ANBU Shōzoku: Oto", "slot": "set", "price": 3400, "rank": 4, "desc": "Otogakure takımı: kamuflaj desenli tunik, kalın mor ip kuşak ve arkada iri ip fiyonk, sargılı önkollar, ses dalgalı omuz levhası. Yalnız Oto ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 16, "melee": 0.06}, "c1": Color(0.62, 0.6, 0.66), "c2": Color(0.17, 0.16, 0.2),
+		"parts": [["sandalet", Color(0.17, 0.16, 0.2), Color(0.62, 0.6, 0.66)]]},
+	"set_anbu_taki": {"name": "ANBU Shōzoku: Taki", "slot": "set", "price": 3400, "rank": 4, "desc": "Takigakure takımı: koyu deniz mavisi giysi, şelale şeritli turkuaz göğüs levhası, boynu saran uzun atkı, sağ omuzda katmanlı pullar. Yalnız Taki ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 17, "chakra": 25}, "c1": Color(0.2, 0.5, 0.52), "c2": Color(0.1, 0.15, 0.2),
+		"parts": [["sandalet", Color(0.1, 0.15, 0.2), Color(0.2, 0.5, 0.52)]]},
+	"set_anbu_yu": {"name": "ANBU Shōzoku: Yu", "slot": "set", "price": 3400, "rank": 4, "desc": "Yugakure takımı: bej kapitone yelek, boyunda beyaz havlu, geniş kızıl obi, yastıklı omuz levhaları. Yalnız Yu ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 18, "hp": 25}, "c1": Color(0.72, 0.62, 0.46), "c2": Color(0.22, 0.17, 0.14),
+		"parts": [["sandalet", Color(0.22, 0.17, 0.14), Color(0.72, 0.62, 0.46)]]},
+	"set_anbu_shimo": {"name": "ANBU Shōzoku: Shimo", "slot": "set", "price": 3400, "rank": 4, "desc": "Shimogakure takımı: yatay dikişli dolgulu uzun kaban, omuzları saran kalın beyaz kürk yaka, kürk manşetler. Yalnız Shimo ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 20, "hp": 20}, "c1": Color(0.42, 0.5, 0.58), "c2": Color(0.18, 0.21, 0.26),
+		"parts": [["sandalet", Color(0.18, 0.21, 0.26), Color(0.42, 0.5, 0.58)]]},
+	"set_anbu_tani": {"name": "ANBU Shōzoku: Tani", "slot": "set", "price": 3400, "rank": 4, "desc": "Tanigakure takımı: göğsü sarmal saran aşı boyası bantlar, iki omuzda dörder kaya pulu, kısa omuz pelerini, deri kemer. Yalnız Tani ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 19, "speed": 0.04}, "c1": Color(0.7, 0.5, 0.3), "c2": Color(0.28, 0.2, 0.14),
+		"parts": [["sandalet", Color(0.28, 0.2, 0.14), Color(0.7, 0.5, 0.3)]]},
+	"set_anbu_suna_2": {"name": "ANBU Shōzoku: Suna Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Suna ANBU takımının keşif çeşidi: kısa kapüşonlu kum pelerini, kollar baştan sona sargılı. Yalnız Suna ANBU'su giyer.",
+		"stats": {"def": 19, "speed": 0.05, "melee": 0.04}, "c1": Color(0.4, 0.36, 0.24), "c2": Color(0.09, 0.09, 0.1),
+		"parts": [["sandalet", Color(0.09, 0.09, 0.1), Color(0.86, 0.84, 0.78)]]},
+	"set_anbu_suna_3": {"name": "ANBU Shōzoku: Suna Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Suna ANBU takımının kaptan çeşidi: dize inen bej çöl cübbesi. Yalnız Suna ANBU'su giyer.",
+		"stats": {"def": 19, "speed": 0.05, "melee": 0.04}, "c1": Color(0.4, 0.36, 0.24), "c2": Color(0.09, 0.09, 0.1),
+		"parts": [["sandalet", Color(0.09, 0.09, 0.1), Color(0.86, 0.84, 0.78)]]},
+	"set_anbu_kiri_2": {"name": "ANBU Shōzoku: Kiri Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kiri ANBU takımının keşif çeşidi: cübbesiz, zırhın üstünde çapraz iki kayış, belde koyu önlük. Yalnız Kiri ANBU'su giyer.",
+		"stats": {"def": 19, "chakra": 20, "speed": 0.04}, "c1": Color(0.5, 0.5, 0.52), "c2": Color(0.21, 0.21, 0.23),
+		"parts": [["sandalet", Color(0.12, 0.12, 0.13), Color(0.26, 0.26, 0.28)]]},
+	"set_anbu_kiri_3": {"name": "ANBU Shōzoku: Kiri Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kiri ANBU takımının kaptan çeşidi: cübbenin üstüne omuzları örten ikinci pelerin. Yalnız Kiri ANBU'su giyer.",
+		"stats": {"def": 19, "chakra": 20, "speed": 0.04}, "c1": Color(0.5, 0.5, 0.52), "c2": Color(0.21, 0.21, 0.23),
+		"parts": [["sandalet", Color(0.12, 0.12, 0.13), Color(0.26, 0.26, 0.28)]]},
+	"set_anbu_kumo_2": {"name": "ANBU Shōzoku: Kumo Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kumo ANBU takımının keşif çeşidi: iki omuzda omuzluk, kollarda sarı şerit. Yalnız Kumo ANBU'su giyer.",
+		"stats": {"def": 18, "speed": 0.06, "melee": 0.03}, "c1": Color(0.9, 0.9, 0.87), "c2": Color(0.1, 0.11, 0.15),
+		"parts": [["sandalet", Color(0.1, 0.11, 0.15), Color(0.9, 0.9, 0.87)]]},
+	"set_anbu_kumo_3": {"name": "ANBU Shōzoku: Kumo Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kumo ANBU takımının kaptan çeşidi: diz üstüne inen sarı kenarlı beyaz uzun cübbe. Yalnız Kumo ANBU'su giyer.",
+		"stats": {"def": 18, "speed": 0.06, "melee": 0.03}, "c1": Color(0.9, 0.9, 0.87), "c2": Color(0.1, 0.11, 0.15),
+		"parts": [["sandalet", Color(0.1, 0.11, 0.15), Color(0.9, 0.9, 0.87)]]},
+	"set_anbu_iwa_2": {"name": "ANBU Shōzoku: Iwa Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Iwa ANBU takımının keşif çeşidi: sol omuzda iki kat iri kaya levhası. Yalnız Iwa ANBU'su giyer.",
+		"stats": {"def": 23, "hp": 30}, "c1": Color(0.36, 0.17, 0.13), "c2": Color(0.2, 0.15, 0.12),
+		"parts": [["sandalet", Color(0.16, 0.12, 0.1), Color(0.72, 0.66, 0.54)]]},
+	"set_anbu_iwa_3": {"name": "ANBU Shōzoku: Iwa Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Iwa ANBU takımının kaptan çeşidi: uzun toprak-kahve yolculuk pelerini. Yalnız Iwa ANBU'su giyer.",
+		"stats": {"def": 23, "hp": 30}, "c1": Color(0.36, 0.17, 0.13), "c2": Color(0.2, 0.15, 0.12),
+		"parts": [["sandalet", Color(0.16, 0.12, 0.1), Color(0.72, 0.66, 0.54)]]},
+	"set_anbu_kusa_2": {"name": "ANBU Shōzoku: Kusa Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kusa ANBU takımının keşif çeşidi: hasırsız; göğüste çapraz yeşil kuşak, omuzlarda yaprak levhalar. Yalnız Kusa ANBU'su giyer.",
+		"stats": {"def": 17, "speed": 0.07}, "c1": Color(0.32, 0.4, 0.24), "c2": Color(0.16, 0.19, 0.13),
+		"parts": [["sandalet", Color(0.16, 0.19, 0.13), Color(0.32, 0.4, 0.24)]]},
+	"set_anbu_kusa_3": {"name": "ANBU Shōzoku: Kusa Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kusa ANBU takımının kaptan çeşidi: dize inen uzun hasır pelerin. Yalnız Kusa ANBU'su giyer.",
+		"stats": {"def": 17, "speed": 0.07}, "c1": Color(0.32, 0.4, 0.24), "c2": Color(0.16, 0.19, 0.13),
+		"parts": [["sandalet", Color(0.16, 0.19, 0.13), Color(0.32, 0.4, 0.24)]]},
+	"set_anbu_ame_2": {"name": "ANBU Shōzoku: Ame Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Ame ANBU takımının keşif çeşidi: pançosuz; kısa omuz pelerini. Yalnız Ame ANBU'su giyer.",
+		"stats": {"def": 19, "chakra": 30}, "c1": Color(0.3, 0.31, 0.36), "c2": Color(0.16, 0.16, 0.19),
+		"parts": [["sandalet", Color(0.16, 0.16, 0.19), Color(0.3, 0.31, 0.36)]]},
+	"set_anbu_ame_3": {"name": "ANBU Shōzoku: Ame Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Ame ANBU takımının kaptan çeşidi: panço üstüne iki omuzda metal levha. Yalnız Ame ANBU'su giyer.",
+		"stats": {"def": 19, "chakra": 30}, "c1": Color(0.3, 0.31, 0.36), "c2": Color(0.16, 0.16, 0.19),
+		"parts": [["sandalet", Color(0.16, 0.16, 0.19), Color(0.3, 0.31, 0.36)]]},
+	"set_anbu_oto_2": {"name": "ANBU Shōzoku: Oto Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Oto ANBU takımının keşif çeşidi: boynu saran uzun mor atkı. Yalnız Oto ANBU'su giyer.",
+		"stats": {"def": 16, "melee": 0.06}, "c1": Color(0.62, 0.6, 0.66), "c2": Color(0.17, 0.16, 0.2),
+		"parts": [["sandalet", Color(0.17, 0.16, 0.2), Color(0.62, 0.6, 0.66)]]},
+	"set_anbu_oto_3": {"name": "ANBU Shōzoku: Oto Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Oto ANBU takımının kaptan çeşidi: diz boyu koyu açık palto. Yalnız Oto ANBU'su giyer.",
+		"stats": {"def": 16, "melee": 0.06}, "c1": Color(0.62, 0.6, 0.66), "c2": Color(0.17, 0.16, 0.2),
+		"parts": [["sandalet", Color(0.17, 0.16, 0.2), Color(0.62, 0.6, 0.66)]]},
+	"set_anbu_taki_2": {"name": "ANBU Shōzoku: Taki Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Taki ANBU takımının keşif çeşidi: iki omuzda katmanlı pullar. Yalnız Taki ANBU'su giyer.",
+		"stats": {"def": 17, "chakra": 25}, "c1": Color(0.2, 0.5, 0.52), "c2": Color(0.1, 0.15, 0.2),
+		"parts": [["sandalet", Color(0.1, 0.15, 0.2), Color(0.2, 0.5, 0.52)]]},
+	"set_anbu_taki_3": {"name": "ANBU Shōzoku: Taki Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Taki ANBU takımının kaptan çeşidi: açık mavi kenarlı uzun turkuaz cübbe. Yalnız Taki ANBU'su giyer.",
+		"stats": {"def": 17, "chakra": 25}, "c1": Color(0.2, 0.5, 0.52), "c2": Color(0.1, 0.15, 0.2),
+		"parts": [["sandalet", Color(0.1, 0.15, 0.2), Color(0.2, 0.5, 0.52)]]},
+	"set_anbu_yu_2": {"name": "ANBU Shōzoku: Yu Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Yu ANBU takımının keşif çeşidi: kalçaya inen kısa haori. Yalnız Yu ANBU'su giyer.",
+		"stats": {"def": 18, "hp": 25}, "c1": Color(0.72, 0.62, 0.46), "c2": Color(0.22, 0.17, 0.14),
+		"parts": [["sandalet", Color(0.22, 0.17, 0.14), Color(0.72, 0.62, 0.46)]]},
+	"set_anbu_yu_3": {"name": "ANBU Shōzoku: Yu Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Yu ANBU takımının kaptan çeşidi: kızıl kenarlı uzun koyu kahve cübbe. Yalnız Yu ANBU'su giyer.",
+		"stats": {"def": 18, "hp": 25}, "c1": Color(0.72, 0.62, 0.46), "c2": Color(0.22, 0.17, 0.14),
+		"parts": [["sandalet", Color(0.22, 0.17, 0.14), Color(0.72, 0.62, 0.46)]]},
+	"set_anbu_shimo_2": {"name": "ANBU Shōzoku: Shimo Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Shimo ANBU takımının keşif çeşidi: kabansız; omuzlarda kürk kaplı levhalar. Yalnız Shimo ANBU'su giyer.",
+		"stats": {"def": 20, "hp": 20}, "c1": Color(0.42, 0.5, 0.58), "c2": Color(0.18, 0.21, 0.26),
+		"parts": [["sandalet", Color(0.18, 0.21, 0.26), Color(0.42, 0.5, 0.58)]]},
+	"set_anbu_shimo_3": {"name": "ANBU Shōzoku: Shimo Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Shimo ANBU takımının kaptan çeşidi: bileğe inen uzun dolgulu kaban. Yalnız Shimo ANBU'su giyer.",
+		"stats": {"def": 20, "hp": 20}, "c1": Color(0.42, 0.5, 0.58), "c2": Color(0.18, 0.21, 0.26),
+		"parts": [["sandalet", Color(0.18, 0.21, 0.26), Color(0.42, 0.5, 0.58)]]},
+	"set_anbu_tani_2": {"name": "ANBU Shōzoku: Tani Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Tani ANBU takımının keşif çeşidi: pelerinsiz; göğsü çapraz saran tırmanış halatı. Yalnız Tani ANBU'su giyer.",
+		"stats": {"def": 19, "speed": 0.04}, "c1": Color(0.7, 0.5, 0.3), "c2": Color(0.28, 0.2, 0.14),
+		"parts": [["sandalet", Color(0.28, 0.2, 0.14), Color(0.7, 0.5, 0.3)]]},
+	"set_anbu_tani_3": {"name": "ANBU Shōzoku: Tani Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Tani ANBU takımının kaptan çeşidi: uzun aşı boyası cübbe. Yalnız Tani ANBU'su giyer.",
+		"stats": {"def": 19, "speed": 0.04}, "c1": Color(0.7, 0.5, 0.3), "c2": Color(0.28, 0.2, 0.14),
+		"parts": [["sandalet", Color(0.28, 0.2, 0.14), Color(0.7, 0.5, 0.3)]]},
+	"set_anbu_suna": {"name": "ANBU Shōzoku: Suna", "slot": "set", "price": 3400, "rank": 4, "desc": "Sunagakure ANBU takımı: kolsuz koyu üst, zeytin-kahve kalın yelek, kolun üstünden taşan iri köşeli omuz levhaları, siyah eldiven ve pantolon, dizden bileğe bej sargı. Yalnız Suna ANBU'su giyer. Maskesi ayrıca.",
+		"stats": {"def": 19, "speed": 0.05, "melee": 0.04}, "c1": Color(0.4, 0.36, 0.24), "c2": Color(0.09, 0.09, 0.1),
+		"parts": [["sandalet", Color(0.09, 0.09, 0.1), Color(0.86, 0.84, 0.78)]]},
 }
 
 const KAGE_SETS := ["set_hokage", "set_kazekage", "set_mizukage", "set_raikage", "set_tsuchikage"]
@@ -374,8 +473,8 @@ static func rank_gear_ok(id: String) -> bool:
 	if Game.profile.is_empty():
 		return false
 	var r = eff_rank(Game.profile)
-	if id in ANBU_SETS or id == "set_anbu":
-		return r >= 4
+	if id in ANBU_SETS or id == "set_anbu" or ANBU_VID.has(id):
+		return r >= 4 and (not ANBU_VID.has(id) or ANBU_VID[id] == Progress.home())
 	if id in KAGE_SETS or id in KAGE_HATS or id == "set_kage":
 		if r < 6:
 			return false
@@ -383,7 +482,9 @@ static func rank_gear_ok(id: String) -> bool:
 	return true
 
 
-const ANBU_SETS := ["set_anbu_konoha", "set_anbu_kaptan", "set_anbu_yami", "set_anbu_kasumi", "set_anbu_wakate", "set_anbu_byakue"]
+const ANBU_SETS := ["set_anbu_konoha", "set_anbu_kaptan", "set_anbu_yami", "set_anbu_kasumi", "set_anbu_wakate", "set_anbu_byakue", "set_anbu_suna", "set_anbu_kiri", "set_anbu_kumo", "set_anbu_iwa", "set_anbu_kusa", "set_anbu_ame", "set_anbu_oto", "set_anbu_taki", "set_anbu_yu", "set_anbu_shimo", "set_anbu_tani", "set_anbu_suna_2", "set_anbu_suna_3", "set_anbu_kiri_2", "set_anbu_kiri_3", "set_anbu_kumo_2", "set_anbu_kumo_3", "set_anbu_iwa_2", "set_anbu_iwa_3", "set_anbu_kusa_2", "set_anbu_kusa_3", "set_anbu_ame_2", "set_anbu_ame_3", "set_anbu_oto_2", "set_anbu_oto_3", "set_anbu_taki_2", "set_anbu_taki_3", "set_anbu_yu_2", "set_anbu_yu_3", "set_anbu_shimo_2", "set_anbu_shimo_3", "set_anbu_tani_2", "set_anbu_tani_3"]
+## Köye özel ANBU takımları: yalnız o köyün ANBU'su giyer, o köyün ANBU'ları bunu giyer
+const ANBU_VID := {"set_anbu_suna": "suna", "suna_hannya": "suna", "suna_anbu_maske": "suna", "set_anbu_kiri": "kiri", "kiri_anbu_maske": "kiri", "set_anbu_kumo": "kumo", "kumo_anbu_maske": "kumo", "kumo_anbu_kaptan": "kumo", "set_anbu_iwa": "iwa", "iwa_anbu_maske": "iwa", "iwa_anbu_kaptan": "iwa", "set_anbu_kusa": "kusa", "kusa_anbu_maske": "kusa", "set_anbu_ame": "ame", "ame_anbu_maske": "ame", "set_anbu_oto": "oto", "oto_anbu_maske": "oto", "set_anbu_taki": "taki", "taki_anbu_maske": "taki", "set_anbu_yu": "yu", "yu_anbu_maske": "yu", "set_anbu_shimo": "shimo", "shimo_anbu_maske": "shimo", "set_anbu_tani": "tani", "tani_anbu_maske": "tani", "set_anbu_suna_2": "suna", "set_anbu_suna_3": "suna", "set_anbu_kiri_2": "kiri", "set_anbu_kiri_3": "kiri", "set_anbu_kumo_2": "kumo", "set_anbu_kumo_3": "kumo", "set_anbu_iwa_2": "iwa", "set_anbu_iwa_3": "iwa", "set_anbu_kusa_2": "kusa", "set_anbu_kusa_3": "kusa", "set_anbu_ame_2": "ame", "set_anbu_ame_3": "ame", "set_anbu_oto_2": "oto", "set_anbu_oto_3": "oto", "set_anbu_taki_2": "taki", "set_anbu_taki_3": "taki", "set_anbu_yu_2": "yu", "set_anbu_yu_3": "yu", "set_anbu_shimo_2": "shimo", "set_anbu_shimo_3": "shimo", "set_anbu_tani_2": "tani", "set_anbu_tani_3": "tani", "suna_anbu_sasori": "suna", "kiri_anbu_same": "kiri", "kumo_anbu_kumo": "kumo", "iwa_anbu_yama": "iwa", "kusa_anbu_kamakiri": "kusa", "kusa_anbu_hozuki": "kusa", "ame_anbu_sansho": "ame", "ame_anbu_kasa": "ame", "oto_anbu_hebi": "oto", "oto_anbu_ju": "oto", "taki_anbu_kabuto": "taki", "taki_anbu_nami": "taki", "yu_anbu_tanuki": "yu", "yu_anbu_kappa": "yu", "shimo_anbu_usagi": "shimo", "shimo_anbu_yuki": "shimo", "tani_anbu_washi": "tani", "tani_anbu_tokage": "tani"}
 const SHOP_SETS := ["set_suna_rojo", "set_kazekiri", "set_shakunetsu", "set_yogan", "set_awa", "set_nanao", "set_nekomata", "set_genso", "set_taka_kunoichi", "set_taka_kenshi", "set_nidaime_koromo", "set_uzushio_hime", "set_kumo_kyodai", "set_kiri_kenshi", "set_kurosuki", "set_kiri_kunoichi", "set_kiri_atki", "set_sansho", "set_kumo_uta", "set_kumo_kenshi", "set_kumo_kunoichi", "set_aogiri", "set_iwa_kunoichi", "set_kuro_iryo", "set_uzumaki_haha", "set_tetsu_sho", "set_yamanaka", "set_kurama", "set_chinoike", "set_iburi", "set_funato", "set_hagoromo", "set_oinin", "set_konoha_eski", "set_iwa_eski", "set_oto_yonin", "set_taki", "set_uzushio", "set_jinmon", "set_kusa", "set_yu", "set_shimo", "set_tani", "set_rengo", "set_keimu", "set_oto", "set_aburame", "set_shugonin", "set_kaguya", "set_joki", "set_goken", "set_genin", "set_shinobi", "set_chunin", "set_suna_chunin", "set_kiri_chunin", "set_kumo_chunin", "set_iwa_chunin", "set_uchiha", "set_suna", "set_tabibito", "set_iryonin", "set_kenpo", "set_kenshi", "set_samurai", "set_sengoku", "set_kage_no", "set_ame", "set_soryo", "set_ronin", "set_yuki_tabi", "set_matsuri", "set_kurenai_kenpo", "set_ne", "set_sennin_shugyo"]
 ## Boş bırakılamayan yuvalar (çıplak kalınmaz)
 const REQUIRED := ["govde", "bacak", "ayak"]
@@ -543,6 +644,38 @@ const ITEMS := {
 	"anbu_tilki": {"name": "ANBU Maskesi: Tilki", "slot": "yuz", "price": 900, "rank": 4, "desc": "Sivri burunlu tilki maskesi: kurnazlık.", "stats": {"def": 5, "chakra": 30}, "look": {"face_style": "anbu_tilki"}, "c1": Color(0.95, 0.95, 0.95)},
 	"anbu_kaplan": {"name": "ANBU Maskesi: Kaplan", "slot": "yuz", "price": 900, "rank": 4, "desc": "Çizgili kaplan maskesi: saldırganlık.", "stats": {"def": 5, "melee": 0.08}, "look": {"face_style": "anbu_kaplan"}, "c1": Color(0.95, 0.95, 0.95)},
 	"anbu_yilan": {"name": "ANBU Maskesi: Yılan", "slot": "yuz", "price": 900, "rank": 4, "desc": "Ortasından yeşil çizgi inen yılan maskesi: sinsilik.", "stats": {"def": 4, "speed": 0.06}, "look": {"face_style": "anbu_yilan"}, "c1": Color(0.95, 0.95, 0.95)},
+	"suna_hannya": {"name": "ANBU Maskesi: Suna Hannya", "slot": "yuz", "price": 1100, "rank": 4, "desc": "Suna ANBU kaptanının maskesi: şakaklardan kıvrılan bordo boynuzlar, çatık kaşlar, sırıtan ağız. Yalnız Suna ANBU'su takar.", "stats": {"def": 6, "melee": 0.07}, "look": {"face_style": "suna_hannya"}, "c1": Color(0.95, 0.95, 0.95)},
+	"kiri_anbu_maske": {"name": "ANBU Maskesi: Kiri", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kiri ANBU'sunun maskesi: kavisli göz yarıkları, alında iki sıra kısa çizgi, yüzün alt yarısını örten siyah gaga. Yalnız Kiri ANBU'su takar.", "stats": {"def": 5, "chakra": 15}, "look": {"face_style": "kiri_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"kumo_anbu_maske": {"name": "ANBU Maskesi: Kumo", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kumo ANBU'sunun maskesi: alında bulut kıvrımı, gözlerden yanağa inen sarı şimşek. Yalnız Kumo ANBU'su takar.", "stats": {"def": 5, "speed": 0.05}, "look": {"face_style": "kumo_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"kumo_anbu_kaptan": {"name": "ANBU Maskesi: Kumo Kaptanı", "slot": "yuz", "price": 1100, "rank": 4, "desc": "Kumo ANBU kaptanının maskesi: bulut ve şimşek işaretli, alında iki kısa sarı boynuz. Yalnız Kumo ANBU'su takar.", "stats": {"def": 6, "speed": 0.06}, "look": {"face_style": "kumo_anbu_kaptan"}, "c1": Color(0.95, 0.95, 0.95)},
+	"iwa_anbu_maske": {"name": "ANBU Maskesi: Iwa", "slot": "yuz", "price": 900, "rank": 4, "desc": "Iwa ANBU'sunun taş maskesi: çıkık kaş kemeri, derin göz çukurları, alında kızıl kaya bandı. Yalnız Iwa ANBU'su takar.", "stats": {"def": 7, "hp": 20}, "look": {"face_style": "iwa_anbu"}, "c1": Color(0.74, 0.7, 0.62)},
+	"iwa_anbu_kaptan": {"name": "ANBU Maskesi: Iwa Kaptanı", "slot": "yuz", "price": 1100, "rank": 4, "desc": "Iwa ANBU kaptanının taş maskesi: alnının ortasından tek kısa taş boynuz. Yalnız Iwa ANBU'su takar.", "stats": {"def": 8, "hp": 30}, "look": {"face_style": "iwa_anbu_kaptan"}, "c1": Color(0.74, 0.7, 0.62)},
+	"kusa_anbu_maske": {"name": "ANBU Maskesi: Kusa", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kusa ANBU'sunun maskesi: otu andıran üç yeşil yaprak, çekik göz yarıkları. Yalnız Kusa ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "kusa_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"ame_anbu_maske": {"name": "ANBU Maskesi: Ame", "slot": "yuz", "price": 900, "rank": 4, "desc": "Ame ANBU'sunun maskesi: yuvarlak gözlük camları ve oluklu solunum ağzı. Yalnız Ame ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "ame_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"oto_anbu_maske": {"name": "ANBU Maskesi: Oto", "slot": "yuz", "price": 900, "rank": 4, "desc": "Oto ANBU'sunun maskesi: alında nota, yanaklarda hoparlör delikleri. Yalnız Oto ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "oto_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"taki_anbu_maske": {"name": "ANBU Maskesi: Taki", "slot": "yuz", "price": 900, "rank": 4, "desc": "Taki ANBU'sunun maskesi: ortadan inen üç mavi şelale şeridi. Yalnız Taki ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "taki_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"yu_anbu_maske": {"name": "ANBU Maskesi: Yu", "slot": "yuz", "price": 900, "rank": 4, "desc": "Yu ANBU'sunun maskesi: alında kaplıca işareti, dinlenen kapalı gözler. Yalnız Yu ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "yu_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"shimo_anbu_maske": {"name": "ANBU Maskesi: Shimo", "slot": "yuz", "price": 900, "rank": 4, "desc": "Shimo ANBU'sunun maskesi: alında kar tanesi, gözlerden inen buz çizgileri. Yalnız Shimo ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "shimo_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"tani_anbu_maske": {"name": "ANBU Maskesi: Tani", "slot": "yuz", "price": 900, "rank": 4, "desc": "Tani ANBU'sunun maskesi: kumtaşı katman bantları ve üçgen göz delikleri. Yalnız Tani ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "tani_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
+	"suna_anbu_sasori": {"name": "ANBU Maskesi: Suna Sasori", "slot": "yuz", "price": 900, "rank": 4, "desc": "Suna ANBU maskesi — alından göze kıvrılan kızıl akrep kuyruğu. Yalnız Suna ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "suna_anbu_sasori"}, "c1": Color(0.95, 0.95, 0.95)},
+	"kiri_anbu_same": {"name": "ANBU Maskesi: Kiri Same", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kiri ANBU maskesi — köpekbalığı: solungaç çizgileri, sivri diş sırası. Yalnız Kiri ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "kiri_anbu_same"}, "c1": Color(0.95, 0.95, 0.95)},
+	"kumo_anbu_kumo": {"name": "ANBU Maskesi: Kumo Raiun", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kumo ANBU maskesi — yanaklarda sarmal fırtına bulutları, alında şimşek. Yalnız Kumo ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "kumo_anbu_kumo"}, "c1": Color(0.95, 0.95, 0.95)},
+	"iwa_anbu_yama": {"name": "ANBU Maskesi: Iwa Yama", "slot": "yuz", "price": 900, "rank": 4, "desc": "Iwa ANBU maskesi — alında üç doruklu dağ silueti, kare göz delikleri. Yalnız Iwa ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "iwa_anbu_yama"}, "c1": Color(0.95, 0.95, 0.95)},
+	"kusa_anbu_kamakiri": {"name": "ANBU Maskesi: Kusa Kamakiri", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kusa ANBU maskesi — peygamberdevesi: iri yeşil gözler, antenler. Yalnız Kusa ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "kusa_anbu_kamakiri"}, "c1": Color(0.95, 0.95, 0.95)},
+	"kusa_anbu_hozuki": {"name": "ANBU Maskesi: Kusa Hōzuki", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kusa ANBU maskesi — alında turuncu hōzuki feneri. Yalnız Kusa ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "kusa_anbu_hozuki"}, "c1": Color(0.95, 0.95, 0.95)},
+	"ame_anbu_sansho": {"name": "ANBU Maskesi: Ame Sanshōuo", "slot": "yuz", "price": 900, "rank": 4, "desc": "Ame ANBU maskesi — semender: benekli yüz, geniş ağız. Yalnız Ame ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "ame_anbu_sansho"}, "c1": Color(0.95, 0.95, 0.95)},
+	"ame_anbu_kasa": {"name": "ANBU Maskesi: Ame Kasa", "slot": "yuz", "price": 900, "rank": 4, "desc": "Ame ANBU maskesi — alında şemsiye, yanaklara düşen yağmur. Yalnız Ame ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "ame_anbu_kasa"}, "c1": Color(0.95, 0.95, 0.95)},
+	"oto_anbu_hebi": {"name": "ANBU Maskesi: Oto Hebi", "slot": "yuz", "price": 900, "rank": 4, "desc": "Oto ANBU maskesi — yılan: mor göz gölgesi, yarık göz bebekleri, pullar. Yalnız Oto ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "oto_anbu_hebi"}, "c1": Color(0.95, 0.95, 0.95)},
+	"oto_anbu_ju": {"name": "ANBU Maskesi: Oto Juin", "slot": "yuz", "price": 900, "rank": 4, "desc": "Oto ANBU maskesi — yanakta üç tomoe, gözden inen lanet mührü. Yalnız Oto ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "oto_anbu_ju"}, "c1": Color(0.95, 0.95, 0.95)},
+	"taki_anbu_kabuto": {"name": "ANBU Maskesi: Taki Kabutomushi", "slot": "yuz", "price": 900, "rank": 4, "desc": "Taki ANBU maskesi — gergedan böceği: tek boynuz, turuncu gözler. Yalnız Taki ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "taki_anbu_kabuto"}, "c1": Color(0.95, 0.95, 0.95)},
+	"taki_anbu_nami": {"name": "ANBU Maskesi: Taki Nami", "slot": "yuz", "price": 900, "rank": 4, "desc": "Taki ANBU maskesi — yanaklarda kıvrılan dalgalar, alında damla. Yalnız Taki ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "taki_anbu_nami"}, "c1": Color(0.95, 0.95, 0.95)},
+	"yu_anbu_tanuki": {"name": "ANBU Maskesi: Yu Tanuki", "slot": "yuz", "price": 900, "rank": 4, "desc": "Yu ANBU maskesi — rakun köpeği: göz lekesi, yuvarlak kulaklar. Yalnız Yu ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "yu_anbu_tanuki"}, "c1": Color(0.95, 0.95, 0.95)},
+	"yu_anbu_kappa": {"name": "ANBU Maskesi: Yu Kappa", "slot": "yuz", "price": 900, "rank": 4, "desc": "Yu ANBU maskesi — su perisi: tepede tabak, sarı gaga. Yalnız Yu ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "yu_anbu_kappa"}, "c1": Color(0.95, 0.95, 0.95)},
+	"shimo_anbu_usagi": {"name": "ANBU Maskesi: Shimo Yuki Usagi", "slot": "yuz", "price": 900, "rank": 4, "desc": "Shimo ANBU maskesi — kar tavşanı: uzun kulaklar, kırmızı gözler. Yalnız Shimo ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "shimo_anbu_usagi"}, "c1": Color(0.95, 0.95, 0.95)},
+	"shimo_anbu_yuki": {"name": "ANBU Maskesi: Shimo Yuki-onna", "slot": "yuz", "price": 900, "rank": 4, "desc": "Shimo ANBU maskesi — kar kadını: kirpikli kapalı gözler, buz kristali. Yalnız Shimo ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "shimo_anbu_yuki"}, "c1": Color(0.95, 0.95, 0.95)},
+	"tani_anbu_washi": {"name": "ANBU Maskesi: Tani Washi", "slot": "yuz", "price": 900, "rank": 4, "desc": "Tani ANBU maskesi — akbaba: kıvrık gaga. Yalnız Tani ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "tani_anbu_washi"}, "c1": Color(0.95, 0.95, 0.95)},
+	"tani_anbu_tokage": {"name": "ANBU Maskesi: Tani Tokage", "slot": "yuz", "price": 900, "rank": 4, "desc": "Tani ANBU maskesi — kertenkele: pullar, yarık sarı gözler. Yalnız Tani ANBU'su takar.", "stats": {"def": 5, "chakra": 10}, "look": {"face_style": "tani_anbu_tokage"}, "c1": Color(0.95, 0.95, 0.95)},
+	"suna_anbu_maske": {"name": "ANBU Maskesi: Suna", "slot": "yuz", "price": 900, "rank": 4, "desc": "Suna ANBU'sunun maskesi: çekik göz yarıkları, alında kum rengi çizgiler. Yalnız Suna ANBU'su takar.", "stats": {"def": 5, "speed": 0.05}, "look": {"face_style": "suna_anbu"}, "c1": Color(0.95, 0.95, 0.95)},
 	"anbu_maymun": {"name": "ANBU Maskesi: Maymun", "slot": "yuz", "price": 900, "rank": 4, "desc": "Kulaklı maymun maskesi: çeviklik.", "stats": {"def": 4, "speed": 0.05, "melee": 0.03}, "look": {"face_style": "anbu_maymun"}, "c1": Color(0.95, 0.95, 0.95)},
 	"yuz_001": {"removed": true, "name": "ANBU Maskesi: Kurt", "slot": "yuz", "price": 120, "rank": 3, "desc": "ANBU Maskesi: Kurt — kimliğini gizler.", "stats": {"def": 2}, "look": {"face_style": "anbu_kurt"}, "c1": Color(0.95, 0.95, 0.92)},
 	"yuz_002": {"name": "ANBU Maskesi: Baykuş", "slot": "yuz", "price": 145, "rank": 3, "desc": "ANBU Maskesi: Baykuş — kimliğini gizler.", "stats": {"chakra": 15}, "look": {"face_style": "anbu_baykus"}, "c1": Color(0.95, 0.95, 0.92)},
@@ -1313,6 +1446,8 @@ static func item(id: String) -> Dictionary:
 		return SETS[id]
 	if STRIKER.SETS.has(id):
 		return STRIKER.SETS[id]
+	if id.begins_with("set_v_"):   # köy sivil setleri
+		return load("res://scripts/core/village_wear.gd").SETS.get(id, {})
 	if id.begins_with("u_"):
 		return _custom().get(id, {})
 	return {}

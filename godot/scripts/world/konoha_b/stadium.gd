@@ -494,6 +494,7 @@ static func _tower(c: Dictionary) -> void:
 	_beam(c, R0 + Vector3(-0.3, 0.1, 0), R1 + Vector3(0.3, 0.1, 0), Vector3.UP, 0.5, 0.4, ROOF_E, 0.08)
 	# Kage locası: kuleden sahaya uzanan platform, korkuluk, iki koltuk, dört dikmeli kırmızı köşk çatısı
 	var pf0 := -57.6; var pf1 := -63.0; var phw := 6.5; var py := 12.3
+	Stadium.mark_kage_box(c["b"], _wp(c, Vector3(0, py, -60.0)), _wp(c, Vector3(0, 0, 0)), [_wp(c, Vector3(-2.0, py + 0.5, -61.0)), _wp(c, Vector3(2.0, py + 0.5, -61.0))], "konoha")
 	_bev(c, Vector3(0, py - 0.35, (pf0 + pf1) * 0.5), Vector3(phw * 2.0, 0.7, pf1 - pf0 + 0.0), 0.08, TOWER_D)
 	_col(c, Vector3(0, py - 0.35, (pf0 + pf1) * 0.5), Vector3(phw * 2.0, 0.7, pf0 - pf1))
 	for su in [-1.0, 1.0]:

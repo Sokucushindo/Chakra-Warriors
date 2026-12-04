@@ -26,7 +26,8 @@ func _ready() -> void:
 	plate.material_override = pm
 	get_tree().current_scene.add_child(plate)
 	plate.global_position = base + Vector3(0, -0.2, 0)
-	var scr = load("res://scripts/world/konoha_b/%s.gd" % bld)
+	var scr = load(("res://scripts/world/%s.gd" % bld) if "/" in bld else ("res://scripts/world/konoha_b/%s.gd" % bld))
+	bld = bld.replace("/", "_")
 	if scr == null:
 		print("BP betik yok: ", bld)
 		get_tree().quit()

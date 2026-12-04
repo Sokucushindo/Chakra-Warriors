@@ -2271,6 +2271,21 @@ static func settings(back: Callable) -> void:
 				LazyFx.g("Lang").apply(s["lang"]), true, Vector2i(LazyFx.g("Lang").CODES.find(Game.lang()), LazyFx.g("Lang").CODES.size()))
 			dirty.call(lr, ["lang"])
 			choose.call(g, "Otomatik kayıt", "autosave", [0, 5, 10, 15], ["Kapalı", "5 dakikada bir", "10 dakikada bir", "15 dakikada bir"], 10)
+			# kayıt yeri (2026-12-04: C sürücüsü dolu oyuncunun kaydı yazılamıyordu): seçince kayıtlar yeni yere kopyalanır, hemen geçerli
+			var sdo: Array = Game.save_dir_options()
+			var sdi := 0
+			for j in sdo.size():
+				if sdo[j][0] == str(s.get("save_dir", "")):
+					sdi = j
+			pick.call(g, "Kayıt yeri", sdo[sdi][1], func(d):
+				var nx: Array = sdo[posmod(sdi + d, sdo.size())]
+				if Game.set_save_dir(nx[0]):
+					s["save_dir"] = nx[0]
+					_set_snap["save_dir"] = nx[0]   # hemen uygulandı + kaydedildi: "kaydetmeden çık" geri almasın
+					Hud.msg(LazyFx.g("Lang").t("Kayıtlar artık burada: %s") % ProjectSettings.globalize_path(Game.save_dir()), Color(0.6, 1.0, 0.6))
+				else:
+					Hud.msg(LazyFx.g("Lang").t("Bu yere yazılamıyor, kayıt yeri değişmedi."), Color(1.0, 0.45, 0.35)), true, Vector2i(sdi, sdo.size()))
+			note.call(g, "Kayıt yeri: diskin doluysa ya da kayıtların silinmesin istiyorsan başka bir sürücü seç. Mevcut kayıtların oraya kopyalanır.")
 			toggle.call(g, "Kan efekti", "blood", true)
 		"graphics":
 			var e = _set_section(body, "monitor", "Ekran")
@@ -2449,9 +2464,21 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	rail_bg.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	rail_bg.offset_right = 112
 	bg.add_child(rail_bg)
+	# sekme rayı kaydırılabilir (2026-12-05 oyuncu bildirimi: alt sekmeler ekranın kenarına dayanıyordu, yeni sekmelere yer):
+	# fare tekerleği + ince kaydırma çubuğu; kaydırma yeri menü yeniden kurulunca korunur
+	var rsc := ScrollContainer.new()
+	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rsc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rsc.offset_top = 92
+	rsc.offset_left = 20
+	rsc.offset_right = -4
+	rsc.offset_bottom = -14
+	rail_bg.add_child(rsc)
 	var rail = LazyFx.g("UI").vbox(2)
-	rail.position = Vector2(20, 92)
-	rail_bg.add_child(rail)
+	rsc.add_child(rail)
+	var rkeep = _scroll_mem.get("__rail", 0)
+	(func(): if is_instance_valid(rsc): rsc.scroll_vertical = int(rkeep)).call_deferred()
+	rsc.get_v_scroll_bar().value_changed.connect(func(vv): _scroll_mem["__rail"] = vv)
 	var emb = LazyFx.g("Icons").view("leaf", 44, LazyFx.g("UI").ACCENT)
 	emb.position = Vector2(34, 30)
 	rail_bg.add_child(emb)
@@ -4791,9 +4818,26 @@ static func region_map(main: Node) -> void:
 	sv.add_child(LazyFx.g("UI").button("Dünya Haritası  ▶", func():
 		bg.queue_free()
 		world_map(main), side_w - 40, "map"))
-	sv.add_child(LazyFx.g("UI").header("BU BÖLGEDE", 18))
+	# köyün önemli yerleri (akademi, Kage kulesi, hastane, antrenman...) uzaklığa bakılmadan hep üstte; yakındaki dükkânlar ve
+	# yatırım yerleri altta (2026-12-05 oyuncu: "akademiyi bulmak için çok uğraştım", liste en yakın 18 yerle doluyordu)
 	lms.sort_custom(func(a, b): return a["pos"].distance_to(Game.player.global_position) < b["pos"].distance_to(Game.player.global_position))
-	for lm in lms.slice(0, 18):
+	var imp: Array = []
+	var imp_seen := {}
+	for l in lms:
+		if bool(l.get("important", false)) and not imp_seen.has(l["name"]):   # aynı addan yalnız en yakını (iki kule kapısı, iki han)
+			imp_seen[l["name"]] = true
+			imp.append(l)
+	var rest: Array = lms.filter(func(l): return not bool(l.get("important", false)))
+	var shown := []
+	if not imp.is_empty():
+		shown.append("ÖNEMLİ YERLER")
+		shown.append_array(imp)
+	shown.append("BU BÖLGEDE")
+	shown.append_array(rest.slice(0, 18))
+	for lm in shown:
+		if lm is String:
+			sv.add_child(LazyFx.g("UI").header(lm, 18))
+			continue
 		var lp: Vector3 = lm["pos"]
 		var nm: String = lm["name"]
 		var b = LazyFx.g("UI").button("%s  %s  (%d m)" % [lm["glyph"], nm, int(lp.distance_to(Game.player.global_position))], func():

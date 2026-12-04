@@ -95,7 +95,9 @@ func _ready() -> void:
 		var hr: Dictionary = v.get("hokage_rock", {})
 		if not hr.is_empty():
 			_hrock = Vector4(float(hr["x0"]), float(hr["x1"]), float(hr["y"]), float(hr["top"]))
-		if v["id"] == "konoha":
+		if v["id"] == "suna":   # kaya platosu suru (suna_b/wall.gd): iç yüzden dış eteğe tüm bant + kanyon geçitleri bitkisiz / taşsız
+			_walls.append([float(v["x"]), float(v["y"]), float(v["r"]) * 0.915 + 100.0, 140.0])
+		elif v["id"] == "konoha":
 			_walls.append([float(v["x"]), float(v["y"]), float(v["r"]) - 40.0])
 		elif BuildSites.walled(String(v["id"])) and (BuildSites.RING_WALLS.has(v["id"]) or not (v.get("gates", []) as Array).is_empty()):
 			_walls.append([float(v["x"]), float(v["y"]), float(v["r"]) * 0.95])
@@ -265,6 +267,12 @@ func _generate(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 				t = 16
 			else:
 				continue
+		var on_plateau := false
+		for wl in _walls:
+			if wl.size() > 3 and absf(Vector2(x - wl[0], my - wl[1]).length() - wl[2]) < wl[3]:
+				on_plateau = true
+		if on_plateau:
+			continue
 		if radii[t] > 0.0 or t in [9, 5, 0, 1, 2, 4]:
 			var near_wall := false
 			for wl in _walls:

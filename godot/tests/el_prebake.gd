@@ -8,6 +8,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var SE = load("res://scripts/actors/set_el.gd")
 	var ids: Array = SE.SETS.duplicate()
+	for k in load("res://scripts/core/village_wear.gd").SETS:
+		ids.append(k)
 	for k in SE.MAP:
 		if not ids.has(k):
 			ids.append(k)

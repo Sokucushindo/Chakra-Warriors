@@ -156,6 +156,8 @@ static func _look_raw(f: Dictionary) -> Dictionary:
 			o[k] = Color(float(v[0]), float(v[1]), float(v[2]), float(v[3]))
 		elif v is String and String(v).begins_with("("):
 			o[k] = str_to_var("Color" + v)
+		elif v is String and k in ["hair", "skin", "eye", "top", "pants", "hair2", "accent", "lip"] and String(v).length() == 6 and String(v).is_valid_hex_number():
+			o[k] = Color.html(String(v))   # evlat edinilen yetimin dünya kaydından gelen metin renk (eski kayıtları da onarır)
 		else:
 			o[k] = v
 	return o
@@ -2144,7 +2146,7 @@ func _act_arrive() -> void:
 				seated_pair = Interiors.inst.seat_pair(n)   # odanın gerçek oturaklarına (karşılıklı bank / yan yana)
 			elif String(d["type"]) == "ramen":
 				var seats: Array = d["it"].get("seats", [])
-				Progress._sit_at(seats)
+				Progress._sit_at(seats, float(d["it"].get("seat_face", 0.0)))   # 2026-12-05 oyuncu raporu: arkadaşla ramende tezgâha sırtı dönük oturuyordu
 				var my: Vector3 = Game.player.global_position
 				var other = my + Vector3(0.9, 0, 0)
 				for q in seats:

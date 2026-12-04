@@ -49,7 +49,7 @@ static func dress(b: Builder, cx: float, front_n: float, half_w: float, depth: f
 		b.pack_mesh(_vm(t), Vector3(x, g.call(x, n) - 0.15, n), rng.randf() * 360.0, sc, 1.0)
 		b._collide_cyl(b.w(Vector3(x, g.call(x, n) + 2.5 * sc, n)), 0.4 * sc, 5.0 * sc)
 	var green = climate != "desert"
-	var tree_types = [0, 0, 0] if climate == "green" else ([7, 7, 3] if climate == "desert" else [1, 0, 1])
+	var tree_types = [0, 0, 0] if climate == "green" else ([7, 7, 3] if climate == "desert" else ([1, 1, 1] if climate == "mist" else [1, 0, 1]))
 	var bush_t = 18 if green else 17
 
 	# ---- alçak taş duvar + ahşap korkuluk (güney ortasında kapı)
@@ -74,14 +74,18 @@ static func dress(b: Builder, cx: float, front_n: float, half_w: float, depth: f
 			b.box(Vector3(m.x, y + 1.55, m.y), (Vector3(sl, 0.07, 0.08) if yaw == 0.0 else Vector3(0.08, 0.07, sl)), WOOD, 0, false)
 	# kapı: iki kalın direk, çift kiriş, küçük kiremit çatı, "忍" levhası
 	var gy0 = g.call(cx, n0)
-	for sx in [-1.0, 1.0]:
-		b.box(Vector3(cx + sx * gate_hw, gy0 + 2.0, n0), Vector3(0.7, 5.0, 0.7), WOOD_D)
-		b.box(Vector3(cx + sx * gate_hw, gy0 + 0.0, n0), Vector3(1.1, 0.6, 1.1), STONE_D)
-	b.box(Vector3(cx, gy0 + 4.2, n0), Vector3(gate_hw * 2 + 2.0, 0.45, 0.6), WOOD_D, 0, false)
-	b.box(Vector3(cx, gy0 + 3.4, n0), Vector3(gate_hw * 2, 0.3, 0.4), WOOD, 0, false)
-	b.roof(Vector3(cx, gy0 + 4.45, n0), Vector3(gate_hw * 2 + 3.0, 1.3, 2.4), roof_c.darkened(0.2))
-	b.box(Vector3(cx, gy0 + 3.8, n0 - 0.32), Vector3(2.6, 0.9, 0.1), Color(0.95, 0.92, 0.84), 0, false)
-	b.kanji(Vector3(cx, gy0 + 3.8, n0 - 0.4), opts.get("kanji", "忍"), 0.8, Color(0.15, 0.1, 0.08))
+	var gate_fn = opts.get("gate_fn")   # köyün kendi elle 3B kapısı (<köy>_b/academy.gd academy_gate)
+	if gate_fn is Callable and (gate_fn as Callable).is_valid():
+		(gate_fn as Callable).call(b, cx, n0, gy0, gate_hw)
+	else:
+		for sx in [-1.0, 1.0]:
+			b.box(Vector3(cx + sx * gate_hw, gy0 + 2.0, n0), Vector3(0.7, 5.0, 0.7), WOOD_D)
+			b.box(Vector3(cx + sx * gate_hw, gy0 + 0.0, n0), Vector3(1.1, 0.6, 1.1), STONE_D)
+		b.box(Vector3(cx, gy0 + 4.2, n0), Vector3(gate_hw * 2 + 2.0, 0.45, 0.6), WOOD_D, 0, false)
+		b.box(Vector3(cx, gy0 + 3.4, n0), Vector3(gate_hw * 2, 0.3, 0.4), WOOD, 0, false)
+		b.roof(Vector3(cx, gy0 + 4.45, n0), Vector3(gate_hw * 2 + 3.0, 1.3, 2.4), roof_c.darkened(0.2))
+		b.box(Vector3(cx, gy0 + 3.8, n0 - 0.32), Vector3(2.6, 0.9, 0.1), Color(0.95, 0.92, 0.84), 0, false)
+		b.kanji(Vector3(cx, gy0 + 3.8, n0 - 0.4), opts.get("kanji", "忍"), 0.8, Color(0.15, 0.1, 0.08))
 
 	# ---- taş döşeli ana yol (kapı -> kapı), kenar taşları; ön meydan
 	var rows = int(depth / 2.3)

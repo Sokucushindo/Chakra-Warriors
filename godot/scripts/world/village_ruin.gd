@@ -132,6 +132,53 @@ static func _hits(ab: AABB, c: Vector2, r: float) -> bool:
 	return dx * dx + dz * dz <= r * r
 
 
+## Çarpışma şeklinin dünya kutusu (dışbükey / içbükey şekillerin noktaları dünya uzayında olabilir: konumları 0,0,0)
+static func _cs_box(ccs: CollisionShape3D) -> AABB:
+	var sh = ccs.shape
+	var pts := PackedVector3Array()
+	if sh is ConvexPolygonShape3D:
+		pts = sh.points
+	elif sh is ConcavePolygonShape3D:
+		var fs: PackedVector3Array = sh.get_faces()
+		for q in range(0, fs.size(), 7):
+			pts.append(fs[q])
+	elif sh is BoxShape3D:
+		var h: Vector3 = sh.size * 0.5
+		pts.append(-h)
+		pts.append(h)
+	if pts.is_empty():
+		return AABB(ccs.global_position, Vector3.ZERO)
+	var lo := Vector3(1e9, 1e9, 1e9)
+	var hi := -lo
+	for q in pts:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	return ccs.global_transform * AABB(lo, hi - lo)
+
+
+## İnen yapıların kutularının içinde kalan çarpışma şekillerini kapat (kapı / sur hariç; yerdeki taban levhaları kalır)
+static func _kill_cs(root: Node3D, boxes: Array, out: Array, min_h: float) -> void:
+	if boxes.is_empty():
+		return
+	for ccs in root.find_children("*", "CollisionShape3D", true, false):
+		if ccs.disabled or ccs.shape == null:
+			continue
+		if String(ccs.get_parent().get_parent().name).begins_with("Gate_") or String(ccs.get_parent().name).begins_with("Gate_"):
+			continue
+		var ab: AABB = _cs_box(ccs)
+		var cc: Vector3 = ab.get_center()
+		var gy = Game.ground_height(cc.x, cc.z)
+		if ab.end.y - gy < 1.2 or ab.size.y > 155.0:
+			continue   # yer / yol levhası ya da yar
+		if ccs.shape is ConcavePolygonShape3D and ab.size.y < min_h:
+			continue
+		for bx in boxes:
+			if cc.x > bx.position.x - 0.5 and cc.x < bx.end.x + 0.5 and cc.z > bx.position.z - 0.5 and cc.z < bx.end.z + 0.5 and ab.size.x <= bx.size.x + 2.0 and ab.size.z <= bx.size.z + 2.0:
+				ccs.set_deferred("disabled", true)
+				out.append(weakref(ccs))
+				break
+
+
 ## Bölgenin (en büyük yarıçapıyla) kapsadığı örnekleri, kabukları ve çarpışma şekillerini çıkarır. Kare başına ~4 ms.
 static var _total := false   # şu an dizinlenen bölge yok edilmiş köy: önemli / girilebilen binalar da yıkılır
 static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> void:
@@ -185,8 +232,9 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 			story_g.append(sg)
 		# birleşik karolu köylerde yüksek yapılar (apartman kuleleri, Kage binası) her zaman görünen ayrı karolarda durur ve
 		# çarpışmaları karonun kendi şeklidir (taban izi yok): 12-130 m boyundaki bu karolar tümden iner. Daha yüksekleri
-		# kaya sütunudur (Iwa), kalır.
-		if cells_on:
+		# kaya sütunudur (Iwa), kalır. 2026-12-04: Konoha'da da (elle 3B binalar karolara birleşik: yıkılınca pencere /
+		# kat bandı karoları havada kalıyordu, Discord)
+		if true:
 			var boxes: Array = []
 			for tmi in root.find_children("K?_*", "MeshInstance3D", true, false):
 				var tn := String(tmi.name)
@@ -220,38 +268,7 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 					var k4 = clampf(maxf(tab.size.x, tab.size.z) / 26.0, 1.0, 3.0)
 					tg["rubble"].scale = Vector3(k4, k4, k4)
 				story_g.append(tg)
-			if not boxes.is_empty():
-				for ccs in root.find_children("*", "CollisionShape3D", true, false):
-					if ccs.disabled or ccs.shape == null:
-						continue
-					if not (ccs.shape is ConcavePolygonShape3D):
-						# kulenin kutu / silindir parçaları: inen karonun alanında, yerden yüksekte duranlar (kapı / sur hariç)
-						var gp4: Vector3 = ccs.global_position
-						if gp4.y - Game.ground_height(gp4.x, gp4.z) < 2.0 or String(ccs.get_parent().get_parent().name).begins_with("Gate_"):
-							continue
-						for bx4 in boxes:
-							if gp4.x > bx4.position.x and gp4.x < bx4.end.x and gp4.z > bx4.position.z and gp4.z < bx4.end.z:
-								ccs.set_deferred("disabled", true)
-								story_cs.append(weakref(ccs))
-								break
-						continue
-					var fs: PackedVector3Array = ccs.shape.get_faces()
-					if fs.is_empty():
-						continue
-					var lo := Vector3(1e9, 1e9, 1e9)
-					var hi := -lo
-					for q in range(0, fs.size(), 7):
-						lo = lo.min(fs[q])
-						hi = hi.max(fs[q])
-					var cc3: Vector3 = ccs.global_transform * ((lo + hi) * 0.5)
-					var ch = (hi.y - lo.y) * ccs.global_transform.basis.get_scale().y
-					if ch < 12.0 or ch > 155.0:
-						continue
-					for bx in boxes:
-						if cc3.x > bx.position.x and cc3.x < bx.end.x and cc3.z > bx.position.z and cc3.z < bx.end.z:
-							ccs.set_deferred("disabled", true)
-							story_cs.append(weakref(ccs))
-							break
+			_kill_cs(root, boxes, story_cs, 12.0)
 		# binaların üstündeki yazılar (Kage binasının kanjisi, tabelalar): binası inince havada kalıyordu
 		for lb in root.find_children("*", "Label3D", true, false):
 			var lp: Vector3 = lb.global_position
@@ -279,6 +296,7 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 	if _total and not cells_on:
 		var big: Array = []
 		var big_g: Array = st.get("big_g", [])
+		var bigboxes: Array = []
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			if not mi.visible or mi.mesh == null or mi.get_parent() != root:
 				continue
@@ -295,6 +313,7 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 				continue
 			mi.visible = false
 			big.append(weakref(mi))
+			bigboxes.append(ab)
 			# yerine moloz yığını (aynı yapının ayrı malzeme parçaları tek yığın)
 			var gp = Vector3(bc.x, Game.ground_height(bc.x, bc.z), bc.z)
 			if not big_g.any(func(o): return (o["pos"] as Vector3).distance_to(gp) < 7.0):
@@ -320,6 +339,9 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 				if c2.y - Game.terrain_height(c2.x, c2.z) > 2.5:
 					mi2.visible = false
 					big.append(weakref(mi2))
+		var bcs: Array = st.get("story_cs", [])
+		_kill_cs(root, bigboxes, bcs, 3.0)   # inen tek parça yapıların çarpışması (dünya uzayında dışbükey şekiller dahil): görünmez duvar kalıyordu
+		st["story_cs"] = bcs
 		st["big"] = big
 		st["big_g"] = big_g
 	for mi in root.find_children("*", "MeshInstance3D", true, false):

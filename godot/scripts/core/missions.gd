@@ -1504,7 +1504,8 @@ static func _make_og_q() -> PhysicsShapeQueryParameters3D:
 	return sq
 
 
-static func open_ground(p: Vector3, max_r := 60.0) -> Vector3:
+## avoid: [[harita merkezi Vector2, yarıçap], ...] — bu dairelere düşen noktalar dolu sayılır (arena / akademi sahası düz ve boş olduğu için seçiliyordu)
+static func open_ground(p: Vector3, max_r := 60.0, avoid := []) -> Vector3:
 	p = Game.out_of_wall(p)
 	var space = Game.world.get_world_3d().direct_space_state if Game.world and Game.world.is_inside_tree() else null
 	# halka halka sık arama: her 1.5 m'de 12 yön (eskiden 12 m'de toplam 9 nokta vardı; dev ağaç gövdesi / sık binalar
@@ -1517,12 +1518,19 @@ static func open_ground(p: Vector3, max_r := 60.0) -> Vector3:
 		for i in n:
 			var a = off + TAU * i / n
 			var q = p + Vector3(cos(a) * r, 0, sin(a) * r)
-			if _og_ok(q, space):
+			if _og_ok(q, space) and not _in_avoid(q, avoid):
 				q.y = Game.ground_height(q.x, q.z)
 				return q
 		r += 1.5
 	p.y = Game.ground_height(p.x, p.z)
 	return p
+
+
+static func _in_avoid(q: Vector3, avoid: Array) -> bool:
+	for av in avoid:
+		if Vector2(q.x, -q.z).distance_to(av[0]) < float(av[1]):
+			return true
+	return false
 
 
 ## Bu nokta boş zemin mi: köy suru, ağaç gövdesi/kökü, bina/çatı/kaya (ışın + gövde boyu çakışma)

@@ -632,15 +632,36 @@ func ensure_rank_outfit() -> void:
 	if pr.is_empty() or not pr.has("flags"):
 		return
 	var rk = int(pr.get("rank", 0))
+	# eski kayıt: küçük köy ninjasına verilmiş Konoha chūnin / jōnin takımı -> köyün kendi üniforması (giyiliyse onunla değişir)
+	if rk >= 2 and home() != "konoha" and not pr["flags"].has("rank_outfit_minor_fix"):
+		pr["flags"]["rank_outfit_minor_fix"] = true
+		var G = LazyFx.g("Gear")
+		var own: String = _uniform_or("set_chunin")
+		if G.item("set_%s_chunin" % home()).is_empty() and ("set_chunin" in G.owned_ids(pr) or "set_jonin" in G.owned_ids(pr)):
+			var cur: String = String(G.equipped(pr, "set").get("id", ""))
+			var jon: bool = rk >= 3 and not G.item("set_%s_jonin" % home()).is_empty()
+			if not own in G.owned_ids(pr) or cur in ["set_chunin", "set_jonin"]:
+				G.grant(pr, ("set_%s_jonin" % home()) if jon else own, "set" if cur in ["set_chunin", "set_jonin"] else "")
+				if Game.player and is_instance_valid(Game.player):
+					Game.player.rebuild_model()
 	if rk < 2 or rk > 4 or pr["flags"].has("rank_outfit_%d" % rk):
 		return
 	match rk:
 		2:
-			_rank_set("set_%s_chunin" % home(), "set_chunin")
+			_rank_set("set_%s_chunin" % home(), _uniform_or("set_chunin"))
 		3:
-			_rank_set("set_%s_jonin" % home(), "set_jonin")
+			_rank_set("set_%s_jonin" % home(), _uniform_or("set_jonin"))
 		4:
 			_rank_set("set_anbu", "set_anbu")
+
+
+## Köye özel rütbe seti yoksa: Konoha genel seti alır, küçük köy kendi üniformasını (Kusa ninjasına Konoha chūnin takımı veriliyordu),
+## köysüz kişi yalın ninja takımını
+func _uniform_or(konoha_set: String) -> String:
+	var h: String = home()
+	if h == "konoha":
+		return konoha_set
+	return String(Outfits.MINOR_UNIFORM.get(h, "set_shinobi"))
 
 
 ## Rütbe kıyafeti: köye özel set yoksa genel set; set yuvasına kuşanır ve karakter hemen yeniden giydirilir
@@ -668,9 +689,9 @@ func promote(rank: int) -> void:
 		2:
 			LazyFx.g("GeninSquad").disband()
 			# kıyafetler set yuvasında (eski "zirh" yuvası kalktı: yelek verilip görünmüyordu) — köyün Chūnin seti giydirilir
-			_rank_set("set_%s_chunin" % home(), "set_chunin")
+			_rank_set("set_%s_chunin" % home(), _uniform_or("set_chunin"))
 		3:
-			_rank_set("set_%s_jonin" % home(), "set_jonin")
+			_rank_set("set_%s_jonin" % home(), _uniform_or("set_jonin"))
 			PupilSquad.form.call_deferred(true)   # jōnin hoca: köy sana üç genin verir
 		4:
 			_rank_set("set_anbu", "set_anbu")
@@ -1044,6 +1065,8 @@ func interact(it: Dictionary) -> void:
 			LazyFx.g("Graveyard").talk(it)
 		"ramen":
 			_ramen(it)
+		"street_food":
+			_street_food(it)
 		"enter":
 			if Interiors.inst:
 				Interiors.inst.enter(it)
@@ -1271,6 +1294,35 @@ func _ramen(it: Dictionary) -> void:
 	Aging.feed(0.05)
 	LazyFx.g("ClanMech").on_eat()
 	Hud.dialog("Ramen Ustası", LazyFx.g("Talk").keeper("ramen"), [])
+
+
+## Sokak tezgâhı (2026-12-05): köyün kendi yemeği; satın alınca ayakta gerçekten yenir (StreetEat), bitince can + chakra %35 dolar
+func _street_food(it: Dictionary) -> void:
+	var SF = load("res://scripts/core/street_food.gd")
+	var id := String(it.get("food", "onigiri"))
+	var inf: Array = SF.info(id)
+	var price := int(inf[2])
+	Hud.dialog("Tezgâhçı", "%s — %s" % [inf[0], String(inf[1])], [
+		{"label": "Al ve ye (%d Ryō) — can + chakra" % price, "cb": func(): _street_eat(id, price)},
+	])
+
+
+func _street_eat(id: String, price: int) -> void:
+	if int(p()["ryo"]) < price:
+		Hud.dialog("Tezgâhçı", "Kusura bakma, %d Ryō lazım." % price, [])
+		return
+	if Game.player.get_node_or_null("EatAnim"):
+		return
+	add_ryo(-price)
+	var ea = load("res://scripts/actors/street_eat.gd").start_food(Game.player, id)
+	await ea.done
+	var pl = Game.player
+	if not is_instance_valid(pl):
+		return
+	pl.hp = minf(pl.max_hp, pl.hp + pl.max_hp * 0.35)
+	pl.chakra = minf(pl.max_chakra, pl.chakra + pl.max_chakra * 0.35)
+	Aging.feed(0.02)
+	LazyFx.g("ClanMech").on_eat()
 
 
 func _eat(price: int, text: String, who: String) -> void:

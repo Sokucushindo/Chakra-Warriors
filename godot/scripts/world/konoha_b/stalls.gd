@@ -22,6 +22,7 @@ extends RefCounted
 ##   fener ipi direkleri : (lx, ±14.5), yükseklik 5.4 (eski 6.6), ip y 5.0, sarkma 0.55; direk çarpışmalı (eskiden geçilirdi)
 ##   fener               : çap 0.32, boy 0.44 (eski 0.42 x 0.55 küre + kaba kapaklar), ~20 adet / ip; gece parlar (CityDecor glow)
 
+const STALLS = preload("res://scripts/world/street_stalls.gd")
 const C_WOOD := Color(0.5, 0.35, 0.22)
 const C_WOOD_D := Color(0.34, 0.23, 0.15)
 const C_POST := Color(0.3, 0.2, 0.13)
@@ -207,6 +208,14 @@ static func stall(b: Builder, decor: Node3D, x: float, n: float, side: float, cl
 	_bx(b, S, Vector3(-1.9 * side, 0.61, -1.8), Vector3(0.84, 0.04, 0.64), C_WOOD_D)
 	_sph_c(b, S, Vector3(1.9 * side, 0.35, -1.8), Vector3(0.7, 0.7, 0.6), Color(0.78, 0.7, 0.52), 8)
 	_pr(b, S, "cyl", Vector3(1.9 * side, 0.74, -1.8), Vector3(0.16, 0.14, 0.16), Color(0.7, 0.62, 0.45), 6)
+	# --- satış (2026-12-05): meyveci Ringo-ame, balıkçı Yaki-zakana, dangocu Hanami Dango satar; [F] ile alınıp ayakta yenir
+	if kind < 3:
+		var food: String = ["ringo_ame", "yakizakana", "hanami_dango"][kind]
+		if kind == 0:   # meyvecinin köşesinde saman demetine dikili şekerli elmalar
+			STALLS._jar_upright(b, S, Vector3(2.05 * side, 1.02, 0.35), food, rng)
+		var inf: Array = STALLS.SF.info(food)
+		var wp := S * Vector3(0, 0, 2.1)
+		b.interact(Vector3(wp.x - b.origin.x, wp.y - b.origin.y - b.yoff, -(wp.z - b.origin.z)), 2.4, "street_food", "[F] %s (%d Ryō)" % [inf[0], int(inf[2])], {"food": food, "vid": "konoha", "c": S.origin})
 	# --- mallar (tabla üstü y 1.0)
 	match kind:
 		0:

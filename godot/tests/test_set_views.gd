@@ -5,7 +5,7 @@ func _w(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 func _ready() -> void:
 	await get_tree().process_frame
-	main.creator_state = {"slot": 3, "name": "Test", "gender": OS.get_environment("SV_G") if OS.get_environment("SV_G") != "" else "m", "clan": "none", "element": "katon", "village": "konoha", "hair_style": OS.get_environment("SV_H") if OS.get_environment("SV_H") != "" else "diken", "hair": Color(0.1, 0.1, 0.12), "top": Color(0.2, 0.2, 0.3), "pants": Color(0.15, 0.15, 0.17), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.2, 0.2)}
+	main.creator_state = {"slot": 3, "name": "Test", "gender": OS.get_environment("SV_G") if OS.get_environment("SV_G") != "" else "m", "clan": "none", "element": "katon", "village": OS.get_environment("SV_V") if OS.get_environment("SV_V") != "" else "konoha", "hair_style": OS.get_environment("SV_H") if OS.get_environment("SV_H") != "" else "diken", "hair": Color(0.1, 0.1, 0.12), "top": Color(0.2, 0.2, 0.3), "pants": Color(0.15, 0.15, 0.17), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.2, 0.2)}
 	main._start_new_game()
 	await _w(2.5)
 	Hud.close_dialog()
@@ -21,8 +21,12 @@ func _ready() -> void:
 	cam.fov = 40.0
 	for sid in OS.get_environment("SETS").split(",", false):
 		Gear.grant(Game.profile, sid, "set")
+		if OS.get_environment("SV_MASK") != "":
+			Game.profile["rank"] = 6
+			Gear.grant(Game.profile, OS.get_environment("SV_MASK").split(",")[mini(Array(OS.get_environment("SETS").split(",", false)).find(sid), OS.get_environment("SV_MASK").split(",").size() - 1)], "kafa")
 		Gear.apply_look(Game.profile)
 		pl.rebuild_model()
+		print("SV face ", Game.profile.get("look", {}).get("face_style", "-"), " model ", pl.model.look.get("face_style", "-") if "look" in pl.model else "?", " equip ", Game.profile["equip"].get("yuz", "-"), " ok ", Gear.rank_gear_ok(OS.get_environment("SV_MASK")) if OS.get_environment("SV_MASK") != "" else "-", " home ", Progress.home())
 		await _w(3.0)
 		pl.facing = 0.0
 		pl.model.rotation.y = 0.0

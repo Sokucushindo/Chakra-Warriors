@@ -22,7 +22,10 @@ static func key() -> String:
 		return _key
 	_dev = true
 	var files: Array = []
-	for d in ["res://scripts/world", "res://data/world"]:
+	var dirs: Array = ["res://scripts/world", "res://data/world"]
+	for sd in DirAccess.get_directories_at("res://scripts/world"):   # 2026-12-04: köylerin elle 3B klasörleri (konoha_b, suna_b, ...)
+		dirs.append("res://scripts/world".path_join(sd))
+	for d in dirs:
 		for f in DirAccess.get_files_at(d):
 			if f.ends_with(".gd") or f.ends_with(".json") or f.ends_with(".bin") or f.ends_with(".png"):
 				files.append(d.path_join(f))

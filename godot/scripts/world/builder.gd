@@ -840,8 +840,26 @@ func _record_house(x: float, n: float, wdt: float, dep: float, yaw: float, base:
 			add_solid(c + bs * Vector3(e[0]), sz.x * 0.5 + 0.2, sz.z * 0.5 + 0.2, deg_to_rad(-yaw) + PI)
 
 
+static var _hb_cache := {}
+static func _hb_script(style: String):
+	if _hb_cache.has(style):
+		return _hb_cache[style]
+	var sc = null
+	var p := "res://scripts/world/%s_b/houses.gd" % style
+	if OS.get_environment("OLDB") == "" and style != "konoha" and ResourceLoader.exists(p):
+		sc = load(p)
+		if not sc.has_method("house_body"):
+			sc = null
+	_hb_cache[style] = sc
+	return sc
+
+
 func _house_body(x: float, n: float, wdt: float, dep: float, floors: int, yaw: float, style: String, rng: RandomNumberGenerator) -> void:
 	var hgt = floors * 4.2
+	# 2026-12-04: köyün elle 3B ev seti (<köy>_b/houses.gd içinde static func house_body(b, x, n, wdt, dep, floors, yaw, rng) -> bool);
+	# OLDB=1 eski evler. Dosya yoksa / false dönerse eski yol.
+	if _hb_script(style) != null and _hb_script(style).house_body(self, x, n, wdt, dep, floors, yaw, rng):
+		return
 	match style:
 		"suna":
 			LazyFx.g("VillageStyles").suna_house(self, x, n, wdt, dep, floors, yaw, rng)

@@ -1198,6 +1198,7 @@ class KPlacer extends HouseKit.Placer:
 	var kr := {}
 	var kd := {}
 	var krecs: Array = []
+	var roof_plain := false   # true: çatı da düz sıva malzemesi (Suna kubbeleri; kiremit dokusu yok)
 
 	## pos: Godot dünya (taban merkezi), yaw: derece (Builder yerel yaw). ti: HouseKit şablon dizini (aynı dizindeki Konoha karşılığı)
 	func kadd(pos: Vector3, yaw: float, wall_col: Color, roof_col: Color, ti: int) -> Dictionary:
@@ -1261,7 +1262,7 @@ class KPlacer extends HouseKit.Placer:
 					var mmi = MultiMeshInstance3D.new()
 					mmi.layers = 2
 					mmi.multimesh = mm
-					mmi.material_override = LazyFx.g("Props").roof_toon() if pair[1] == "roof" else LazyFx.g("Props").toon()
+					mmi.material_override = LazyFx.g("Props").roof_toon() if pair[1] == "roof" and not roof_plain else LazyFx.g("Props").toon()
 					if det:
 						mmi.visibility_range_end = HouseKit.DET_VIEW * vm
 						mmi.visibility_range_end_margin = 40.0
@@ -1278,7 +1279,7 @@ class KPlacer extends HouseKit.Placer:
 				var mi = MeshInstance3D.new()
 				mi.layers = 2
 				mi.mesh = merge(arr, part)
-				mi.material_override = LazyFx.g("Props").roof_toon() if part == "roof" else LazyFx.g("Props").toon()
+				mi.material_override = LazyFx.g("Props").roof_toon() if part == "roof" and not roof_plain else LazyFx.g("Props").toon()
 				mi.visibility_range_begin = HouseKit.SHELL_NEAR * vm
 				mi.visibility_range_begin_margin = 20.0
 				mi.visibility_range_end = view * vm
@@ -1305,7 +1306,7 @@ class KPlacer extends HouseKit.Placer:
 				var mi = MeshInstance3D.new()
 				mi.layers = 2
 				mi.mesh = merge(per[k][part], part)
-				mi.material_override = LazyFx.g("Props").roof_toon() if part == "roof" else LazyFx.g("Props").toon()
+				mi.material_override = LazyFx.g("Props").roof_toon() if part == "roof" and not roof_plain else LazyFx.g("Props").toon()
 				parent.add_child(mi)
 		if is_instance_valid(body) and body.get_parent() == null:
 			parent.add_child(body)

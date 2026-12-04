@@ -27,7 +27,10 @@ import hashlib
 def _world_key():
     # godot/scripts/world/village_bake.gd key() ile aynı: res:// yolu + dosya md5, sıralı; md5 hex'in ilk 12'si
     files = []
-    for d in ['scripts/world', 'data/world']:
+    dirs = ['scripts/world', 'data/world']
+    sw = os.path.join(PROJ, 'scripts/world')
+    dirs += ['scripts/world/' + sd for sd in os.listdir(sw) if os.path.isdir(os.path.join(sw, sd))]   # köy klasörleri (konoha_b, suna_b...)
+    for d in dirs:
         for f in os.listdir(os.path.join(PROJ, d)):
             if f.endswith(('.gd', '.json', '.bin', '.png')):
                 files.append('res://%s/%s' % (d, f))

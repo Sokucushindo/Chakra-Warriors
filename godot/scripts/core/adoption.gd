@@ -198,6 +198,13 @@ static func _kid_node(k: Dictionary) -> Villager:
 	lk["age"] = "child"
 	lk["keep_hair"] = true
 	kv.look_extra = lk
+	# görünen hâl kalıcı (2026-12-05 oyuncu bildirimi: sarı saçlı yetim evlat edinilince başka birine dönüştü): rastgele gelen
+	# saç / ten / göz / yüz kayda yazılır; her doğuşta ve evlat edinmede aynı çocuk
+	var kl2: Dictionary = k.get("look", {})
+	for key in ["hair", "skin", "eye", "face", "face_id", "face_v", "eye_art", "face_mark", "hair2"]:
+		if not kl2.has(key) and lk.has(key) and lk[key] != null:
+			kl2[key] = (lk[key] as Color).to_html(false) if lk[key] is Color else lk[key]
+	k["look"] = kl2
 	kv.display_override = String(k["name"])
 	kv.lines_override = _kid_lines(k)
 	kv.set_meta("orphan_kid", String(k["id"]))
@@ -301,10 +308,20 @@ static func adopt(k: Dictionary, v: Node = null) -> Dictionary:
 	var frac = clampf(float(k.get("age", 0.0)) / float(WK().KID_GROW), 0.0, 0.95)
 	var fem = bool(k.get("female", false))
 	var lk: Dictionary = (k.get("look", {}) as Dictionary).duplicate()
+	if is_instance_valid(v) and v.get("model") != null:   # gördüğün çocuk: görünen saç / ten / göz rengi aynen
+		for key in ["hair", "skin", "eye", "face", "face_id", "face_v", "eye_art", "face_mark", "hair2"]:
+			var mv = v.model.look.get(key)
+			if mv != null:
+				lk[key] = (mv as Color).to_html(false) if mv is Color else mv
+	for key in lk.keys():   # dünya kaydı renkleri metin ("ffd040"); aile kaydı onu okumuyordu → saç / ten varsayılana dönüyordu
+		var cv = lk[key]
+		if cv is String and String(cv).length() in [6, 8] and String(cv).is_valid_hex_number():
+			lk[key] = Color.html(String(cv))
+	lk["keep_hair"] = true
 	lk["gender"] = "f" if fem else "m"
 	lk["hair_style"] = String(ClanWorld.clan_look(String(k.get("clan", "")), "genin", Progress.home(), fem, "child").get("hair_style", "diken"))
 	var kid = {"name": String(k["name"]), "gender": "f" if fem else "m", "clans": [String(k["clan"])] if String(k.get("clan", "")) != "" else [],
-		"born": now - frac * float(Friends.CHILD_GROW), "adopted": true, "look": lk, "element": String(k.get("el", "katon")), "from": "", "tr": {}}
+		"born": now - frac * float(Friends.CHILD_GROW), "adopted": true, "look": Friends._ser(lk), "element": String(k.get("el", "katon")), "from": "", "tr": {}}
 	if not pr().has("children"):
 		pr()["children"] = []
 	pr()["children"].append(kid)

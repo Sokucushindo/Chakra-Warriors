@@ -223,6 +223,15 @@ static func _site(v: Dictionary) -> Vector2:
 	return _sites(v)["academy"]
 
 
+## 2026-12-04: köyün elle 3B yapı dosyası (<köy>_b/<ad>.gd, static func build_site(b, v, y_or_g)); OLDB=1 eski yapı
+static func _site_hook(vid: String, name: String):
+	var pth := "res://scripts/world/%s_b/%s.gd" % [vid, name]
+	if OS.get_environment("OLDB") != "" or not ResourceLoader.exists(pth):
+		return null
+	var sc = load(pth)
+	return sc if sc != null and sc.has_method("build_site") else null
+
+
 static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 	var sites = _sites(v)
 	var wall: Color = sty["wall"]; var roof: Color = sty["roof"]; var acc: Color = sty["accent"]
@@ -232,28 +241,33 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 	var base = Game.terrain_height(p.x, -p.y)
 	var b = Builder.new(parent, p.x, p.y, base, "Story_%s_akademi" % v["id"])
 	var ay = Game.terrain_height(p.x, -p.y) - base
-	b.box(Vector3(0, ay + 1.0, 0), Vector3(30, 2.0 + 4.0, 15), wall.darkened(0.25))  # temel
-	b.box(Vector3(0, ay + 6.5, 0), Vector3(28, 9, 13), wall)
-	b.roof(Vector3(0, ay + 11.0, 0), Vector3(31, 4.5, 16), roof)
-	b.box(Vector3(0, ay + 3.5, -6.6), Vector3(3.2, 5.0, 0.4), Color(0.3, 0.22, 0.15), 0.0, false)
-	b.disc(Vector3(0, ay + 9.0, -6.7), 3.2, 0.3, acc)
-	for i in 6:
-		b.box(Vector3(-11 + i * 4.4, ay + 7.5, -6.6), Vector3(2.0, 1.6, 0.3), Color(0.55, 0.72, 0.85), 0.0, false)
-	# arka + yan yüzler (2026-11-25: düz duvardı): ön cepheyle aynı pencereler + ahşap çerçeve, arka kapı + saçak, kat kuşağı,
-	# yağmur boruları, dipte sandık / fıçı / odun
-	var ao = {"floors": 1, "win_y": ay + 7.5, "win": Vector2(2.0, 1.6), "pitch": 4.4, "frame": Color(0.3, 0.22, 0.15),
-		"glass": Color(0.55, 0.72, 0.85), "band": roof.darkened(0.2), "pipes": roof.darkened(0.25), "margin": 2.0}
-	var ab = ao.duplicate()
-	ab.merge({"door": -7.0, "door_w": 2.2, "door_h": 3.2, "awning": roof, "props": "service", "seed": hash(v["id"]) % 1000})
-	FacadeKit.dress(b, 0.0, 6.5, 0.0, 28.0, ay + 4.0, 7.0, ab)
-	for sx in [-1.0, 1.0]:
-		var asd = ao.duplicate()
-		asd.merge({"seed": hash(v["id"]) % 1000 + 3 + int(sx), "margin": 2.6})
-		FacadeKit.dress(b, sx * 14.0, 0.0, 90.0 if sx > 0.0 else 270.0, 13.0, ay + 4.0, 7.0, asd)
+	var hk = _site_hook(String(v["id"]), "academy")
+	if hk != null:   # 2026-12-04: köyün elle 3B akademisi (<köy>_b/academy.gd build_site; kapı (0, ay, -8) güneyde, ayak izi 30 x 15)
+		hk.build_site(b, v, ay)
+	else:
+		b.box(Vector3(0, ay + 1.0, 0), Vector3(30, 2.0 + 4.0, 15), wall.darkened(0.25))  # temel
+		b.box(Vector3(0, ay + 6.5, 0), Vector3(28, 9, 13), wall)
+		b.roof(Vector3(0, ay + 11.0, 0), Vector3(31, 4.5, 16), roof)
+		b.box(Vector3(0, ay + 3.5, -6.6), Vector3(3.2, 5.0, 0.4), Color(0.3, 0.22, 0.15), 0.0, false)
+		b.disc(Vector3(0, ay + 9.0, -6.7), 3.2, 0.3, acc)
+		for i in 6:
+			b.box(Vector3(-11 + i * 4.4, ay + 7.5, -6.6), Vector3(2.0, 1.6, 0.3), Color(0.55, 0.72, 0.85), 0.0, false)
+		# arka + yan yüzler (2026-11-25: düz duvardı): ön cepheyle aynı pencereler + ahşap çerçeve, arka kapı + saçak, kat kuşağı,
+		# yağmur boruları, dipte sandık / fıçı / odun
+		var ao = {"floors": 1, "win_y": ay + 7.5, "win": Vector2(2.0, 1.6), "pitch": 4.4, "frame": Color(0.3, 0.22, 0.15),
+			"glass": Color(0.55, 0.72, 0.85), "band": roof.darkened(0.2), "pipes": roof.darkened(0.25), "margin": 2.0}
+		var ab = ao.duplicate()
+		ab.merge({"door": -7.0, "door_w": 2.2, "door_h": 3.2, "awning": roof, "props": "service", "seed": hash(v["id"]) % 1000})
+		FacadeKit.dress(b, 0.0, 6.5, 0.0, 28.0, ay + 4.0, 7.0, ab)
+		for sx in [-1.0, 1.0]:
+			var asd = ao.duplicate()
+			asd.merge({"seed": hash(v["id"]) % 1000 + 3 + int(sx), "margin": 2.6})
+			FacadeKit.dress(b, sx * 14.0, 0.0, 90.0 if sx > 0.0 else 270.0, 13.0, ay + 4.0, 7.0, asd)
 	b.interact(Vector3(0, ay, -8.0), 4, "enter", "[F] Gir: %s Ninja Akademisi" % vn, {"room": "academy", "alias": "academy", "vid": v["id"], "out": b.w(Vector3(0, ay, -9.5))})
 	var arng = RandomNumberGenerator.new()
 	arng.seed = hash(v["id"] + "_akademi")
-	AcademyGrounds.dress(b, 0.0, -6.5, 30.0, 44.0, arng, {"vid": v["id"], "climate": {"suna": "desert", "iwa": "dry", "kumo": "dry"}.get(v["id"], "green"),
+	AcademyGrounds.dress(b, 0.0, -6.5, 30.0, 44.0, arng, {"vid": v["id"], "climate": {"suna": "desert", "iwa": "dry", "kumo": "dry", "kiri": "mist"}.get(v["id"], "green"),
+		"gate_fn": (Callable(hk, "academy_gate") if hk != null and hk.has_method("academy_gate") else null),
 		"flag": acc, "roof": roof, "bw": 28.0, "scale": 0.6, "flag_kanji": {"suna": "砂", "kiri": "霧", "kumo": "雲", "iwa": "岩", "kusa": "草", "ame": "雨", "taki": "滝", "oto": "音", "yu": "湯", "shimo": "霜", "tani": "谷"}.get(v["id"], "忍")})
 	for i in 4:
 		b.lantern(-12 + i * 8, -12)
@@ -267,9 +281,13 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 	b = Builder.new(parent, p.x, p.y, base, "Story_%s_antrenman" % v["id"])
 	var g = func(x: float, n: float) -> float:
 		return Game.terrain_height(p.x + x, -(p.y + n)) - base
-	for i in 10:
-		var a = TAU * i / 10.0
-		b.cyl(Vector3(cos(a) * 13, g.call(cos(a) * 13, sin(a) * 13) + 1.0, sin(a) * 13), 0.5, 2.0 + 4.0, Color(0.45, 0.33, 0.2), true, 6)
+	var hk_t = _site_hook(String(v["id"]), "training")
+	if hk_t != null:   # elle 3B antrenman alanı (kuklalar / etkileşim noktası aynı: kuklalar x -5..5, n 0; etkileşim (0, -12))
+		hk_t.build_site(b, v, g)
+	else:
+		for i in 10:
+			var a = TAU * i / 10.0
+			b.cyl(Vector3(cos(a) * 13, g.call(cos(a) * 13, sin(a) * 13) + 1.0, sin(a) * 13), 0.5, 2.0 + 4.0, Color(0.45, 0.33, 0.2), true, 6)
 	for i in 3:
 		Spawner.dummy(b.w(Vector3(-5 + i * 5, g.call(-5 + i * 5, 0), 0)))
 	b.interact(Vector3(0, g.call(0, -12), -12), 6, "training", "[F] Antrenman yap (chakra kontrolü)")
@@ -278,11 +296,15 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 	p = sites["lookout"]
 	base = Game.terrain_height(p.x, -p.y)
 	b = Builder.new(parent, p.x, p.y, base, "Story_%s_kule" % v["id"])
-	b.cyl(Vector3(0, 19.0, 0), 9.0, 42.0, wall.darkened(0.15), true, 14)
-	b.cyl(Vector3(0, 40.6, 0), 14.0, 1.2, roof, true, 16)
-	for k in 8:
-		var a = TAU * k / 8.0
-		b.box(Vector3(cos(a) * 6.6, 41.8, sin(a) * 6.6), Vector3(1.2, 1.2, 1.2), roof.darkened(0.2), rad_to_deg(a), true)
+	var hk_l = _site_hook(String(v["id"]), "lookout")
+	if hk_l != null:   # elle 3B gözetleme kulesi (tepe platformu y 41.3, r >= 6; duvar koşusuyla tırmanılır)
+		hk_l.build_site(b, v, 0.0)
+	else:
+		b.cyl(Vector3(0, 19.0, 0), 9.0, 42.0, wall.darkened(0.15), true, 14)
+		b.cyl(Vector3(0, 40.6, 0), 14.0, 1.2, roof, true, 16)
+		for k in 8:
+			var a = TAU * k / 8.0
+			b.box(Vector3(cos(a) * 6.6, 41.8, sin(a) * 6.6), Vector3(1.2, 1.2, 1.2), roof.darkened(0.2), rad_to_deg(a), true)
 	b.interact(Vector3(0, 41.3, 0), 8, "lookout", "[F] Köyü seyret (kayıt)")
 	b.finish()
 	var minor: bool = String(v["id"]) in MINOR
@@ -290,7 +312,10 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 	p = sites["hospital"]
 	base = Game.terrain_height(p.x, -p.y)
 	b = Builder.new(parent, p.x, p.y, base, "Story_%s_hastane" % v["id"])
-	if minor and v["id"] == "kusa":
+	var hk_h = _site_hook(String(v["id"]), "hospital")
+	if hk_h != null:   # elle 3B hastane: build_site kendi "enter" etkileşimini de kurar ({"room": "hospital", "vid": vid, "out": ...})
+		hk_h.build_site(b, v, 0.0)
+	elif minor and v["id"] == "kusa":
 		BuildSites.kusa_hospital(b)   # kaynak resimdeki 医 kuleli Kusa hastanesi (2026-12-02 merkezden taşındı)
 	elif v["id"] == "suna":
 		_suna_hospital(b, vn)   # animedeki Suna hastanesi: üst üste kerpiç silindir kule
@@ -330,7 +355,11 @@ static func _compound(parent: Node3D, v: Dictionary, sty: Dictionary) -> void:
 	var srng = RandomNumberGenerator.new()
 	srng.seed = hash(v["id"] + "_stadyum")
 	var kdir = rad_to_deg(atan2(float(v["x"]) - p.x, float(v["y"]) - p.y))   # Kage locası köy merkezine bakan tarafta
-	Stadium.build(b, 0.0, 0.0, 0.0, Stadium.style_for(String(v["id"])), srng, kdir)
+	var sb_path := "res://scripts/world/%s_b/stadium.gd" % String(v["id"])
+	if OS.get_environment("OLDB") == "" and ResourceLoader.exists(sb_path):
+		load(sb_path).build(b, kdir, srng)   # 2026-12-04: köyün elle 3B arenası (Kage locası Stadium.mark_kage_box ile işaretli)
+	else:
+		Stadium.build(b, 0.0, 0.0, 0.0, Stadium.style_for(String(v["id"])), srng, kdir)
 	b.finish()
 	# --- Chūnin Sınavı 2. aşama alanı: köyün dışında, köy tarzında kule (Konoha'daki Ölüm Ormanı kulesinin karşılığı)
 	var eg: Vector2 = exam_ground(v)

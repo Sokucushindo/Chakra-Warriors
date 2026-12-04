@@ -3,7 +3,7 @@ const MeshArr = preload("res://scripts/core/mesh_arr.gd")
 ## Tam yüz maskeleri (ref refs/kiyafet/anbu/Konoha_Anbu): kavisli kabuk, yuvarlak göz deliği, yüzeye oturan fırça boyası.
 ## Her maske kendi çizimi; boyalar kabuğun üstünde incelen şeritler (çubuk / kutu yok).
 
-const STYLES := ["anbu_kedi", "anbu_kurt", "anbu_kus", "anbu_ayi", "anbu_tilki", "anbu_kaplan", "anbu_yilan", "anbu_maymun", "anbu_baykus", "anbu_kartal", "anbu_tavsan", "anbu_geyik", "anbu_kaplumbaga", "anbu_yarasa", "anbu_kurbaga", "anbu_ejder", "kitsune", "kitsune_festival", "tengu", "oni", "hannya", "okame", "kok_maskesi", "avci_maske", "kemik_maske"]
+const STYLES := ["anbu_kedi", "anbu_kurt", "anbu_kus", "anbu_ayi", "anbu_tilki", "anbu_kaplan", "anbu_yilan", "anbu_maymun", "anbu_baykus", "anbu_kartal", "anbu_tavsan", "anbu_geyik", "anbu_kaplumbaga", "anbu_yarasa", "anbu_kurbaga", "anbu_ejder", "kitsune", "kitsune_festival", "tengu", "oni", "hannya", "okame", "kok_maskesi", "avci_maske", "kemik_maske", "suna_hannya", "suna_anbu", "kiri_anbu", "kumo_anbu", "kumo_anbu_kaptan", "iwa_anbu", "iwa_anbu_kaptan", "kusa_anbu", "ame_anbu", "oto_anbu", "taki_anbu", "yu_anbu", "shimo_anbu", "tani_anbu", "suna_anbu_sasori", "kiri_anbu_same", "kumo_anbu_kumo", "iwa_anbu_yama", "kusa_anbu_kamakiri", "kusa_anbu_hozuki", "ame_anbu_sansho", "ame_anbu_kasa", "oto_anbu_hebi", "oto_anbu_ju", "taki_anbu_kabuto", "taki_anbu_nami", "yu_anbu_tanuki", "yu_anbu_kappa", "shimo_anbu_usagi", "shimo_anbu_yuki", "tani_anbu_washi", "tani_anbu_tokage"]
 const PB = preload("res://scripts/actors/mask_v2_b.gd")
 const PO = preload("res://scripts/actors/mask_v2_obito.gd")   # Obito / Tobi maskeleri: gerçek göz delikli
 ## Maskenin kendi rengi (eşya rengi değil: boyalı ahşap / kemik maske boyanmaz)
@@ -216,6 +216,48 @@ class Mk:
 
 	func frown(y := -0.068, col := INK) -> void:
 		st([Vector2(0, y + 0.012), Vector2(0.018, y + 0.008), Vector2(0.038, y - 0.005)], 0.0034, col)
+
+	## Kıvrık boynuz: kübik eğri omurga boyunca incelen yassı tüp (iki yana simetrik). Kökü kalın, uç sivri; renk köke doğru koyulaşır
+	func horn_curve(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, r0: float, col: Color, flat := 0.72, ns := 18, na := 12) -> void:
+		for s in [-1.0, 1.0]:
+			var m := Vector3(s, 1.0, 1.0)
+			var sp := []
+			for i in ns + 1:
+				var u := float(i) / ns
+				var w := 1.0 - u
+				sp.append((p0 * w * w * w + p1 * 3.0 * w * w * u + p2 * 3.0 * w * u * u + p3 * u * u * u) * m)
+			var base := mb.verts.size()
+			for i in ns + 1:
+				var u := float(i) / ns
+				var tg: Vector3 = ((sp[mini(i + 1, ns)] as Vector3) - (sp[maxi(i - 1, 0)] as Vector3)).normalized()
+				var bx: Vector3 = tg.cross(Vector3.BACK).normalized()
+				if bx.length_squared() < 0.5:
+					bx = Vector3.RIGHT
+				var by: Vector3 = bx.cross(tg).normalized()
+				var r: float = r0 * pow(1.0 - u, 0.7) + 0.003
+				var cc: Color = col.lightened(0.12 * u).darkened(0.18 * (1.0 - u) * (1.0 - u))
+				for k in na:
+					var a := TAU * k / na
+					var nn: Vector3 = (bx * cos(a) + by * sin(a) * flat).normalized()
+					var q: Vector3 = (sp[i] as Vector3) + bx * cos(a) * r + by * sin(a) * r * flat
+					mb.verts.append(q)
+					mb.normals.append(nn)
+					mb.colors.append(cc.lightened(0.1 * maxf(0.0, nn.dot(Vector3(0.0, 0.5, 0.85).normalized()))))
+					mb.uvs.append(Vector2.ZERO)
+			for i in ns:
+				for k in na:
+					var k2 := (k + 1) % na
+					var a0 := base + i * na + k
+					var a1 := base + i * na + k2
+					var b0 := a0 + na
+					var b1 := a1 + na
+					for tr in [[a0, b0, a1], [a1, b0, b1]]:
+						var v0: Vector3 = mb.verts[tr[0]]
+						var cr: Vector3 = (mb.verts[tr[1]] - v0).cross(mb.verts[tr[2]] - v0)
+						if cr.dot(mb.normals[tr[0]] + mb.normals[tr[1]] + mb.normals[tr[2]]) < 0.0:
+							mb.idx.append_array([tr[0], tr[2], tr[1]])
+						else:
+							mb.idx.append_array([tr[0], tr[1], tr[2]])
 
 	func horn(x: float, y: float, z: float, w: float, h: float, tilt: float, col: Color, seg := 8, fwd := 0.0) -> void:
 		for s in [-1.0, 1.0]:
@@ -489,6 +531,303 @@ static func _design(k: Mk, s: String) -> void:
 			k.st([V.call(0.02, 0.018), V.call(0.038, 0.024), V.call(0.058, 0.014)], 0.0085, Color(0.02, 0.02, 0.03), true, 0.65)
 			k.st([V.call(-0.05, -0.05), V.call(-0.026, -0.044), V.call(0.0, -0.05), V.call(0.026, -0.044), V.call(0.05, -0.05)], 0.0042, BLU, false, 0.4)
 			k.st([V.call(-0.036, -0.068), V.call(-0.012, -0.062), V.call(0.012, -0.068), V.call(0.036, -0.062)], 0.0034, BLU, false, 0.4)
+		"suna_hannya":   # Suna ANBU kaptanı (ref refs/kiyafet/suna_anbu/Suna_Assassin_Captain): beyaz yüz, şakaklardan yukarı kıvrılan bordo boynuzlar, çatık kaş, sırıtan ağız
+			var hm := Color(0.33, 0.13, 0.11)
+			k.bumps = [[0.036, 0.05, 0.034, 0.014, 0.018, true], [0.05, -0.045, 0.03, 0.022, 0.012, true]]
+			k.shell()
+			# şakaktan çıkıp dışa, sonra yukarı ve içe kıvrılan tek parça hilal boynuz (ref: kalın kök, sivri uç, başın tepe hizasında biter)
+			k.horn_curve(Vector3(0.068, 0.072, -0.004), Vector3(0.132, 0.095, -0.016), Vector3(0.142, 0.17, -0.048), Vector3(0.1, 0.205, -0.07), 0.04, hm, 0.5)   # kök maskenin üst köşesine gömülü, başa sarılarak kıvrılır
+			k.st([V.call(0.008, 0.03), V.call(0.03, 0.05), V.call(0.074, 0.064)], 0.0072, INK)
+			k.dot(0.042, 0.021, 0.019, 0.0095, Color(0.62, 0.58, 0.46), true, 0.32)
+			k.dot(0.043, 0.021, 0.0062, 0.0062, INK)
+			k.st([V.call(0.012, -0.004), V.call(0.02, -0.022), V.call(0.011, -0.036)], 0.0032, INK.lightened(0.2))
+			k.poly([V.call(-0.066, -0.052), V.call(-0.03, -0.06), V.call(0.03, -0.06), V.call(0.066, -0.052), V.call(0.04, -0.1), V.call(-0.04, -0.1)], Color(0.3, 0.05, 0.07), false)
+			for i in 4:
+				k.poly([V.call(0.003 + i * 0.014, -0.059), V.call(0.0145 + i * 0.014, -0.058), V.call(0.009 + i * 0.014, -0.071)], Color(0.96, 0.95, 0.9), true, 0.002)
+				k.poly([V.call(0.004 + i * 0.012, -0.098), V.call(0.0135 + i * 0.012, -0.097), V.call(0.009 + i * 0.012, -0.086)], Color(0.96, 0.95, 0.9), true, 0.002)
+			k.st([V.call(0.02, 0.09), V.call(0.0, 0.098), V.call(-0.02, 0.09)], 0.004, hm, false)
+		"suna_anbu":   # Suna ANBU (kullanıcının sunaanbu.png): beyaz yüz, çekik dar göz yarıkları, alında kum rengi üç çizgi, yanakta bordo iz
+			k.bumps = [[0.04, 0.04, 0.03, 0.012, 0.01, true]]
+			k.shell()
+			k.poly([V.call(0.018, 0.03), V.call(0.064, 0.036), V.call(0.058, 0.016), V.call(0.022, 0.018)], Color(0.03, 0.03, 0.04))
+			k.st([V.call(0.014, 0.044), V.call(0.04, 0.054), V.call(0.07, 0.05)], 0.004, INK)
+			for xx in [-0.016, 0.0, 0.016]:
+				k.st([V.call(xx, 0.118), V.call(xx * 0.8, 0.07)], 0.0046, Color(0.72, 0.56, 0.32), false, 0.3)
+			k.st([V.call(0.066, -0.006), V.call(0.06, -0.04)], 0.0062, Color(0.5, 0.14, 0.15), true, 0.4)
+			k.nose(INK.lightened(0.25))
+			k.st([V.call(0.0, -0.07), V.call(0.026, -0.068)], 0.003, INK)
+		"kiri_anbu":   # Kiri ANBU (ref refs/kiyafet/anbu/Kirigakure_Anbu.png): uzun beyaz yüz, kavisli ince göz yarıkları, alında iki sıra kısa çizgi, alt yarıyı örten öne çıkık siyah gaga
+			k.ears = [[0.0, 0.5, 0.12, false], [PI, 0.45, 0.1, false]]
+			k.bumps = [[0.0, -0.062, 0.05, 0.045, 0.03, false], [0.0, -0.035, 0.018, 0.03, 0.01, false]]
+			k.shell()
+			k.st([V.call(0.016, 0.026), V.call(0.038, 0.036), V.call(0.064, 0.024)], 0.0042, INK, true, 0.6)
+			for r in 2:
+				for c in 2:
+					var xx: float = 0.008 + c * 0.018 + r * 0.007
+					var yy: float = 0.098 - r * 0.013
+					k.st([V.call(xx, yy), V.call(xx + 0.011, yy + 0.002)], 0.0038, INK, false, 0.2)
+			k.poly([V.call(0.0, -0.008), V.call(0.026, -0.034), V.call(0.06, -0.074), V.call(0.052, -0.112), V.call(0.022, -0.136), V.call(-0.022, -0.136), V.call(-0.052, -0.112), V.call(-0.06, -0.074), V.call(-0.026, -0.034)], Color(0.07, 0.07, 0.08), false, 0.0032)
+		"kumo_anbu", "kumo_anbu_kaptan":   # Kumo ANBU (Raiun Butai, kanon görsel yok: köy simgesi bulut + şimşek): beyaz yüz, alnın ortasında siyah bulut kıvrımı, gözlerin üstünden yanağa inen sarı zikzak şimşek, dar yatay göz yarığı, ince ağız çizgisi; kaptanda alından iki kısa boynuz
+			var yl := Color(0.92, 0.74, 0.16)
+			k.bumps = [[0.0, 0.085, 0.03, 0.02, 0.006, false]]
+			k.shell()
+			if s == "kumo_anbu_kaptan":
+				k.horn(0.03, 0.118, -0.004, 0.018, 0.05, 18.0, yl, 8, -6.0)
+			k.st([V.call(-0.018, 0.08), V.call(-0.02, 0.095), V.call(-0.006, 0.104), V.call(0.006, 0.096), V.call(0.0, 0.088)], 0.004, INK, false, 0.2)
+			k.st([V.call(0.0, 0.088), V.call(0.012, 0.082), V.call(0.024, 0.09), V.call(0.022, 0.102)], 0.004, INK, false, 0.2)
+			k.poly([V.call(0.016, 0.03), V.call(0.066, 0.034), V.call(0.062, 0.022), V.call(0.02, 0.022)], Color(0.03, 0.03, 0.04))
+			k.st([V.call(0.05, 0.07), V.call(0.068, 0.048), V.call(0.054, 0.04), V.call(0.074, 0.006), V.call(0.06, 0.0), V.call(0.078, -0.04)], 0.0058, yl, true, 0.6)
+			k.st([V.call(-0.016, -0.072), V.call(0.016, -0.072)], 0.0026, INK, false, 0.2)
+		"iwa_anbu", "iwa_anbu_kaptan":   # Iwa ANBU (Ganpeki Butai, kanon görsel yok: köy = kaya): gri-bej taş yüz, kalın çıkık kaş kemeri, derin yuvarlak göz çukurları, yüzde ince çatlaklar, alında kızıl kaya katmanı bandı, dişsiz düz ağız; kaptanda alnın ortasından tek kısa taş boynuz
+			var rd := Color(0.5, 0.22, 0.16)
+			k.bumps = [[0.036, 0.048, 0.038, 0.012, 0.016, true], [0.05, -0.03, 0.03, 0.03, 0.008, true], [0.0, -0.075, 0.04, 0.02, 0.006, false]]
+			k.shell()
+			if s == "iwa_anbu_kaptan":
+				k.horn(0.0, 0.112, 0.0, 0.022, 0.045, 0.0, k.fg.darkened(0.2), 8, -4.0)
+			k.st([V.call(-0.1, 0.074), V.call(-0.05, 0.08), V.call(0.0, 0.074), V.call(0.05, 0.08), V.call(0.1, 0.074)], 0.009, rd, false, 0.0)
+			k.dot(0.04, 0.022, 0.016, 0.013, Color(0.03, 0.03, 0.04))
+			k.st([V.call(0.064, 0.064), V.call(0.07, 0.03), V.call(0.082, 0.012)], 0.0022, k.fg.darkened(0.45))
+			k.st([V.call(-0.03, -0.02), V.call(-0.046, -0.05), V.call(-0.04, -0.08), V.call(-0.06, -0.1)], 0.0022, k.fg.darkened(0.45), false)
+			k.st([V.call(-0.022, -0.074), V.call(0.022, -0.074)], 0.0042, INK, false, 0.0)
+		"kusa_anbu":   # Kusa ANBU (Tenrō-shū): çeneden yanaklara yükselen üç yeşil ot yaprağı, çekik ince göz yarıkları, alında küçük ot düğümü
+			var g1 := Color(0.24, 0.46, 0.22)
+			k.bumps = [[0.0, 0.07, 0.024, 0.016, 0.006, false]]
+			k.shell()
+			k.poly([V.call(0.018, 0.028), V.call(0.066, 0.04), V.call(0.06, 0.02), V.call(0.022, 0.018)], Color(0.03, 0.03, 0.04))
+			for i in 3:
+				var x0: float = 0.03 + 0.016 * i
+				k.st([V.call(x0 - 0.01, -0.11), V.call(x0, -0.06), V.call(x0 + 0.014, -0.02 + 0.01 * i), V.call(x0 + 0.03, 0.0 + 0.012 * i)], 0.0075 - 0.001 * i, g1.darkened(0.08 * i), true, 0.9)
+			k.st([V.call(-0.012, 0.078), V.call(0.0, 0.09), V.call(0.012, 0.078)], 0.004, g1, false, 0.3)
+		"ame_anbu":   # Ame ANBU (Kirisame Butai; kaynak: Hanzō dönemi Ame ninjalarının solunum aygıtı): yuvarlak çift camlı göz gözlüğü, alt yarıda yatay oluklu koyu solunum ağzı + yanlarda iki filtre, alında mor yağmur çizgileri
+			k.bumps = [[0.0, -0.06, 0.05, 0.04, 0.022, false], [0.05, -0.07, 0.018, 0.018, 0.016, true]]
+			k.shell()
+			k.dot(0.038, 0.024, 0.024, 0.022, Color(0.18, 0.18, 0.2))
+			k.dot(0.038, 0.024, 0.016, 0.015, Color(0.36, 0.42, 0.5), true, 0.0, 0.0022)
+			k.st([V.call(0.012, 0.03), V.call(-0.012, 0.03)], 0.004, Color(0.18, 0.18, 0.2), false, 0.0)
+			k.poly([V.call(0.0, -0.022), V.call(0.044, -0.036), V.call(0.058, -0.078), V.call(0.034, -0.112), V.call(-0.034, -0.112), V.call(-0.058, -0.078), V.call(-0.044, -0.036)], Color(0.14, 0.14, 0.16), false, 0.003)
+			for i in 5:
+				var yy: float = -0.045 - i * 0.014
+				k.st([V.call(-0.046 + i * 0.002, yy), V.call(0.046 - i * 0.002, yy)], 0.0022, Color(0.3, 0.3, 0.33), false, 0.0)
+			k.dot(0.062, -0.07, 0.014, 0.014, Color(0.24, 0.24, 0.27))
+			for xx in [-0.03, -0.01, 0.01, 0.03]:
+				k.st([V.call(xx, 0.11), V.call(xx - 0.004, 0.07)], 0.0028, Color(0.4, 0.34, 0.56), false, 0.5)
+		"oto_anbu":   # Oto ANBU (kaynak: Dosu / Zaku ses aygıtları): alında siyah sekizlik nota, iki yanakta 3x3 hoparlör delikleri, ince kavisli göz yarıkları, ağız yerine dalga çizgisi
+			k.shell()
+			k.dot(-0.008, 0.07, 0.011, 0.008, INK, false, -0.4)
+			k.st([V.call(0.002, 0.072), V.call(0.002, 0.112)], 0.0034, INK, false, 0.0)
+			k.st([V.call(0.002, 0.112), V.call(0.018, 0.1), V.call(0.022, 0.086)], 0.0034, INK, false, 0.2)
+			k.st([V.call(0.016, 0.024), V.call(0.04, 0.034), V.call(0.066, 0.026)], 0.0048, INK, true, 0.6)
+			for r in 3:
+				for c in 3:
+					k.dot(0.046 + c * 0.011, -0.02 - r * 0.011, 0.0034, 0.0034, INK.lightened(0.15))
+			var wv := []
+			for i in 9:
+				wv.append(V.call(-0.03 + i * 0.0075, -0.08 + 0.006 * sin(i * 1.6)))
+			k.st(wv, 0.0028, Color(0.38, 0.22, 0.5), false, 0.2)
+		"taki_anbu":   # Taki ANBU (şelale köyü): alından çeneye inen üç dalgalı mavi şelale şeridi (ortada), iki yanında badem gözler, yanaklarda damla
+			var bl := Color(0.2, 0.46, 0.6)
+			k.shell()
+			for i in 3:
+				var xx: float = -0.014 + 0.014 * i
+				var pts := []
+				for j in 8:
+					pts.append(V.call(xx + 0.004 * sin(j * 1.3 + i), 0.11 - j * 0.03))
+				k.st(pts, 0.0048, bl.darkened(0.1 * float(i % 2)), false, 0.5)
+			k.poly([V.call(0.024, 0.024), V.call(0.044, 0.036), V.call(0.068, 0.028), V.call(0.05, 0.016)], Color(0.03, 0.03, 0.04))
+			k.dot(0.062, -0.03, 0.006, 0.01, bl, true, 0.0)
+		"yu_anbu":   # Yu ANBU (kaplıca köyü): alında kızıl kaplıca işareti (çanak + üç dalgalı buhar), dinlenen kapalı göz kavisleri, yanaklarda pembe allık, küçük ağız
+			var rb := Color(0.62, 0.2, 0.16)
+			k.shell()
+			k.st([V.call(-0.03, 0.074), V.call(-0.016, 0.062), V.call(0.016, 0.062), V.call(0.03, 0.074)], 0.0042, rb, false, 0.2)
+			for xx in [-0.014, 0.0, 0.014]:
+				k.st([V.call(xx, 0.078), V.call(xx + 0.006, 0.09), V.call(xx - 0.004, 0.102), V.call(xx + 0.004, 0.116)], 0.0034, rb, false, 0.6)
+			k.st([V.call(0.018, 0.03), V.call(0.04, 0.018), V.call(0.064, 0.028)], 0.0046, INK, true, 0.6)
+			k.dot(0.062, -0.02, 0.016, 0.009, Color(0.88, 0.5, 0.5), true, 0.0)
+			k.st([V.call(-0.01, -0.072), V.call(0.0, -0.077), V.call(0.01, -0.072)], 0.003, rb, false, 0.2)
+		"shimo_anbu":   # Shimo ANBU (kırağı köyü): alında altı kollu mavi kar tanesi, dar göz yarıklarından inen buz mavisi gözyaşı çizgileri, çenede üç kısa buz saçağı kabartması
+			var ib := Color(0.42, 0.62, 0.8)
+			k.bumps = [[0.0, -0.11, 0.008, 0.014, 0.01, false], [0.022, -0.104, 0.007, 0.012, 0.008, true]]
+			k.shell()
+			for i in 6:
+				var a := TAU * i / 6.0
+				k.st([V.call(0.0, 0.088), V.call(0.018 * sin(a), 0.088 + 0.018 * cos(a))], 0.0028, ib, false, 0.0)
+			k.poly([V.call(0.02, 0.028), V.call(0.064, 0.032), V.call(0.06, 0.02), V.call(0.024, 0.02)], Color(0.03, 0.03, 0.04))
+			k.st([V.call(0.05, 0.014), V.call(0.052, -0.02), V.call(0.048, -0.05)], 0.0036, ib, true, 0.8)
+		"tani_anbu":   # Tani ANBU (kanyon köyü): alt yüzü geçen kızıl-aşı kumtaşı katman bantları, üçgen göz delikleri, burun boyunca sırt kabartması
+			var oc := Color(0.7, 0.46, 0.26)
+			k.bumps = [[0.0, 0.0, 0.01, 0.05, 0.012, false]]
+			k.shell()
+			k.poly([V.call(0.018, 0.018), V.call(0.066, 0.042), V.call(0.058, 0.012)], Color(0.03, 0.03, 0.04))
+			for i in 4:
+				var yy: float = -0.032 - i * 0.018
+				k.st([V.call(-0.07, yy + 0.004), V.call(-0.03, yy), V.call(0.0, yy - 0.002), V.call(0.03, yy), V.call(0.07, yy + 0.004)], 0.0062, oc.darkened(0.12 * float(i % 2)) if i < 3 else Color(0.5, 0.24, 0.16), false, 0.0)
+		"suna_anbu_sasori":   # Suna: alından sol gözün üstüne kıvrılan kızıl akrep kuyruğu (kukla ustalarının simgesi), dar çekik göz yarıkları
+			var rd := Color(0.62, 0.14, 0.12)
+			k.shell()
+			k.poly([V.call(0.018, 0.03), V.call(0.064, 0.036), V.call(0.058, 0.018), V.call(0.022, 0.02)], Color(0.03, 0.03, 0.04))
+			var tl := []
+			for i in 9:
+				var u := float(i) / 8.0
+				tl.append(V.call(-0.06 + 0.07 * sin(u * 2.6), 0.0 + 0.11 * u - 0.03 * u * u))
+			k.st(tl, 0.0062, rd, false, 0.4)
+			k.poly([V.call(-0.004, 0.086), V.call(0.018, 0.078), V.call(0.004, 0.068)], rd, false)
+			for i in 4:
+				k.dot(-0.06 + 0.07 * sin(float(i) / 8.0 * 2.6 * 2.0), 0.022 * i, 0.006, 0.004, rd.darkened(0.25), false)
+		"kiri_anbu_same":   # Kiri: köpekbalığı — yanaklarda üç solungaç çizgisi, küçük yuvarlak göz, ağızda sivri diş sırası
+			var bl := Color(0.3, 0.42, 0.55)
+			k.bumps = [[0.0, 0.02, 0.012, 0.05, 0.012, false]]
+			k.shell()
+			k.dot(0.04, 0.026, 0.01, 0.01, INK)
+			for i in 3:
+				k.st([V.call(0.066 + i * 0.007, -0.006), V.call(0.058 + i * 0.007, -0.04)], 0.0034, bl, true, 0.4)
+			var zz := []
+			for i in 11:
+				zz.append(V.call(-0.04 + i * 0.008, -0.07 + (0.008 if i % 2 == 0 else -0.004)))
+			k.st(zz, 0.0026, INK, false, 0.0)
+		"kumo_anbu_kumo":   # Kumo: iki yanakta sarmal fırtına bulutu (koyu mavi-gri), alnın ortasında küçük sarı şimşek, yuvarlak gözler
+			var cb := Color(0.3, 0.36, 0.5)
+			k.shell()
+			for c in [[0.058, -0.03, 0.016], [0.072, -0.012, 0.012], [0.044, -0.012, 0.012]]:
+				var sp := []
+				for i in 10:
+					var a := float(i) / 9.0 * TAU * 0.85
+					sp.append(V.call(c[0] + cos(a) * c[2] * (1.0 - 0.06 * i), c[1] + sin(a) * c[2] * (1.0 - 0.06 * i)))
+				k.st(sp, 0.0034, cb, true, 0.3)
+			k.eyes(0.026, 0.038, 0.012)
+			k.st([V.call(0.006, 0.11), V.call(-0.006, 0.09), V.call(0.006, 0.086), V.call(-0.006, 0.066)], 0.004, Color(0.92, 0.74, 0.16), false, 0.4)
+		"iwa_anbu_yama":   # Iwa: alında üç doruklu kahve dağ silueti, kare göz delikleri, çenede taş blok kabartması
+			var br := Color(0.42, 0.28, 0.2)
+			k.bumps = [[0.0, -0.1, 0.04, 0.02, 0.012, false]]
+			k.shell()
+			k.poly([V.call(-0.05, 0.06), V.call(-0.026, 0.096), V.call(-0.012, 0.078), V.call(0.0, 0.11), V.call(0.014, 0.08), V.call(0.028, 0.094), V.call(0.05, 0.06)], br, false)
+			k.poly([V.call(0.026, 0.036), V.call(0.056, 0.036), V.call(0.056, 0.014), V.call(0.026, 0.014)], Color(0.03, 0.03, 0.04))
+			k.st([V.call(-0.03, -0.09), V.call(0.03, -0.09)], 0.0026, br, false, 0.0)
+		"kusa_anbu_kamakiri":   # Kusa: peygamberdevesi — iki yana çekik iri yeşil oval göz, alından yukarı iki ince anten kabartması, ağızda çene kıskaçları
+			var g1 := Color(0.26, 0.5, 0.22)
+			k.ears = [[0.25, 0.02, 0.5, true]]
+			k.bumps = [[0.0, -0.05, 0.03, 0.04, 0.012, false]]
+			k.shell()
+			k.dot(0.042, 0.03, 0.026, 0.015, g1.darkened(0.3), true, 0.5)
+			k.dot(0.042, 0.03, 0.02, 0.01, g1, true, 0.5, 0.002)
+			k.st([V.call(0.012, -0.062), V.call(0.02, -0.08), V.call(0.008, -0.094)], 0.0036, INK, true, 0.5)
+		"kusa_anbu_hozuki":   # Kusa (Hōzuki-jō): alında turuncu hōzuki feneri (fener çiçeği), altında ince dal, dar göz yarıkları, yanakta yaprak damarı
+			var og := Color(0.9, 0.46, 0.14)
+			k.shell()
+			k.dot(0.0, 0.078, 0.016, 0.02, og, false)
+			for xx in [-0.008, 0.0, 0.008]:
+				k.st([V.call(xx, 0.096), V.call(xx * 1.4, 0.06)], 0.0018, og.darkened(0.35), false, 0.3)
+			k.st([V.call(0.0, 0.098), V.call(0.004, 0.11), V.call(0.012, 0.116)], 0.0026, Color(0.24, 0.4, 0.2), false, 0.3)
+			k.poly([V.call(0.018, 0.028), V.call(0.064, 0.034), V.call(0.06, 0.02), V.call(0.022, 0.02)], Color(0.03, 0.03, 0.04))
+			k.st([V.call(0.05, -0.02), V.call(0.066, -0.05), V.call(0.054, -0.07)], 0.0034, Color(0.24, 0.4, 0.2), true, 0.6)
+		"ame_anbu_sansho":   # Ame (Hanzō'nun semenderi Ibuse): mor-gri yüz, tepeye yakın küçük göz çifti, yüz boyunca siyah benekler, geniş düz semender ağzı
+			var pg := Color(0.44, 0.38, 0.52)
+			k.shell()
+			k.dot(0.034, 0.05, 0.009, 0.009, INK)
+			for q in [[0.05, 0.0, 0.009], [0.07, 0.03, 0.006], [0.02, -0.03, 0.007], [0.06, -0.05, 0.008], [0.0, 0.09, 0.01]]:
+				k.dot(q[0], q[1], q[2], q[2] * 0.8, pg.darkened(0.3), q[0] != 0.0)
+			k.st([V.call(-0.06, -0.05), V.call(-0.03, -0.066), V.call(0.0, -0.07), V.call(0.03, -0.066), V.call(0.06, -0.05)], 0.0036, INK, false, 0.1)
+		"ame_anbu_kasa":   # Ame: alında yarım şemsiye kubbesi (altı kaburgalı), şemsiyeden yanaklara düşen yağmur damlaları, tek yatay göz yarığı bandı
+			var pu := Color(0.4, 0.34, 0.56)
+			k.shell()
+			var dm := []
+			for i in 9:
+				var a := PI * float(i) / 8.0
+				dm.append(V.call(cos(a) * 0.05, 0.07 + sin(a) * 0.03))
+			k.st(dm, 0.004, pu, false, 0.0)
+			for i in 5:
+				var a2 := PI * (0.15 + 0.7 * float(i) / 4.0)
+				k.st([V.call(0.0, 0.07), V.call(cos(a2) * 0.05, 0.07 + sin(a2) * 0.03)], 0.002, pu, false, 0.0)
+			k.poly([V.call(0.012, 0.03), V.call(0.068, 0.03), V.call(0.068, 0.018), V.call(0.012, 0.018)], Color(0.03, 0.03, 0.04))
+			for q in [[0.05, -0.01], [0.064, -0.04], [0.04, -0.06]]:
+				k.dot(q[0], q[1], 0.0038, 0.006, pu)
+		"oto_anbu_hebi":   # Oto (Orochimaru'nun yılanı): mor göz çevresi gölgesi, dikey yarık göz bebekleri, alında pul deseni, ince uzun ağız
+			var pu := Color(0.42, 0.24, 0.56)
+			k.shell()
+			k.dot(0.04, 0.026, 0.02, 0.013, pu, true, 0.3)
+			k.dot(0.04, 0.026, 0.012, 0.008, Color(0.86, 0.72, 0.2), true, 0.3, 0.002)
+			k.dot(0.04, 0.026, 0.0024, 0.008, INK, true, 0.0, 0.0026)
+			for r in 3:
+				for c in 3:
+					k.st([V.call(-0.016 + c * 0.016, 0.08 + r * 0.011), V.call(-0.008 + c * 0.016, 0.074 + r * 0.011), V.call(0.0 + c * 0.016, 0.08 + r * 0.011)], 0.0018, pu.darkened(0.2), false, 0.0)
+			k.st([V.call(-0.05, -0.066), V.call(0.05, -0.066)], 0.0024, INK, false, 0.2)
+		"oto_anbu_ju":   # Oto (Ten no Juin lanet mührü): sağ yanakta üç siyah tomoe virgülü, sol gözden aşağı alev biçimli lanet işareti, dar göz yarıkları
+			k.shell()
+			k.poly([V.call(0.018, 0.03), V.call(0.064, 0.034), V.call(0.06, 0.02), V.call(0.022, 0.02)], Color(0.03, 0.03, 0.04))
+			for i in 3:
+				var a := TAU * float(i) / 3.0
+				var cx: float = -0.052 + cos(a) * 0.014
+				var cy: float = -0.03 + sin(a) * 0.014
+				k.dot(cx, cy, 0.0058, 0.0058, INK, false)
+				k.st([V.call(cx, cy), V.call(cx + cos(a + 1.8) * 0.01, cy + sin(a + 1.8) * 0.01)], 0.0034, INK, false, 0.8)
+			k.st([V.call(0.05, 0.012), V.call(0.058, -0.012), V.call(0.048, -0.03), V.call(0.062, -0.056)], 0.005, INK, false, 0.8)
+		"taki_anbu_kabuto":   # Taki (gergedan böceği, Nanabi Chōmei): alından yükselen tek kısa boynuz, turuncu böcek gözleri, yanakta kanat kabuğu çizgisi
+			var tq := Color(0.2, 0.5, 0.52)
+			k.shell()
+			k.horn(0.0, 0.11, -0.002, 0.014, 0.05, 0.0, tq.darkened(0.2), 8, -10.0)
+			k.dot(0.04, 0.026, 0.016, 0.012, Color(0.9, 0.5, 0.14), true, 0.2)
+			k.dot(0.04, 0.026, 0.006, 0.006, INK, true, 0.0, 0.002)
+			k.st([V.call(0.0, 0.06), V.call(0.0, -0.1)], 0.003, tq, false, 0.0)
+			k.st([V.call(0.03, 0.002), V.call(0.07, -0.02), V.call(0.08, -0.06)], 0.0036, tq, true, 0.4)
+		"taki_anbu_nami":   # Taki: iki yanakta kıvrılan mavi dalga başı, alında tek damla, badem göz yarıkları
+			var bl := Color(0.2, 0.46, 0.6)
+			k.shell()
+			var wv := []
+			for i in 12:
+				var u := float(i) / 11.0
+				var a := u * TAU * 0.9
+				wv.append(V.call(0.05 + 0.02 * u + cos(a) * 0.012 * (1.0 - u), -0.04 + 0.02 * u + sin(a) * 0.012 * (1.0 - u)))
+			k.st(wv, 0.004, bl, true, 0.3)
+			k.dot(0.0, 0.088, 0.009, 0.013, bl, false)
+			k.poly([V.call(0.024, 0.024), V.call(0.044, 0.036), V.call(0.068, 0.028), V.call(0.05, 0.016)], Color(0.03, 0.03, 0.04))
+		"yu_anbu_tanuki":   # Yu (tanuki, kaplıca masallarının rakun köpeği): gözlerin çevresinde koyu kahve maske lekesi, yuvarlak kısa kulaklar, kara burun ucu
+			var br := Color(0.32, 0.22, 0.16)
+			k.ears = [[0.75, 0.13, 0.12, false]]
+			k.shell()
+			k.poly([V.call(0.0, 0.02), V.call(0.03, 0.044), V.call(0.07, 0.036), V.call(0.08, 0.0), V.call(0.05, -0.02), V.call(0.02, -0.004)], br)
+			k.eyes(0.022, 0.044, 0.009)
+			k.dot(0.0, -0.034, 0.008, 0.006, INK, false)
+		"yu_anbu_kappa":   # Yu (kappa, su perisi): tepede yeşil tabak halkası, öne çıkık sarı gaga, yuvarlak gözler, yanakta yeşil pul
+			var gr := Color(0.3, 0.5, 0.3)
+			k.bumps = [[0.0, -0.04, 0.03, 0.022, 0.03, false]]
+			k.shell()
+			k.st([V.call(-0.04, 0.1), V.call(-0.02, 0.112), V.call(0.02, 0.112), V.call(0.04, 0.1)], 0.006, gr, false, 0.0)
+			k.poly([V.call(-0.024, -0.026), V.call(0.024, -0.026), V.call(0.012, -0.06), V.call(-0.012, -0.06)], GLD, false, 0.0032)
+			k.eyes(0.026, 0.036, 0.011)
+			k.dot(0.066, -0.02, 0.007, 0.005, gr, true)
+		"shimo_anbu_usagi":   # Shimo (kar tavşanı): uzun dik kulaklar, kırmızı gözler, burunda pembe nokta, ağzın iki yanında bıyık çizgileri
+			k.ears = [[0.24, 0.06, 0.85, false]]
+			k.shell()
+			k.dot(0.036, 0.024, 0.012, 0.012, Color(0.7, 0.12, 0.14))
+			k.dot(0.036, 0.024, 0.005, 0.005, INK, true, 0.0, 0.002)
+			k.dot(0.0, -0.028, 0.006, 0.0044, PNK, false)
+			for i in 2:
+				k.st([V.call(0.02, -0.04 - i * 0.008), V.call(0.07, -0.036 - i * 0.014)], 0.0016, Color(0.42, 0.62, 0.8), true, 0.2)
+		"shimo_anbu_yuki":   # Shimo (Yuki-onna kar kadını): uzun kirpikli kapalı göz kavisleri, mavi dudak, alından yanağa uzanan buz kristali dalları
+			var ib := Color(0.42, 0.62, 0.8)
+			k.shell()
+			k.st([V.call(0.018, 0.03), V.call(0.04, 0.02), V.call(0.066, 0.03)], 0.0042, INK, true, 0.5)
+			for i in 3:
+				k.st([V.call(0.03 + i * 0.012, 0.022), V.call(0.026 + i * 0.014, 0.012)], 0.0018, INK, true, 0.3)
+			k.dot(0.0, -0.07, 0.012, 0.005, ib, false)
+			k.st([V.call(0.03, 0.09), V.call(0.06, 0.06), V.call(0.074, 0.02)], 0.0028, ib, true, 0.4)
+			k.st([V.call(0.05, 0.072), V.call(0.064, 0.082)], 0.002, ib, true, 0.2)
+		"tani_anbu_washi":   # Tani (kanyon akbabası): öne kıvrık kalın gaga kabartması, kahve kaş çizgisi, gaga ucu koyu
+			var br := Color(0.48, 0.3, 0.18)
+			k.bumps = [[0.0, -0.03, 0.016, 0.04, 0.034, false]]
+			k.shell()
+			k.st([V.call(0.012, 0.05), V.call(0.04, 0.044), V.call(0.08, 0.056)], 0.011, br, true, 0.7)
+			k.eyes(0.026, 0.038, 0.0105)
+			k.poly([V.call(-0.012, -0.05), V.call(0.012, -0.05), V.call(0.0, -0.072)], INK, false, 0.003)
+		"tani_anbu_tokage":   # Tani (kaya kertenkelesi): aşı renkli pul benekleri, dikey yarık göz bebekli sarı gözler, burun delikleri, geniş ağız çizgisi
+			var oc := Color(0.7, 0.46, 0.26)
+			k.shell()
+			k.dot(0.042, 0.03, 0.013, 0.011, Color(0.86, 0.72, 0.2))
+			k.dot(0.042, 0.03, 0.0022, 0.009, INK, true, 0.0, 0.002)
+			for r in 3:
+				for c in 4:
+					k.dot(-0.03 + c * 0.02 + (0.01 if r % 2 else 0.0), 0.07 + r * 0.013, 0.006, 0.0045, oc.darkened(0.1 * float((r + c) % 2)), false)
+			k.dot(0.01, -0.03, 0.0026, 0.0018, INK)
+			k.st([V.call(-0.064, -0.054), V.call(0.0, -0.066), V.call(0.064, -0.054)], 0.003, INK, false, 0.0)
 		"kemik_maske":
 			k.bumps = [[0.042, 0.028, 0.03, 0.026, -0.006, true], [0.05, -0.03, 0.024, 0.02, -0.009, true]]
 			k.shell()
