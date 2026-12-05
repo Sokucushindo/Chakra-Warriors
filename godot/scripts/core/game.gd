@@ -270,6 +270,8 @@ func _ready() -> void:
 	get_tree().node_added.connect(_thr_node_added)
 	_load_build_info()
 	load_settings()
+	if "--test=res://tests/test_gdcheck.gd" in OS.get_cmdline_user_args():
+		return   # sözdizimi denetimi: dünya verisi gerekmez (~4 sn)
 	_load_world()
 	DirAccess.make_dir_recursive_absolute(save_dir())
 

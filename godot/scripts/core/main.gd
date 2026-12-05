@@ -29,12 +29,12 @@ func _ready() -> void:
 	add_child(r)
 	_setup_input()
 	_parse_args()
-	LazyFx.warm_core()   # her karede çalışan sistemler menüde arka çekirdeklerde derlensin (oyunda ilk çağrı donması)
 	if test_script.ends_with("test_gdcheck.gd"):   # sözdizimi denetimi: dünya kurulmadan çalışır ve çıkar (tools/gdcheck.py)
 		var gdc = Node.new()
 		gdc.set_script(load(test_script))
 		add_child(gdc)
 		return
+	LazyFx.warm_core()   # her karede çalışan sistemler menüde arka çekirdeklerde derlensin (oyunda ilk çağrı donması)
 	_show_loading()
 	await get_tree().process_frame
 	world = GameWorld.new()
@@ -972,6 +972,9 @@ func _music_state() -> String:
 
 # ------------------------------------------------------------------ otomatik test (geliştirici)
 func _run_test() -> void:
+	if test_script == "server":
+		_ts_start()
+		return
 	var script: GDScript = load(test_script) if test_script.begins_with("res://") else null
 	if script == null:
 		var f = FileAccess.open(test_script, FileAccess.READ)
@@ -981,6 +984,92 @@ func _run_test() -> void:
 	var t: Node = script.new()
 	t.set("main", self)
 	add_child(t)
+
+
+# ------------------------------------------------------------------ test sunucusu (geliştirici, --test=server)
+# Dünya bir kez kurulur; testler _tmp/ts/req.txt kuyruğundan sırayla koşar (_tmp/ts.py). Testteki get_tree().quit()
+# sunucuyu kapatmasın diye _ts_done'a çevrilir; test bitince menüye dönülür (kayıt yazılmadan). Boşta kare hızı düşer,
+# uzun süre istek gelmezse kendini kapatır.
+var _ts_dir := ""
+var _ts_node: Node = null
+var _ts_id := ""
+var _ts_idle := 0.0
+const TS_IDLE_QUIT := 1800.0
+
+
+func _ts_start() -> void:
+	_ts_dir = ProjectSettings.globalize_path("res://").path_join("../_tmp/ts").simplify_path()
+	DirAccess.make_dir_recursive_absolute(_ts_dir)
+	Engine.max_fps = 5
+	var tm := Timer.new()
+	tm.wait_time = 0.25
+	tm.process_mode = Node.PROCESS_MODE_ALWAYS
+	tm.timeout.connect(_ts_poll.bind(tm))
+	add_child(tm)
+	tm.start()
+	print("TS_READY")
+
+
+func _ts_poll(tm: Timer) -> void:
+	if _ts_node != null:
+		var ab := _ts_dir.path_join("abort")
+		if FileAccess.file_exists(ab):
+			DirAccess.remove_absolute(ab)
+			print("TS_ABORT " + _ts_id)
+			_ts_done()
+		return
+	var req := _ts_dir.path_join("req.txt")
+	if not FileAccess.file_exists(req):
+		_ts_idle += tm.wait_time
+		if _ts_idle > TS_IDLE_QUIT:
+			print("TS_IDLE_QUIT")
+			get_tree().quit()
+		return
+	_ts_idle = 0.0
+	var lines := FileAccess.get_file_as_string(req).split("
+", false)
+	DirAccess.remove_absolute(req)
+	if lines.size() < 2:
+		if lines.size() == 1 and lines[0].strip_edges() == "quit":
+			get_tree().quit()
+		return
+	_ts_id = lines[0].strip_edges()
+	var path := lines[1].strip_edges()
+	var src := FileAccess.get_file_as_string(path)
+	if src == "" or not src.contains("var main") or src.contains("extends \"") or src.contains("extends SceneTree"):
+		print("TS_END %s NOTSUP" % _ts_id)   # başka test betiğinden türeyen / ana düğümsüz test: istemci ayrı koşar
+		return
+	var sc := GDScript.new()
+	sc.source_code = src.replace("get_tree().quit()", "main._ts_done()")
+	if sc.reload() != OK:
+		print("TS_END %s DERLENEMEDI" % _ts_id)
+		return
+	Engine.max_fps = 0
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	print("TS_BEGIN " + _ts_id)
+	_ts_node = sc.new()
+	_ts_node.set("main", self)
+	add_child(_ts_node)
+
+
+func _ts_done() -> void:
+	if _ts_node == null:
+		return
+	var n := _ts_node
+	_ts_node = null
+	print("TS_END " + _ts_id)
+	_ts_reset.call_deferred(n)
+
+
+func _ts_reset(n: Node) -> void:
+	if is_instance_valid(n):
+		n.queue_free()
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	Game.profile = {}   # menüye dönüş kaydetmesin
+	to_main_menu()
+	Engine.max_fps = 5
 
 
 func shot(name: String) -> void:
