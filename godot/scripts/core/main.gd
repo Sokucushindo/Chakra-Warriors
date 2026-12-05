@@ -5,6 +5,8 @@ var world: GameWorld
 var player: Player
 var menu_cam: Camera3D
 var menu_t = 0.0
+const MENU_VIEW := 2.0   # ana menünün yüksek kamerasında Konoha'nın görünürlük mesafeleri bu katsayıyla uzar (pencereler görünsün)
+var _menu_boost: Array[int] = []   # uzatılan düğümler (düğüm kimliği); boşsa uzatma yok
 var mode = "loading"  # loading | menu | creator | game
 var loading: Control
 var creator_state = {}
@@ -180,6 +182,7 @@ func to_main_menu() -> void:
 		WorldDay.vl._pend.clear()
 		WorldDay.vl.current = ""
 	mode = "menu"
+	_menu_view(true)
 	if Interiors.inst:
 		Interiors.inst.hide_room()
 	menu_cam.fov = 75.0
@@ -192,6 +195,29 @@ func to_main_menu() -> void:
 	Game.mouse(false)
 	Menus.main_menu(self)
 	Sfx.music("muz_menu")
+
+
+## Menüde uzat, oyuna girerken geri al. Köy önbelleğine girmesin diye yalnız kurulmuş köyde ve düğüme iz yazmadan;
+## geri alma bölerek yapılır (menüde kalite değişirse Game.rescale_view'in verdiği oran korunur).
+func _menu_view(on: bool) -> void:
+	if on:
+		if not _menu_boost.is_empty() or Builder.dressing > 0 or world == null:
+			return
+		var k: Node = world.get_node_or_null("Sites/Konoha")
+		if k == null:
+			return
+		for g in k.find_children("*", "GeometryInstance3D", true, false):
+			if g.visibility_range_end > 0.0:
+				g.visibility_range_end *= MENU_VIEW
+				g.visibility_range_begin *= MENU_VIEW
+				_menu_boost.append(g.get_instance_id())
+	else:
+		for id in _menu_boost:
+			var g = instance_from_id(id)
+			if g != null:
+				g.visibility_range_end /= MENU_VIEW
+				g.visibility_range_begin /= MENU_VIEW
+		_menu_boost.clear()
 
 
 func back_to_menu() -> void:
@@ -465,6 +491,7 @@ func _begin_game(pos: Vector3) -> void:
 	player.hp = player.max_hp
 	player.chakra = player.max_chakra
 	world.env.attach_post(player.cam)
+	_menu_view(false)
 	mode = "game"
 	Hud.show_game_hud(true)
 	Hud.objective_changed()
