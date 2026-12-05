@@ -761,30 +761,6 @@ static func water_chunks(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 	return null
 
 
-static func _water_chunks_sprite(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
-	cfg = cfg.duplicate()
-	cfg["tex"] = FX.tex_water
-	cfg["cel"] = false
-	cfg["add"] = false
-	cfg["size"] = float(cfg.get("size", 1.0)) * 1.8
-	cfg["amount"] = maxi(1, int(ceil(float(cfg.get("amount", 8)) * 0.5)))   # az ama iri, birbirine kaynayan su kütleleri
-	# su ağırdır: fışkırır ve yay çizip düşer (yükselip süzülen parçalar alev gibi okunuyordu)
-	var g: Vector3 = cfg.get("gravity", Vector3.ZERO)
-	if g.y > -14.0:
-		cfg["gravity"] = Vector3(g.x, -18.0, g.z)
-	cfg["damp"] = minf(float(cfg.get("damp", 1.0)), 1.0)
-	var cols: Array = cfg.get("colors", [Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	var out = []
-	for k in cols.size():
-		var c: Color = cols[k]
-		var foam = c.r > 0.85   # köpük tonları beyazımsı kalsın
-		out.append(Color(1.0, 1.0, 1.0, c.a) if foam else Color(0.95, 0.98, 1.0, c.a))
-	cfg["colors"] = out
-	cfg["spin"] = 25.0
-	cfg["scale_curve"] = [[0.0, 0.5], [0.2, 1.0], [1.0, 0.75]]
-	return FX.burst(pos, cfg)
-
-
 ## Sis / buhar / asit bulutu: kenarsız, yumuşak, yarı saydam (cel topak değil — siyah çizgili pamuk olmasın)
 static func fog(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 	cfg = cfg.duplicate()

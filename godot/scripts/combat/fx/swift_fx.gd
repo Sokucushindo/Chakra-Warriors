@@ -14,7 +14,6 @@ extends RefCounted
 const PALE := Color(0.93, 0.95, 1.0)
 const WARM := Color(1.0, 0.97, 0.9)
 const DUST_TOP := Color(0.86, 0.8, 0.68)
-const DUST_BOT := Color(0.62, 0.55, 0.44)
 const SKID := Color(0.3, 0.24, 0.18)
 const CRACK := Color(0.14, 0.11, 0.09)
 

@@ -198,6 +198,8 @@ func _ready() -> void:
 			wrc = 0.0
 	if OS.get_environment("BF_EXP") != "":
 		await _experiments(vrid)
+	if OS.get_environment("BF_DISC") != "":
+		await _disc_exp(vrid)
 	print("BF SONUC ort %.0f FPS | 25 FPS alti kare %d | toplam teknik %d" % [allf / dur, hitches, casts.size()])
 	if Engine.has_meta("pf"):
 		var d: Dictionary = Engine.get_meta("pf")
@@ -266,6 +268,23 @@ func _win(tag: String, vrid: RID, sec := 3.0) -> float:
 	var fps = n / ((Time.get_ticks_usec() - t0) / 1e6)
 	print("BFE %-26s fps %5.1f gpu %.1f" % [tag, fps, g / n])
 	return fps
+
+
+## Karakter gölgelendiricisindeki kesimler (discard) kapalı / açık: aynı savaş sahnesinde sırayla, 3 tekrar
+func _disc_exp(vrid: RID) -> void:
+	var shs = [load("res://shaders/toon.gdshader"), load("res://shaders/vroid_toon.gdshader")]
+	var orig = shs.map(func(s): return s.code)
+	var noc = orig.map(func(c): return c.replace("discard;", "{}"))
+	print("BFD discard sayisi: ", orig.map(func(c): return c.count("discard;")))
+	for rep in 3:
+		await _win("kesim ACIK", vrid, 4.0)
+		for i in shs.size():
+			shs[i].code = noc[i]
+		await get_tree().create_timer(2.0).timeout
+		await _win("kesim KAPALI", vrid, 4.0)
+		for i in shs.size():
+			shs[i].code = orig[i]
+		await get_tree().create_timer(2.0).timeout
 
 
 func _experiments(vrid: RID) -> void:

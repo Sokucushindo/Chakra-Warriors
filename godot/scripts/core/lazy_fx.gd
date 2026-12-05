@@ -319,7 +319,8 @@ static var _main_id := OS.get_main_thread_id()
 const CORE := ["ClanPolitics", "ClanFolk", "KageSummit", "KageGuard", "KageInvest", "ClanScene", "Epithet", "Kidnap", "AkatsukiPanel",
 	"Capture", "AkaRecruit", "PlayerOrg", "Renown", "WorldKin", "WorldNews", "WorldAmbition", "WorldRelations", "VillageRise", "Furni",
 	"KageOffice", "SecretUnits", "KageAttire", "VillageFall", "Outfits", "Props", "Loft", "AkaExtract", "BeastTransfer", "OrgPanel",
-	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "RogueKin", "WorldFolk"]
+	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "RogueKin", "WorldFolk",
+	"GiantSteps"]   # dev çağrı / bijū ilk adımında 80-110 ms derleniyordu
 static var _core_req := false
 static func warm_core() -> void:
 	if _core_req or OS.has_feature("mobile") or OS.has_feature("android"):

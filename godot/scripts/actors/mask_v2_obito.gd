@@ -979,30 +979,6 @@ static func _tq(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vect
 	st.add_vertex(p3)
 
 
-static func _tri_c(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, c0: Color, c1: Color, c2: Color, ctr: Vector3, flip := false, any := false, uv := []) -> void:
-	var n := (p1 - p0).cross(p2 - p0)
-	var outw := ((p0 + p1 + p2) / 3.0 - ctr)
-	var face_out := n.dot(outw) < 0.0   # Godot: saat yönü ön yüz
-	if any:
-		face_out = true
-	var want_out := not flip
-	if not any and face_out != want_out:
-		var t := p1
-		p1 = p2
-		p2 = t
-		var tc := c1
-		c1 = c2
-		c2 = tc
-		if uv.size() == 3:
-			uv = [uv[0], uv[2], uv[1]]
-	var u0: Vector2 = uv[0] if uv.size() == 3 else Vector2(0.002, 0.002)   # dokunun köşesi düz beyaz: köşe rengi geçer
-	var u1: Vector2 = uv[1] if uv.size() == 3 else Vector2(0.002, 0.002)
-	var u2: Vector2 = uv[2] if uv.size() == 3 else Vector2(0.002, 0.002)
-	st.set_color(c0); st.set_uv(u0); st.add_vertex(p0)
-	st.set_color(c1); st.set_uv(u1); st.add_vertex(p1)
-	st.set_color(c2); st.set_uv(u2); st.add_vertex(p2)
-
-
 # ====================================================================== Shima / Uzu / Rinne (2026-11-26, Tobi yöntemiyle)
 ## Ref crops1/crops2 (_tmp/obitoref): Shima = Tobi gibi yüz plakası (üstte saç açık), sarı; delik sağ gözde, çevresinde halkalar,
 ## öbür yana yayılan dalgalı yatay kara şeritler. Uzu = bütün kafayı saran kül-kahve kask; delikten dışa sarmallanan, üst üste binen
@@ -1546,9 +1522,6 @@ static func _helmet_table(pts: PackedVector3Array, C: Vector3, KA: int, KB: int)
 		print("HELMET yb=%.3f chin=%.3f ymin=%.3f ymax=%.3f C=%s  on=%.3f arka=%.3f yan=%.3f" % [yb, chin, ymin, ymax, C, wall[0], wall[NBn / 2], wall[NBn / 4]])
 	return [out, yb, wall]
 
-
-const CAP_KA := 36
-const CAP_KB := 72
 
 
 static func _cap_build(pts: PackedVector3Array, er: Vector3, el: Vector3, s: String, head_rad := PackedFloat32Array(), head_c := Vector3.ZERO) -> Array:

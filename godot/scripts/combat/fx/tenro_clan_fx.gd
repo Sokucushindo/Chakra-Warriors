@@ -8,8 +8,6 @@ extends RefCounted
 ##    insan hâline döndürdü -> karşıdakinin dönüşümünü / canavar pelerinini / lanetli mührünü bastırır (Sennin modu Tenrō'ya zaten direnir: dokunmaz)
 ## Ateş görselleri Katon'un kendi dili (KatonLib: alev dili, topak, Storm patlaması, yanık; kullanıcı 2026-12-01 "bizim ateşten farklı"); damga, iz, tüy, kutu kendi gölgelendiricileri. AI eşitliği: oyuncu ve NPC aynı işlev (yakın dövüş kancası Combat.hit_sphere).
 
-const HAPPA_HITS := 9
-
 static var _streak_mat: ShaderMaterial = null
 static var _point_mat: ShaderMaterial = null
 

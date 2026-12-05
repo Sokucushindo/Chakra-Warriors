@@ -2208,44 +2208,6 @@ func p_tesso_kusari(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FinalFX2").tesso_kusari(self, c, t)
 
 
-const HELIX_R := 3.4
-const HELIX_H := 21.0
-const HELIX_TURNS := 1.7
-
-
-## Sōshōryū sarmalı: s (0..1) boyunca nokta (yerel, taban merkezli); off: yarıçapa ek (dış/iç yüz)
-func _helix_pt(s: float, phase: float, off: float) -> Vector3:
-	var a = s * TAU * HELIX_TURNS + phase
-	var r = HELIX_R + s * 1.2 + off
-	return Vector3(cos(a) * r, 0.4 + s * HELIX_H, sin(a) * r)
-
-
-## Sarmal parşömen şeridi: genişlik silindir yüzeyinde, yola dik (anime: geniş kağıt bant); UV.x = uzunluk, UV.y = en
-func _helix_ribbon(phase: float, off: float) -> ArrayMesh:
-	var key = "helix_%d_%d" % [int(phase * 100), int(off * 1000)]
-	if _mcache.has(key):
-		return _mcache[key]
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var N = 120
-	var W = 1.5
-	var prev: Array = []
-	for i in N + 1:
-		var s = float(i) / N
-		var p = _helix_pt(s, phase, off)
-		var tg = (_helix_pt(minf(1.0, s + 0.005), phase, off) - _helix_pt(maxf(0.0, s - 0.005), phase, off)).normalized()
-		var rad = Vector3(p.x, 0, p.z).normalized()
-		var wv = tg.cross(rad).normalized() * W * 0.5
-		var cur = [p - wv, p + wv, s]
-		if not prev.is_empty():
-			for v in [[prev[0], prev[2], 0.0], [prev[1], prev[2], 1.0], [cur[1], s, 1.0], [prev[0], prev[2], 0.0], [cur[1], s, 1.0], [cur[0], s, 0.0]]:
-				st.set_uv(Vector2(v[1], v[2]))
-				st.set_normal(rad)
-				st.add_vertex(v[0])
-		prev = cur
-	_mcache[key] = st.commit()
-	return _mcache[key]
-
 
 static var _rib_sh: Shader
 func _ribbon_shader() -> Shader:
@@ -2377,9 +2339,6 @@ func p_bashosen_rai_no_maki(c: Node3D, t: Node3D) -> void:
 func p_bashosen_mizu_no_maki(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("SuitonFXF").bashosen_mizu_no_maki(self, c, t)
 
-
-# ================================================================== Şifacı Yolu (Tıbbi Ninja)
-const MED := Color(0.45, 0.95, 0.6)
 
 
 ## Toprak Gizlenmesi: yere gömülür (görünmez, darbe almaz), 3 sn sonra hedefin dibinden yukarı fırlayıp çene darbesi
@@ -2662,9 +2621,6 @@ func p_kami_tsubasa(c: Node3D, _t: Node3D) -> void:
 			c.stop_flight())
 
 
-# ================================================================== Kurbağa Bilgesi Yolu
-const TOAD_OIL := Color(0.92, 0.75, 0.3)
-
 
 ## Yağ gölü: içindekiler yavaşlar; ateş vurursa alev gölüne döner
 func _oil_pool(c: Node3D, at: Vector3, r: float, dur: float) -> void:
@@ -2870,7 +2826,6 @@ func p_sennen_goroshi(c: Node3D, t: Node3D) -> void:
 ## PSTYLE: doton_renga_no_jutsu=ground doton_sazareishi=palm doton_shinju_zanshu_no_jutsu=ground kasumi_jusha_no_jutsu=sense oboro_bunshin_no_jutsu=clone doton_tobi_tsubute=ground doton_dosekiryu=ground doton_retsudo_tensho=ground futon_reppusho=palm futon_kazekiri_no_jutsu=palm katon_endan=breath
 # ------------------------------------------------------------------ Grup 2: düşük seviye toprak / rüzgâr / ateş / klon
 const EARTH := Color(0.55, 0.42, 0.3)
-const ROCK_TONES := [Color(0.5, 0.43, 0.35), Color(0.45, 0.4, 0.36), Color(0.56, 0.48, 0.38), Color(0.4, 0.36, 0.33)]
 
 
 func _rock(s: float, col := EARTH) -> MeshInstance3D:
@@ -3124,18 +3079,6 @@ func _mouth_pos(c: Node3D) -> Vector3:
 	return c.global_position + Vector3.UP * 1.55 + c.face_dir() * 0.4
 
 
-## Su küresi mermisi (ortak): ağızdan, çarpınca sıçrar
-func _water_shot(c: Node3D, id: String, tt: Node3D, from: Vector3, s: float, speed: float, mul: float, extra := {}) -> Projectile:
-	var b = MB.new()
-	b.add("sphere", Vector3.ZERO, Vector3(s, s, s * 1.3), WATER)
-	var info = {"knock": 6.0 * s, "kind": "heavy", "element": "suiton"}
-	info.merge(extra, true)
-	var pr = shot(c, from, aim_at(c, tt, from), speed, mesh_of(b, _water_mat()), inf(c, id, mul, info), null, false, 1.4, func(p, _h):
-		_splash(p, s * 1.4))
-	Projectile.trail(pr, [Color(0.75, 0.9, 1.0, 0.7), Color(0.5, 0.75, 1.0, 0)], s * 0.5, 18, 0.35, FX.tex_smoke, false)
-	return pr
-
-
 ## Su Klonu: ayağının dibindeki sudan bir kopya yükselir; vurulunca su olup sıçrar
 func p_mizu_bunshin_no_jutsu(c: Node3D, _t: Node3D) -> void:
 	busy(c, 0.5)
@@ -3329,29 +3272,6 @@ func p_katon_endan(c: Node3D, t: Node3D) -> void:
 ## Kasırga Avuç: avuçta dönen hava küresi (kırılan kabuk + iç spiral) — çarpınca yatay şok halkası, toz halkası
 func p_futon_reppusho(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FutonFXA").futon_reppusho(self, c, t)
-
-
-## Su seli (mesh yok): ağızdan/elden ileri fışkıran, uzaklaştıkça genişleyen mavi cel su kütlesi (koyu mavi kontur),
-## beyaz köpük ve yerçekimiyle düşen damlalar. k: boyut çarpanı. from_fn verilirse kaynağı her karede izler
-func _water_jet_fx(c: Node3D, from: Vector3, d: Vector3, L: float, W: float, dur: float, k := 1.0) -> void:
-	var dd = d.normalized()
-	every(dur, 0.04, func(_i, _k):
-		var mo = _mouth_pos(c) if live(c) else from
-		if from.distance_to(mo) > 1.5:
-			mo = from
-		for q in 3:
-			var u = randf()
-			VFX.puffs(mo + dd * (0.5 + u * L * 0.2), {"amount": 2, "life": 0.5, "size": (0.7 + u * 0.9) * k, "radius": (0.15 + u * 0.4) * k, "vmin": L * 1.0, "vmax": L * 1.4,
-				"dir": dd, "spread": 6.0 + W * 2.0, "damp": 1.8, "gravity": Vector3(0, -6.0, 0), "spin": 40.0, "glow": 1.06, "hot": 0.3,
-				"water": true, "outline_col": Color(0.04, 0.2, 0.62), "outline": 0.045, "rough": 0.14, "shade": 0.3,
-				"colors": [Color(0.6, 0.85, 1.0, 1), Color(0.25, 0.58, 0.98, 1), Color(0.15, 0.44, 0.92, 0.9), Color(0.1, 0.36, 0.85, 0.0)], "scale_curve": [[0.0, 0.4], [0.35, 1.0], [1.0, 1.3]]})
-		if _i % 2 == 0:
-			VFX.puffs(mo + dd * L * randf_range(0.2, 0.6), {"amount": 3, "life": 0.6, "size": 0.18 * k, "radius": W * 0.3, "vmin": 2.0, "vmax": 5.0, "dir": Vector3.UP, "spread": 70.0,
-				"gravity": Vector3(0, -20, 0), "glow": 1.05, "water": true, "outline_col": Color(0.05, 0.25, 0.7), "outline": 0.045,
-				"colors": [Color(0.8, 0.95, 1.0, 1), Color(0.35, 0.68, 1.0, 1), Color(0.25, 0.55, 1.0, 0.0)]})
-			VFX.puffs(mo + dd * L * randf_range(0.3, 0.9) + Vector3.UP * 0.6 * k, {"amount": 1, "life": 0.4, "size": 0.5 * k, "radius": W * 0.25, "vmin": 1.0, "vmax": 3.0, "dir": dd, "spread": 30.0,
-				"gravity": Vector3(0, -8, 0), "glow": 1.05, "water": true, "outline_col": Color(0.3, 0.55, 0.9), "outline": 0.03,
-				"colors": [Color(0.95, 0.99, 1, 1), Color(0.8, 0.93, 1, 0.8), Color(0.65, 0.85, 1, 0)]}), Callable())
 
 
 ## Dev Su Mermisi: ağızda su toplanır, akan su dokulu dev küre; çarpınca dev sıçrama, dalga halkası, yerde su birikintisi
@@ -3874,10 +3794,6 @@ func _web(r: float) -> Node3D:
 const SYRUP := Color(0.93, 0.88, 0.75)
 
 
-func _syrup_mat() -> Material:
-	return VFX.mat_water(Color(0.75, 0.68, 0.52), Color(0.9, 0.85, 0.72), Color(1, 0.98, 0.92), Vector3(0, 1, 0), 0.92, 0.6, 0.12)
-
-
 ## Çiçek Ağı: avuçlardan üç çiçek biçimli ağ fırlar, uçarken açılır; hedefe ve çevresine yapışır
 func p_kumo_soka(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("HidenFXA").kumo_soka(self, c, t)
@@ -3946,11 +3862,6 @@ func p_suiton_mizuame_nabara(c: Node3D, t: Node3D) -> void:
 ## İç Ses: içindeki öfkeli ikinci benlik genjutsuyu parçalar — pembe patlama, "KAI!"; sersemlik/bağ biter, kısa bağışıklık
 func p_uchi_naru_sakura(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("GenjutsuFXA").uchi_naru_sakura(self, c, _t)
-
-
-## Kalın kurbağa dili şeridi (kabarcıklı pembe)
-func _tongue_mat() -> Material:
-	return VFX.mat_water(Color(0.75, 0.35, 0.42), Color(0.95, 0.55, 0.6), Color(1, 0.8, 0.82), Vector3(0, 0, 1), 1.0, 0.3, 0.05)
 
 
 ## Kurbağa Dili Bağı: ağızdan kalın, kabarcıklı dil fırlar, hedefe dolanıp sana doğru çeker
@@ -4348,16 +4259,6 @@ func _mud_mat() -> Material:
 	return VFX.mat_water(Color(0.22, 0.15, 0.1), Color(0.42, 0.32, 0.22), Color(0.6, 0.5, 0.38), Vector3(0, 1, 0), 0.95, 0.5, 0.15)
 
 
-## Toprak kütlesi (boulder kümeleri)
-func _earth_mass(s: float) -> MeshInstance3D:
-	var b = MB.new()
-	b.add("boulder", Vector3.ZERO, Vector3(s, s * 0.7, s), EARTH, Vector3.ZERO, 4)
-	for k in 6:
-		var a = k * TAU / 6.0
-		b.add("boulder", Vector3(cos(a) * s * 0.35, randf_range(-0.1, 0.25) * s, sin(a) * s * 0.35), Vector3(s * 0.5, s * 0.4, s * 0.5), EARTH.darkened(0.08 * (k % 3)), Vector3(0, k * 40.0, 0), 3)
-	return mesh_of(b)
-
-
 ## Demir Pençe: hedefin başını kavrar, havaya kaldırıp sıkar — sonra yere çakar
 func p_aian_kuro(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("TaijutsuFXB").aian_kuro(self, c, t)
@@ -4456,19 +4357,6 @@ func p_four_pillar_bind(c: Node3D, t: Node3D) -> void:
 ## Kaplan Mührü: fırçayla havaya çizilen mürekkep kaplan atılır, hedefi yakalayıp mühürle sarar
 func p_fuinjutsu_koshi_tandan(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FuinjutsuFXA").fuinjutsu_koshi_tandan(self, c, t)
-
-
-# ================================================================== Yeni jutsular B (Sv.10): rüzgâr, mühür, taijutsu
-## Rüzgârla sarılı el: elde dönen mavi-beyaz rüzgâr girdabı (dur sn)
-func _wind_hand(c: Node3D, dur: float, s := 0.5, col := Color(0.6, 0.85, 1.0)) -> void:
-	var ba = bone_attach(c, "RightHand")
-	if ba == null:
-		return
-	var orb = VFX.wind_ball(s)
-	ba.add_child(orb)
-	var sp = Game.safe_loops(orb.create_tween())
-	sp.tween_property(orb, "rotation:z", TAU, 0.25).from(0.0)
-	free_after(dur, ba)
 
 
 ## Karanlık Mühür Yöntemi: hedefin çevresinde etiketli siyah mühür çukuru açılır, zincir yazılarla kapanır — uzun bağ
@@ -4596,7 +4484,6 @@ func p_hisenken(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Yeni jutsular C (Sv.10): kılıç, mühür, ateş, bariyer, kristal
 const FIRE := Color(1.0, 0.5, 0.12)
-const CRYSTAL := Color(0.75, 0.9, 1.0)
 
 
 ## Iaidō: kın tutuşundan ışık hızında çekip kesme — tek beyaz çizgi, sonra kesik açılır
@@ -4669,51 +4556,6 @@ func p_katon_goenka(c: Node3D, t: Node3D) -> void:
 ## Alev Göktaşları: göğe atılan ateş topları hedef bölgeye göktaşı gibi yağar
 func p_katon_homuranagase(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KatonFXA").katon_homuranagase(self, c, t)
-
-
-## Alev hortumu (koni/silindir mesh yok): üç sarmal kol boyunca dönerek yükselen cel alev topakları, yukarı genişleyen huni,
-## tabanda dönen toz/kor, gövdeden kopan alev dilleri; içindekiler merkeze çekilip kaldırılır. follow verilirse onu izler
-func _fire_storm(c: Node3D, at: Vector3, R: float, H: float, dur: float, id: String, dmg: float, follow: Node3D = null) -> void:
-	var st0 = {"t": 0.0, "p": at}
-	FX.light(at + Vector3.UP * H * 0.4, Color(1.0, 0.6, 0.2), 8.0, R * 6.0, dur)
-	var tick = func(_i, _k):
-		st0["t"] += 0.05
-		if follow and is_instance_valid(follow):
-			st0["p"] = gp(follow.global_position)
-		var base: Vector3 = st0["p"]
-		var t: float = st0["t"]
-		var grow = clampf(t / 0.35, 0.15, 1.0) * clampf((dur - t) / 0.4, 0.0, 1.0)
-		for arm in 6:
-			# huni yüzeyine dağılmış (tek sarmal yılan gibi değil), teğet hızla dönerek yükselir
-			var h = randf()
-			var a = randf() * TAU
-			var r = R * (0.3 + 0.7 * h) * grow
-			var q = base + Vector3(cos(a) * r, h * H * grow + 0.3, sin(a) * r)
-			var tan = Vector3(-sin(a), 0.35, cos(a))
-			VFX.puffs(q, {"amount": 4, "life": 0.6, "size": (1.5 + h * 2.2) * sqrt(R / 3.0), "radius": 0.3 + h * 0.4, "vmin": 2.0, "vmax": 4.0, "dir": tan, "spread": 25.0,
-				"damp": 2.0, "gravity": Vector3(0, 4.0, 0), "spin": 60.0, "glow": 1.15, "hot": 0.55, "outline_col": Color(0.7, 0.2, 0.03), "outline": 0.03, "rough": 0.2,
-				"colors": [Color(1.0, 0.95, 0.55, 1), Color(1.0, 0.65, 0.15, 1), Color(0.95, 0.35, 0.06, 0.85), Color(0.5, 0.12, 0.03, 0)], "scale_curve": [[0.0, 0.4], [0.3, 1.0], [1.0, 0.5]]})
-		# merkezde yükselen alev çekirdeği (hortum içi dolu okunsun)
-		VFX.puffs(base + Vector3.UP * randf_range(0.3, H * 0.6) * grow, {"amount": 2, "life": 0.5, "size": 1.6 * sqrt(R / 3.0), "radius": R * 0.2, "vmin": 4.0, "vmax": 8.0, "dir": Vector3.UP, "spread": 15.0,
-			"damp": 1.0, "glow": 1.2, "hot": 0.7, "outline_col": Color(0.7, 0.2, 0.03), "outline": 0.03, "rough": 0.2,
-			"colors": [Color(1.0, 0.97, 0.7, 1), Color(1.0, 0.75, 0.2, 1), Color(0.95, 0.4, 0.08, 0.7), Color(0.5, 0.12, 0.03, 0)]})
-		if _i % 3 == 0:
-			# tabanda dönen toz + yükselen kor
-			var a2 = t * 9.0
-			FX.burst(base + Vector3(cos(a2), 0.2, sin(a2)) * R * 0.9, {"amount": 4, "life": 0.6, "tex": FX.tex_soft, "add": false, "cel": false, "size": 1.2, "radius": 0.6, "vmin": 2.0, "vmax": 5.0,
-				"dir": Vector3(-sin(a2), 0.4, cos(a2)), "spread": 30.0, "colors": [Color(0.75, 0.62, 0.45, 0.0), Color(0.7, 0.58, 0.42, 0.5), Color(0.65, 0.55, 0.4, 0)]})
-			VFX.embers(base + Vector3.UP * H * 0.3, Color(1.0, 0.6, 0.15), 6, R * 1.5, 0.6)
-		if _i % 4 == 0:
-			for e in enemies_near(c, base, R * 1.1):
-				var to = base - e.global_position
-				to.y = 0
-				if "velocity" in e:
-					e.velocity += to.normalized() * 3.0 + Vector3.UP * 2.0
-				e.take_hit(inf(c, id, dmg, {"knock": 1.0, "kind": "light", "element": "katon", "burn": 1.0}))
-	var done = func():
-		VFX.puffs(st0["p"] + Vector3.UP * H * 0.5, {"amount": 30, "life": 1.4, "size": 2.0, "radius": R, "vmin": 1.0, "vmax": 3.0, "dir": Vector3.UP, "spread": 90.0, "gravity": Vector3(0, 1.0, 0),
-			"rough": 0.22, "outline": 0.03, "outline_col": Color(0.25, 0.24, 0.25), "colors": [Color(0.5, 0.48, 0.48, 0.0), Color(0.45, 0.43, 0.43, 0.9), Color(0.35, 0.34, 0.34, 0.0)]})
-	every(dur, 0.05, tick, done)
 
 
 ## Alev Kasırgası: kendi etrafında dönen ateş girdabı — yakındakileri yakar ve savurur
@@ -5059,165 +4901,6 @@ func p_shikabane_bunshin_no_jutsu(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("KinjutsuFXA").shikabane_bunshin_no_jutsu(self, c, _t)
 
 
-## Aslan kılıfı yüz deseni (koddan çizilir, önbellekli): koyu lacivert çizgiler + ak parlayan gözler, saydam zemin
-static var _lion_tex: ImageTexture = null
-static func _lion_face_tex() -> ImageTexture:
-	if _lion_tex:
-		return _lion_tex
-	var W = 256
-	var H = 320
-	var img = Image.create(W, H, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var ink = Color(0.07, 0.17, 0.5, 0.92)
-	var stamp = func(x: float, y: float, r: float, col: Color):
-		for yy in range(int(y - r), int(y + r) + 1):
-			for xx in range(int(x - r), int(x + r) + 1):
-				if xx >= 0 and yy >= 0 and xx < W and yy < H and Vector2(xx - x, yy - y).length() <= r:
-					img.set_pixel(xx, yy, col)
-	var line = func(pts: Array, r0: float, r1: float, col: Color):
-		for i in pts.size() - 1:
-			var p0: Vector2 = pts[i]
-			var p1: Vector2 = pts[i + 1]
-			var n = int(maxf(2.0, p0.distance_to(p1) / 1.5))
-			for k in n + 1:
-				var u = float(k) / n
-				var gu = (i + u) / float(pts.size() - 1)
-				stamp.call(lerpf(p0.x, p1.x, u), lerpf(p0.y, p1.y, u), lerpf(r0, r1, gu), col)
-	for sx in [-1.0, 1.0]:
-		var ex = 128.0 + sx * 46.0
-		var ey = 150.0
-		# göz: çekik badem — koyu çerçeve, içi ak
-		for k in 30:
-			var u = k / 29.0
-			var x = ex + sx * lerpf(-26, 26, u)
-			var y = ey - sin(u * PI) * 13.0 + (u - 0.5) * 10.0
-			stamp.call(x, y, 6.0, ink)
-			stamp.call(x, y + 8.0 * sin(u * PI), 6.0, ink)
-		for k in 26:
-			var u = k / 25.0
-			stamp.call(ex + sx * lerpf(-20, 20, u), ey + 4.0 - sin(u * PI) * 4.0 + (u - 0.5) * 8.0, 5.5 * sin(u * PI) + 1.0, Color(1, 1, 1, 1))
-		# kaş: gözün üstünden yukarı-dışa kıvrılan kalın alev kancası
-		line.call([Vector2(ex - sx * 28, ey - 16), Vector2(ex - sx * 6, ey - 30), Vector2(ex + sx * 18, ey - 44), Vector2(ex + sx * 34, ey - 70), Vector2(ex + sx * 26, ey - 92)], 7.0, 2.0, ink)
-		# yanak yelesi: S kıvrımları
-		line.call([Vector2(ex + sx * 52, ey - 10), Vector2(ex + sx * 64, ey + 20), Vector2(ex + sx * 50, ey + 50), Vector2(ex + sx * 62, ey + 84)], 6.0, 2.0, ink)
-		line.call([Vector2(ex + sx * 30, ey + 36), Vector2(ex + sx * 40, ey + 60), Vector2(ex + sx * 30, ey + 82)], 5.0, 1.5, ink)
-		# burun kenarı + burun deliği kıvrımı
-		line.call([Vector2(128 + sx * 10, ey - 6), Vector2(128 + sx * 12, ey + 34), Vector2(128 + sx * 26, ey + 46), Vector2(128 + sx * 16, ey + 54)], 5.0, 3.0, ink)
-	# alın alev damlaları
-	for k in 3:
-		var fx = 128.0 + (k - 1) * 22.0
-		line.call([Vector2(fx, 108), Vector2(fx - 4, 82), Vector2(fx + 3, 60 - (8 if k == 1 else 0))], 7.0, 1.5, ink)
-	# ağız: üst dudak kavisi + zikzak dişler + alt diş sırası
-	var mouth = []
-	for k in 11:
-		mouth.append(Vector2(lerpf(62, 194, k / 10.0), 232.0 + (14.0 if k % 2 == 1 else 0.0) - sin(k / 10.0 * PI) * 6.0))
-	line.call(mouth, 6.0, 6.0, ink)
-	line.call([Vector2(66, 214), Vector2(100, 222), Vector2(128, 216), Vector2(156, 222), Vector2(190, 214)], 5.0, 5.0, ink)
-	var low = []
-	for k in 9:
-		low.append(Vector2(lerpf(78, 178, k / 8.0), 262.0 - (12.0 if k % 2 == 1 else 0.0) + sin(k / 8.0 * PI) * 8.0))
-	line.call(low, 5.0, 5.0, ink)
-	img.generate_mipmaps()
-	_lion_tex = ImageTexture.create_from_image(img)
-	return _lion_tex
-
-
-## Bir elin aslan kılıfı: kenarı parlayan yarı saydam beden + üstte titreyen alev dilleri + önde yüz deseni.
-## Eli izler, yüzü kullanıcının baktığı yöne dönük. dur sonunda söner.
-func _lion_shroud(c: Node3D, bone: String, dur: float) -> Node3D:
-	var m = c.get("model")
-	if m == null or not is_instance_valid(m) or m.skel == null or m.skel.find_bone(bone) < 0:
-		return null
-	var bi = m.skel.find_bone(bone)
-	var root = Node3D.new()
-	get_tree().current_scene.add_child(root)
-	var seed_v = randf() * 10.0
-	var sm = ShaderMaterial.new()
-	sm.shader = load("res://shaders/vfx_lion.gdshader")
-	sm.set_shader_parameter("seed", seed_v)
-	var body = MeshInstance3D.new()
-	var sph = SphereMesh.new()
-	sph.radius = 0.5
-	sph.height = 1.0
-	sph.radial_segments = 28
-	sph.rings = 16
-	body.mesh = sph
-	body.material_override = sm
-	body.scale = Vector3(0.82, 1.25, 0.62)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(body)
-	# yele alevleri: üstte ve yanlarda yukarı-dışa yalayan diller
-	var fm = ShaderMaterial.new()
-	fm.shader = sm.shader
-	fm.set_shader_parameter("seed", seed_v + 3.0)
-	fm.set_shader_parameter("core", Color(0.5, 0.75, 1.0, 0.42))
-	for k in 5:
-		var a = lerpf(-0.95, 0.95, k / 4.0) + randf_range(-0.06, 0.06)
-		var tg2 = VFX._mi(VFX._tongue_mesh(k % 3), fm)
-		tg2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(tg2)
-		tg2.position = Vector3(sin(a) * 0.28, 0.12 + cos(a) * 0.4, randf_range(-0.1, 0.02))
-		tg2.rotation = Vector3(0, randf_range(-0.3, 0.3), -a * 0.7)
-		var h = randf_range(0.55, 0.75) * (1.35 if absf(a) < 0.3 else 1.0)
-		var w = randf_range(0.55, 0.7)
-		tg2.scale = Vector3(w, h, w)
-		var per = randf_range(0.18, 0.32)
-		var fl = Game.safe_loops(tg2.create_tween())
-		fl.tween_property(tg2, "scale", Vector3(w * 0.9, h * 1.15, w * 0.9), per).set_trans(Tween.TRANS_SINE)
-		fl.tween_property(tg2, "scale", Vector3(w * 1.05, h * 0.85, w * 1.05), per).set_trans(Tween.TRANS_SINE)
-	# yüz: kılıfın ön yüzüne oturan desen
-	var face = MeshInstance3D.new()
-	var q = QuadMesh.new()
-	q.size = Vector2(0.86, 1.08)
-	face.mesh = q
-	var fmat = StandardMaterial3D.new()
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fmat.albedo_texture = _lion_face_tex()
-	fmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	face.material_override = fmat
-	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	face.position = Vector3(0, -0.02, 0.3)
-	root.add_child(face)
-	var grow = [0.15]
-	var gt = root.create_tween()
-	gt.tween_method(func(x: float): grow[0] = x, 0.15, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# kanon: aslan başı yumruğu SARAR — kılıfın merkezi el; yumruk ileri gidince aslan da onunla fırlar (yumrukla atılır),
-	# hızlı ileri vuruşta baş bir an öne uzayıp ısırır, sonra yumruğa geri döner
-	var prev = [Vector3.INF]
-	var lunge = [0.0]
-	var follow = func():
-		if not is_instance_valid(root):
-			return
-		if not is_instance_valid(c) or not is_instance_valid(m) or (c.has_method("is_dead") and c.is_dead()):
-			root.queue_free()
-			return
-		var hp: Vector3 = m.skel.global_transform * m.skel.get_bone_global_pose(bi).origin
-		var fd: Vector3 = c.face_dir() if c.has_method("face_dir") else Vector3.FORWARD
-		var dt = maxf(get_process_delta_time(), 0.001)
-		if prev[0] != Vector3.INF:
-			var vf = (hp - prev[0]).dot(fd) / dt - (c.velocity.dot(fd) if c.get("velocity") != null else 0.0)
-			if vf > 3.0:
-				lunge[0] = minf(1.0, lunge[0] + dt * 9.0)   # yumruk ileri savruluyor: aslan öne atılır
-			else:
-				lunge[0] = maxf(0.0, lunge[0] - dt * 3.5)
-		prev[0] = hp
-		var bite = sin(lunge[0] * PI * 0.5)
-		var sc = grow[0] * (1.0 + 0.18 * bite)
-		root.global_transform = Transform3D(Basis.looking_at(-fd, Vector3.UP).scaled(Vector3(sc, sc, sc * (1.0 + 0.35 * bite))), hp + Vector3.UP * 0.05 + fd * (0.1 + 0.75 * bite))
-	get_tree().process_frame.connect(follow)
-	follow.call()
-	after(dur, func():
-		var tw = create_tween()
-		tw.tween_method(func(x: float): grow[0] = x, 1.0, 0.05, 0.3)
-		tw.tween_callback(func():
-			if get_tree().process_frame.is_connected(follow):
-				get_tree().process_frame.disconnect(follow)
-			if is_instance_valid(root):
-				root.queue_free()))
-	return root
-
-
 ## Avuç Kökü: avuç kökü ile yoğun çakra darbesi — temasta beyaz çakra patlaması, geriye fırlatır
 func p_shotei(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KekkeiFXA").shotei(self, c, t)
@@ -5483,7 +5166,6 @@ func p_futton_joki_bakuhatsu(c: Node3D, _t: Node3D) -> void:
 
 # ================================================================== Yeni jutsular H (Sv.18): buhar, buz, mühür, kılıç, mıknatıs
 const ICE := Color(0.7, 0.9, 1.0)
-const GOLDDUST := Color(0.9, 0.75, 0.3)
 
 
 func _ice_mat() -> Material:
@@ -5633,9 +5315,6 @@ func p_jiton_sakin_taiso(c: Node3D, t: Node3D) -> void:
 func p_joki_boi(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("SuitonFXD").joki_boi(self, c, _t)
 
-
-# ================================================================== Yeni jutsular I (Sv.18): aslan yumruk, ateş, rüzgâr, kristal, ahşap
-const LIONBLUE := Color(0.35, 0.65, 1.0)
 
 
 ## Ağaç gövdesi/dal (uç sivri)
@@ -5918,7 +5597,6 @@ func p_mokuton_jukai_kotan(c: Node3D, _t: Node3D) -> void:
 
 # ================================================================== Yeni jutsular J (Sv.18): ahşap, Rasengan, şimşek, kum, demir kum
 const IRONSAND := Color(0.12, 0.12, 0.15)
-const PURPLE_RAI := Color(0.75, 0.5, 1.0)
 
 
 func _wood_mat() -> Material:
@@ -6116,7 +5794,6 @@ func p_satetsu_kurogane_no_tsubasa(c: Node3D, _t: Node3D) -> void:
 
 # ================================================================== Yeni jutsular K (Sv.18): demir kum, kristal, Rasengan, lav
 const LAVA := Color(1.0, 0.45, 0.1)
-const QUICKLIME := Color(0.92, 0.9, 0.85)
 
 
 ## Demir Kum Çisentisi: havada demir kumu bulutu toplanır, hedefin üstüne iğne yağmuru olarak yağar
@@ -6303,7 +5980,6 @@ func p_yoton_shakugaikoken(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Yeni jutsular L (Sv.18-28): lav, emici küre, uzay-zaman, canavar topları, efsanevi
 const BIJU := Color(0.15, 0.05, 0.2)
-const BARYON := Color(1.0, 0.3, 0.35)
 
 
 ## Siyah-mor kuyruklu canavar topu (çekirdek + mor hale)
@@ -6431,37 +6107,6 @@ func p_chi_no_juin(c: Node3D, _t: Node3D) -> void:
 ## Chibaku Tensei: göğe siyah çekim küresi fırlatılır — çevredeki toprak ve hedefler ona çekilip dev kaya kütlesine gömülür
 func p_chibaku_tensei(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("DojutsuFXA").chibaku_tensei(self, c, t)
-
-
-static var _corona: ImageTexture
-## Güneş tutulması koronası: kara kürenin kenarında parlak halka + dışa uzanan düzensiz ışınlar (referans: Chibaku Tensei küresi)
-func _corona_tex() -> ImageTexture:
-	if _corona:
-		return _corona
-	var S = 256
-	var img = Image.create(S, S, false, Image.FORMAT_RGBA8)
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 77
-	var rays = []
-	for k in 28:
-		rays.append([rng.randf() * TAU, rng.randf_range(0.02, 0.06), rng.randf_range(0.55, 1.0)])
-	for y in S:
-		for x in S:
-			var dx = (x - S * 0.5) / (S * 0.5)
-			var dy = (y - S * 0.5) / (S * 0.5)
-			var r = sqrt(dx * dx + dy * dy)
-			var ang = atan2(dy, dx)
-			var ring = exp(-pow((r - 0.2) / 0.06, 2.0))
-			var glow = clampf(1.0 - (r - 0.2) / 0.5, 0.0, 1.0) * 0.55 if r > 0.18 else 0.0
-			var ray = 0.0
-			for rr in rays:
-				var da = absf(wrapf(ang - float(rr[0]), -PI, PI))
-				if da < float(rr[1]) and r > 0.18 and r < float(rr[2]):
-					ray = maxf(ray, (1.0 - da / float(rr[1])) * (1.0 - (r - 0.18) / (float(rr[2]) - 0.18)))
-			var a = clampf(ring + glow * glow + ray * 0.8, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1, 1, 0.97, a))
-	_corona = ImageTexture.create_from_image(img)
-	return _corona
 
 
 ## Chikushōdō (kanon): kan sunusu ve mühür olmadan dev hayvanlar çağrılır; hepsinin gözü Rinnegan, bedenleri kara alıcı
@@ -6603,11 +6248,6 @@ func p_fuinjutsu_genryu_kyufujin(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FuinjutsuFXA").fuinjutsu_genryu_kyufujin(self, c, t)
 
 
-## Gövde boyunca uzayan iz (projektil olmayan düğümler için)
-func _etrail_node(n: Node3D, col: Color, w: float) -> void:
-	VFX.trail(n, w, Color(1, 1, 1, 0.9), col, Color(col.r, col.g, col.b, 0.0), 22, 1.0)
-
-
 ## Engelleyici Emme Mührü: Rinnegan önünde dev mavi emme kubbesi açılır — kubbeye giren ninjutsu yutulur, çakra olur (6 sn)
 func p_fujutsu_kyuin(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("DojutsuFXA").fujutsu_kyuin(self, c, _t)
@@ -6706,44 +6346,6 @@ static func izanagi_rewrite(c: Node3D) -> bool:
 ## Oyunda: 6 sn döngü (her 1 sn başa sarılır), sonunda boss olmayan düşman savaşmayı bırakır; boss/oyuncu ağır sersemler.
 func p_izanami(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("ArcaneFX").izanami(self, c, t)
-
-
-## Izanami anı: kurbanın o anki pozu donmuş, ak-yarı saydam bir kopya olarak dünyada kalır (iskelet pozundan pişirilir)
-func _izanami_echo(tt: Node3D, alpha: float, shift := Vector3.ZERO) -> Array:
-	var out: Array = []
-	var m = tt.get("model")
-	if m == null or not is_instance_valid(m):
-		return out
-	var mat = StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.78, 0.84, 1.0, alpha)
-	mat.emission_enabled = true
-	mat.emission = Color(0.75, 0.82, 1.0)
-	mat.emission_energy_multiplier = 0.9
-	mat.rim_enabled = true
-	mat.rim = 1.0
-	mat.rim_tint = 0.2
-	mat.roughness = 0.4
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		var src = mi as MeshInstance3D
-		if src.mesh == null or not src.is_visible_in_tree():
-			continue
-		var mesh: Mesh = src.mesh
-		if src.skin != null or src.get_node_or_null(src.skeleton) is Skeleton3D:
-			var baked = src.bake_mesh_from_current_skeleton_pose()
-			if baked:
-				mesh = baked
-		var e = MeshInstance3D.new()
-		e.mesh = mesh
-		e.material_override = mat
-		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		get_tree().current_scene.add_child(e)
-		e.global_transform = src.global_transform
-		e.global_position += shift
-		e.transparency = 1.0
-		e.create_tween().tween_property(e, "transparency", 0.0, 0.15)
-		out.append(e)
-	return out
 
 
 ## Cehennem Kralı (Meifu no Ō) başı (referans: Narutopedia King of Hell, Soul ripping technique, Paths Restored):
@@ -6904,40 +6506,6 @@ func p_goton_dairendan_no_jutsu(c: Node3D, t: Node3D) -> void:
 const KAMUI := Color(0.2, 0.15, 0.3)
 
 
-## Kamui girdabı: ortak uzay bükülmesi (MsArts.kamui_vortex; geometrik koni kabuk yok). parent verilirse onu izler.
-func _kamui_swirl(at: Vector3, r: float, dur: float, parent: Node3D = null) -> MeshInstance3D:
-	var pos = parent.to_global(at) if parent else at
-	var v = MsArts.kamui_vortex(pos, r, dur)
-	if parent:
-		var o = {"v": v, "p": parent}
-		v.create_tween().tween_method(func(_x: float):
-			if is_instance_valid(o["v"]) and is_instance_valid(o["p"]):
-				o["v"].global_position = o["p"].to_global(at), 0.0, 1.0, dur)
-	return v
-
-
-## Zincir halkalarından oluşan düğüm (u boyunca uzanır)
-func _chain_links(n: int, col: Color) -> Node3D:
-	var root = Node3D.new()
-	var m = StandardMaterial3D.new()
-	m.albedo_color = col
-	m.metallic = 0.7
-	m.roughness = 0.3
-	m.emission_enabled = true
-	m.emission = col * 0.6
-	for k in n:
-		var link = MeshInstance3D.new()
-		var tm = TorusMesh.new()
-		tm.inner_radius = 0.18; tm.outer_radius = 0.3; tm.rings = 12; tm.ring_segments = 6
-		link.mesh = tm
-		link.material_override = m
-		link.position = Vector3(0, 0, k * 0.42)
-		link.rotation = Vector3(0, 0, (PI * 0.5) * (k % 2))   # halka düzlemi zincir eksenini içerir, sırayla 90° döner: birbirine geçer (eskiden eksene dikti: ayrık pullar gibiydi)
-		link.scale = Vector3(1, 1, 1.5)
-		root.add_child(link)
-	return root
-
-
 ## Kuyruk Söküm Yöntemi: hedefin altında su yansımalı mühür havuzu, çakrası yukarı sökülür — çakra emilir, bağlanır
 func p_kaibi_hoin(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FuinjutsuFXB").kaibi_hoin(self, c, t)
@@ -6953,16 +6521,6 @@ func _asura_hand(c: Node3D, hidden: bool) -> void:
 		m.overlay.hide["RightHand"] = true
 	else:
 		m.overlay.hide.erase("RightHand")
-
-
-func _asura_fist() -> MeshInstance3D:
-	var b = MB.new()
-	var sk = Color(0.92, 0.76, 0.64)
-	Loft.blob(b, Vector3(0, 0, -0.06), Vector3(0, 0, -1), 0.26, [Vector2(0.07, 0.06), Vector2(0.09, 0.075), Vector2(0.085, 0.07), Vector2(0.06, 0.05)], sk, 10)
-	for k in 4:
-		b.add("sphere", Vector3(lerpf(-0.06, 0.06, k / 3.0), 0.03, -0.17), Vector3(0.045, 0.05, 0.05), sk, Vector3.ZERO, 6)
-	b.add("cyl", Vector3(0, 0, 0.06), Vector3(0.14, 0.04, 0.14), Color(0.35, 0.35, 0.4), Vector3(90, 0, 0), 10)   # bilek yarığı
-	return mesh_of(b)
 
 
 ## Kaiwan no Hiya (kanon): bilek yarığında yoğunlaşan çakra bırakılır, kopan el (yumruk) korkunç bir güçle fırlar —
@@ -7011,11 +6569,6 @@ func p_kama(c: Node3D, _t: Node3D) -> void:
 ## Kamui geçirgenliği karşı saldırıyı boşa çıkarır (atılma boyunca dokunulmaz).
 func p_kamui_raikiri(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("RaitonFXF").kamui_raikiri(self, c, t)
-
-
-## (Kamui Shuriken artık MsArts.m_kamui_shuriken: gerçek Susanoo)
-func _p_kamui_shuriken_unused() -> void:
-	pass
 
 
 ## Kamuibashiri (kanon adı Storm 4, Obito): Kamui geçirgenliğiyle hedefe atılır — saldırılar içinden geçer — ve kolundan
@@ -7078,127 +6631,6 @@ func _player_eye_kinds() -> Array:
 	return out
 
 
-func _gedo_dismiss(g: Node3D) -> void:
-	if not is_instance_valid(g) or g.has_meta("leaving"):
-		return
-	g.set_meta("leaving", true)
-	g.open_mouth(0.0)
-	g.set_pose("rise", 0.6)
-	var at = g.global_position
-	for k in 8:
-		var ang = TAU * k / 8.0
-		FX.smoke_puff(at + Vector3(cos(ang), 0.3, sin(ang)) * 14.0, 8.0, 14)
-	var tw = g.create_tween()
-	tw.tween_interval(0.4)
-	tw.tween_property(g, "global_position", at - Vector3.UP * GedoMazo.H * 0.8, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tw.tween_callback(g.queue_free)
-
-
-static var _dragon_mat: StandardMaterial3D
-## Hayalet ejderha (Genryū): yarı saydam açık mavi-beyaz, kurt/ejder burunlu baş, zikzak dişler, ince kısık göz;
-## gövde dalgalanan şerit. Ağızdan çıkar, kavisle hedefe dalar, sarar; ruhu sökülen hedefin beyaz silueti ağza çekilir.
-func _phantom_dragon(c: Node3D, g: Node3D, tt: Node3D) -> void:
-	if _dragon_mat == null:
-		_dragon_mat = StandardMaterial3D.new()
-		_dragon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_dragon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_dragon_mat.vertex_color_use_as_albedo = true
-		_dragon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_dragon_mat.albedo_color = Color(1, 1, 1, 0.85)
-	var col = Color(0.48, 0.72, 1.0)
-	var S = 4.6
-	var hb = MB.new()
-	# üst baş: uzun kurt/ejder burnu; alt çene aralık (açık ağız), iki sıra zikzak diş; kısık göz yarıkları
-	Loft.tube(hb, [Vector3(0, 0.05, 0.6), Vector3(0, 0.14, 0.0), Vector3(0, 0.1, -0.8), Vector3(0, 0.03, -1.45)], [Vector2(0.42, 0.3), Vector2(0.44, 0.32), Vector2(0.25, 0.15), Vector2(0.07, 0.05)], col, 12, 3)
-	Loft.tube(hb, [Vector3(0, -0.12, 0.35), Vector3(0, -0.3, -0.45), Vector3(0, -0.42, -1.1)], [Vector2(0.32, 0.1), Vector2(0.22, 0.08), Vector2(0.06, 0.04)], col.darkened(0.06), 10, 3)
-	for sx in [-1.0, 1.0]:
-		hb.add("box", Vector3(sx * 0.27, 0.27, -0.3), Vector3(0.2, 0.025, 0.04), Color(0.2, 0.32, 0.7), Vector3(0, sx * 15, sx * -14))
-		for q in 7:
-			var zz = -0.25 - q * 0.15
-			hb.add("cone", Vector3(sx * (0.22 - q * 0.025), -0.05, zz), Vector3(0.05, 0.13, 0.04), Color(0.97, 0.98, 1.0), Vector3(180, 0, 0), 4)
-			hb.add("cone", Vector3(sx * (0.17 - q * 0.018), -0.26 - q * 0.02, zz - 0.07), Vector3(0.045, 0.11, 0.04), Color(0.97, 0.98, 1.0), Vector3.ZERO, 4)
-	for q in 4:   # yele: geriye savrulan tutamlar
-		Loft.tube(hb, [Vector3(0, 0.3, 0.2 + q * 0.12), Vector3((q % 2 - 0.5) * 0.4, 0.5, 0.6 + q * 0.2), Vector3((q % 2 - 0.5) * 0.7, 0.45, 1.1 + q * 0.2)], [0.08, 0.06, 0.01], col.lightened(0.2), 5, 2)
-	var head = MeshInstance3D.new()
-	head.mesh = hb.build(null)
-	head.material_override = _dragon_mat
-	head.scale = Vector3.ONE * S
-	get_tree().current_scene.add_child(head)
-	# gövde: kesintisiz, uca doğru incelen, yassı şerit tüp (her adımda iz noktalarından yeniden kurulur)
-	var body = MeshInstance3D.new()
-	body.material_override = _dragon_mat
-	get_tree().current_scene.add_child(body)
-	var segs: Array = [body]
-	var rebuild = func(hist: Array) -> void:
-		if hist.size() < 4 or not is_instance_valid(body):
-			return
-		var pts = []
-		var rr = []
-		var cols = []
-		var n = mini(26, hist.size() / 2)
-		for k in n:
-			var u = float(k) / maxf(1.0, n - 1.0)
-			var w = S * (0.46 * (1.0 - u * 0.8) + 0.03)
-			pts.append(hist[k * 2] + Vector3(0, sin(Time.get_ticks_msec() * 0.006 + k * 0.6) * S * 0.12 * u, 0))
-			rr.append(Vector2(w, w * 0.6))
-			cols.append(Color(col.r, col.g, col.b, 0.85 - u * 0.55))
-		var mb = MB.new()
-		Loft.tube(mb, pts, rr, cols, 8, 2, false, true)
-		body.mesh = mb.build(null)
-	var hist: Array = []
-	var from: Vector3 = g.mouth_pos() if is_instance_valid(g) else c.global_position + Vector3.UP * 20.0
-	head.global_position = from
-	var side = randf_range(-1, 1)
-	var T = clampf(from.distance_to(tt.global_position) / 34.0, 0.8, 2.2)
-	var touched = [false]
-	var cleanup = func():
-		for sg in segs:
-			if is_instance_valid(sg):
-				sg.queue_free()
-		if is_instance_valid(head):
-			head.queue_free()
-	var step = func(u: float) -> void:
-		if not is_instance_valid(head):
-			return
-		var goal: Vector3 = tt.global_position + Vector3.UP * 1.0 if is_instance_valid(tt) else head.global_position
-		var c1 = from + Vector3.UP * 10.0 + (goal - from) * 0.25 + Vector3(side * 12.0, 0, 0)
-		var c2 = goal + Vector3.UP * 14.0 + Vector3(-side * 8.0, 0, 0)
-		var q = 1.0 - u
-		var pos = from * q * q * q + c1 * 3.0 * q * q * u + c2 * 3.0 * q * u * u + goal * u * u * u
-		var prev = head.global_position
-		head.global_position = pos
-		if pos.distance_to(prev) > 0.01:
-			var dv = (pos - prev).normalized()
-			head.look_at(pos + dv, Vector3.UP if absf(dv.y) < 0.98 else Vector3.RIGHT)   # burun (-Z) gidiş yönünde
-		hist.push_front(pos)
-		if hist.size() > 64:
-			hist.pop_back()
-		rebuild.call(hist)
-	var tw = head.create_tween()
-	tw.tween_method(step, 0.0, 1.0, T)
-	tw.tween_callback(func():
-		touched[0] = true
-		if live(tt) and live(c):
-			_soul_rip(c, tt, g))
-	# hedefi bir tur sarıp ağza geri döner
-	tw.tween_method(func(u: float):
-		if not is_instance_valid(head):
-			return
-		var o: Vector3 = tt.global_position + Vector3.UP * 1.0 if is_instance_valid(tt) else head.global_position
-		var aa = u * TAU
-		var pos = o + Vector3(cos(aa) * 3.0, u * 2.0, sin(aa) * 3.0)
-		var prev = head.global_position
-		head.global_position = pos
-		head.look_at(pos + (pos - prev) + Vector3(0.001, 0, 0), Vector3.UP)
-		hist.push_front(pos)
-		if hist.size() > 64:
-			hist.pop_back()
-		rebuild.call(hist), 0.0, 1.0, 0.45)
-	tw.tween_property(head, "scale", Vector3.ONE * 0.05, 0.25)
-	tw.tween_callback(cleanup)
-	Sfx.play("wind", from, 0.5)
-
-
 ## Ruh sökme: hedefin beyaz, yarı saydam silueti bedeninden kopup ağza doğru sürüklenir. Sıradan düşman anında ölür
 ## (Hanzō'nun adamları); boss ve oyuncu ölmez: çakra sıfırlanır, ağır hasar, sersemler.
 func _soul_rip(c: Node3D, tt: Node3D, g: Node3D) -> void:
@@ -7254,11 +6686,6 @@ func _soul_ghost() -> Node3D:
 	return n
 
 
-## (Kyōsō Enbu artık MsArts.m_kyoso_enbu: gerçek Susanoo)
-func _p_kyoso_enbu_unused() -> void:
-	pass
-
-
 ## Dokuz Kuyruk Çakra Modu: bedeni altın alev örtüsü sarar, kara mühür çizgileri, karnında spiral — 20 sn hız, güç, çakra kolları
 func p_kyubi_chakura_modo(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("NinjutsuFXC").kyubi_chakura_modo(self, c, _t)
@@ -7278,106 +6705,6 @@ func p_magen_kyo_tenchi_ten(c: Node3D, t: Node3D) -> void:
 ## mühürlenir), kurbana büyük acı verir. AI aynı fonksiyonu kullanır.
 func p_mazo_no_kusari(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("DojutsuFXA").mazo_no_kusari(self, c, t)
-
-
-## Zincir: iri oval halkalar (sırayla 90° dönük, birbirine geçer), her halkanın sırtında diken; uçta ejder başı. sc: ölçek
-func _mazo_chain(parent: Node3D, a: Vector3, b: Vector3, sc: float, mat: Material, grow: float, dragon_head := true) -> void:
-	var link_len = 0.3 * sc
-	var step = 0.2 * sc
-	var L = a.distance_to(b)
-	var n = maxi(2, int(L / step))
-	var tm = TorusMesh.new()
-	tm.inner_radius = 0.055 * sc
-	tm.outer_radius = 0.1 * sc
-	tm.rings = 10
-	tm.ring_segments = 6
-	var spk = CylinderMesh.new()
-	spk.top_radius = 0.0
-	spk.bottom_radius = 0.03 * sc
-	spk.height = 0.12 * sc
-	spk.radial_segments = 5
-	var sag = L * 0.06
-	for j in n + 1:
-		var u = float(j) / n
-		var p = a.lerp(b, u) + Vector3.DOWN * sin(u * PI) * sag
-		var u2 = minf(1.0, u + 0.01)
-		var d = (a.lerp(b, u2) + Vector3.DOWN * sin(u2 * PI) * sag) - p
-		if d.length() < 0.0001:
-			d = b - a
-		d = d.normalized()
-		var n1 = d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized()
-		var axis = n1 if j % 2 == 0 else d.cross(n1).normalized()
-		var xb = axis.cross(d).normalized()
-		var link = MeshInstance3D.new()
-		link.mesh = tm
-		link.material_override = mat
-		link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(link)
-		var basis = Basis(xb, axis, d) * Basis.from_scale(Vector3(1.0, 1.0, link_len / (0.2 * sc)))
-		if j % 2 == 1:   # referans: halkanın sırtında yukarı bakan diken
-			var sp = MeshInstance3D.new()
-			sp.mesh = spk
-			sp.material_override = mat
-			link.add_child(sp)
-			sp.position = Vector3(0, 0.12 * sc, 0) if absf(axis.y) < 0.5 else Vector3(0.12 * sc, 0, 0)
-			sp.rotation = Vector3.ZERO if absf(axis.y) < 0.5 else Vector3(0, 0, -PI * 0.5)
-		link.global_transform = Transform3D(basis * Basis.from_scale(Vector3.ONE * 0.01), p)
-		var tw = link.create_tween()
-		tw.tween_interval(maxf(0.001, u * grow))
-		tw.tween_method(func(x: float):
-			if is_instance_valid(link):
-				link.global_transform = Transform3D(basis * Basis.from_scale(Vector3.ONE * x), p), 0.01, 1.0, 0.05 if grow > 0.0 else 0.01)
-	if not dragon_head:   # Obito'nun alıcı zincirleri: düz uç
-		return
-	# ejder başı (uç; Madara'nın heykel zincirleri): yassı, uzun burunlu, zikzak çeneli, pembe göz
-	var hb = MB.new()
-	var W = Color(0.9, 0.88, 0.98)
-	Loft.tube(hb, [Vector3(0, 0, 0.5), Vector3(0, 0.06, 0.0), Vector3(0, 0.03, -0.75), Vector3(0, -0.04, -1.2)], [Vector2(0.32, 0.22), Vector2(0.34, 0.24), Vector2(0.2, 0.12), Vector2(0.05, 0.04)], W, 10, 3)
-	for sx in [-1.0, 1.0]:
-		hb.add("box", Vector3(sx * 0.22, 0.15, -0.35), Vector3(0.16, 0.03, 0.04), Color(0.95, 0.5, 0.8), Vector3(0, sx * 15, 0))
-		for q in 5:
-			hb.add("cone", Vector3(sx * (0.18 - q * 0.025), -0.12, -0.3 - q * 0.17), Vector3(0.05, 0.1, 0.04), Color(0.25, 0.2, 0.35), Vector3(0, 0, 0), 4)
-		for q in 3:   # geriye savrulan yele dişleri
-			hb.add("cone", Vector3(sx * 0.12, 0.2, 0.25 + q * 0.18), Vector3(0.07, 0.25, 0.06), W, Vector3(-60, 0, sx * 20), 4)
-	var head = MeshInstance3D.new()
-	head.mesh = hb.build(null)
-	head.material_override = mat
-	parent.add_child(head)
-	var dir = (b - a).normalized()
-	head.global_position = b
-	head.look_at(b + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)   # burun (-Z) hedefe
-	head.scale = Vector3.ONE * 0.01
-	var htw = head.create_tween()
-	htw.tween_interval(maxf(0.001, grow))
-	htw.tween_property(head, "scale", Vector3.ONE * sc * 0.55, 0.08)
-
-
-## Boyna dolanan zincir tasması (kanon: zincirler boyunları tasma gibi sarar)
-func _mazo_collar(tt: Node3D, sc: float, mat: Material) -> void:
-	var col = Node3D.new()
-	tt.add_child(col)
-	var h = 1.45 if not (tt is TailedBeast) else float(tt.height) * 0.6
-	col.position = Vector3.UP * h
-	var big = tt is TailedBeast
-	var r = (float(tt.height) * 0.12 if big else 0.2)
-	var tm = TorusMesh.new()
-	tm.inner_radius = 0.035 * (sc if big else 1.0)
-	tm.outer_radius = 0.06 * (sc if big else 1.0)
-	tm.rings = 8
-	tm.ring_segments = 6
-	var n = 12
-	for k in n:
-		var ang = TAU * k / n
-		var l = MeshInstance3D.new()
-		l.mesh = tm
-		l.material_override = mat
-		col.add_child(l)
-		l.position = Vector3(cos(ang), 0, sin(ang)) * r
-		l.rotation = Vector3(PI * 0.5 if k % 2 == 0 else 0.0, -ang, 0)
-	var tw = col.create_tween()
-	tw.tween_interval(3.6)
-	tw.tween_property(col, "scale", Vector3.ONE * 0.01, 0.3)
-	tw.tween_callback(col.queue_free)
 
 
 ## Ahşap Büyük Orman: kollardan fışkıran kalın ağaç gövdeleri dalga halinde ileri sarmallanır — yolundakileri ezer
@@ -7409,23 +6736,6 @@ func p_mokuton_hijutsu_jukai_kotan(c: Node3D, t: Node3D) -> void:
 func p_mokuton_hobi_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("MokutonFXB").mokuton_hobi_no_jutsu(self, c, t)
 
-## Kubbe (yarıçap R, ön yüz -z) yüzeyine parça koyar: (x, y) ön görünüşte konum, off yüzeyden dışarı taşma; parça normale hizalanır
-func _dome_put(b: MB, kind: String, x: float, y: float, off: float, size: Vector3, col: Color, R: float, seg := 8) -> void:
-	var z = -sqrt(maxf(R * R - x * x - y * y, 0.04))
-	var n = Vector3(x, y, z).normalized()
-	var p = n * (R + off)
-	var bas: Basis
-	if kind == "box":
-		bas = Basis.looking_at(n, Vector3.UP)
-	else:
-		bas = Basis(Quaternion(Vector3.UP, n))
-	b.add_xf(kind, Transform3D(bas.scaled_local(size), p), col, seg)
-
-
-# ================================================================== Yeni jutsular O (Sv.28): ahşap devler, sonsuz Tsukuyomi, Altı Yol güçleri, şimşek kapısı, demir kum
-const RIKUDO := Color(1.0, 0.85, 0.35)
-
-
 ## Rasenşuriken düğümü (anime): Jutsu.rasenshuriken_body — mavi çekirdek + dört kıvrık beyaz rüzgâr bıçağı diski,
 ## uçuşta kameraya hafif eğik; çevresinde çığlık atan akım çizgileri. s = eski ölçek birimi (disk çapı ≈ s * 2.6 m).
 func _rsh_big(s: float, tint := Color(0.78, 0.9, 1.0)) -> Node3D:
@@ -7437,68 +6747,9 @@ func _rsh_big(s: float, tint := Color(0.78, 0.9, 1.0)) -> Node3D:
 	return core
 
 
-## Altı Yol avuç işareti (güneş veya hilal)
-func _palm_mark(c: Node3D, side: String, moon: bool) -> Node3D:
-	var ba = bone_attach(c, side)
-	if ba == null:
-		return null
-	var b = MB.new()
-	if moon:
-		b.add("cyl", Vector3(0, 0.08, 0.03), Vector3(0.06, 0.006, 0.06), Color(0.05, 0.05, 0.06), Vector3(90, 0, 0), 16)
-		b.add("cyl", Vector3(0.015, 0.09, 0.034), Vector3(0.05, 0.006, 0.05), Color(0.9, 0.85, 0.8), Vector3(90, 0, 0), 16)
-	else:
-		b.add("cyl", Vector3(0, 0.08, 0.03), Vector3(0.05, 0.006, 0.05), Color(0.05, 0.05, 0.06), Vector3(90, 0, 0), 16)
-		for k in 8:
-			var a = k * TAU / 8.0
-			b.add("box", Vector3(cos(a) * 0.045, 0.08 + sin(a) * 0.045, 0.03), Vector3(0.02, 0.005, 0.004), Color(0.05, 0.05, 0.06), Vector3(0, 0, rad_to_deg(a)))
-	ba.add_child(mesh_of(b))
-	return ba
-
-
-## Sırtta dokuz magatama halkası (Altı Yol modu)
-func _magatama_ring(c: Node3D, col: Color) -> Node3D:
-	var ba = bone_attach(c, "UpperChest")
-	if ba == null:
-		return null
-	var b = MB.new()
-	for k in 9:
-		var x = (k % 3 - 1) * 0.09
-		var y = 0.02 + (k / 3) * 0.09
-		b.add("sphere", Vector3(x, y, -0.14), Vector3(0.045, 0.045, 0.01), col)
-		b.add("sphere", Vector3(x + 0.02, y - 0.02, -0.14), Vector3(0.02, 0.025, 0.01), col)
-	b.add("cyl", Vector3(0, 0.28, -0.16), Vector3(0.22, 0.01, 0.22), Color(0.05, 0.05, 0.06), Vector3(90, 0, 0), 24)
-	ba.add_child(mesh_of(b, VFX.mat_bolt(col, 1.0)))
-	return ba
-
-
 ## Ahşap Hotei: yerdeki dev ahşap mühürden mavi çakra ruh-ejder yükselir, hedefi sarar — çakrasını emip kilitler
 func p_mokuton_hotei_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("MokutonFXB").mokuton_hotei_no_jutsu(self, c, t)
-
-
-## Dev ahşap el (avuç +z yönüne bakar, bilek yerde): kalın avuç, dört parmak + başparmak, oyma ahşap derzleri
-func _wood_hand(s: float) -> Node3D:
-	# yerden çıkan kol + yassı avuç (+z avuç içi), boğumlu kıvrık dört parmak ve başparmak — hepsi pürüzsüz kabuklu tüp
-	var b = MB.new()
-	var wc = WOOD_C
-	var bark = _bark_fn(wc)
-	Loft.tube(b, [Vector3(0, -1.2 * s, -0.25 * s), Vector3(0, 0.9 * s, -0.12 * s), Vector3(0, 2.5 * s, 0)], [0.58 * s, 0.5 * s, 0.44 * s], wc.darkened(0.06), 12, 3, false, false, bark)
-	Loft.tube(b, [Vector3(0, 2.35 * s, 0), Vector3(0, 3.0 * s, 0.06 * s), Vector3(0, 3.65 * s, 0.08 * s)], [Vector2(0.48 * s, 0.3 * s), Vector2(0.62 * s, 0.3 * s), Vector2(0.6 * s, 0.24 * s)], wc, 14, 3, true, true, bark, Vector3(0, 0, 1))
-	var FL = [0.95, 1.1, 1.05, 0.82]
-	for f in 4:
-		var fx = (-0.43 + f * 0.287) * s
-		var L = FL[f] * s
-		var p0 = Vector3(fx, 3.55 * s, 0.1 * s)
-		var p1 = p0 + Vector3(fx * 0.06, L * 0.45, L * 0.1)
-		var p2 = p1 + Vector3(fx * 0.04, L * 0.35, L * 0.28)
-		var p3 = p2 + Vector3(0, L * 0.12, L * 0.34)
-		Loft.tube(b, [p0, p1, p2, p3], [0.16 * s, 0.15 * s, 0.13 * s, 0.1 * s], wc.lightened(0.03 * f), 9, 3, false, true, bark)
-	Loft.tube(b, [Vector3(0.5 * s, 2.7 * s, 0.12 * s), Vector3(0.92 * s, 3.2 * s, 0.42 * s), Vector3(0.88 * s, 3.65 * s, 0.75 * s)], [0.19 * s, 0.16 * s, 0.11 * s], wc, 9, 3, false, true, bark)
-	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.bark_toon())
-	var root = Node3D.new()
-	root.add_child(mi)
-	return root
 
 
 ## Mokuton: Mokujin no Jutsu (kanon, Hashirama): ~110 m tahta dev (oni yüzü, diken yelesi, gövdesine sarılı ejder) topraktan
@@ -7726,9 +6977,6 @@ func p_sennin_modo(c: Node3D, _t: Node3D) -> void:
 func p_senpo_gokashin_ensen(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KatonFXC").senpo_gokashin_ensen(self, c, t)
 
-
-# ================================================================== Yeni jutsular P (Sv.28): bilge sanatları, C0/C3/C4, ölüm meleği mührü, Deva yolu, göktaşı, Susanoo
-const SHAKU := Color(0.95, 0.22, 0.25)   # anime Shakuton: kızıl küre, beyaz çekirdek
 
 
 ## Tek kemer tori kapısı (iki direk + iki kiriş)
@@ -8136,12 +7384,6 @@ func _juken_hands(c: Node3D, dur: float) -> void:
 		free_after(dur, ba)
 
 
-## Gölge buharı: yerden kara-mor dumanlar yükselir
-func _shadow_wisps(pos: Vector3, r: float, n := 14) -> void:
-	VFX.puffs(gp(pos) + Vector3.UP * 0.1, {"amount": n, "life": 0.9, "size": 0.7, "radius": r, "vmin": 0.5, "vmax": 2, "dir": Vector3.UP, "spread": 25.0, "add": false,
-		"colors": [Color(0.08, 0.04, 0.12, 0.85), Color(0.02, 0.01, 0.04, 0)]})
-
-
 ## Yamanaka el işareti (referans: Shintenshin karesi): iki el öne uzanıp elmas biçimli pencere yapar — parlayan çerçeve yok
 func _yama_seal(c: Node3D) -> void:
 	if c.get("model") and c.model.get("overlay"):
@@ -8281,79 +7523,6 @@ func p_baika(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Klan R: Akimichi / Aburame / Inuzuka — referansa göre mavi kelebek çakrası, saç dikenli tank, böcek sürüleri, mavi vahşi çakra
 const AKI_BLUE := Color(0.35, 0.65, 1.0)
-const BUG := Color(0.04, 0.04, 0.03)
-
-
-## Kelebek Modu kanatları (anime ref: Chōji / Chōchō): sırttan (göğüs kemiğine bağlı — karakterle döner) çıkan iki büyük sivri uçlu
-## üst kanat + iki küçük alt kanat; yarı saydam camgöbeği chakra yüzeyi, içinde akan koyu mavi alev lekeleri, parlak kenar
-func _blue_wings(c: Node3D, dur: float) -> Node3D:
-	var ba = bone_attach(c, "UpperChest")
-	var root = Node3D.new()
-	var m = ShaderMaterial.new()
-	m.shader = load("res://shaders/vfx_cho_wing.gdshader")
-	var UP_W = [Vector2(0.05, 0.1), Vector2(0.35, 0.9), Vector2(0.9, 1.6), Vector2(1.6, 2.15), Vector2(2.25, 2.45), Vector2(2.55, 2.2),
-		Vector2(2.6, 1.6), Vector2(2.35, 0.9), Vector2(1.9, 0.35), Vector2(1.2, 0.0), Vector2(0.5, -0.05)]
-	var LO_W = [Vector2(0.1, -0.1), Vector2(0.8, -0.2), Vector2(1.5, -0.55), Vector2(1.85, -1.1), Vector2(1.75, -1.65), Vector2(1.3, -1.9),
-		Vector2(0.8, -1.6), Vector2(0.4, -1.0), Vector2(0.12, -0.45)]
-	for sx in [-1.0, 1.0]:
-		var wing = Node3D.new()
-		root.add_child(wing)
-		wing.position = Vector3(sx * 0.03, 0.0, 0.0)
-		for outline in [UP_W, LO_W]:
-			wing.add_child(_wing_sheet(outline, sx, m))
-		wing.rotation.y = -0.38 * sx   # uçlar geriye açılır
-		var tw = Game.safe_loops(wing.create_tween())
-		tw.tween_property(wing, "rotation:y", -0.62 * sx, 0.7).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(wing, "rotation:y", -0.3 * sx, 0.7).set_trans(Tween.TRANS_SINE)
-	root.scale = Vector3.ONE * 0.05
-	root.create_tween().tween_property(root, "scale", Vector3.ONE * 1.6, 0.35)   # anime: açıklık gövdenin ~3 katı.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var mdl = c.get("model")
-	if ba and mdl is CharacterModel:
-		ba.queue_free()
-		# sırt eşyalarıyla aynı yöntem: model uzayında ölçülen sırt yüzeyine (yelek/dış giysi payıyla) yapışık, göğüs kemiğine bağlı
-		var ch: Vector3 = mdl._bp("UpperChest")
-		var y = ch.y - 0.02
-		var bz: float = mdl._back_z(y)
-		var pad = 0.015 + (0.025 if mdl.look.get("vest") != null else 0.0) + (0.04 if mdl.look.get("outer_style") != null else 0.0)
-		var hold = mdl._attach("UpperChest", Transform3D(Basis.IDENTITY, Vector3(0, y, (bz if bz < 0.0 else -0.12) - pad)))
-		hold.get_child(0).add_child(root)
-		free_after(dur, hold)
-	elif ba:
-		ba.add_child(root)
-		root.position = Vector3(0, 0.12, -0.14)
-		free_after(dur, ba)
-	else:
-		attach(c, root, dur, Vector3(0, 1.4, -0.3))
-	return root
-
-
-## Kanat yüzeyi: merkezden yelpaze (kenar katsayısı UV.y: merkez 0 -> kenar 1), sx ile aynalanır, hafif öne kavisli
-func _wing_sheet(outline: Array, sx: float, m: Material) -> MeshInstance3D:
-	var cen = Vector2.ZERO
-	for p in outline:
-		cen += p
-	cen /= outline.size()
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n = outline.size()
-	var bend = func(p: Vector2) -> Vector3:
-		return Vector3(p.x * sx, p.y, -maxf(0.0, p.length() - 0.25) * 0.12)
-	for i in n:
-		var a: Vector2 = outline[i]
-		var b: Vector2 = outline[(i + 1) % n]
-		for ring in 3:   # merkezden kenara 3 halka: kenar parıltısı yumuşak geçsin
-			var t0 = ring / 3.0
-			var t1 = (ring + 1) / 3.0
-			var a0 = cen.lerp(a, t0); var b0 = cen.lerp(b, t0)
-			var a1 = cen.lerp(a, t1); var b1 = cen.lerp(b, t1)
-			for v in [[a0, t0], [a1, t1], [b1, t1], [a0, t0], [b1, t1], [b0, t0]]:
-				st.set_uv(Vector2(float(i) / n, v[1]))
-				st.add_vertex(bend.call(v[0]))
-	var mi = MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
 
 
 ## Kara böcek bulutu (yoğun parçacık)
@@ -8609,7 +7778,6 @@ func p_dainamikku_makingu(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Klan S: Kaguya / mühür ustaları / Hōzuki-su / Sarutobi / Hatake
 const BONE := Color(0.97, 0.95, 0.88)
-const ASH := Color(0.4, 0.4, 0.42)
 
 
 ## Kaguya imzası: alında iki kırmızı nokta (süre boyunca)
@@ -8831,31 +7999,6 @@ func _petal_swirl(pos: Vector3, r: float, col: Color, n := 60) -> void:
 		"colors": [Color(col.r, col.g, col.b, 1.0), Color(col.r, col.g, col.b, 0)]})
 
 
-## Köpekbalığı dişi halkası: su köpekbalığının ağzında beyaz dişler
-func _shark_jaw(at: Vector3, d: Vector3, s: float) -> void:
-	var root = Node3D.new()
-	get_tree().current_scene.add_child(root)
-	root.global_position = at
-	root.look_at(at + d + Vector3(0, 0.001, 0), Vector3.UP)
-	for k in 14:
-		var a = k * TAU / 14.0
-		var tooth = MeshInstance3D.new()
-		var cm = CylinderMesh.new()
-		cm.top_radius = 0.0; cm.bottom_radius = 0.12 * s; cm.height = 0.45 * s; cm.radial_segments = 4
-		tooth.mesh = cm
-		var m = StandardMaterial3D.new()
-		m.albedo_color = Color(0.97, 0.98, 1.0)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		tooth.material_override = m
-		root.add_child(tooth)
-		tooth.position = Vector3(cos(a), sin(a), 0) * 0.8 * s
-		tooth.rotation.z = a + PI * 0.5
-	root.scale = Vector3.ONE * 1.4
-	var tw = root.create_tween()
-	tw.tween_property(root, "scale", Vector3.ONE * 0.4, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(root.queue_free)
-
-
 func p_chakura_to_maichimonji(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("Clan4FXA").chakura_to_maichimonji(self, c, t)
 
@@ -8912,8 +8055,6 @@ func p_shuriken_kage_bunshin_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("NinjutsuFXD").shuriken_kage_bunshin_no_jutsu(self, c, t)
 
 
-# ================================================================== Klan U: Fūma çarkı / Kamizuru arıları / Kum / Kuklacılar / Mürekkep
-const HONEY := Color(1.0, 0.72, 0.15)
 const CSTRING := Color(0.45, 0.75, 1.0)
 
 
@@ -9622,18 +8763,6 @@ func _gen(c: Node3D, id: String, t: Node3D) -> void:
 	JutsuEngine.cast(c, id, t)
 
 
-## Algı dalgası: zeminde genişleyen renkli halkalar + düşmanlara uzanan ince çizgiler
-func _sense_pulse(c: Node3D, col: Color, r: float, rings := 3) -> void:
-	for k in rings:
-		after(k * 0.2, func():
-			if live(c):
-				VFX.shockwave(gp(c.global_position) + Vector3.UP * 0.12, col, r * (0.5 + k * 0.25), 0.9, true))
-	for e in enemies_near(c, c.global_position, r):
-		after(0.4, func():
-			if live(c) and live(e):
-				tether(func(): return c.global_position + Vector3.UP * 1.5 if is_instance_valid(c) else Vector3.ZERO, func(): return e.global_position + Vector3.UP if is_instance_valid(e) else Vector3.ZERO, 0.02, VFX.mat_bolt(col, 1.4), 1.2))
-
-
 ## Yer altına dalış: toprak fışkırması ve çember
 func _burrow(c: Node3D, col := EARTH) -> void:
 	_earth_burst(c.global_position, 0.8)
@@ -9680,15 +8809,6 @@ static func kawa_trap(c: Node3D, at: Vector3) -> void:
 			return
 		Sfx.play("boom", at, 1.1)
 		Combat.hit_sphere(c, at + Vector3.UP * 0.6, 3.2, Jutsu._inf(c, "kawarimi_no_jutsu", 6.0, {"knock": 9.0, "launch": 4.0, "kind": "heavy", "burn": 1.5})))
-
-
-## Uçurum/ağaç tırmanma: ayak ve ellerde mavi çakra parıltısı
-func _cling_glow(c: Node3D, bones: Array, dur: float) -> void:
-	for b in bones:
-		var ba = bone_attach(c, b)
-		if ba:
-			ba.add_child(VFX.element_core("", Color(0.45, 0.75, 1.0), 0.15))
-			free_after(dur, ba)
 
 
 ## Gake Nobori no Gyō (kanon: "dik bir kayalığa bir ya da iki kolla tırmanma; güç ve disiplin eğitimi"). Ki Nobori ile
@@ -9980,37 +9100,6 @@ func p_fushi_tensei(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KinjutsuFXA").fushi_tensei(self, c, t)
 
 
-## Susanoo kaburgaları: bedeni saran mavi çakra kaburga kafesi
-func _susanoo_ribs(c: Node3D, col: Color, dur: float) -> void:
-	var root = Node3D.new()
-	c.add_child(root)
-	root.position = Vector3.UP * 1.1
-	var m = VFX.mat_spiral(col.lightened(0.3), col, 2.0, 1.0, 4.0, 0.7, Vector3.UP)
-	for k in 6:
-		for sx in [-1.0, 1.0]:
-			var rib = MeshInstance3D.new()
-			var tm = TorusMesh.new()
-			tm.inner_radius = 0.9 - k * 0.06; tm.outer_radius = 1.0 - k * 0.06; tm.rings = 16; tm.ring_segments = 4
-			rib.mesh = tm
-			rib.material_override = m
-			rib.position = Vector3(0, 0.9 - k * 0.3, 0)
-			rib.scale = Vector3(1, 0.3, 1)
-			root.add_child(rib)
-	var spine = MeshInstance3D.new()
-	var cm = CylinderMesh.new()
-	cm.top_radius = 0.08; cm.bottom_radius = 0.08; cm.height = 2.2
-	spine.mesh = cm
-	spine.material_override = m
-	spine.position = Vector3(0, 0.0, -0.9)
-	root.add_child(spine)
-	root.scale = Vector3.ONE * 0.05
-	var tw = root.create_tween()
-	tw.tween_property(root, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_BACK)
-	tw.tween_interval(dur)
-	tw.tween_property(root, "scale", Vector3.ONE * 0.05, 0.3)
-	tw.tween_callback(root.queue_free)
-
-
 ## Isō: Susanoo (kanon: Madara Susanoo'yu Kurama'ya zırh olarak giydirir). Oyunun GERÇEK sistemi: tam kuyruklu canavar
 ## dönüşümündeyken Susanoo açılırsa canavar kullanıcının kendi Susanoo'sunu (renk / zırh / yüz / kademe) giyer (BeastSus.sync).
 ## Bu teknik onu tetikler; dönüşüm yoksa uyarır (giydirilecek canavar yok). Düşman tarafı: EnemyJin tam dönüşümde
@@ -10127,44 +9216,6 @@ func p_doton_iwagakure_no_jutsu(c: Node3D, t: Node3D) -> void:
 
 func p_shimogakure_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("SuitonFXA").shimogakure_no_jutsu(self, c, t)
-
-
-# ================================================================== Yeni klan jutsuları CC (klan genişletme): Yuki / Hōzuki / Hoshigaki / Yotsuki / Sarutobi / Hatake
-## Kubikiribōchō: dev geniş kesici, uçta yarım ay oyuk, sapta yuvarlak delik
-func _kubikiri_mesh() -> Node3D:
-	var b = MB.new()
-	var steel = Color(0.72, 0.74, 0.78)
-	b.add("box", Vector3(0, 1.1, 0), Vector3(0.05, 2.0, 0.75), steel)
-	b.add("cyl", Vector3(0, 1.7, 0.2), Vector3(0.36, 0.06, 0.36), Color(0.12, 0.12, 0.14), Vector3(0, 0, 90), 16)
-	b.add("cyl", Vector3(0, 0.1, -0.3), Vector3(0.5, 0.06, 0.5), Color(0.12, 0.12, 0.14), Vector3(0, 0, 90), 16)
-	b.add("cyl", Vector3(0, -0.25, 0), Vector3(0.07, 0.6, 0.07), Color(0.2, 0.15, 0.1), Vector3.ZERO, 8)
-	return mesh_of(b)
-
-
-## Samehada: bandajlı, pullu diken kaplı köpekbalığı kılıcı
-func _samehada_mesh() -> Node3D:
-	var b = MB.new()
-	var blue = Color(0.25, 0.3, 0.45)
-	b.add("cyl", Vector3(0, 1.0, 0), Vector3(0.35, 1.8, 0.35), blue, Vector3.ZERO, 10)
-	for k in 30:
-		var a = randf() * TAU
-		var y = randf_range(0.3, 1.8)
-		b.add("cone", Vector3(cos(a) * 0.19, y, sin(a) * 0.19), Vector3(0.07, 0.18, 0.07), blue.lightened(0.15), Vector3(-sin(a) * 70, 0, cos(a) * 70), 4)
-	b.add("cyl", Vector3(0, -0.2, 0), Vector3(0.08, 0.6, 0.08), Color(0.15, 0.12, 0.1), Vector3.ZERO, 8)
-	for k in 4:
-		b.add("cyl", Vector3(0, 0.4 + k * 0.4, 0), Vector3(0.37, 0.05, 0.37), Color(0.9, 0.88, 0.82), Vector3.ZERO, 10)
-	return mesh_of(b)
-
-
-## Sağ elde geçici silah
-func _hand_weapon(c: Node3D, w: Node3D, dur: float, rot := Vector3(PI * 0.5, 0, 0)) -> void:
-	var ba = bone_attach(c, "RightHand")
-	if ba == null:
-		w.queue_free()
-		return
-	ba.add_child(w)
-	w.rotation = rot
-	free_after(dur, ba)
 
 
 ## Buz Kırlangıç Fırtınası: onlarca buz kırlangıç ayna gibi parlayıp hedefe dalar
@@ -10355,37 +9406,6 @@ func _frame(w: float, h: float, col := Color(0.55, 0.38, 0.18)) -> Node3D:
 	b.add("box", Vector3(0, 0, -0.03), Vector3(w, h, 0.02), Color(0.95, 0.92, 0.84))
 	return mesh_of(b)
 
-## Dev kraliçe arı (taçlı)
-func _queen_bee(s: float) -> Node3D:
-	var b = MB.new()
-	for k in 4:
-		b.add("sphere", Vector3(0, 0, -0.5 - k * 0.32), Vector3(0.7, 0.62, 0.42), HONEY if k % 2 == 0 else Color(0.1, 0.08, 0.05))
-	b.add("sphere", Vector3(0, 0.05, 0.1), Vector3(0.5, 0.45, 0.5), Color(0.1, 0.08, 0.05))
-	b.add("sphere", Vector3(0, 0.1, 0.55), Vector3(0.42, 0.4, 0.38), Color(0.1, 0.08, 0.05))
-	for sx in [-1.0, 1.0]:
-		b.add("sphere", Vector3(sx * 0.17, 0.18, 0.7), Vector3(0.14, 0.18, 0.1), Color(0.6, 0.1, 0.1))
-		b.add("box", Vector3(sx * 0.7, 0.35, 0.0), Vector3(1.2, 0.02, 0.5), Color(0.85, 0.92, 1.0), Vector3(0, sx * 20, sx * 15))
-	for k in 5:
-		b.add("cone", Vector3((k - 2) * 0.08, 0.45, 0.55), Vector3(0.05, 0.15, 0.05), GOLD, Vector3.ZERO, 4)
-	b.add("cone", Vector3(0, 0, -1.8), Vector3(0.08, 0.4, 0.08), Color(0.1, 0.08, 0.05), Vector3(-90, 0, 0), 4)
-	var m = mesh_of(b)
-	m.scale = Vector3.ONE * s
-	return m
-
-
-## Kukla şeyleri: basit ahşap kukla gövdesi
-func _puppet_body() -> Node3D:
-	var b = MB.new()
-	var wood = Color(0.55, 0.4, 0.28)
-	b.add("box", Vector3(0, 1.1, 0), Vector3(0.6, 0.8, 0.4), wood)
-	b.add("sphere", Vector3(0, 1.75, 0), Vector3(0.38, 0.42, 0.38), wood.lightened(0.1))
-	b.add("box", Vector3(0, 1.62, 0.18), Vector3(0.25, 0.06, 0.04), Color(0.1, 0.05, 0.05))
-	for sx in [-1.0, 1.0]:
-		b.add("cyl", Vector3(sx * 0.42, 1.1, 0), Vector3(0.1, 0.7, 0.1), wood, Vector3(0, 0, sx * 15), 6)
-		b.add("cyl", Vector3(sx * 0.18, 0.4, 0), Vector3(0.11, 0.75, 0.11), wood, Vector3.ZERO, 6)
-	return mesh_of(b)
-
-
 func p_shirogane_doku_kiri(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KamishiroFXA").shirogane_doku_kiri(self, c, t)
 
@@ -10506,9 +9526,6 @@ func p_hoki_sumi_tori(c: Node3D, t: Node3D) -> void:
 			bird.queue_free())
 	Sfx.play("wind", c.global_position, 1.2)
 
-
-# ================================================================== Yeni klan jutsuları EE: Kazahana / Ikazuchi / Iwao / Uzumaki / Karatachi / Yamanaka / Aburame / Inuzuka / Kaguya / Terumi / Kakō
-const BOIL := Color(0.85, 0.9, 0.6)
 
 
 func p_kazahana_kamaitachi_rendan(c: Node3D, t: Node3D) -> void:
@@ -12055,9 +11072,6 @@ func p_shimura_kaze_tatsu(c: Node3D, t: Node3D) -> void:
 	Sfx.play("wind", c.global_position, 0.7)
 
 
-func _silk_mat() -> Material:
-	return VFX.mat_bolt(SILK, 1.4)
-
 func _spider(s: float) -> Node3D:
 	var b = MB.new()
 	var dark = Color(0.2, 0.15, 0.12)
@@ -12097,15 +11111,6 @@ func p_jugo_dikenler(c: Node3D, _t: Node3D) -> void:
 	FX.aura(c, NATURE, 1.2, Vector3(0, 0.9, 0), 1.0)
 	hit(c, c.global_position + Vector3.UP, 2.8, inf(c, "jugo_dikenler", 1.0, {"knock": 8.0, "kind": "heavy", "bleed": 2.0}))
 	Sfx.play("blade", c.global_position, 0.8)
-
-
-func _jugo_arm(c: Node3D, mesh: Node3D, dur: float) -> void:
-	var ba = bone_attach(c, "RightLowerArm")
-	if ba == null:
-		mesh.queue_free()
-		return
-	ba.add_child(mesh)
-	free_after(dur, ba)
 
 
 func p_jugo_jet_yumruk(c: Node3D, t: Node3D) -> void:
@@ -12754,33 +11759,6 @@ func p_hiraijin_no_jutsu(c: Node3D, _t: Node3D) -> void:
 
 # ================================================================== Yeni klanlar 4: Momochi (sessiz öldürme) / Kurosuki (şimşek kılıçları) / Hagoromo (tüy ve illüzyon)
 const KUROS := Color(0.4, 0.85, 1.0)
-
-
-# ------------------------------------------------------------------ Kurosuki: Kiba şimşek kılıçları, kara bulut
-func _ks_swords(c: Node3D, dur: float) -> void:
-	for side in ["RightHand", "LeftHand"]:
-		var ba = bone_attach(c, side)
-		if ba == null:
-			continue
-		var b = MB.new()
-		b.add("box", Vector3(0, 0, 0.55), Vector3(0.03, 0.09, 0.95), Color(0.75, 0.8, 0.85))
-		for k in 4:
-			b.add("box", Vector3(0, 0.07, 0.2 + k * 0.22), Vector3(0.025, 0.06, 0.08), Color(0.75, 0.8, 0.85), Vector3(-30, 0, 0))
-		b.add("cyl", Vector3(0, 0, -0.06), Vector3(0.035, 0.2, 0.035), Color(0.12, 0.12, 0.2), Vector3(90, 0, 0), 6)
-		var mi = mesh_of(b)
-		ba.add_child(mi)
-		every(dur, 0.08, func(_i, _k):
-			if is_instance_valid(mi):
-				var p = mi.global_position + mi.global_transform.basis.z * randf_range(0.2, 1.0)
-				VFX.bolt(p, p + Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), randf_range(-0.4, 0.4)), KUROS, 0.04, 0.08, 0), Callable())
-		get_tree().create_timer(dur).timeout.connect(func():
-			if is_instance_valid(mi):
-				mi.queue_free())
-
-
-func _ks_cloud(at: Vector3, r: float, dur: float) -> void:
-	VFX.puffs(at, {"amount": 35, "life": dur, "size": 1.8, "radius": r, "vmin": 0.05, "vmax": 0.3, "dir": Vector3.UP, "spread": 40.0, "add": false,
-		"colors": [Color(0.1, 0.1, 0.14, 0.75), Color(0.12, 0.12, 0.16, 0.6), Color(0.1, 0.1, 0.12, 0)]})
 
 
 ## Ikazuchi no Kiba (anime, Raiga Kurosuki): iki Kiba kılıcı birleşir, kılıçlardan buluta elektrik akar ve istenen yere
@@ -13706,24 +12684,6 @@ func p_doton_chokeijugan(c: Node3D, t: Node3D) -> void:
 # ================================================================== VİDEO KATON: eksik ateş teknikleri (anime derlemesine göre)
 # Storm ateşi: cel alev kütlesi (mat_fire) + sivri alev dilleri + kor; yere yanan zemin (GroundFX) bırakır.
 
-## Kalıcı alev dilleri (parçacık): parent'a bağlı, verilen sürede söner
-func _fire_tongues(parent: Node3D, r: float, size: float, dur: float, amount := 30) -> void:
-	var p = FX.burst(Vector3.ZERO, {"parent": parent, "local": true, "amount": amount, "life": 0.6, "tex": FX.tex_spark, "add": false, "size": size, "radius": r,
-		"vmin": 1.2, "vmax": 3.0, "dir": Vector3.UP, "spread": 14.0, "gravity": Vector3(0, 2.5, 0), "explosive": 0.0, "scale_curve": [[0.0, 0.5], [0.35, 1.0], [1.0, 0.3]],
-		"colors": [Color(1, 0.95, 0.5, 0.0), Color(1, 0.75, 0.2, 1), Color(1, 0.35, 0.05, 0.9), Color(0.55, 0.1, 0.02, 0.0)]})
-	# gövde: cel alev topakları (ince alev dilleri tek başına zor seçiliyordu)
-	var q = FX.burst(Vector3.ZERO, {"parent": parent, "local": true, "amount": maxi(6, amount / 2), "life": 0.55, "tex": FX.tex_smoke, "add": false, "cel": true,
-		"size": size * 0.75, "radius": r, "vmin": 1.0, "vmax": 2.6, "dir": Vector3.UP, "spread": 20.0, "gravity": Vector3(0, 3.0, 0), "explosive": 0.0,
-		"hot": 0.5, "glow": 1.15, "outline": 0.03, "rough": 0.2, "outline_col": Color(0.6, 0.12, 0.03), "scale_curve": [[0.0, 0.4], [0.3, 1.0], [1.0, 0.3]],
-		"colors": [Color(1, 0.95, 0.55, 1), Color(1, 0.65, 0.15, 1), Color(0.9, 0.25, 0.05, 0.0)]})
-	for e in [p, q]:
-		if e:
-			e.one_shot = false
-			after(dur, func():
-				if is_instance_valid(e):
-					e.emitting = false)
-
-
 ## Alev seli: ağızdan/elden çıkan kalın alev akışı (cel alev tüpü + uçta patlama)
 func _fire_stream(c: Node3D, from: Vector3, dir: Vector3, length: float, radius: float, id: String, mul: float, preset := "fire") -> void:
 	var fm = VFX.mat_fire(preset, 3.0, 2.2, 0.36, 1.4, 0.12, Vector3(0, 0, 1))
@@ -13758,57 +12718,6 @@ func p_katon_beni_jigumo(c: Node3D, t: Node3D) -> void:
 func p_katon_suyaki(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KatonFXA").katon_suyaki(self, c, t)
 
-
-## Alev kuşu (Karura): alev malzemeli kuş — sivri gagalı baş, kabarık göğüs, uzun alev tüylü kuyruk, tüylü büyük kanatlar
-## (kanatlar çırpar). +Z ile kurulur, -Z'ye bakar (ClayArt._fwd). s=1: ~5 m kanat açıklığı
-func _fire_bird(s: float) -> Node3D:
-	var fm: ShaderMaterial = VFX.mat_fire("fire", 3.0, 2.0, 0.34, 1.4, 0.12, Vector3(0, 0, -1), true)
-	fm.set_shader_parameter("fres_k", 0.6)
-	var root = Node3D.new()
-	var b = MB.new()
-	Loft.tube(b, ClayArt._sc([Vector3(0, 0.05, 1.25), Vector3(0, 0.1, 1.05), Vector3(0, 0.18, 0.85), Vector3(0, 0.12, 0.6), Vector3(0, 0.0, 0.25), Vector3(0, -0.02, -0.2), Vector3(0, 0.02, -0.6)], s),
-		ClayArt._sc([Vector2(0.02, 0.02), Vector2(0.09, 0.07), Vector2(0.2, 0.2), Vector2(0.2, 0.2), Vector2(0.36, 0.34), Vector2(0.3, 0.26), Vector2(0.12, 0.1)], s), Color.WHITE, 16, 3)
-	# taç tüyleri (başın üstünden geriye alev dilleri)
-	for q in 3:
-		var r0 = Vector3((q - 1) * 0.06, 0.32, 0.8)
-		Loft.tube(b, ClayArt._sc([r0, r0 + Vector3((q - 1) * 0.08, 0.25, -0.25), r0 + Vector3((q - 1) * 0.12, 0.35, -0.6)], s), ClayArt._sc([Vector2(0.06, 0.03), Vector2(0.05, 0.025), Vector2(0.01, 0.01)], s), Color.WHITE, 8, 3)
-	# kuyruk: uzun, uçları kıvrık alev tüyleri (yelpaze)
-	for q in 5:
-		var a = (q - 2) * 0.28
-		var r0 = Vector3(0, 0.02, -0.55)
-		var tip = r0 + Vector3(sin(a) * 0.9, 0.15 + absf(q - 2) * 0.05, -cos(a) * 1.9)
-		Loft.tube(b, ClayArt._sc([r0, r0.lerp(tip, 0.4) + Vector3(0, 0.12, 0), r0.lerp(tip, 0.75) - Vector3(0, 0.05, 0), tip], s),
-			ClayArt._sc([Vector2(0.12, 0.04), Vector2(0.16, 0.04), Vector2(0.1, 0.03), Vector2(0.01, 0.01)], s), Color.WHITE, 10, 3)
-	var body = MeshInstance3D.new()
-	body.mesh = b.build(fm)
-	body.material_override = fm
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(body)
-	for sx in [-1.0, 1.0]:
-		var wb = MB.new()
-		var m = Vector3(sx, 1, 1)
-		var spar = [Vector3(0, 0, 0), Vector3(0.7, 0.18, 0.05), Vector3(1.5, 0.3, -0.15), Vector3(2.3, 0.25, -0.5)]
-		var S = []
-		for v in spar:
-			S.append(v * m * s)
-		Loft.tube(wb, S, ClayArt._sc([Vector2(0.22, 0.08), Vector2(0.2, 0.07), Vector2(0.14, 0.05), Vector2(0.03, 0.02)], s), Color.WHITE, 10, 3)
-		# kanat tüyleri: arka kenardan geriye uzanan sivri alev tüyleri
-		for q in 8:
-			var t0 = 0.08 + q * 0.12
-			var r0 = ClayArt._along(spar, t0) * m
-			var L = 0.9 + q * 0.12
-			var tip = r0 + Vector3(sx * (0.1 + q * 0.06), -0.05, -L)
-			Loft.tube(wb, [r0 * s, r0.lerp(tip, 0.5) * s, tip * s], [Vector2(0.15, 0.04) * s, Vector2(0.14, 0.035) * s, Vector2(0.01, 0.01) * s], Color.WHITE, 8, 3)
-		var piv = Node3D.new()
-		piv.position = Vector3(sx * 0.25, 0.12, 0.3) * s
-		var wmi = MeshInstance3D.new()
-		wmi.mesh = wb.build(fm)
-		wmi.material_override = fm
-		wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		piv.add_child(wmi)
-		root.add_child(piv)
-		ClayArt._glide(piv, sx)
-	return ClayArt._fwd(root)
 
 func p_katon_karura(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KatonFXB").katon_karura(self, c, t)
@@ -13926,11 +12835,6 @@ func p_yanagi_no_mai(c: Node3D, t: Node3D) -> void:
 
 func p_konoha_tsumuji_senpu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("StrikeFX").konoha_tsumuji_senpu(self, c, t)
-
-
-func debris_leaves(at: Vector3) -> void:
-	FX.burst(at, {"amount": 10, "life": 1.0, "tex": FX.tex_leaf, "size": 0.35, "vmin": 3.0, "vmax": 7.0, "spread": 180.0, "spin": 10.0, "gravity": Vector3(0, -3.0, 0), "add": false,
-		"colors": [Color(0.4, 0.65, 0.25, 1), Color(0.45, 0.6, 0.22, 1), Color(0.4, 0.5, 0.2, 0)]})
 
 
 func p_geki_konoha_kongoriki_senpu(c: Node3D, t: Node3D) -> void:
@@ -14877,10 +13781,6 @@ func p_kakuzu_maske_suiton(c: Node3D, t: Node3D) -> void:
 	Sfx.play("water", c.global_position, 0.9)
 
 
-# ================================================================== VİDEO KUKLA: Akasuna Kukla Yolu (Sasori tarzı) + Suna kukla birliği (Kankurō tarzı)
-# Her kukla parmaklardan uzanan mavi chakra iplikleriyle yönetilir; kuklalar ahşap, eklemli, içleri silah dolu.
-const PWOOD := Color(0.52, 0.38, 0.26)
-
 
 ## Eklemli ahşap kukla gövdesi (kafa, kollar, bacaklar); dark: koyu kumaş örtülü
 func _puppet_mesh(s := 1.0, dark := false) -> Node3D:
@@ -15087,9 +13987,6 @@ func p_akahigi_kiki_sankaku(c: Node3D, t: Node3D) -> void:
 func p_dokugiri_jigoku_baribari(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("NinjutsuFXF").dokugiri_jigoku_baribari(self, c, t)
 
-
-# ================================================================== VİDEO OROCHIMARU / KONAN: Yılan Yolu ve Kâğıt Yolu eksikleri
-const OROSNAKE := Color(0.45, 0.42, 0.55)
 
 
 ## Yılan Yeniden Bağlanma: kopan/yaralanan beden yılanlarla birbirine dikilir — canının büyük kısmı geri gelir
@@ -15381,7 +14278,6 @@ func _scorch_trail(pr: Node3D, w := 0.5) -> void:
 
 # ================================================================== Eksik kanon jutsuları (Narutopedia karşılaştırması, 2026-11-08) — Gaara kumu
 const SAND_L := Color(0.93, 0.8, 0.56)
-const SAND_M := Color(0.84, 0.68, 0.44)
 const SAND_D := Color(0.66, 0.5, 0.3)
 
 
@@ -15419,7 +14315,6 @@ func p_sabaku_sotaiso_fuin(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Eksik kanon jutsuları — Ses Dörtlüsü (Narutopedia ref, 2026-11-08)
 const S4_PURPLE := Color(0.62, 0.32, 0.9)
-const SKIN_S4 := Color(0.93, 0.78, 0.66)
 
 
 ## Dört Mor Alev Düzeni (ref: dört köşe arasında mor alevden saydam ızgaralı küp; değen alevle sarılır, kimse çıkamaz)
@@ -15454,37 +14349,6 @@ func p_kumonendo(c: Node3D, t: Node3D) -> void:
 ## İblis Dünyasının İsyanı (ref: flütün finali; Doki'lerin ağızlarından çok ağızlı ruh solucanları çıkar, dans ederek hedeflerin içinden geçer, fiziksel enerjiyi ısırır)
 func p_makyo_no_ran(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("GenjutsuFXA").makyo_no_ran(self, c, t)
-
-
-## Ek uzuvlar (Sakon–Ukon): ön kol/baldır kemiğine bağlı iki uzuv kemik boyunca fışkırır, yumruğun/ayağın ötesine uzanır ve uzvu izler
-func _extra_limbs(c: Node3D, bone: String, leg: bool, dur: float) -> void:
-	var ba = bone_attach(c, bone)
-	if ba == null:
-		return
-	for k in 2:
-		var sx = 1.0 if k == 0 else -1.0
-		var b = MB.new()
-		var L = 0.62 if not leg else 0.8
-		# kemik +Y boyunca (dirsekten bileğe): kol gövdesi + yumruk / bacak + ayak
-		Loft.tube(b, [Vector3(0, 0.05, 0), Vector3(0, L * 0.55, 0), Vector3(0, L, 0)], [Vector2(0.055, 0.055), Vector2(0.05, 0.05), Vector2(0.045, 0.045)], SKIN_S4, 8, 2, false, false)
-		if leg:
-			b.add("box", Vector3(0, L + 0.06, 0.06), Vector3(0.11, 0.1, 0.24), Color(0.22, 0.2, 0.24), Vector3.ZERO, 1)
-		else:
-			b.add("sphere", Vector3(0, L + 0.07, 0), Vector3(0.13, 0.15, 0.12), SKIN_S4.darkened(0.05), Vector3.ZERO, 8)
-		var mi = mesh_of(b)
-		var holder = Node3D.new()
-		ba.add_child(holder)
-		holder.add_child(mi)
-		holder.position = Vector3(sx * 0.09, 0.0, (0.05 if not leg else -0.04) * sx)
-		holder.rotation = Vector3(0, 0, -sx * 0.18)
-		holder.scale = Vector3(1, 0.05, 1)
-		var tw = holder.create_tween()
-		tw.tween_interval(k * 0.05)
-		tw.tween_property(holder, "scale", Vector3(1, 1.5, 1), 0.08).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(dur)
-		tw.tween_property(holder, "scale", Vector3(1, 0.05, 1), 0.12)
-		tw.tween_callback(holder.queue_free)
-	free_after(dur + 0.5, ba)
 
 
 ## Çok Bağlı Yumruklar (ref: Sakon'un yumruğuyla birlikte kolundan Ukon'un iki kolu fışkırır; üç yumruk birden)
@@ -15539,9 +14403,6 @@ func p_soen_hitomi_goku(c: Node3D, _t: Node3D) -> void:
 func p_sanbo_kyukai(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("ArcaneFX").sanbo_kyukai(self, c, t)
 
-
-# ================================================================== Eksik kanon jutsuları — Naruto (Narutopedia ref, 2026-11-08)
-const KURAMA_O := Color(1.0, 0.6, 0.15)
 
 
 ## Kuyruklu Canavar Rasengan'ı (kanon: Kurama modunda kara-ak chakra 8:2; ağır, bastırılmış Bijūdama elle hedefe bastırılır)
@@ -16093,22 +14954,6 @@ func p_suiton_gekiryudan(c: Node3D, t: Node3D) -> void:
 const KOKU := Color(0.07, 0.07, 0.1)
 
 
-func _ice_source(c: Node3D, r := 3.2, dur := 2.4) -> void:
-	var fr = IceArt.frost(r)
-	scene_add(fr, gp(c.global_position) + Vector3.UP * 0.04)
-	free_after(dur, fr)
-	FX.burst(gp(c.global_position) + Vector3.UP * 0.2, {"amount": 14, "life": 0.7, "tex": FX.tex_spark, "add": true, "size": 0.18, "radius": r * 0.6, "vmin": 0.5, "vmax": 2.5, "dir": Vector3.UP, "spread": 50.0,
-		"colors": [Color(1, 1, 1, 1), ICE, Color(ICE.r, ICE.g, ICE.b, 0)]})
-
-
-## Kar savrulması: beyaz (ya da kara) kar taneleri
-func _snow_burst(at: Vector3, s := 1.0, black := false, n := 26) -> void:
-	var c0 = Color(0.06, 0.06, 0.09, 1.0) if black else Color(1, 1, 1, 1)
-	var c1 = Color(0.16, 0.16, 0.22, 0.0) if black else Color(0.86, 0.92, 1.0, 0.0)
-	FX.burst(at, {"amount": n, "life": 0.9, "tex": FX.tex_soft, "add": false, "size": 0.26 * s, "radius": 0.6 * s, "vmin": 2.0 * s, "vmax": 7.0 * s, "spread": 180.0, "gravity": Vector3(0, -6.0, 0),
-		"colors": [c0, c0, c1]})
-
-
 ## Kara kar ejderi: hazır ejder başı + gövde (VfxSerpent "snow"), ilerlerken kendi ekseni çevresinde sarmal çizer
 func _koku_head(size: float) -> Node3D:
 	var head = Node3D.new()
@@ -16168,16 +15013,6 @@ func _gold_mat() -> Material:
 	return IceArt.toon("golddust", Color(0.93, 0.74, 0.22))
 
 
-func _grain_burst(at: Vector3, s := 1.0, n := 30, gold := false) -> void:
-	var c0 = Color(1, 0.9, 0.45, 1) if gold else Color(0.07, 0.07, 0.09, 1)
-	var c1 = Color(GOLDDUST.r, GOLDDUST.g, GOLDDUST.b, 0) if gold else Color(0.2, 0.2, 0.25, 0)
-	FX.burst(at, {"amount": n, "life": 0.9, "tex": FX.tex_soft, "add": false, "size": 0.2 * s, "radius": 0.8 * s, "vmin": 2.0 * s, "vmax": 7.0 * s, "spread": 180.0, "gravity": Vector3(0, -7.0, 0),
-		"colors": [c0, c0, c1]})
-	if gold:
-		FX.burst(at, {"amount": maxi(3, n / 3), "life": 0.5, "tex": FX.tex_spark, "add": true, "size": 0.16 * s, "radius": s, "vmin": 1.0, "vmax": 4.0, "spread": 180.0,
-			"colors": [Color(1, 1, 0.8, 1), Color(1, 0.85, 0.3, 0)]})
-
-
 ## Sivri çubuk (demir kumu / altın tozu dikeni): p noktasından dir yönünde L boyunda fışkırır, life sn sonra geri çekilir
 func _grain_spike(p: Vector3, dir: Vector3, L: float, r: float, mat: Material, life: float, grow := 0.14) -> void:
 	var rod = _branch(L, r)
@@ -16232,19 +15067,6 @@ func _magnetize(c: Node3D, tt: Node3D, dur: float, text: String) -> void:
 	every(dur, 0.1, tick, done)
 
 
-func _mag_shuriken(s := 1.0) -> Node3D:
-	var b = MB.new()
-	var col = Color(0.42, 0.44, 0.5)
-	b.add("cone", Vector3(0, 0, 0.3) * s, Vector3(0.2, 0.62, 0.05) * s, col, Vector3(90, 0, 0), 4)
-	b.add("cone", Vector3(0, 0, -0.3) * s, Vector3(0.2, 0.62, 0.05) * s, col, Vector3(-90, 0, 0), 4)
-	b.add("cone", Vector3(0.3, 0, 0) * s, Vector3(0.05, 0.62, 0.2) * s, col, Vector3(0, 0, -90), 4)
-	b.add("cone", Vector3(-0.3, 0, 0) * s, Vector3(0.05, 0.62, 0.2) * s, col, Vector3(0, 0, 90), 4)
-	b.add("sphere", Vector3.ZERO, Vector3(0.2, 0.06, 0.2) * s, col.darkened(0.3))
-	var h = Node3D.new()
-	h.add_child(mesh_of(b, IceArt.toon("steel", col)))
-	return h
-
-
 ## Arı Saklayan Çifte Bıçak (Toroi): mıknatıslı shurikenler. Biri değse — hatta sıyırsa — hedef mıknatıslanır;
 ## artık atılan her shuriken ona çekilir, kaçınmak imkânsızdır (kanon)
 func p_jiton_jakuho_no_sojin(c: Node3D, t: Node3D) -> void:
@@ -16264,63 +15086,6 @@ func p_jiton_sakin_taisoso(c: Node3D, t: Node3D) -> void:
 ## Altın Tozu Dünya Düzeni Küresi (Rasa): altın tozu kütlesi hedefe gider, içinden her yöne uzun dikenler fışkırır
 func p_sakin_kaihodama(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("JitonFXA").sakin_kaihodama(self, c, t)
-
-
-func _kaiho_burst(c: Node3D, p: Vector3) -> void:
-	if true:
-		if true:
-			for k in 24:
-				var dir = Vector3(randf_range(-1, 1), randf_range(-0.15, 0.9), randf_range(-1, 1)).normalized()
-				_grain_spike(p, dir, randf_range(4.0, 7.5), 0.16, _gold_mat(), 0.9)
-			_grain_burst(p, 2.2, 50, true)
-			if live(c):
-				hit(c, p, 5.6, inf(c, "sakin_kaihodama", 2.1, {"knock": 10.0, "kind": "heavy", "element": "jiton", "bleed": 4.0, "hitstop": 0.1}))
-			shake(0.7)
-			Sfx.play("clink", p, 0.6)
-
-
-## Demir kumu el: parmaklar +Z'ye uzanır, avuç -Y'ye bakar; parmak eklemleri kıvrılır (yumruk)
-func _iron_hand(s: float, sx: float) -> Node3D:
-	var root = Node3D.new()
-	var m = _iron_mat()
-	var b = MB.new()
-	IceArt._tube(b, [Vector3(0, 0, -0.35), Vector3(0, 0, 0.0), Vector3(0, 0, 0.55), Vector3(0, 0, 1.02)], [Vector2(0.3, 0.2), Vector2(0.42, 0.24), Vector2(0.56, 0.24), Vector2(0.52, 0.2)], s)
-	root.add_child(IceArt._part(b, m))
-	var joints = []
-	for k in 4:
-		var kn = Node3D.new()
-		kn.position = Vector3((k - 1.5) * 0.25, 0, 1.0) * s
-		var f1 = MB.new()
-		var ln = 0.5 if k in [1, 2] else 0.42
-		IceArt._tube(f1, [Vector3.ZERO, Vector3(0, 0, ln)], [0.125, 0.115], s)
-		kn.add_child(IceArt._part(f1, m))
-		var mid = Node3D.new()
-		mid.position = Vector3(0, 0, ln) * s
-		var f2 = MB.new()
-		IceArt._tube(f2, [Vector3.ZERO, Vector3(0, 0, ln * 0.85), Vector3(0, 0, ln * 0.95)], [0.115, 0.095, 0.04], s)
-		mid.add_child(IceArt._part(f2, m))
-		kn.add_child(mid)
-		root.add_child(kn)
-		joints.append([kn, mid])
-	var th = Node3D.new()
-	th.position = Vector3(sx * 0.5, 0, 0.25) * s
-	th.rotation.y = sx * 0.95
-	var tb = MB.new()
-	IceArt._tube(tb, [Vector3.ZERO, Vector3(0, 0, 0.4), Vector3(0, 0, 0.72), Vector3(0, 0, 0.8)], [0.15, 0.13, 0.1, 0.04], s)
-	th.add_child(IceArt._part(tb, m))
-	root.add_child(th)
-	root.set_meta("joints", joints)
-	root.set_meta("thumb", th)
-	_hand_curl(root, 0.25)
-	return root
-
-
-func _hand_curl(hand: Node3D, k: float) -> void:
-	for j in hand.get_meta("joints"):
-		j[0].rotation.x = k
-		j[1].rotation.x = k * 1.1
-	var th: Node3D = hand.get_meta("thumb")
-	th.rotation.x = k * 0.5
 
 
 ## Kara Demir Yumruk (Shinki): demir kumundan iki dev el. Biri yumruk olup uzaktaki hedefe iner, öteki önünde kalkan olur
@@ -16474,8 +15239,6 @@ func p_keyaki(c: Node3D, t: Node3D) -> void:
 
 # ================================================================== Kan soyu genişletme (2026-11-15): Ranton, Futton, Shakuton
 const KG_STEAM := [Color(1, 1, 1, 0.0), Color(0.98, 0.98, 0.99, 0.95), Color(0.92, 0.92, 0.94, 0.0)]
-const RAN_BLUE := Color(0.45, 0.72, 1.0)
-const SHAKU_RED := Color(1.0, 0.4, 0.42)
 
 
 ## Bedeni topaç gibi çevirir (dur sn, tur sayısı)
@@ -16560,29 +15323,6 @@ func p_funkaho(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FuttonFXA").funkaho(self, c, t)
 
 
-## Pakura (ref: Naruto Mobile): ayaklarının altında iki kavurucu küre — yerden bir karış havada süzülür
-func _scorch_hover(c: Node3D, dur: float) -> void:
-	var orbs = []
-	for sx in [-1.0, 1.0]:
-		var o = VFX.scorch_orb(0.26)
-		c.add_child(o)
-		o.position = Vector3(0.25 * sx, -0.32, 0.0)
-		orbs.append(o)
-	var y0: float = c.global_position.y
-	var hov_tick = func(_i, k):
-		if live(c):
-			var p = c.global_position
-			p.y = y0 + 0.8 * minf(1.0, k * 8.0) + sin(k * dur * 5.0) * 0.06
-			c.global_position = p
-			if "velocity" in c:
-				c.velocity = Vector3.ZERO
-	var hov_done = func():
-		for o in orbs:
-			if is_instance_valid(o):
-				o.queue_free()
-	every(dur, 1.0 / 60.0, hov_tick, hov_done)
-
-
 ## Shakuton: Shakkyū Rendan (ref: Pakura — iki kürenin üstünde süzülürken art arda kavurucu küre atar; atılanın yerine hemen yenisi doğar)
 func p_shakuton_shakkyu_rendan(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("ShakutonFXA").shakuton_shakkyu_rendan(self, c, t)
@@ -16607,9 +15347,6 @@ func p_shakuton_shakkyu_hoijin(c: Node3D, t: Node3D) -> void:
 func p_shakuton_nichirin(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("ShakutonFXA").shakuton_nichirin(self, c, t)
 
-
-# ================================================================== Kan soyu genişletme (2026-11-15): Bakuton (Gari), Jinton (Mū / Ōnoki)
-const BAKU := Color(1.0, 0.75, 0.4)
 
 
 ## Bakuton: Sokubakukyaku (ref: Gari, Naruto Mobile — ayağının altında patlama yaratır; patlama onu fırlatır ve tekmesinin gücünü katlar)
@@ -17022,31 +15759,6 @@ func p_kage_bunshin_raikiriso(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("RaitonFXE").kage_bunshin_raikiriso(self, c, t)
 
 
-## Hakkō Chakura Tō elde: gerçek tanto + ağzında beyaz chakra parıltısı (p_hatake_hakko ile aynı kılıç)
-func _hakko_blade(c: Node3D, dur: float) -> void:
-	var ba = bone_attach(c, "RightHand")
-	if ba == null:
-		return
-	var tanto = MeshInstance3D.new()
-	tanto.mesh = CharacterModel.weapon_mesh("tanto")
-	ba.add_child(tanto)
-	var glow_m = StandardMaterial3D.new()
-	glow_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	glow_m.albedo_color = Color(0.85, 0.92, 1.0, 0.75)
-	var gb = MB.new()
-	gb.add("box", Vector3(0, 0, 0.2), Vector3(0.06, 0.09, 0.36), Color.WHITE)
-	var shell = MeshInstance3D.new()
-	shell.mesh = gb.build(null)
-	shell.material_override = glow_m
-	tanto.add_child(shell)
-	var tw = Game.safe_loops(shell.create_tween())
-	tw.tween_property(shell, "scale", Vector3(1.4, 1.3, 1.06), 0.08)
-	tw.tween_property(shell, "scale", Vector3.ONE, 0.08)
-	free_after(dur, ba)
-
-
 ## Hakkōjin (ref: genç Kakashi / Sakumo, oyun — babasının Beyaz Işık Chakra Kılıcı ile art arda kesikler, sonunda yukarıdan aşağı tek kesik)
 func p_hakkojin(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("ClanFX").hakkojin(self, c, t)
@@ -17103,26 +15815,6 @@ func p_suiton_suikosandan_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("SuitonFXE").suiton_suikosandan_no_jutsu(self, c, t)
 
 
-## Su dikeni: yerden fışkıran sivri su kazığı (kısa durur, çöker)
-func _water_spike(at: Vector3, h: float, r: float, tilt := Vector3.ZERO, hold := 0.55) -> void:
-	var mesh = cached("wspike", func() -> MB:
-		var b = MB.new()
-		Loft.tube(b, [Vector3.ZERO, Vector3.UP * 0.3, Vector3.UP * 0.7, Vector3.UP * 1.0], [1.0, 0.6, 0.24, 0.015], Color.WHITE, 12, 3, false, true)
-		return b)
-	var m: ShaderMaterial = VFX.mat_water(Color(0.3, 0.62, 0.86), Color(0.52, 0.8, 0.95), Color(0.85, 0.96, 1.0), Vector3.UP, 0.9, 1.0, 0.04).duplicate()
-	var mi = mi_of(mesh, m)
-	scene_add(mi, at)
-	mi.rotation = tilt
-	mi.scale = Vector3(r, 0.02, r)
-	var tw = mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(r, h, r), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(hold)
-	tw.tween_property(mi, "scale", Vector3(r * 1.5, h * 0.1, r * 1.5), 0.3).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_method(func(a: float): m.set_shader_parameter("alpha", a), 0.9, 0.0, 0.3)
-	tw.tween_callback(mi.queue_free)
-	WaterArt.spray(at + Vector3.UP * 0.2, r * 1.6, Vector3.UP, 45.0, 1.0)
-
-
 ## Suiton: Mizutoge no Jutsu (ref: Shizuma Hoshigaki / Chōjūrō — yerden fışkıran iri su dikenleri hedefi delip geçer; uzaktan da kurulabilir)
 func p_suiton_mizutoge_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("SuitonFXE").suiton_mizutoge_no_jutsu(self, c, t)
@@ -17134,38 +15826,10 @@ func p_chigiri_kyushu_no_jutsu(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("FlowFX").chigiri_kyushu_no_jutsu(self, c, _t)
 
 
-## Eterik maymun eli (Enra'nın eli): demir el kalıbı, altın saydam ışıktan
-func _monkey_hand(s: float) -> Node3D:
-	var h = _iron_hand(s, 1.0)
-	var mm = StandardMaterial3D.new()   # eterik altın: köşe rengi kullanılmaz (demir elin grisi beyaza çalıyordu)
-	mm.albedo_color = Color(0.98, 0.6, 0.14, 0.84)
-	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS   # parmaklar birbirini örter: el biçimi okunur
-	mm.roughness = 0.6
-	mm.emission_enabled = true
-	mm.emission = Color(1.0, 0.55, 0.1)
-	mm.emission_energy_multiplier = 0.12
-	var m = mm
-	for mi in h.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = m
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return h
-
-
 ## Kongō Fūin: En'yō Fūsatsu (ref: Konohamaru + Enra — çevreye mühür etiketleri konur; bariyer eterik bir maymun eli olup hedefi kafesler.
 ## Çok chakra ister, kullanıcıyı çabuk yorar: chakra bitince hedef kurtulur)
 func p_kongo_fuin_enyo_fusatsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("Clan4FXA").kongo_fuin_enyo_fusatsu(self, c, t)
-
-
-## İki nokta arasında ince ışık kirişi (mühür kenarı)
-func _seal_edge(b: MB, a: Vector3, c2: Vector3, w: float) -> void:
-	var v = c2 - a
-	var L = v.length()
-	if L < 0.01:
-		return
-	var dn = v / L
-	var bs = Basis.looking_at(dn, Vector3.UP if absf(dn.y) < 0.95 else Vector3.RIGHT)
-	b.add_xf("box", Transform3D(bs * Basis.from_scale(Vector3(w, w, L)), (a + c2) * 0.5), Color.WHITE)
 
 
 ## Fūinjutsu: Sanpō Fūin (ref: Hiruzen / Konohamaru — iki gölge klonuyla hedefin çevresinde üçgen mühür kurar;
@@ -17177,13 +15841,6 @@ func p_fuinjutsu_sanpo_fuin(c: Node3D, t: Node3D) -> void:
 ## Fūton: Rasen Shōheki (ref: Konohamaru — avucundaki Rasengan'ı rüzgâr chakrasıyla dağıtır; çıkan rüzgâr bariyeri gelen saldırıyı keser. Chidori'yi durduracak kadar güçlüdür)
 func p_futon_rasen_shoheki(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FutonFXD").futon_rasen_shoheki(self, c, t)
-
-
-## Cel alev topağı (ortak): alev seli / duvarı için
-func _flame_puff(p: Vector3, size: float, dir: Vector3, vmin: float, vmax: float, n := 2, spread := 20.0) -> void:
-	VFX.puffs(p, {"amount": n, "life": 0.6, "size": size, "radius": size * 0.3, "vmin": vmin, "vmax": vmax, "dir": dir, "spread": spread,
-		"damp": 2.0, "gravity": Vector3(0, 3.0, 0), "spin": 60.0, "glow": 1.15, "hot": 0.6, "outline_col": Color(0.7, 0.2, 0.03), "outline": 0.03, "rough": 0.2,
-		"colors": [Color(1.0, 0.97, 0.65, 1), Color(1.0, 0.68, 0.16, 1), Color(0.95, 0.36, 0.06, 0.85), Color(0.45, 0.12, 0.04, 0)], "scale_curve": [[0.0, 0.4], [0.35, 1.0], [1.0, 0.6]]})
 
 
 ## Uzusenpūhi no Jutsu (ref: Asuma, oyun — önce Katon: Hiuchi Yagura ile düşmanın önüne alev duvarı kurar, sonra Fūton: Senpūken ile
@@ -17198,41 +15855,6 @@ func p_uzusenpuhi_no_jutsu(c: Node3D, t: Node3D) -> void:
 ## ardından vakum dalgası yollar)
 func p_futon_shinku_reppu_hitoe(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FutonFXD").futon_shinku_reppu_hitoe(self, c, t)
-
-
-## Koldan çıkan kök: elden hedefe uzanan kıvrık ahşap gövde (yere basmaz); uçtan büyür, sonra geri çekilir
-func _arm_root(from: Vector3, to: Vector3, r: float, dur: float, delay := 0.0, bend := 0.5) -> Node3D:
-	var root = Node3D.new()
-	scene_add(root, from)
-	var mi = MeshInstance3D.new()
-	mi.mesh = _wood_tube_mesh(to - from, r, bend, 0)
-	root.add_child(mi)
-	root.scale = Vector3.ONE * 0.02
-	root.visible = delay <= 0.0
-	var tw = root.create_tween()
-	tw.tween_interval(delay)
-	tw.tween_callback(func(): root.visible = true)
-	tw.tween_property(root, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(dur)
-	tw.tween_property(root, "scale", Vector3.ONE * 0.02, 0.3).set_ease(Tween.EASE_IN)
-	tw.tween_callback(root.queue_free)
-	return root
-
-
-## Bir noktadan her yöne fışkıran sivri dallar (patlayan ağaç mızrağı)
-func _branch_burst(at: Vector3, n: int, L: float, dur: float) -> void:
-	for k in n:
-		var dirv = Vector3(randf_range(-1, 1), randf_range(-0.15, 1.0), randf_range(-1, 1)).normalized()
-		var br = _wood_branch(L * randf_range(0.7, 1.2), 0.09 * L)
-		scene_add(br, at + dirv * L * 0.45)
-		br.global_basis = Basis(Quaternion(Vector3.UP, dirv))
-		br.scale = Vector3.ONE * 0.05
-		var tw = br.create_tween()
-		tw.tween_property(br, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(dur)
-		tw.tween_property(br, "scale", Vector3.ONE * 0.05, 0.3)
-		tw.tween_callback(br.queue_free)
-	VFX.debris(at, WOOD_C, 10, 9.0, 0.25)
 
 
 ## Taiju Kaihō (ref: Danzō, Ultimate Ninja Impact — avucunu yere koyar; dev bir ağaç fışkırır, çevresindeki herkesi savurur.
@@ -17255,52 +15877,6 @@ func p_ne_bakuso(c: Node3D, t: Node3D) -> void:
 
 # ───────────────────────── Jūgo ─────────────────────────
 
-## Jūgo'nun sırtından çıkan jet uzantıları (Senninka): gövdeden uzayan etten borular, uçlarından itki alevi çıkar.
-## Üst göğüs kemiğini izler, yönü bakış yönüdür.
-func _jugo_jets(c: Node3D, dur: float, n := 4) -> void:
-	var ba = bone_attach(c, "UpperChest")
-	if ba == null:
-		return
-	var root = Node3D.new()
-	ba.add_child(root)
-	root.top_level = true
-	var skin = flat_mat(Color(0.45, 0.35, 0.3))
-	var dark = flat_mat(Color(0.08, 0.05, 0.05))
-	var tips = []
-	for k in n:
-		var sx = k - (n - 1) * 0.5
-		var o = Vector3(sx * 0.15, 0.06 - absf(sx) * 0.07, -0.08)
-		var e = o + Vector3(sx * 0.22, 0.26 - absf(sx) * 0.06, -0.66)
-		var b = MB.new()
-		IceArt._tube(b, [o, o.lerp(e, 0.5) + Vector3(0, 0.07, 0), e], [0.065, 0.095, 0.135], 1.0)
-		root.add_child(IceArt._part(b, skin))
-		var nb = MB.new()
-		var ax = (e - o).normalized()
-		IceArt._tube(nb, [e - ax * 0.05, e + ax * 0.015], [0.105, 0.1], 1.0)
-		root.add_child(IceArt._part(nb, dark))
-		tips.append(e)
-	var cw = weakref(c)
-	var rw = weakref(root)
-	var bw = weakref(ba)
-	var follow = func(i, k):
-		var cc = cw.get_ref()
-		var r = rw.get_ref()
-		var b2 = bw.get_ref()
-		if cc == null or r == null or b2 == null:
-			return
-		var fd: Vector3 = cc.face_dir()
-		fd.y = 0
-		fd = fd.normalized() if fd.length() > 0.1 else Vector3.BACK
-		var s = clampf(k * dur / 0.14, 0.05, 1.0) * clampf((1.0 - k) * dur / 0.18, 0.05, 1.0)
-		r.global_transform = Transform3D(Basis(Vector3.UP.cross(fd).normalized(), Vector3.UP, fd).scaled(Vector3.ONE * s), b2.global_position)
-		if i % 3 == 0 and s > 0.9:
-			for e in tips:
-				VFX.puffs(r.global_transform * e, {"amount": 3, "life": 0.22, "size": 0.34, "radius": 0.05, "vmin": 5, "vmax": 9, "dir": -fd + Vector3.UP * 0.25, "spread": 10.0, "add": true,
-					"colors": [Color(1, 0.85, 0.45, 1), Color(1, 0.4, 0.1, 0)]})
-	every(dur, 0.016, follow)
-	free_after(dur + 0.05, ba)
-
-
 ## Piston kol: ön kol kası kabarır (gerçek kemik), dirsekten itki çıkar
 func _jugo_piston(c: Node3D, dur: float, k := 1.7) -> void:
 	var m = c.get("model")
@@ -17312,37 +15888,6 @@ func _jugo_piston(c: Node3D, dur: float, k := 1.7) -> void:
 		if is_instance_valid(m):
 			m.overlay.bulk.erase("RightLowerArm")
 			m.overlay.bulk.erase("RightUpperArm"))
-
-
-func _jugo_thrust(c: Node3D, d: Vector3) -> void:
-	VFX.puffs(hand_pos(c) - d * 0.45, {"amount": 8, "life": 0.3, "size": 0.45, "radius": 0.1, "vmin": 5, "vmax": 10, "dir": -d, "spread": 16.0, "add": true,
-		"colors": [Color(1, 0.85, 0.45, 1), Color(1, 0.4, 0.1, 0)]})
-
-
-## Kara şok dalgası: yerde açılan, kenarı keskin kara halka (ışık saçmaz; alfa ile söner)
-func _black_wave(at: Vector3, size: float, dur: float, delay := 0.0) -> void:
-	var mi = MeshInstance3D.new()
-	var qm = QuadMesh.new()
-	qm.size = Vector2.ONE
-	qm.orientation = PlaneMesh.FACE_Y
-	var m = StandardMaterial3D.new()
-	m.albedo_texture = FX.tex_ring
-	m.albedo_color = Color(0.03, 0.01, 0.05, 0.95)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	qm.material = m
-	mi.mesh = qm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	scene_add(mi, at)
-	mi.scale = Vector3.ONE * 0.6
-	mi.visible = delay <= 0.0
-	var tw = mi.create_tween()
-	tw.tween_interval(delay)
-	tw.tween_callback(func(): mi.visible = true)
-	tw.tween_property(mi, "scale", Vector3.ONE * size, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(m, "albedo_color:a", 0.0, dur).set_ease(Tween.EASE_IN)
-	tw.tween_callback(mi.queue_free)
 
 
 ## Juin: Bakusatsu Kyō (ref: Jūgo, Ultimate Ninja Heroes 3 — rakibin üstüne tepeden iner, daha güçlü bir Kassokuken vurur:
@@ -17367,31 +15912,6 @@ func p_kassokuken_reishiki(c: Node3D, t: Node3D) -> void:
 
 
 # ───────────────────────── Shirogane (kukla ustaları) ─────────────────────────
-
-## Havada / yerde duran kukla (ipliklerle): dur sn sonra dumanla geri döner. +Z ileri.
-func _puppet_hang(c: Node3D, at: Vector3, d: Vector3, dur: float, s := 1.0, dark := false) -> Node3D:
-	var pup = _puppet_mesh(s, dark)
-	scene_add(pup, at)
-	pup.rotation.y = atan2(d.x, d.z)
-	FX.smoke_puff(at + Vector3.UP * s, 0.7 * s, 8)
-	_chakra_strings(c, [pup], dur)
-	var pw = weakref(pup)
-	after(dur, func():
-		var p = pw.get_ref()
-		if p != null:
-			FX.smoke_puff(p.global_position + Vector3.UP, 0.6 * s, 6)
-			p.queue_free())
-	return pup
-
-
-## Kukla bıçağı: ince çelik, ucu sivri; +Z uç
-func _puppet_blade(L: float, w := 0.07) -> MeshInstance3D:
-	var b = MB.new()
-	b.add("box", Vector3(0, 0, L * 0.42), Vector3(w, 0.014, L * 0.84), Color(0.78, 0.8, 0.84))
-	b.add("prism", Vector3(0, 0, L * 0.92), Vector3(w, 0.014, L * 0.16), Color(0.86, 0.88, 0.92), Vector3(90, 0, 0), 3)
-	b.add("box", Vector3(0, 0.009, L * 0.42), Vector3(w * 0.25, 0.004, L * 0.8), Color(0.45, 0.3, 0.5))   # zehir oluğu
-	return mesh_of(b, flat_mat(Color.WHITE))
-
 
 ## Kurohigi Kiki Nihatsu (ref: Kankurō — Kuroari hedefin arkasına geçer, göğsünü açıp chakra iplikleriyle hedefi sarar ve
 ## karın boşluğuna çeker; içeride tırpan bıçaklar bir yandan öbür yana biçer). Karasu gerekmez.
@@ -17455,24 +15975,6 @@ func p_hachi_bakudan_no_jutsu(c: Node3D, t: Node3D) -> void:
 ## kıpırdayamaz: yakın dövüşçülere karşı özellikle etkili)
 func p_hachimitsu_no_jutsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KamishiroFXA").hachimitsu_no_jutsu(self, c, t)
-
-
-## Kaya kovan (ref: Kamizuru klanı — kayadan bir arı kovanı kurulur; içindeki dev arı larvası chakra yer)
-func _rock_hive(s: float) -> Node3D:
-	var root = Node3D.new()
-	var b = MB.new()
-	var rc = Color(0.5, 0.44, 0.38)
-	for k in 5:   # üst üste binen kaya katmanları: arı kovanı kubbesi
-		var u = k / 4.0
-		var r = lerpf(1.0, 0.42, u * u) * s
-		b.add("boulder", Vector3(0, (0.3 + k * 0.42) * s, 0), Vector3(r * 2.0, 0.62 * s, r * 2.0), rc.darkened(0.06 * (k % 2)), Vector3(0, k * 47.0, 0), 3 + k)
-	for k in 9:   # altıgen petek gözleri
-		var a = TAU * k / 9.0
-		var y = (0.55 + (k % 3) * 0.45) * s
-		var r = lerpf(0.98, 0.62, (y / s - 0.3) / 1.7) * s
-		b.add("cyl", Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.3, 0.1, 0.3) * s, Color(0.1, 0.07, 0.04), Vector3(90, -rad_to_deg(a) + 90, 0), 6)
-	root.add_child(mesh_of(b))
-	return root
 
 
 ## Iwa Hachinosu (ref: "Rock Hive" — kaya kovan dev arı larvasını barındırır; larva chakra yer)
@@ -17543,19 +16045,6 @@ func _petal_stream(path: Callable, dur: float, n := 5, col := SAKURA) -> void:
 				"colors": [Color(col.r, col.g, col.b, 1.0), Color(1.0, 0.85, 0.9, 0)]}))
 
 
-## Çiçek yaprağı (tomurcuk): tabandan uca kıvrılan pembe yaprak; +Y uç, içbükey yüz +Z
-func _bud_petal(h: float, w: float) -> MeshInstance3D:
-	var b = MB.new()
-	var pts = []
-	var rad = []
-	for i in 7:
-		var t = i / 6.0
-		pts.append(Vector3(0, h * t, -sin(t * PI) * h * 0.2 + t * t * h * 0.16))
-		rad.append(Vector2(maxf(0.02, sin(pow(t, 0.75) * PI) * w), 0.035))
-	Loft.tube(b, pts, rad, Color(1.0, 0.62, 0.76), 8, 2, true, true, func(t2: float, _a: float, _d: Vector3) -> Color: return Color(0.98, 0.8, 0.86).lerp(Color(0.93, 0.32, 0.52), t2))
-	return mesh_of(b)
-
-
 ## Magen: Hanagasumi (ref: Kurenai — rakibi bir çiçek tomurcuğuna hapseder, tomurcuğu çiçekli bir patlamayla patlatır)
 func p_magen_hanagasumi(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("Clan4FXA").magen_hanagasumi(self, c, t)
@@ -17564,31 +16053,6 @@ func p_magen_hanagasumi(c: Node3D, t: Node3D) -> void:
 ## Magen: Jubaku Messatsu (ref: Kurenai — Jubaku Satsu ağacıyla bağlanan hedefe çok sayıda kunai saplanır)
 func p_magen_jubaku_messatsu(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("Clan4FXA").magen_jubaku_messatsu(self, c, t)
-
-
-## Yanılsama kulesi: taş gövde, mazgallı tepe, üstüne yapıştırılmış patlayıcı etiketler
-func _illusion_tower(s: float) -> Node3D:
-	var root = Node3D.new()
-	var b = MB.new()
-	var st1 = Color(0.62, 0.6, 0.58)
-	var st2 = Color(0.5, 0.48, 0.47)
-	b.add("frustum", Vector3(0, 2.6 * s, 0), Vector3(3.4 * s, 5.2 * s, 3.4 * s), st1, Vector3.ZERO, 10)
-	for k in 5:   # taş sırası çizgileri
-		b.add("torus", Vector3(0, (0.6 + k * 1.0) * s, 0), Vector3.ONE * (3.3 - k * 0.19) * s, st2, Vector3.ZERO, 10)
-	b.add("cyl", Vector3(0, 5.4 * s, 0), Vector3(2.9 * s, 0.4 * s, 2.9 * s), st2, Vector3.ZERO, 10)
-	for k in 8:   # mazgal dişleri
-		var a = TAU * k / 8.0
-		b.add("box", Vector3(cos(a) * 1.25 * s, 5.85 * s, sin(a) * 1.25 * s), Vector3(0.5, 0.5, 0.36) * s, st1, Vector3(0, -rad_to_deg(a) + 90, 0))
-	root.add_child(mesh_of(b))
-	var tb = MB.new()
-	for k in 12:   # patlayıcı etiketler
-		var a = k * 2.1
-		var y = (0.8 + (k % 5) * 0.9) * s
-		var r = (1.72 - y / s * 0.085) * s
-		tb.add("box", Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.2, 0.42, 0.012) * s, Color(0.95, 0.92, 0.8), Vector3(0, -rad_to_deg(a) + 90, 0))
-		tb.add("box", Vector3(cos(a) * (r + 0.008), y, sin(a) * (r + 0.008)), Vector3(0.06, 0.3, 0.012) * s, Color(0.75, 0.12, 0.1), Vector3(0, -rad_to_deg(a) + 90, 0))
-	root.add_child(mesh_of(tb, flat_mat(Color.WHITE)))
-	return root
 
 
 ## Magen: Jutō (ref: Kurenai "Demonic Illusion: Tree Tower" — rakip bir kuleye hapsolduğu yanılsamaya düşer; Kurenai kulenin
@@ -17992,24 +16456,6 @@ func _coral(h: float) -> MeshInstance3D:
 	return mi
 
 
-## Yerden mercan fışkırır: büyür, dur sn durur, batar
-func _coral_rise(at: Vector3, h: float, dur: float, delay := 0.0, tilt := Vector3.ZERO) -> void:
-	var co = _coral(h)
-	scene_add(co, gp(at) - Vector3.UP * 0.1)
-	co.rotation = tilt + Vector3(0, randf() * TAU, 0)
-	co.scale = Vector3(0.4, 0.02, 0.4)
-	co.visible = false
-	var tw = co.create_tween()
-	tw.tween_interval(delay)
-	tw.tween_callback(func():
-		co.visible = true
-		VFX.debris(gp(at), EARTH, 4, 6.0, 0.25))
-	tw.tween_property(co, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(dur)
-	tw.tween_property(co, "scale", Vector3(0.4, 0.02, 0.4), 0.35).set_ease(Tween.EASE_IN)
-	tw.tween_callback(co.queue_free)
-
-
 ## Sango Renshō (ref: Yagura — sopasının ucunu yere vurur; yerden uzun bir mercan sırası yükselip rakibe ulaşır, ulaşınca
 ## altından iri mercan dikenleri saplanır)
 func p_sango_rensho(c: Node3D, t: Node3D) -> void:
@@ -18391,30 +16837,6 @@ func p_koton_koken(c: Node3D, t: Node3D) -> void:
 
 const TAIFU_C := Color(0.82, 0.9, 0.92)
 
-## Tayfun duvarı: yerden göğe sarmal dönen kalın rüzgâr şeritleri, içinde savrulan toz ve döküntü
-func _typhoon_wall(cen: Vector3, r: float, h: float, i: int, grow: float) -> void:
-	var g = maxf(0.25, grow)
-	for arm in 3:   # kısa, rastgele yükseklik parçaları: düzenli kafes değil, kopuk kopuk dönen akımlar
-		var a0 = i * 0.42 + arm * TAU / 3.0 + randf() * 0.8
-		var y0 = randf() * 0.7
-		var span = randf_range(0.18, 0.35)
-		var rr0 = r * randf_range(0.65, 1.15) * g
-		WindFX.streak(func(u: float) -> Vector3:
-			var t = y0 + u * span
-			var a = a0 + u * 2.2
-			var rr = rr0 * (0.8 + t * 0.45)
-			return cen + Vector3(cos(a) * rr, 0.2 + t * h * g, sin(a) * rr), 0.32, randf_range(0.05, 0.11), Color(TAIFU_C.r, TAIFU_C.g, TAIFU_C.b, 0.5), 0.0, 14)
-	var big = maxf(1.0, r / 4.0)
-	for q in (2 if r > 5.0 else 1):   # gövde: dönen toz ve kum perdesi (kasırganın görünen kütlesi; büyük kasırgada daha yoğun)
-		var a = randf() * TAU
-		var hh = randf() * h * 0.6 * g
-		VFX.puffs(cen + Vector3(cos(a) * r * 0.85, 0.5 + hh, sin(a) * r * 0.85), {"amount": int(6 * big), "life": 0.9, "size": 1.6 * big, "radius": 1.0 * big, "vmin": 5, "vmax": 10, "dir": Vector3(-sin(a), 0.5, cos(a)), "spread": 25.0, "add": false,
-			"colors": [Color(0.85, 0.8, 0.7, 0.0), Color(0.8, 0.75, 0.66, 0.6), Color(0.78, 0.74, 0.65, 0.0)]})
-	if i % 3 == 0:
-		var a = randf() * TAU
-		VFX.debris(cen + Vector3(cos(a) * r, 0.3, sin(a) * r), EARTH, 3, 9.0, 0.3)
-
-
 ## Taiton: Kyōfū Reppa (ref: Nowaki — art arda patlayan güçlü rüzgârlar çağırır: önündekini biçer, görüşü kapatır)
 func p_taiton_kyofu_reppa(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("TyphoonFX").kyofu_reppa(self, c, t)
@@ -18777,26 +17199,6 @@ func p_meiton_kokumu(c: Node3D, t: Node3D) -> void:
 ## küre olarak atanına geri fırlatılır, gücünün bir buçuk katıyla
 func p_meiton_hansha_fuin(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("DarkFX").hansha_fuin(self, c, _t)
-
-
-## Kara chakradan bir el: yerden bilekten yukarı uzanan kol + pençe gibi kıvrık beş parmak
-func _mei_hand(at: Vector3, face: Vector3, h: float) -> Node3D:
-	var root = Node3D.new()
-	var b = MB.new()
-	b.add("cyl", Vector3(0, h * 0.38, 0), Vector3(0.3, h * 0.76, 0.3), Color.WHITE, Vector3.ZERO, 8)   # ön kol (aşağı incelir değil: bilekte dar)
-	b.add("sphere", Vector3(0, h * 0.8, 0), Vector3(0.24, 0.2, 0.24), Color.WHITE, Vector3.ZERO, 8)   # bilek
-	b.add("box", Vector3(0, h * 0.8 + 0.22, 0.02), Vector3(0.5, 0.34, 0.14), Color.WHITE, Vector3(-10, 0, 0))   # avuç
-	for f in 4:   # dört parmak: iki boğum, öne kıvrık, uçta sivri tırnak
-		var x = (f - 1.5) * 0.12
-		var y0 = h * 0.8 + 0.39
-		b.add("cyl", Vector3(x, y0 + 0.13, 0.04), Vector3(0.085, 0.28, 0.085), Color.WHITE, Vector3(-15, 0, (f - 1.5) * 5), 6)
-		b.add("cyl", Vector3(x, y0 + 0.3, 0.14), Vector3(0.075, 0.22, 0.075), Color.WHITE, Vector3(-55, 0, 0), 6)
-		b.add("cone", Vector3(x, y0 + 0.36, 0.28), Vector3(0.06, 0.14, 0.06), Color.WHITE, Vector3(-95, 0, 0), 4)
-	b.add("cyl", Vector3(-0.3, h * 0.8 + 0.2, 0.08), Vector3(0.09, 0.26, 0.09), Color.WHITE, Vector3(-30, 0, 50), 6)   # başparmak
-	root.add_child(mesh_of(b, _mei_mat(0.95)))
-	scene_add(root, at)
-	root.global_basis = Basis.looking_at(face, Vector3.UP)
-	return root
 
 
 ## Meiton: Yami no Te* — rakibin çevresinde yerden altı kara chakra eli uzanır ve onu kavrar: kımıldayamaz, eller chakrasını

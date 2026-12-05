@@ -12,7 +12,6 @@ static var _c := {}
 
 const NEAR_S := Vector2(0.7, 2.2)
 const NEAR_M := Vector2(2.2, 4.8)
-const NEAR_L := Vector2(6.0, 9.0)
 
 const INK := Color(0.07, 0.05, 0.08, 1.0)
 const DUST_C := Color(0.8, 0.72, 0.6, 0.9)

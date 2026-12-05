@@ -10,7 +10,6 @@ const DETAIL_R := 700.0       # bu mesafeden yakın parçalar tam kontrolle (eğ
 const SMALL := [8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20]    # küçük bitkiler / yer örtüsü: sadece yakında
 const CONVEX := [4, 11]
 const MAX_TASKS := 2
-const MAX_BUILDS_PER_FRAME := 1
 const INSTALL_BUDGET_US := 1500   # karede en fazla bu kadar kurulum (takılma olmasın)
 const FAR_A := 1000.0          # bu mesafeden sonra yalnız seyreltilmiş vekil ağaçlar
 const PROXY_T := [0, 1, 5, 9]
@@ -675,6 +674,3 @@ func _set_limbs(sb: StaticBody3D, t: int, v: int, s: float) -> void:
 		k += 1
 
 
-## Bir noktada yüklenmiş en yakın ağaçlar (başka sistemler için: ör. hayvanlar, kamp yerleşimi)
-func is_ready_around(p: Vector3) -> bool:
-	return chunks.has(Vector2i(floori(p.x / CH), floori(p.z / CH)))

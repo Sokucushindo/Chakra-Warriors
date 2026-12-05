@@ -1725,21 +1725,6 @@ static func senpo_myojinmon_futo(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	Sfx.play("earth", at, 0.8)
 
 
-# ================================================================== 10) Kanzeon Renge-Ō — dev çok kollu tahta Buda heykeli (ref: hale, ışın gibi açılan el sıraları, dua eden eller)
-static func _hand_mb(b: MB, at: Vector3, dir: Vector3, s: float, col: Color) -> void:
-	var y = dir.normalized()
-	var ref = Vector3.BACK if absf(y.z) < 0.9 else Vector3.UP
-	var x = ref.cross(y).normalized()
-	var z = x.cross(y).normalized()
-	b.add_xf("box", Transform3D(Basis(x * 0.5 * s, y * 0.55 * s, z * 0.16 * s), at + y * 0.25 * s), col)
-	for f in 4:   # parmaklar
-		var fx = lerpf(-0.18, 0.18, f / 3.0) * s
-		var p0 = at + y * 0.5 * s + x * fx
-		var p1 = p0 + (y * 0.4 + x * fx * 0.6) * s - z * 0.05 * s
-		_tube_mb(b, [p0, p1], [0.06 * s, 0.045 * s], col, 4)
-	_tube_mb(b, [at + y * 0.2 * s + x * 0.25 * s, at + y * 0.4 * s + x * 0.45 * s], [0.06 * s, 0.045 * s], col, 4)   # başparmak
-
-
 static func _earth_burst(pj: PathJutsu, at: Vector3, s: float) -> void:
 	_cracks(pj, at, 2.2 * s, 7, 3.0)
 	_parts(pj, pj.gp(at) + Vector3.UP * 0.3, {"kind": "chip", "mesh": _chip_mesh(Color(0.45, 0.38, 0.3)), "amount": int(12 * s), "life": 1.2, "size": 0.35 * s,

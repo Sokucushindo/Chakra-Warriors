@@ -56,25 +56,6 @@ func kage_title(vid: String) -> String:
 	return HOME_VILLAGES.get(vid, {}).get("kage", "Köy Lideri")
 
 
-## (eski) doğrudan nakil seçenekleri — artık EyeSurgery kullanılır (ameliyat olayı + risk)
-func transplant_options(price: int, done_msg: String) -> Array:
-	var pr = Game.profile
-	var opts = []
-	for g in pr.get("gear", []):
-		if LazyFx.g("Gear").item(g["id"]).get("slot", "") == "goz" and not LazyFx.g("Gear").is_equipped(pr, g):
-			for sl in [["sag_goz", "sağ"], ["sol_goz", "sol"]]:
-				var uid = int(g["uid"])
-				var slot = sl[0]
-				opts.append({"label": "Göz nakli: %s → %s göz (%d Ryō)" % [LazyFx.g("Gear").item(g["id"])["name"], sl[1], price], "cb": func():
-					if int(pr["ryo"]) < price:
-						Hud.msg("Yeterli Ryō yok.", Color(1, 0.5, 0.4))
-						return
-					add_ryo(-price)
-					Eyes.transplant(pr, uid, slot)
-					Hud.msg(done_msg, Color(0.7, 1, 0.7))})
-	return opts
-
-
 ## Hikâye metinlerini oyuncunun köyüne göre yeniden kurar (yeni oyun / kayıt yükleme)
 func refresh_story() -> void:
 	var info = home_info()
@@ -184,32 +165,6 @@ func on_power_changed() -> void:
 		Game.player.apply_profile_stats()
 	_check_story_levels()
 	clan_unlocks()
-
-
-func _old_add_xp(amount: int) -> void:
-	var pr = p()
-	amount = int(amount * Exams.xp_mult() * (1.0 + LazyFx.g("Stats").skill(pr, "xp")))
-	pr["xp"] = int(pr["xp"]) + amount
-	Hud.float_text("+%d XP" % amount, Color(0.7, 0.9, 1.0))
-	if int(pr["level"]) >= Data.MAX_LEVEL:
-		pr["xp"] = 0
-		return
-	while int(pr["level"]) < Data.MAX_LEVEL and int(pr["xp"]) >= Data.xp_for_level(int(pr["level"])):
-		pr["xp"] = int(pr["xp"]) - Data.xp_for_level(int(pr["level"]))
-		pr["level"] = int(pr["level"]) + 1
-		# her seviye 1 puan, her 10 seviyede +2 bonus (yetenek ağacı: data/skills.json)
-		var gain = int(Data.skills.get("sp_per_level", 1)) + (int(Data.skills.get("sp_milestone", 2)) if int(pr["level"]) % 10 == 0 else 0)
-		pr["sp"] = int(pr["sp"]) + gain
-		Hud.banner("SEVİYE %d" % pr["level"], "+%d yetenek puanı  [Tab > Yetenekler]" % gain, Color(1, 0.85, 0.35))
-		Sfx.play("levelup")
-		TailedBeasts.teach_beast_arts()   # canavara özgü teknikler seviye yetince
-		if Game.player:
-			Game.player.apply_profile_stats()
-			Game.player.hp = Game.player.max_hp
-			Game.player.chakra = Game.player.max_chakra
-			FX.aura(Game.player, Color(1, 0.85, 0.4), 1.4)
-		_check_story_levels()
-		clan_unlocks()
 
 
 ## Klan teknikleri: seviye şartı karşılanınca otomatik öğrenilir

@@ -14,7 +14,6 @@ const GRAV := 0.8
 const SHOTS := 5
 const REFILL := 3.5     # kombo dışında kendiliğinden dolma süresi
 const DOSE := 1.3       # iğne başına zehir süresi (sn), birikir
-const DOSE_MAX := 9.0
 const Z := [-0.128, -0.086, -0.044, -0.002, 0.04]
 const TOP := 0.068
 

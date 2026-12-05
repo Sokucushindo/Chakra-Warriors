@@ -5,8 +5,6 @@ extends Node
 ##  dünya olayları: sınır savaşı, Chūnin finalinde istila (dev yılanlar), Büyük Ninja Savaşı.
 
 signal beast_hunt_started()
-signal jinchuriki_targeted(beast_id: int, where: Vector3)
-signal jinchuriki_captured(beast_id: int)
 signal war_started()
 signal war_ended(won: bool)
 signal player_defected()
@@ -31,7 +29,6 @@ const ROGUE_RANKS := [[0, "Nukenin", "C"], [300, "Yōhei", "B"], [900, "Tehaisha
 const ROGUE_BANNED := ["konoha", "suna", "kiri", "kumo", "iwa", "ame"]
 
 var _hideout_node: Node3D = null
-var _ban_msg_t := 0.0
 var _raid := {}
 var _t := 0.0
 var _hunt_t := 0.0
@@ -59,22 +56,6 @@ func is_akatsuki() -> bool:
 	return bool(flags().get("akatsuki_member", false))
 
 
-## Bingo Kitabı: Akatsuki üyeleri (izlenemez; kızıl bulutlar yollarda rastgele belirir)
-func akatsuki_bingo_entries() -> Array:
-	var out = []
-	var dead: Array = state().get("akatsuki_dead", [])
-	var i = 0
-	for m in AKATSUKI:
-		i += 1
-		var lk = akatsuki_look(m)
-		out.append({"id": -100 - i, "self": true, "org": true, "name": m["name"], "alias": m["alias"], "village": m["v"],
-			"village_name": "Akatsuki (eski %s)" % String(Game.village(m["v"]).get("name", m["v"])), "rank": "S",
-			"bounty": 90000 if m.get("leader", false) else 45000 + int(m["hp"]) * 5, "crimes": ["Akatsuki üyesi", "Kuyruklu canavar avı", "Köy baskınları"],
-			"element": m["el"], "status": "dead" if String(m["name"]) in dead else "alive", "tracked": false, "level": 70 if m.get("leader", false) else 55,
-			"look": lk, "region": "Bilinmiyor — ikili gezerler", "area": [0, 0], "hide": [0, 0], "known": 0.0})
-	return out
-
-
 func is_rogue() -> bool:
 	return not Game.profile.is_empty() and bool(flags().get("rogue", false))
 
@@ -100,19 +81,6 @@ func start_beast_hunt() -> void:
 	beast_hunt_started.emit()
 	Hud.banner("AKATSUKİ HAREKETE GEÇTİ", "Kızıl bulutlu pelerinliler jinchūriki avına çıktı", Color(0.85, 0.15, 0.15))
 	Hud.dialog(Progress.home_info()["kage"], "İstihbarat doğrulandı: Akatsuki adlı kaçak ninja örgütü kuyruklu canavarları topluyor. Dokuz S-rank kaçak, ikişerli takımlar halinde. Yollarda dikkatli ol; karşılaşırsan tek başına savaşma!", [])
-
-
-## Bir jinchūriki hedef alındığında (kuyruklu canavar sistemi çağırır) — çifti yakına çıkarır
-func target_jinchuriki(beast_id: int, where: Vector3) -> Array:
-	jinchuriki_targeted.emit(beast_id, where)
-	return spawn_pair(randi() % 4, where + Vector3(40, 0, 0))
-
-
-func report_captured(beast_id: int) -> void:
-	if not beast_id in captured():
-		state()["captured"].append(beast_id)
-	jinchuriki_captured.emit(beast_id)
-	Hud.banner("JİNCHŪRİKİ YAKALANDI", "%d kuyruklu Akatsuki'nin elinde (%d/9)" % [beast_id, captured().size()], Color(0.85, 0.15, 0.15))
 
 
 func akatsuki_look(m: Dictionary) -> Dictionary:
@@ -165,14 +133,6 @@ func spawn_member(m: Dictionary, at: Vector3) -> Enemy:
 	e.home = at
 	_spawned.append(e)
 	return e
-
-
-func spawn_pair(pair: int, at: Vector3) -> Array:
-	var out = []
-	for m in AKATSUKI:
-		if int(m["pair"]) == pair:
-			out.append(spawn_member(m, at + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))))
-	return out
 
 
 # ================================================================== ANBU / Kök
@@ -760,14 +720,6 @@ func kinjutsu_found(m: Dictionary, ok: bool) -> void:
 	add_infamy(60)
 	Hud.banner("YASAK TEKNİK", "Mühürlü parşömeni açtın: %s" % String(Data.jutsu[jid].get("name", jid)), Color(0.75, 0.2, 0.3))
 	LazyFx.g("Journal").add("Yasak parşömenden %s tekniğini öğrendim." % String(Data.jutsu[jid].get("name", jid)), "milestone")
-
-
-func akatsuki_job_done(m: Dictionary, ok: bool) -> void:
-	if not ok:
-		return
-	add_infamy(500)
-	Progress.add_ryo(15000)
-	Hud.msg("Örgüt memnun: 15000 Ryō, şöhret +500", Color(0.9, 0.3, 0.3))
 
 
 func rogue_job_done(m: Dictionary, ok: bool) -> void:

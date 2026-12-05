@@ -336,7 +336,7 @@ static func make(rng: RandomNumberGenerator, i: int) -> Dictionary:
 	# gövde çarpışması "cols" içinde (her duvar kütlesi kendi kutusu); Placer'ın zorunlu gövde şekli yalnız küçük iç çekirdek
 	var body = BoxShape3D.new()
 	body.size = Vector3(0.3, 0.3, 0.3)
-	return {"walls": walls.build(), "roof": roof.build(), "detail": det.build(), "w": fw, "d": fdp, "h": h, "roof_top": roof_top, "cols": cols,
+	return {"win": HouseKit.win_arr(det), "walls": walls.build(), "roof": roof.build(), "detail": det.build(), "w": fw, "d": fdp, "h": h, "roof_top": roof_top, "cols": cols,
 		"arch": arch, "roof_shape": hulls[0], "body_shape": body, "extra_shapes": hulls.slice(1), "variety": i % SPECS.size(), "plan": plan, "roof_t": roof_t}
 
 

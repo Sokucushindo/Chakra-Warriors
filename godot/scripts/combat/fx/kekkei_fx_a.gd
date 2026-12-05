@@ -288,69 +288,6 @@ const LION_V := """
 	opos = p0;
 """
 
-## Jūho Sōshiken aslan başı: yarı saydam mavi çakra, kenarı ak parlar; önde (yerel -Z) aslan yüzü: ak parlayan gözler,
-## koyu kaş kıvrımları, zikzak dişli ağız; yanlarda koyu alev kıvrımları
-const LION_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, shadows_disabled, blend_mix;
-instance uniform float k_a = 1.0;
-instance uniform float k_seed = 0.0;
-varying vec3 opos;
-NOISE
-void vertex() {
-//LV
-}
-void fragment() {
-	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 deep = vec3(0.14, 0.32, 0.72);
-	vec3 bodyc = vec3(0.46, 0.7, 1.0);
-	vec3 rimc = vec3(0.9, 0.97, 1.0);
-	float swirl = vnz(opos.xy * 5.0 + vec2(0.0, -TIME * 1.6) + k_seed);
-	vec3 col = mix(bodyc, rimc, smoothstep(0.45, 0.85, fr));
-	col = mix(col, bodyc * 0.85, smoothstep(0.55, 0.9, swirl) * 0.4);
-	float a = 0.4 + 0.5 * smoothstep(0.35, 0.9, fr) + swirl * 0.08;
-	float front = smoothstep(0.05, 0.3, -opos.z);
-	vec2 f = opos.xy * 2.0;
-	float sx = sign(f.x);
-	vec2 e = vec2(abs(f.x) - 0.36, f.y - 0.14);
-	e = vec2(e.x * 0.94 + e.y * 0.34, e.y * 0.94 - e.x * 0.34);
-	float eye = 1.0 - smoothstep(0.8, 1.0, length(e / vec2(0.16, 0.075)));
-	vec2 b = vec2(abs(f.x) - 0.33, f.y - 0.1) / vec2(0.3, 0.2);
-	float brow = (1.0 - smoothstep(0.0, 0.09, abs(length(b) - 1.0))) * step(0.12, f.y) * step(abs(f.x), 0.72);
-	float zig = abs(fract(f.x * 3.5 + 0.25) - 0.5) * 0.22;
-	float mouth = (1.0 - smoothstep(0.03, 0.06, abs(f.y + 0.42 - zig + 0.05))) * step(abs(f.x), 0.62);
-	float nose = (1.0 - smoothstep(0.02, 0.05, abs(abs(f.x) - 0.08))) * step(-0.28, f.y) * step(f.y, 0.0);
-	float ink = max(max(brow, mouth), nose * 0.8) * front;
-	float curl = smoothstep(0.8, 0.9, vnz(vec2(atan(opos.z, opos.x) * 3.0 + sx * 0.1, opos.y * 4.0 - TIME * 0.8) + k_seed));
-	ink = max(ink, curl * 0.7 * (1.0 - front));
-	col = mix(col, deep, ink * 0.9);
-	a = max(a, ink * 0.85);
-	col = mix(col, vec3(1.0), eye * front);
-	a = max(a, eye * front);
-	ALBEDO = col;
-	ALPHA = clamp(a * k_a * smoothstep(0.4, 1.4, length(VERTEX)), 0.0, 1.0);
-}
-"""
-
-## Aslan başının dış parıltısı: şişirilmiş ters kabuk, kenara doğru açılan soluk ak-mavi hale
-const LION_HALO_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_front, depth_draw_never, shadows_disabled, blend_mix;
-instance uniform float k_a = 1.0;
-instance uniform float k_seed = 0.0;
-varying vec3 opos;
-NOISE
-void vertex() {
-//LV
-	VERTEX += NORMAL * 0.05;
-}
-void fragment() {
-	float fr = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	ALBEDO = vec3(0.78, 0.9, 1.0);
-	ALPHA = clamp((1.0 - fr) * 0.55 * k_a * smoothstep(0.4, 1.4, length(VERTEX)), 0.0, 1.0);
-}
-"""
-
 
 # ================================================================== malzemeler
 static func _shader(key0: String, code: String) -> Shader:
@@ -382,19 +319,6 @@ static func _bone_mat() -> ShaderMaterial:
 	var ol = ShaderMaterial.new()
 	ol.shader = _shader("bone_ol", OUTLINE_SHADER)
 	m.next_pass = ol
-	_cache[key] = m
-	return m
-
-
-static func _lion_mat() -> ShaderMaterial:
-	var key = "mat:lion_full"
-	if _cache.has(key):
-		return _cache[key]
-	var m = ShaderMaterial.new()
-	m.shader = _shader("lion", LION_SHADER)
-	var halo = ShaderMaterial.new()
-	halo.shader = _shader("lion_halo", LION_HALO_SHADER)
-	m.next_pass = halo
 	_cache[key] = m
 	return m
 
@@ -825,18 +749,6 @@ static func _arm_mesh() -> ArrayMesh:
 	var m = mb.build()
 	_cache[key] = m
 	return m
-
-
-static func _lion_mesh() -> SphereMesh:
-	var key = "mesh:lion"
-	if not _cache.has(key):
-		var s = SphereMesh.new()
-		s.radius = 0.5
-		s.height = 1.0
-		s.radial_segments = 36
-		s.rings = 22
-		_cache[key] = s
-	return _cache[key]
 
 
 # ================================================================== yapı taşları

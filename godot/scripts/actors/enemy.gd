@@ -566,7 +566,6 @@ func lose_target(t: float) -> void:
 static var _crowd_pf := 0
 static var _crowd_n := 0
 static var _crowd_acc := 0
-var _ai_skip := false
 var _ai_ph := randi() % 4
 const CROWD_R0 := 999   # orta kademe kapalı (30 kişide ölçülebilir kazanç yok)
 const CROWD_R1 := 999   # uzak seyreltme 60/100 kişide de ölçülebilir kazanç vermedi (2026-12-03) -> kapalı

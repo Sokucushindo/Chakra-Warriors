@@ -490,24 +490,6 @@ static func _on_road(b: Builder, px: float, pn: float, pad: float) -> bool:
 	return false
 
 
-## Dev kaya halkası (krater/uçurum duvarı): boşluklar kapı açılarında
-static func _rock_ring(b: Builder, r: float, hmin: float, hmax: float, thick: float, col: Color, gates: Array, rng: RandomNumberGenerator, step := 4.0, gap := 8.0) -> void:
-	var a = 0.0
-	while a < 360.0:
-		var open = false
-		for ga in gates:
-			if absf(fmod(a - float(ga) + 540.0, 360.0) - 180.0) <= gap:
-				open = true
-		if not open:
-			var rad = deg_to_rad(a)
-			var hh = rng.randf_range(hmin, hmax)
-			var L = TAU * r * step / 360.0 + 8.0
-			b.box(Vector3(r * sin(rad), hh * 0.5 - 6, r * cos(rad)), Vector3(L, hh, thick * rng.randf_range(0.85, 1.15)), col.darkened(rng.randf_range(0.0, 0.15)), a)
-			# tabaka çizgileri / üst kenar
-			b.box(Vector3((r - thick * 0.3) * sin(rad), hh - 6 + 1.5, (r - thick * 0.3) * cos(rad)), Vector3(L * 0.9, 3.0, thick * 0.5), col.lightened(0.06), a)   # üst kenar katı: sur tepesinde gömülme
-		a += step
-
-
 # ------------------------------------------------------------------ uzak siluetler (köy kurulmamışken ufukta görünür)
 static func far_silhouette(parent: Node3D, v: Dictionary) -> void:
 	var b = Builder.new(parent, v["x"], v["y"], v["base"], "Silhouet_" + String(v["id"]))
@@ -2204,20 +2186,6 @@ static func shimo(parent: Node3D, v: Dictionary) -> void:
 		b.pack_mesh(AnimeTree.mesh("fir" if rng.randf() < 0.6 else "pine", "frost", rng.randi() % 4), Vector3(q6.x, g6, q6.y), rng.randf() * 360.0, rng.randf_range(0.9, 1.4), 1.0)
 		trees += 1
 	await _yield()
-	b.finish()
-
-
-static func small_town(parent: Node3D, v: Dictionary, style: String) -> void:
-	var b = Builder.new(parent, v["x"], v["y"], v["base"], v["id"])
-	var rng = _rng(hash(v["id"]))
-	b.house(0, 0, 30, 20, 2, 0, style, rng)
-	b.interact(Vector3(0, 0, -16), 7, "mission_board", "[F] Köy Meclisi (görevler)")
-	if style == "snow":
-		for k in 40:
-			var a = rng.randf() * TAU
-			var rr = rng.randf_range(20, float(v["r"]) * 0.8)
-			b.dome(Vector3(rr * sin(a), -0.2, rr * cos(a)), rng.randf_range(4, 12), rng.randf_range(0.6, 1.6), Color(0.95, 0.97, 1.0), 10)
-	await _fill(b, float(v["r"]) * 0.8, 40, 22, style, rng, [[0, 0, 25]], 200)
 	b.finish()
 
 

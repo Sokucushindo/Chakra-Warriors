@@ -715,12 +715,6 @@ func _bytes_bilin(b: PackedByteArray, i: int, ch: int, tx: float, tz: float) -> 
 	return lerpf(a, c, tz) / 255.0
 
 
-## Ayrıntı genliği 0..1 (köyler/yollar 0)
-func detail_amp(x: float, z: float) -> float:
-	var c := _macro_cell(x, z)
-	return _bytes_bilin(biome_bytes, c[0], 3, c[1], c[2])
-
-
 ## C++ arazi (native/ CwTerrain, terrain_height ile birebir; eşdeğerlik tests/dbg_terrain_cmp.gd). Yoksa (Android) betik yolu.
 var _nterr: RefCounted = null
 var _nterr_pc := -1
@@ -1590,8 +1584,6 @@ func set_quality4(i: int) -> void:
 		apply_graphics()
 
 
-## Grafik kalitesi hazır ayarı: 0 Düşük, 1 Orta, 2 Yüksek (görüş, gölge, çizgi değerlerini de ayarlar)
-const QUALITY_NAMES := ["Düşük", "Orta", "Yüksek"]
 func set_quality(q: int) -> void:
 	settings["quality"] = clampi(q, 0, 2)
 	settings["view"] = [0.65, 1.0, 1.3][settings["quality"]]

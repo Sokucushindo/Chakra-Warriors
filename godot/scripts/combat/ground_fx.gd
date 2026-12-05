@@ -11,7 +11,6 @@ extends Node
 
 static var inst: GroundFX
 static var zones: Array = []   # {pos, r, kind, t, caster, node}
-const SLOW_KINDS := {"cracked": 0.6, "mud": 1.2, "frozen": 0.6}
 var _tick := 0.0
 
 

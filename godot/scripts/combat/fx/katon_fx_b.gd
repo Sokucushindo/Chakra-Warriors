@@ -952,19 +952,6 @@ static func katon_homura_ryusei(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	Sfx.play("fire", c.global_position, 0.6)
 
 
-## Kayan yıldız (-Z ileri): beyaz-sıcak küçük çekirdek, hale, arkaya çok uzun incelen alev kuyruğu
-static func _shooting_star() -> Node3D:
-	var root = Node3D.new()
-	root.add_child(KatonLib.mass_mi(0.5, KatonLib.PAL_FIRE, 1.7, 3.0))
-	root.add_child(KatonLib.glow_mi(KatonLib.pal_col(KatonLib.PAL_FIRE, 1), 3.2))
-	var tail = KatonLib.tongue_mi(9.0, 1.3, Vector3(0, 0, 1), KatonLib.PAL_FIRE, 3, 0.0, 1.3)
-	tail.position = Vector3(0, 0, 0.2)
-	root.add_child(tail)
-	var tail2 = KatonLib.tongue_mi(5.0, 0.7, Vector3(0, 0.05, 1), KatonLib.PAL_FIRE, 2, 0.1, 1.5)
-	root.add_child(tail2)
-	return root
-
-
 ## Yıldız düşüşü: yere yassı yayılan alev halkası + kısa dik alev sivrisi + kor + kavruk benek
 static func _star_splash(pj: PathJutsu, q: Vector3) -> void:
 	KatonLib.fireball_impact(pj, q + Vector3.UP * 0.4, 1.1, KatonLib.PAL_FIRE)
@@ -1404,72 +1391,6 @@ static func byoen_hoka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var from: Vector3 = cl.rig.mouth_pos()
 	var aim = tt.global_position + Vector3.UP * 1.0 if tt else from + c.face_dir() * 40.0
 	BijuuArts.use(c, "matatabi", "byoen_hoka", {"s": cl._scale(), "dmg": (30.0 + cl.level * 8.0) * Stats.jutsu_mult(Game.profile) * 1.3, "from": from, "aim": aim})
-
-
-## Mavi alev kedi başı (-Z ileri): yassı kafa kütlesi, iki sivri kulak dili, yanak yeleleri, kara kaplan çizgileri,
-## sarı ve yeşil göz (dik göz bebeği), siyah burun, açık ağız (kara iç, beyaz sivri dişler)
-static func _cat_head() -> Node3D:
-	var root = Node3D.new()
-	var sk = KatonLib.mass_mi(1.0, KatonLib.PAL_BLUE, 1.2, 1.2)
-	sk.scale = Vector3(1.6, 1.3, 1.1)
-	root.add_child(sk)
-	var mz = KatonLib.mass_mi(1.0, KatonLib.PAL_BLUE, 1.3, 1.5)
-	mz.scale = Vector3(0.9, 0.6, 0.6)
-	mz.position = Vector3(0, -0.5, -1.0)
-	root.add_child(mz)
-	for sx in [-1.0, 1.0]:
-		var ear = KatonLib.tongue_mi(1.8, 1.0, Vector3(sx * 0.35, 1.0, 0.1), KatonLib.PAL_BLUE, 2, 0.0, 1.25)
-		ear.position = Vector3(sx * 0.95, 0.9, 0.0)
-		root.add_child(ear)
-		for k in 3:
-			var ch = KatonLib.tongue_mi(1.4, 0.8, Vector3(sx * 1.0, -0.2 + k * 0.3, 0.5), KatonLib.PAL_BLUE, 4, 0.0, 1.1)
-			ch.position = Vector3(sx * 1.4, -0.3 + k * 0.35, 0.2)
-			root.add_child(ch)
-	for k in 5:
-		var a = lerpf(-1.0, 1.0, k / 4.0)
-		var mn = KatonLib.tongue_mi(2.2, 1.3, Vector3(sin(a) * 0.7, 0.6, 1.0), KatonLib.PAL_BLUE, 5, 0.0, 1.1)
-		mn.position = Vector3(sin(a) * 1.0, 0.6, 0.8)
-		root.add_child(mn)
-	var b = MB.new()
-	var ink = Color(0.03, 0.04, 0.12)
-	# yüz parçaları kütlelerin kabaran yüzeyinin önünde (yoksa mavi alev kütlesi örter)
-	# kaplan çizgileri (alın + yanak)
-	for i in 3:
-		b.add("box", Vector3((i - 1) * 0.28, 0.85, -1.28), Vector3(0.07, 0.42, 0.04), ink, Vector3(0, 0, (i - 1) * 18.0))
-	for sx in [-1.0, 1.0]:
-		for i in 2:
-			b.add("box", Vector3(sx * 1.2, 0.1 - i * 0.3, -1.12), Vector3(0.45, 0.07, 0.04), ink, Vector3(0, sx * 40.0, sx * (10.0 + i * 12.0)))
-	# gözler: sağ sarı, sol yeşil; dik göz bebeği
-	b.add("sphere", Vector3(-0.55, 0.35, -1.5), Vector3(0.42, 0.26, 0.08), Color(1.0, 0.86, 0.25), Vector3(0, 0, -14.0), 10)
-	b.add("sphere", Vector3(0.55, 0.35, -1.5), Vector3(0.42, 0.26, 0.08), Color(0.55, 0.95, 0.35), Vector3(0, 0, 14.0), 10)
-	for sx in [-1.0, 1.0]:
-		b.add("box", Vector3(sx * 0.55, 0.35, -1.55), Vector3(0.06, 0.22, 0.02), ink)
-	b.add("sphere", Vector3(0, -0.22, -1.82), Vector3(0.3, 0.16, 0.1), ink, Vector3.ZERO, 8)
-	# açık ağız: kara iç + üst/alt sivri dişler
-	b.add("sphere", Vector3(0, -1.05, -1.5), Vector3(1.0, 0.5, 0.5), Color(0.05, 0.03, 0.12), Vector3.ZERO, 12)
-	for sx in [-1.0, 1.0]:
-		b.add("cone", Vector3(sx * 0.36, -0.95, -1.78), Vector3(0.12, 0.42, 0.12), Color(0.97, 0.97, 1.0), Vector3(180, 0, 0), 5)
-		b.add("cone", Vector3(sx * 0.3, -1.25, -1.74), Vector3(0.1, 0.32, 0.1), Color(0.97, 0.97, 1.0), Vector3.ZERO, 5)
-		for i in 2:
-			b.add("cone", Vector3(sx * (0.14 + i * 0.1), -0.95, -1.8), Vector3(0.06, 0.16, 0.06), Color(0.97, 0.97, 1.0), Vector3(180, 0, 0), 4)
-	root.add_child(_flat(b))
-	root.add_child(KatonLib.glow_mi(KatonLib.pal_col(KatonLib.PAL_BLUE, 2), 7.0))
-	return root
-
-
-## Kedi alevi isabeti: turuncu kabaran çekirdek, dışa savrulan mavi alev saçakları, mavi-turuncu kor
-static func _cat_flame_hit(pj: PathJutsu, p: Vector3) -> void:
-	KatonLib.mass(pj, p, 0.4, 1.9, 0.5, Vector3.UP * 1.0, KatonLib.PAL_FIRE, 1.4, 2.0)
-	for k in 8:
-		var a = k * TAU / 8.0 + randf() * 0.3
-		var dv = Vector3(cos(a), randf_range(0.2, 0.7), sin(a)).normalized()
-		KatonLib.tongue(pj, p, randf_range(1.4, 2.2), 0.8, 0.45, dv, dv * 4.0, KatonLib.PAL_BLUE, 4)
-	KatonLib.embers(pj, p, 12, 0.4, KatonLib.PAL_BLUE, {"vmin": 2.0, "vmax": 6.0, "spread": 150.0, "life": 0.8})
-	KatonLib.embers(pj, p, 12, 0.4, KatonLib.PAL_FIRE, {"vmin": 2.0, "vmax": 6.0, "spread": 150.0, "life": 0.8})
-	KatonLib.light(pj, p, BLUE_L, 5.0, 9.0, 0.4)
-	var g = KatonLib.floor_at(p)
-	if p.y - g.y < 2.5:
-		KatonLib.scorch(pj, g, 2.0, 5.0, 0.0, KatonLib.PAL_BLUE)
 
 
 # ================================================================== 15) Dai Endan: kurbağa yağıyla büyük alev

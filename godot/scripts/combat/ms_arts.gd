@@ -1120,23 +1120,6 @@ static func m_kotoamatsukami_zanko(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("DojutsuFXC").kotoamatsukami_zanko(MsArts._pj(), c, _t)
 
 
-## Susanoo'nun matkap mızrağı (Shisui'nin Susanoo'su): el hizasında, aim'e doğru
-static func _sus_drill(sn: Susanoo, S: float, fire: bool) -> MeshInstance3D:
-	var mb = MB.new()
-	Susanoo._drill(mb, Vector3.ZERO, Vector3(0, 0, -1), 2.6, 0.34, Color.WHITE)
-	var mi: MeshInstance3D
-	if fire:
-		mi = MeshInstance3D.new()
-		mi.mesh = mb.build(null)
-		mi.material_override = VFX.mat_fire("fire", 5.0, 2.4, 0.22, 1.9, 0.16, Vector3(0, 0, 1), true)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
-		mi = sn.chakra_mesh(mb, 1.5)
-	_scene().add_child(mi)
-	mi.scale = Vector3.ONE * S
-	return mi
-
-
 ## Susanoo: Kaien (須佐能乎・廻炎, Storm 4): Susanoo'nun matkap mızrağı alev alır; dönerek hedefe saplanır, döndükçe deler ve yakar
 static func m_susanoo_kaien(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("KatonFXC").susanoo_kaien(_pj(), c, t)
@@ -1180,15 +1163,6 @@ static func _chain_wrap(tg: Node3D, life: float) -> void:
 			var a0 = k * TAU / 6.0
 			var a1 = (k + 1) * TAU / 6.0
 			_chain(y + Vector3(cos(a0), 0, sin(a0)) * r, y + Vector3(cos(a1), 0, sin(a1)) * r, life, 0.0, 0.05)
-
-
-## Kamui ile ışınlan: çıkış ve varış noktasında küçük girdap
-static func _kamui_tp(c: Node3D, to: Vector3) -> void:
-	kamui_vortex(c.global_position + Vector3.UP * 1.1, 0.8, 0.45)
-	Sfx.play("kamui_in", c.global_position, 0.9)
-	_blink(c, to)
-	kamui_vortex(to + Vector3.UP * 1.1, 0.8, 0.45)
-	Sfx.play("kamui_out", to, 0.9)
 
 
 ## Hedefi a -> b taşı (fırlatma / yere çakma); yay yüksekliği arc. Taşınırken bağlıdır.
@@ -1251,21 +1225,6 @@ static func m_tenso(c: Node3D, t: Node3D) -> void:
 const RAI := Color(0.6, 0.82, 1.0)
 
 
-## Elde şimşek kütlesi (Raikiri): kemiğe bağlı, dur sn
-static func _hand_orb(c: Node3D, right: bool, dur: float, size := 0.45) -> void:
-	var ba = _pj().bone_attach(c, "RightHand" if right else "LeftHand")
-	if ba == null:
-		return
-	ba.add_child(VFX.lightning_ball(size, RAI))
-	var a = Arcs.new()
-	a.color = RAI
-	a.radius = 0.9
-	a.count = 6
-	a.width = 0.03
-	ba.add_child(a)
-	_pj().free_after(dur, ba)
-
-
 ## Önü açık mesafe (duvara / kayaya kadar): atılışlar yapının içine girmesin
 static func _free_dist(from: Vector3, d: Vector3, maxd: float) -> float:
 	var q = PhysicsRayQueryParameters3D.create(from, from + d * maxd, 1)
@@ -1279,12 +1238,6 @@ static func _dash_to(c: Node3D, to: Vector3, dur: float) -> void:
 	tw.tween_method(func(x: float):
 		if _alive(c):
 			_blink(c, from.lerp(to, x)), 0.0, 1.0, dur)
-
-
-static func _rai_burst(at: Vector3, n: int, r: float) -> void:
-	for k in n:
-		VFX.bolt(at, at + Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)).normalized() * r, RAI.lightened(0.3), 0.06, 0.22, 2)
-	VFX.star(at, Color(0.9, 0.95, 1.0), r * 0.9, 0.14)
 
 
 ## Raikiri: Sōsenkō (雷切・双穿光, Storm): iki elde birer Raikiri; hedefe koşar, birini saplar, hemen ardından ötekini
@@ -1307,24 +1260,6 @@ static func m_raiju_hashiri_so(c: Node3D, t: Node3D) -> void:
 ## yumruk saplandığı yeri hem deler hem boyuta çeker
 static func m_susanoo_kamui_raikiri(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("DojutsuFXC").susanoo_kamui_raikiri(MsArts._pj(), c, t)
-
-
-# ================================================================== MADARA (Susanoo kılıçları)
-## Susanoo'nun chakra kılıcı (namlu -Z'ye bakar); dur sn boyunca verilen elde durur, look_fn yönüne bakar
-static func _sus_sword(sn: Susanoo, S: float, right: bool, dur: float, look_fn: Callable) -> MeshInstance3D:
-	var mb = MB.new()
-	mb.add("box", Vector3(0, 0, -1.25), Vector3(0.05, 0.16, 2.5), Color.WHITE)
-	mb.add("cone", Vector3(0, 0, -2.62), Vector3(0.05, 0.25, 0.16), Color.WHITE, Vector3(-90, 0, 0), 4)
-	mb.add("box", Vector3(0, 0, 0.05), Vector3(0.34, 0.07, 0.07), Color.WHITE)
-	mb.add("cyl", Vector3(0, 0, 0.3), Vector3(0.05, 0.45, 0.05), Color.WHITE, Vector3(90, 0, 0), 8)
-	var sw = sn.chakra_mesh(mb, 1.7)
-	_scene().add_child(sw)
-	sw.scale = Vector3.ONE * S
-	sn.follow_fx(sw, dur, func(): return sn.hand(right), look_fn)
-	_later(dur, func():
-		if is_instance_valid(sw):
-			sw.queue_free())
-	return sw
 
 
 ## Susanoo: Dan (須佐能乎・断, Storm): dirsek darbesiyle açar, Susanoo kılıcıyla ardı ardına biçer ve tepeden inen tek bir

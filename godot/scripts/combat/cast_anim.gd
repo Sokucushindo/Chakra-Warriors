@@ -446,11 +446,6 @@ func _hand_pos(side: String) -> Vector3:
 	return sk.global_transform * sk.get_bone_global_pose(bi).origin
 
 
-func _elem_color() -> Color:
-	return {"katon": Color(1.0, 0.55, 0.15), "suiton": Color(0.3, 0.6, 1.0), "fuuton": Color(0.75, 1.0, 0.85), "doton": Color(0.75, 0.55, 0.3),
-		"raiton": Color(0.75, 0.85, 1.0), "mokuton": Color(0.45, 0.8, 0.35), "hyoton": Color(0.75, 0.95, 1.0)}.get(String(j.get("element", "")), Color(0.45, 0.75, 1.0))
-
-
 func _on_seal(idx: int) -> void:
 	var sname: String = seals[idx]
 	var info: Dictionary = SEALS.get(sname, {})

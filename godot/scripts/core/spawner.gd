@@ -2,7 +2,6 @@ extends Node
 ## Aktör oluşturma (autoload "Spawner"). Dünya kurulurken istekler sıraya alınır, oyun başlayınca yaratılır.
 
 var pending: Array = []
-var ready_to_spawn = false
 ## Karakter/kıyafet/saç sahneleri bellekte tutulur: referansı kalmayan glTF her NPC doğumunda
 ## diskten yeniden yükleniyordu (~120 ms takılma). Arka planda yüklenip burada saklanır.
 const WARM_DIRS := ["res://assets/chars", "res://assets/chars/hair", "res://assets/anim"]

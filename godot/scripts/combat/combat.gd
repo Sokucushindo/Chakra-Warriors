@@ -74,7 +74,10 @@ func cap_one_shot(target: Node, info: Dictionary) -> Dictionary:
 func speed_dodge(target: Node, info: Dictionary) -> bool:
 	if target.has_meta("olta_uke") and load("res://scripts/combat/fx/chakra_oltasi_fx.gd").parry(target, info):
 		return true   # Chakra oltası: Sao-uke
-	if load("res://scripts/combat/fx/mugen_kogai_fx.gd").absorb(target, info):
+	# önce sırtında Mugen Kōgai var mı (ucuz): betik yalnız takanda yüklenir — koşulsuz load ilk darbede 50-200 ms derliyordu
+	var tm = target.get("model")
+	if tm != null and tm.get("look") is Dictionary and str(tm.look.get("back_item", "")) == "mugen_kogai" \
+			and load("res://scripts/combat/fx/mugen_kogai_fx.gd").absorb(target, info):
 		return true   # Mugen Kōgai: chakralı vuruş yutuldu
 	if target.has_meta("kuro_uke") and load("res://scripts/combat/fx/kurosawa_fx.gd").parry(target, info):
 		return true   # Kurosawa: Uke-kamae

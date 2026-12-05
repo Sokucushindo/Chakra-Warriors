@@ -366,29 +366,6 @@ func j_fuuton_daitoppa(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("FutonFXA").fuuton_daitoppa(self, c, t)
 
 
-## Rüzgâr kütlesi: ağızdan ileri genişleyen yarı saydam soluk gövde + akışla kıvrılan yoğun beyaz çizgiler (kabuk değil: kenarları söner)
-func _wind_mass(c: Node3D, mo: Vector3, d: Vector3, reach: float, width: float, height: float, dur: float) -> void:
-	var gy = Game.jutsu_floor_at(mo).y
-	var root = Node3D.new()
-	get_tree().current_scene.add_child(root)
-	root.global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP), Vector3(mo.x, gy, mo.z))
-	var m = ShaderMaterial.new()
-	m.shader = load("res://shaders/vfx_windmass.gdshader")
-	m.set_shader_parameter("reach", reach)
-	var mi = MeshInstance3D.new()
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
-	var mh = mo.y - gy
-	var tw = root.create_tween()
-	tw.tween_method(func(k: float):
-		if is_instance_valid(mi):
-			mi.mesh = LazyFx.g("FireArt").sheet_mesh(maxf(1.0, reach * k), lerpf(1.5, width, k), lerpf(1.2, height, k), mh, k * 1.5)
-			m.set_shader_parameter("reach", maxf(1.0, reach * k)), 0.05, 1.0, dur * 0.45).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(a: float): m.set_shader_parameter("alpha", a), 1.0, 0.0, dur * 0.55)
-	tw.tween_callback(root.queue_free)
-
-
 ## Ağızdan/elden ileri fırlayan saydam, kırılan hava konisi
 func _wind_cone(from: Vector3, d: Vector3, length: float, width: float, dur: float) -> void:
 	# görünür koni yapay duruyordu: organik rüzgâr hamlesi (akım çizgileri + toz + yaprak)

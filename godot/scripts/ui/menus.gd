@@ -3,9 +3,6 @@ extends RefCounted
 ## Tam ekran menüler (modern): bulanık oyun arka planı, sol simge rayı, cam paneller, simgeli kartlar.
 ## Hepsi Hud.dialog_layer'a eklenir.
 
-## Yetenek ağacı verisi: data/skills.json (tools/build_skills.py), ekran: SkillTree
-const SKILL_ICONS := {"Taijutsu": "hand", "Ninjutsu": "chakra", "Destek": "heart"}
-
 static var _fresh := false
 
 
@@ -1797,7 +1794,6 @@ const SET_SEALS := {"Ayarlar": "設", "Kontroller": "操", "Genel": "基", "Gör
 	"Jutsu Aç": "術", "Güç ve Rütbe": "力", "Kuyruklu Canavar": "獣", "Eşya Ver": "具", "Işınlanma ve Dünya": "界"}
 static var _set_tab := "general"
 static var _set_focus := -1          # klavye / kol ile seçili satır (yeniden çizimde korunur)
-static var _brush: Font = null
 static var _diamond: Texture2D = null
 static var _chev := {}
 
@@ -3717,9 +3713,6 @@ static func _jutsu_dmg(j: Dictionary) -> int:
 	return int(LazyFx.g("JutsuEngine").base_dmg(Game.player, j))
 
 
-# ------------------------------------------------------------------ yetenek ağacı (düğüm grafiği)
-static var _skill_sel := ""
-
 
 ## Yetenek ağacı kaldırıldı: bu sekme ustalıkları gösterir (nasıl geliştiği + açtığı şeyler)
 static func _tab_skills(_main: Node, body: Control) -> void:
@@ -3975,9 +3968,6 @@ static func _pick_element(_main) -> void:
 			Progress.clan_unlocks(true)})
 	Hud.dialog("Yeni Chakra Doğası", "Ninjutsu ustalığın bir doğa daha açtı. Hangisini geliştireceksin?", opts)
 
-
-# ================================================================== görev masası (ahşap pano + parşömenler)
-static var _board_open := {}
 
 
 static func mission_board(village_id: String) -> void:

@@ -411,37 +411,6 @@ static func c3(s := 1.0) -> Node3D:
 	return _fwd(root)
 
 
-## C3 patlaması (anime): koyu benekli dev turuncu küre hızla şişer, ekvatorunda beyaz halka; tabanını kalın
-## beyaz-gri karnabahar duman halkası sarar; sonra küre söner, duman ve moloz kalır. R: küre yarıçapı (m)
-static func c3_blast(pos: Vector3, R := 12.0) -> void:
-	var scene = (Engine.get_main_loop() as SceneTree).current_scene
-	var orb = MeshInstance3D.new()
-	var sm = SphereMesh.new()
-	sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 40; sm.rings = 20
-	orb.mesh = sm
-	var m = ShaderMaterial.new()
-	m.shader = load("res://shaders/clay_orb.gdshader")
-	orb.material_override = m
-	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	scene.add_child(orb)
-	orb.global_position = pos + Vector3.UP * R * 0.35
-	orb.scale = Vector3.ONE * 0.5
-	var tw = orb.create_tween()
-	tw.tween_property(orb, "scale", Vector3.ONE * R, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(orb, "scale", Vector3.ONE * R * 1.08, 0.6)
-	tw.tween_method(func(a: float): m.set_shader_parameter("alpha", a), 1.0, 0.0, 0.5)
-	tw.tween_callback(orb.queue_free)
-	FX.light(pos, Color(1.0, 0.7, 0.3), 30.0, R * 5.0, 1.2)
-	# taban duman halkası: kürenin ekvatoru çevresinde dışa yuvarlanan beyaz-gri topaklar
-	var ring_y = pos.y - R * 0.15
-	for k in 3:
-		VFX.puffs(Vector3(pos.x, ring_y, pos.z), {"amount": 60, "life": 2.6 + k * 0.4, "size": R * 0.32, "radius": R * (0.85 + k * 0.12), "vmin": R * 0.15, "vmax": R * 0.45, "dir": Vector3.UP, "spread": 100.0, "damp": 1.6, "gravity": Vector3(0, 0.4, 0),
-			"rough": 0.22, "outline": 0.035, "outline_col": Color(0.3, 0.29, 0.3), "shade": 0.3,
-			"colors": [Color(0.66, 0.65, 0.65, 0.0), Color(0.66, 0.65, 0.65, 1), Color(0.52, 0.51, 0.52, 0.9), Color(0.42, 0.41, 0.42, 0.0)]})
-	VFX.clay_blast(pos, R * 0.45)
-	VFX.debris(pos, Color(0.42, 0.33, 0.24), 50, R * 1.8, 1.0)
-
-
 ## Kil topak / mayın: pürüzsüz, hafif basık (köşeli küre değil)
 static func lump(s := 1.0) -> Node3D:
 	var root = Node3D.new()

@@ -961,24 +961,6 @@ static func _sango(user: Node3D, c: Dictionary) -> void:
 			Combat.popup_text(f.global_position + Vector3.UP * (float(f.height) + 1.0), "MERCANA HAPSOLDU!", CORAL2)
 
 
-## Dikenli dönen kabuk görseli (yuvarlanma)
-static func _spike_shell(parent: Node3D, r: float, col: Color) -> Node3D:
-	var root = Node3D.new()
-	parent.add_child(root)
-	var body = _mi(_sph(0.5, 18, 9), _toon(col))
-	body.scale = Vector3.ONE * r * 2.0
-	root.add_child(body)
-	for k in 14:
-		var dirv = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
-		var sp = _mi(_cone(0.18, 0.0, 1.0, 5), _toon(Color(0.92, 0.9, 0.82)))
-		sp.position = dirv * r
-		sp.look_at_from_position(dirv * r, dirv * r * 2.0, Vector3.UP if absf(dirv.y) < 0.9 else Vector3.RIGHT)
-		sp.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
-		sp.scale = Vector3(r, r * 0.7, r)
-		root.add_child(sp)
-	return root
-
-
 static func _shell_roll(user: Node3D, c: Dictionary) -> void:
 	var s: float = c["s"]
 	var d = _flat(c["aim"] - user.global_position)
@@ -1660,8 +1642,6 @@ static func _center(user: Node3D, c: Dictionary, rng: float) -> Vector3:
 	var tgt = _pick(user, c, rng)
 	return _gp(tgt.global_position if tgt else c["aim"])
 
-
-const SAND_PUFF := [Color(0.95, 0.85, 0.62, 1), Color(0.82, 0.68, 0.45, 0)]
 
 
 ## --- Shukaku: Ryūsa Bakuryū + Sabaku Sōsō — yer kum seline döner, alandaki herkes kuma gömülür, sonra kum sıkışıp ezer

@@ -28,7 +28,6 @@ const COLORS := [[0.55, 0.35, 1.0], [0.25, 0.55, 1.0], [1.0, 0.35, 0.2], [0.3, 0
 	[0.8, 0.06, 0.12], [1.0, 0.5, 0.08], [0.65, 1.0, 0.15], [0.08, 0.55, 0.28], [0.08, 0.62, 0.6], [0.12, 0.2, 0.8], [0.32, 0.16, 0.8], [0.8, 0.15, 0.9],
 	[1.0, 0.6, 0.75], [0.75, 0.55, 0.2], [0.5, 0.3, 0.16], [1.0, 1.0, 1.0], [0.4, 0.42, 0.5], [0.1, 0.08, 0.16]]
 const MASTERY_STEPS := [0.0, 0.0, 480.0, 1500.0, 3000.0, 6000.0]   # kademe için gereken ustalık (Susanoo açıkken DÖVÜŞTE geçen sn): 8 dk, 25 dk, 50 dk, 100 dk
-const BONES := [["Hips", "Spine"], ["Spine", "Chest"], ["Chest", "UpperChest"], ["UpperChest", "Neck"], ["Neck", "Head"]]
 const ARM_BONES := [["Shoulder", "UpperArm"], ["UpperArm", "LowerArm"], ["LowerArm", "Hand"]]
 const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
 

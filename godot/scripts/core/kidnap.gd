@@ -186,16 +186,6 @@ static func _store() -> void:
 	Game.save_game()
 
 
-# ------------------------------------------------------------------ sığınaktaki rehineler (örgüt masası)
-static func menu_options() -> Array:
-	var out := []
-	for i in (D()["held"] as Array).size():
-		var r: Dictionary = D()["held"][i]
-		var idx := i
-		out.append({"label": L().t("Rehine: %s") % String(r["name"]), "cb": func(): _captive(idx)})
-	return out
-
-
 static func _vn(vid: String) -> String:
 	return LazyFx.g("WorldRelations").vn(vid) if vid != "" else L().t("yaban")
 

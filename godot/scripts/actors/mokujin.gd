@@ -277,5 +277,3 @@ func fist_pos(right := true) -> Vector3:
 	return a["el"].global_transform * Vector3(0, -2.7, -0.2)
 
 
-func dragon_mouth() -> Vector3:
-	return dragon_head.global_transform * Vector3(0, -0.1, -2.2)

@@ -11,9 +11,9 @@ const GLASS := Color(0.55, 0.72, 0.85)
 const STONE := Color(0.55, 0.53, 0.5)
 
 static var templates: Array = []   # her biri: {walls, roof, detail, w, d, h, roof_top}
-const DET_VIEW := 260.0     # ev detaylarının görünürlük mesafesi
-const DET_CELL := 64.0
-const SHELL_NEAR := 340.0   # bu mesafeden sonra duvar+çatı hücre başına tek mesh
+const DET_VIEW := 120.0     # ev detaylarının görünürlük mesafesi
+const DET_CELL := 96.0
+const SHELL_NEAR := 120.0   # bu mesafeden sonra duvar+çatı hücre başına tek mesh
 
 
 ## Uzak kabuk: [xf, renk, şablon] listesindeki evlerin duvar ya da çatısını tek meshte birleştirir (örnek rengi köşe rengine çarpılır)
@@ -24,12 +24,26 @@ static func _merge(items: Array, part: String) -> ArrayMesh:
 	var U = PackedVector2Array()
 	var I = PackedInt32Array()
 	for it in items:
-		var m: ArrayMesh = templates[it[2]][part]
+		var pt: String = it[3] if it.size() > 3 else part
 		var xf: Transform3D = it[0]
 		var col: Color = it[1]
 		var nb = xf.basis.inverse().transposed()
-		for si in m.get_surface_count():
-			var a = m.surface_get_arrays(si)
+		var surfs: Array = []
+		if pt == "win":   # uzak kabuğun pencereleri: şablonda saklı köşe dizileri
+			var wa: Array = templates[it[2]].get("win", [])
+			if not wa.is_empty() and not (wa[0] as PackedVector3Array).is_empty():
+				var full := []
+				full.resize(Mesh.ARRAY_MAX)
+				full[Mesh.ARRAY_VERTEX] = wa[0]
+				full[Mesh.ARRAY_NORMAL] = wa[1]
+				full[Mesh.ARRAY_COLOR] = wa[2]
+				full[Mesh.ARRAY_INDEX] = wa[3]
+				surfs.append(full)
+		else:
+			var m: ArrayMesh = templates[it[2]][pt]
+			for si in m.get_surface_count():
+				surfs.append(m.surface_get_arrays(si))
+		for a in surfs:
 			var base = V.size()
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -39,7 +53,7 @@ static func _merge(items: Array, part: String) -> ArrayMesh:
 				V.append(xf * v[i])
 				N.append((nb * n[i]).normalized())
 				C.append((c[i] if c != null and c.size() > i else Color.WHITE) * col)
-				U.append(u[i] if u != null and u.size() > i else Vector2.ZERO)
+				U.append(Vector2(1, 0) if pt == "roof" else Vector2.ZERO)
 			var ii = a[Mesh.ARRAY_INDEX]
 			if ii == null or ii.is_empty():
 				for i in v.size():
@@ -281,7 +295,7 @@ static func _make(rng: RandomNumberGenerator, i: int) -> Dictionary:
 		roof.add("prism", Vector3(-w * 0.5 - aw * 0.5 + 0.1, 0.5 + ah + 0.6, d * 0.1), Vector3(aw + 1.0, 1.2, ad + 1.0), white)
 		_window(det, Vector3(-w * 0.5 - aw * 0.5, 0.5 + ah * 0.55, d * 0.1 - ad * 0.5), 0.0, rng)
 		cols.append([Vector3(-w * 0.5 - aw * 0.5 + 0.1, (0.5 + ah + 0.6) * 0.5, d * 0.1), Vector3(aw, 0.5 + ah + 0.6, ad), 0.0])
-	return {"walls": walls.build(), "roof": roof.build(), "detail": det.build(), "w": w + annex_w * 2.0, "d": d, "h": h, "roof_top": roof_top, "cols": cols,
+	return {"win": win_arr(det), "walls": walls.build(), "roof": roof.build(), "detail": det.build(), "w": w + annex_w * 2.0, "d": d, "h": h, "roof_top": roof_top, "cols": cols,
 		"annex_w": annex_w * 2.0, "arch": arch,   # yerleşim ayak izi tek yandaki ek binayı da simetrik kapsasın
 		"roof_shape": _hull(rcm)}
 
@@ -352,7 +366,7 @@ static func _make_round(rng: RandomNumberGenerator, i: int, dome: bool) -> Dicti
 		c2.add("cyl", Vector3(0, h + D * 0.22 * 0.6 + 1.4, 0), Vector3(D * 0.5, 2.8, D * 0.5), white, Vector3.ZERO, 10)
 		c2.add("cone", Vector3(0, h + D * 0.22 * 0.6 + 2.8 + D * 0.1, 0), Vector3(D * 0.5 + 1.6, D * 0.2, D * 0.5 + 1.6), white, Vector3.ZERO, 10)
 		extra.append(_hull(c2))
-	return {"walls": walls.build(), "roof": roof.build(), "detail": det.build(), "w": D, "d": D, "h": h, "roof_top": roof_top, "cols": [],
+	return {"win": win_arr(det), "walls": walls.build(), "roof": roof.build(), "detail": det.build(), "w": D, "d": D, "h": h, "roof_top": roof_top, "cols": [],
 		"roof_shape": _hull(rcm), "body_shape": cyl, "extra_shapes": extra, "arch": 6 if dome else 5}
 
 
@@ -430,19 +444,27 @@ static func _front_decor(det: MB, w: float, d: float, arch: int, rng: RandomNumb
 				det.add_grad("box", Vector3(x, y + 0.55, -d * 0.5 - 0.3), Vector3(1.5, 0.12, 0.34), Color(0.4, 0.66, 0.3), Color(0.2, 0.4, 0.15))
 
 
-## Köşeli (yuvarlak olmayan) dükkân / kasaba evi şablonu: genişliği en çok mw, derinliği en çok md (özel dükkânlar için)
-static func rect_template(rng: RandomNumberGenerator, mw: float, md: float) -> int:
-	ensure()
-	var best = -1
-	var fit: Array = []
-	for k in templates.size():
-		var t: Dictionary = templates[k]
-		if int(t.get("arch", 0)) in [0, 1, 3] and float(t.get("annex_w", 0.0)) == 0.0:
-			if float(t["w"]) <= mw and float(t["d"]) <= md:
-				fit.append(k)
-			if best < 0 or float(t["w"]) < float(templates[best]["w"]):
-				best = k
-	return fit[rng.randi() % fit.size()] if not fit.is_empty() else best
+## Uzak kabuk penceresi: cam boyunda tek dörtgen (2 üçgen). Ayrıntı MB'sinin yanında ayrı toplanır.
+static func win_quad(det: MB, p: Vector3, fwd: Vector3, off: float, col: Color) -> void:
+	if not det.has_meta("win"):
+		det.set_meta("win", MB.new())
+	var m: MB = det.get_meta("win")
+	var rt := (-fwd).cross(Vector3.UP).normalized() * 0.65   # dışarıdan bakanın sağı
+	var up := Vector3(0, 0.575, 0)
+	var c := p + fwd * off
+	var base := m.verts.size()
+	for v in [c - rt + up, c + rt + up, c + rt - up, c - rt - up]:
+		m.verts.append(v)
+		m.normals.append(fwd)
+		m.colors.append(col.lerp(WOOD, 0.45))   # kasayla karışık ton: uzakta açık duvarda krem cam kayboluyordu
+	m.idx.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
+
+
+static func win_arr(det: MB) -> Array:
+	if not det.has_meta("win"):
+		return []
+	var m: MB = det.get_meta("win")
+	return [m.verts, m.normals, m.colors, m.idx]
 
 
 static func _window(b: MB, p: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
@@ -450,6 +472,8 @@ static func _window(b: MB, p: Vector3, yaw: float, rng: RandomNumberGenerator) -
 	var fwd = r * Vector3(0, 0, -1)
 	var right = r * Vector3(1, 0, 0)
 	var shoji = rng.randf() < 0.5
+	var out_dir: Vector3 = -fwd if absf(absf(yaw) - 90.0) < 1.0 else fwd   # yan pencereler içe bakan yönle gelir
+	win_quad(b, p, out_dir, 0.115, SHOJI if shoji else GLASS)
 	b.add_xf("box", Transform3D(r * Basis.from_scale(Vector3(1.5, 1.35, 0.12)), p + fwd * 0.05), WOOD)
 	b.add_xf("box", Transform3D(r * Basis.from_scale(Vector3(1.3, 1.15, 0.06)), p + fwd * 0.09), SHOJI if shoji else GLASS)
 	b.add_xf("box", Transform3D(r * Basis.from_scale(Vector3(0.05, 1.15, 0.04)), p + fwd * 0.12), DARK)
@@ -629,6 +653,7 @@ class Placer:
 					parent.add_child(mmi)
 		pack_items.clear()
 		var vm = float(Game.settings["view"])
+		var near_mm := {}   # hücre+parça -> yakın MultiMesh'ler (uzak kabuk görünürken gizlenir)
 		var far := {}   # 160 m hücre -> {"walls": [[xf, col, ti]], "roof": [...]} (uzak birleşik kabuk)
 		for pair in [[walls, "walls"], [roofs, "roof"], [dets, "detail"]]:
 			var dict: Dictionary = pair[0]
@@ -642,8 +667,10 @@ class Placer:
 					var c = Vector2i(int(floor(it[0].origin.x / cs)), int(floor(it[0].origin.z / cs)))
 					if not det:
 						if not far.has(c):
-							far[c] = {"walls": [], "roof": []}
-						far[c][pair[1]].append([it[0], it[1], ti])
+							far[c] = []
+						far[c].append([it[0], it[1], ti, pair[1]])
+					if pair[1] == "walls":
+						far[c].append([it[0], Color.WHITE, ti, "win"])   # beyaz: duvar rengi cama bulaşmasın
 					if not cells.has(c):
 						cells[c] = []
 					cells[c].append(it)
@@ -667,24 +694,25 @@ class Placer:
 						mmi.visibility_range_end_margin = 40.0
 						mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 					else:     # yakında şablon başına MultiMesh, uzakta hücrenin birleşik kabuğu (çizim çağrısı ~70 kat az)
-						mmi.visibility_range_end = SHELL_NEAR * vm
-						mmi.visibility_range_end_margin = 20.0
+						mmi.visibility_range_end = view * vm   # yakın/uzak geçişini kabuk yönetir (visibility_parent)
+						var nk: Vector2i = c
+						if not near_mm.has(nk):
+							near_mm[nk] = []
+						near_mm[nk].append(mmi)
 					parent.add_child(mmi)
-		for c in far:
-			for part in ["walls", "roof"]:
-				var arr: Array = far[c][part]
-				if arr.is_empty():
-					continue
-				var mi = MeshInstance3D.new()
-				mi.layers = 2
-				mi.mesh = HouseKit._merge(arr, part)
-				mi.material_override = LazyFx.g("Props").roof_toon() if part == "roof" else LazyFx.g("Props").toon()
-				mi.visibility_range_begin = SHELL_NEAR * vm
-				mi.visibility_range_begin_margin = 20.0
-				mi.visibility_range_end = view * vm
-				mi.visibility_range_end_margin = 60.0
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				parent.add_child(mi)
+		for c in far:   # hücre başına tek kabuk: duvar + çatı aynı ağda, tek yüzey
+			var mi = MeshInstance3D.new()
+			mi.layers = 2
+			mi.mesh = HouseKit._merge(far[c], "walls")
+			mi.material_override = LazyFx.g("Props").shell_toon()
+			mi.visibility_range_begin = SHELL_NEAR * vm
+			mi.visibility_range_begin_margin = 20.0
+			mi.visibility_range_end = view * vm
+			mi.visibility_range_end_margin = 60.0
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(mi, true)
+			for n in near_mm.get(c, []):
+				n.visibility_parent = n.get_path_to(mi)
 		if not recs.is_empty():
 			WorldDamage.register_houses(recs)
 			recs = []

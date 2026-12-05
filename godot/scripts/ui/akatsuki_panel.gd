@@ -659,10 +659,6 @@ static func _donate() -> void:
 	open("kasa")
 
 
-static func funded() -> bool:
-	return tier() >= 1
-
-
 ## Kasa kademesi 0..3
 static func tier() -> int:
 	if not WorldAkatsuki.exists():

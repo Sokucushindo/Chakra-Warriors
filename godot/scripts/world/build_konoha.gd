@@ -2071,7 +2071,7 @@ static func _merge_house_cells(root: Node3D) -> void:
 		var mm: MultiMesh = ch.multimesh
 		if mm == null or not mm.use_colors or ch.material_override == null:
 			continue  # hazır modeller (kendi malzemesi + LOD aralıkları) birleştirilmez
-		if ch.visibility_range_end < 1000.0:
+		if ch.visibility_range_end < 1000.0 or not ch.visibility_parent.is_empty():
 			continue  # HouseKit yakın kademeleri (detay / yakın kabuk): hücre ve mesafeleri eşleşik, birleştirme bozar
 		olds.append(ch)
 		for i in mm.instance_count:

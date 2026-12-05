@@ -36,7 +36,6 @@ var cloth_shell_mat: ShaderMaterial
 var head_ab := AABB()
 var current = ""
 var materials: Array[ShaderMaterial] = []
-var eye_mats: Array[StandardMaterial3D] = []
 var hit_flash = 0.0
 
 
@@ -1951,11 +1950,6 @@ func refresh_years(years: float) -> void:
 
 var hair_mats: Array = []
 
-
-
-func anim_length(key: String) -> float:
-	var full: String = ANIM.get(key, key)
-	return anim.get_animation(full).length if anim.has_animation(full) else 0.5
 
 
 ## Yürüme/koşu döngüsünde ayakların yere bastığı ilerleme oranları (tests/dbg_footphase.gd ile ölçüldü)
@@ -8624,12 +8618,6 @@ func _head_center() -> Vector3:
 	return _grest(skel.find_bone("Head")).origin + Vector3(0, 0.1, 0)
 
 
-const HAIR_FILES := {
-	"diken": "Hair_Buzzed", "kısa": "Hair_SimpleParted", "uzun": "Hair_Long",
-	"atkuyruğu": "Hair_Buzzed", "kase": "Hair_Buzzed", "dağınık": "Hair_Buzzed",
-	"ananas": "Hair_Buzzed", "topuz": "Hair_Buns", "ikiz_topuz": "Hair_Buzzed", "yele": "Hair_Buzzed", "kakul": "Hair_Buzzed",
-	"geriye": "Hair_Buzzed", "orgu": "Hair_Buzzed", "mohikan": "Hair_Buzzed", "kel": "", "kirpik": "Hair_Buzzed", "kisa_kakul": "Hair_Buzzed",
-}
 ## Saç stilleri (arayüzde gösterilen adlar)
 const HAIR_STYLES := {"kısa": "Kısa", "kase": "Kâse", "uzun": "Uzun", "s1": "Dağınık Diken", "s2": "Dikenli Taç", "s3": "Yatık Diken", "s4": "Alev Yelpaze", "s5": "Düz Kuyruk", "s6": "Örtük Kâkül", "s7": "Yan Alev", "s8": "Ananas Kuyruk", "s9": "Kâse Kesim", "s10": "Dikenli Yele", "s11": "Düz Kısa", "s12": "Sık Diken", "s13": "Kısa Kirpi", "s14": "Geri Diken", "s15": "Uzun Perde", "s16": "Ördek Kuyruğu", "s17": "Yan Tarama", "s18": "Dik Fırça", "s19": "Savruk Diken", "s20": "Katlı Uç", "s21": "Tepe Kuyruk", "s22": "Geri Tarama", "s23": "Kısa Geri", "s24": "Dağınık Kısa", "f1": "Yan Ayrık Kısa", "f2": "Uzun Düz", "f3": "Uzun Dağınık", "f4": "Prenses Kâkül", "f5": "Dalgalı Uzun", "f6": "Dikenli Kuyruk", "f7": "Yan Kâkül Kuyruk", "f8": "Çift Topuz", "f9": "Dörtlü Kuyruk", "f10": "Kabarık Bere", "f11": "Düz Kesik Kısa", "f12": "Kısa Prenses", "f13": "Bantlı Kısa", "f14": "Açık Alın Kısa", "f15": "Topuz Kâkül", "f16": "Uzun Ayrık", "f17": "Örtük Kısa", "f18": "Küçük Prenses", "f19": "Uzun Kuyruk", "f20": "Alçak Kuyruk", "f21": "Kâküllü Kısa", "f22": "Arka Topuz", "f23": "Yana Kısa", "f24": "Tepe Topuz", "d0": "Yele Diken", "d1": "Uzun Yılan", "d2": "Çift Alçak Kuyruk", "d3": "Dev Yele", "d4": "Dağınık Kirpi", "d5": "Uzun Orman", "d6": "Dik Geri", "d8": "Sarı Şimşek", "d9": "Sert Kısa", "d10": "Topuz Perde", "d11": "Uzun Açık", "d14": "Gezgin Kâkül", "d15": "Geri Uzun", "d16": "Örtük Kuyruk", "d17": "Parlak Kâse", "d18": "Topuz Örtük", "d20": "Kabarık Kısa", "d22": "Hokage Dikeni", "d23": "Uzun Ayrık Düz", "d24": "Açık Alın Uzun", "d25": "Kıvırcık Kısa", "d26": "Dik Kısa", "d27": "Sivri Kâkül", "d28": "Savaş Sonrası Bob", "d29": "Asimetrik Bob", "d30": "Omuz Düz", "d32": "Alçak Kuyruk Uzun", "d33": "Kadim Diken", "d34": "Altı Yol Yelesi", "d35": "Dört Tutam", "d36": "Genç Dik", "d37": "Çift Uzun Kuyruk", "d39": "Görev Uzun", "d40": "Yere Uzun", "d41": "Kıvrık Tepe", "d42": "Savruk Dağınık", "d43": "Kukla Bob", "d44": "Yan Geri", "d45": "Dağınık Örtük", "e0": "Ananas Topuz", "e2": "Akademi Düz", "e3": "ANBU Tutam", "e4": "Genç Diken", "e5": "Ördek Kuyruğu", "e6": "Geriye Taralı", "e7": "Topuz", "e8": "Uzun Ayrık Perde", "e9": "Kemik Ayrık", "e10": "Vahşi Diken", "e11": "Genin Düz", "e12": "Yan Kâkül Uzun", "e13": "Genç Yan Alev", "e14": "Genç Uzun", "e15": "Küçük Bob", "e22": "Geniş Alın Uzun", "e23": "Kabarık Örtük", "e26": "Kabarık Kısa Kâkül", "e27": "Kabarık Kâse", "e28": "Kâkül Kuyruk", "e29": "Yüksek Kuyruk", "e30": "Uzun Prenses", "e31": "Omuz Ayrık", "e32": "Kedi Kâse", "e33": "Patlayıcı Kuyruk", "e34": "Patlayıcı Tutam", "e35": "Köpük Örtük", "e36": "Dağınık Kısa"}
 ## Saç cinsiyeti: Striker görselindeki MODELİN cinsiyeti (saçın sahibi karakterin adı değil — "Tsunade/Kaguya" erkek modelde). (kullanıcı 2026-11-09: kadın saçı kadınlara, erkek saçı erkeklere; yazılmayan = unisex)
@@ -9985,30 +9973,6 @@ func _band_wear(bc: Color, wear: String) -> void:
 				dangle_strip("Head", Vector3(skull_c.x + sx * (r + 0.012), by + 0.005, skull_c.z - 0.005), Vector3(sx * 0.1, -1.0, 0.0), 0.16, 0.055, bc, 0.3, Vector3(0, 0, 1), 0.004, null, 0.0)
 		_:
 			_hitai_head(bc)
-
-
-## Boyun alın koruyucusu (Hinata tarzı): boynu saran bant, gırtlağın önünde kavisli plaka, ensede düğüm + iki kısa uç
-func _hitai_neck(bc: Color) -> void:
-	var ny = _bp("Neck").y + 0.035
-	var bins = 24
-	var rad = PackedFloat32Array()
-	rad.resize(bins)
-	var nk = _bp("Neck")
-	for q in _body_vs():
-		if absf(q.y - ny) > 0.012:
-			continue
-		var d = Vector2(q.x - nk.x, q.z - nk.z)
-		if d.length() > 0.12:
-			continue
-		var k = int(floor((atan2(d.y, d.x) + PI) / TAU * bins)) % bins
-		rad[k] = maxf(rad[k], d.length())
-	for it in 4:
-		for k in bins:
-			if rad[k] <= 0.0:
-				rad[k] = maxf(rad[(k + 1) % bins], rad[(k + bins - 1) % bins])
-	for k in bins:
-		rad[k] = maxf(rad[k], 0.04) + 0.006   # yakanın/gömleğin üstünde
-	_hitai("Neck", Vector3(nk.x, ny, nk.z), rad, bc, 0.032, 0.034, 0.75, 0.0, Vector3(0.25, -1.0, -0.5))
 
 
 ## Bandana alın koruyucu (Izumo/Asuma): bant + plaka (ortak kurucu) ve bandın üstünde kafanın tepesini ve arkasını
@@ -13745,30 +13709,6 @@ static func _kunai_mesh(b: MB) -> void:
 	for k in 7:
 		b.add("torus", Vector3(0, 0, -0.05 + k * 0.016), Vector3(0.03, 0.022, 0.03), grip.lightened(0.12 if k % 2 == 0 else 0.0), Vector3(90, 0, 0), 8)
 	b.add("torus", Vector3(0, 0, -0.088), Vector3(0.062, 0.05, 0.062), grip.darkened(0.15), Vector3(0, 90, 0), 12)
-
-
-func _eye_texture(iris: Color, right: bool) -> ImageTexture:
-	var w = 48; var h = 32
-	var img = Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in h:
-		for x in w:
-			var u = (x - w * 0.5) / (w * 0.5); var v = (y - h * 0.5) / (h * 0.5)
-			var e = u * u + v * v * 1.25
-			if e < 1.0:
-				var col = Color(0.98, 0.98, 1.0)
-				var ix = u * 1.6 - (0.1 if right else -0.1); var iy = v * 1.2 + 0.05
-				var ir = ix * ix + iy * iy
-				if ir < 0.55:
-					col = iris.darkened(0.25 + (0.2 if iy < -0.2 else 0.0)).lerp(iris.lightened(0.25), clampf(iy + 0.5, 0, 1) * 0.6)
-				if ir < 0.13:
-					col = Color(0.05, 0.03, 0.05)
-				if (ix + 0.25) * (ix + 0.25) + (iy + 0.3) * (iy + 0.3) < 0.03:
-					col = Color(1, 1, 1)
-				if v < -0.55:
-					col = Color(0.08, 0.05, 0.06)  # üst kirpik
-				img.set_pixel(x, y, col)
-	return ImageTexture.create_from_image(img)
 
 
 ## Kanon köy sembolü (Narutopedia SVG: assets/symbols/<köy>.svg): alın bandına birebir basılır (elle yaklaşık çizim yerine)

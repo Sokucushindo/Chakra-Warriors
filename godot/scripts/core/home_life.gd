@@ -428,10 +428,6 @@ func _route(n: Node3D, pts: Array, spd := 1.5) -> void:
 		await _go(n, p[0], p[1], spd)
 
 
-func _spouse_name() -> String:
-	return String(LazyFx.g("Friends").all().get(sid, {}).get("name", "Eşin"))
-
-
 func _table() -> Vector2:
 	return Vector2(0.0, D * 0.5 + 0.5)
 

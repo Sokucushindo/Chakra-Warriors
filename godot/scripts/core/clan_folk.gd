@@ -670,7 +670,7 @@ static func _assign_doors(vid: String) -> void:
 		return
 	# her evin önü: eve en yakın sokak noktası (20 m ızgara; yoksa evden köy merkezine doğru 6 m)
 	var cen: Vector3 = Game.from_map(Vector2(float(v["x"]), float(v["y"])))
-	var life = Game.get_tree().current_scene.find_child("VillageLife", true, false) if Game.get_tree() else null
+	var life = ClanWorld._life() if Game.get_tree() else null
 	var sts: Array = life._streets(v) if life != null and life.has_method("_streets") else []
 	var grid := {}
 	for q in sts:

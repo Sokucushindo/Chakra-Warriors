@@ -15,9 +15,6 @@ const BLACK := 1.0
 const SNOW := 2.0
 const DEEP := 3.0
 
-const C_ICE := Color(0.72, 0.9, 1.0)
-const C_FROST := Color(0.9, 0.96, 1.0)
-
 ## imi / setp sözlük anahtarı → gölgelendirici örnek parametresi
 const KEYS := {"fade": "fade", "alpha": "alpha_k", "pal": "pal", "near": "near_d", "frost": "frost_b", "glow": "glow",
 	"reveal": "reveal_d", "ow": "ow", "crack": "crack", "grow": "grow", "mode": "mode", "tone": "tone", "kind": "kind"}
@@ -483,13 +480,6 @@ static func reveal(gi: GeometryInstance3D, h: float, t: float, delay := 0.0) -> 
 	if delay > 0.0:
 		tw.tween_interval(delay)
 	tw.tween_method(func(v: float): gi.set_instance_shader_parameter("reveal_d", v), -0.01, h, t).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-
-
-static func look_dir(n: Node3D, d: Vector3) -> void:
-	if d.length() < 0.001:
-		return
-	var f = d.normalized()
-	n.global_basis = Basis.looking_at(f, Vector3.UP if absf(f.y) < 0.97 else Vector3.RIGHT)
 
 
 # ------------------------------------------------------------------ yüzlü mesh kurucu

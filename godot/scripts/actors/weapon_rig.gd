@@ -16,7 +16,6 @@ var two_hand_node: Node3D = null   # iki elle tutuş: sol el bu silahın sapına
 var two_hand_off := 0.32
 var two_hand_w := 0.0
 var left_holder := Basis.IDENTITY   # sol el tutuş çerçevesi (el kemiği uzayında)
-var left_roll := 0.0
 var mirror_axis := 0
 static var left_single_sign := -1.0   # tek elli sol tutuş: +1 parmakları geriye büküyordu (yakın çekimle doğrulandı)
 var left_curl_sign := -1.0   # ön izlemede onaylanan (alt sıra)   # sol elin kabza ekseni etrafında dönüşü (derece)   # sol el sağ elle aynı yönde kabzayı sarar (test: öndeki yumruk kabzanın etrafında)

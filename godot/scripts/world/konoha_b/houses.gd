@@ -24,7 +24,6 @@ const SILL := Color(0.74, 0.71, 0.66)
 const CLOTHES := [Color(0.9, 0.9, 0.95), Color(0.3, 0.45, 0.75), Color(0.85, 0.35, 0.3), Color(0.95, 0.8, 0.4), Color(0.45, 0.7, 0.45)]
 const VCLOTHES := CLOTHES
 const KCLOTHES := [Color(0.85, 0.3, 0.25), Color(0.95, 0.95, 0.92), Color(0.3, 0.45, 0.75), Color(0.95, 0.8, 0.3), Color(0.4, 0.62, 0.4)]
-const MAX_TRI := 1500
 
 ## Eski yoldaki Konoha mahalle paletleri (builder.gd, 2026-11-24) — aynı renkler, aynı rng sırası
 const PAL_R := [
@@ -258,6 +257,7 @@ static func _conv(i: int, t: Dictionary, o: Dictionary) -> Dictionary:
 		var mb: MB = k[0]
 		tris += mb.idx.size() / 3
 		arrs[k[1]] = [mb.verts, mb.normals, mb.colors, mb.idx]
+	arrs["win"] = HouseKit.win_arr(det)
 	var kind: String = str(t.get("plan", ""))
 	if i >= 50:
 		kind = ["kasaba", "kasaba3", "apartman", "dukkan", "dar", "kule", "kubbe"][clampi(int(t["arch"]), 0, 6)]
@@ -310,6 +310,7 @@ static func _window(b: MB, p: Vector3, yaw: float, rng: RandomNumberGenerator) -
 		fwd = -fwd
 		right = -right
 	var shoji = rng.randf() < 0.5
+	HouseKit.win_quad(b, p, fwd, 0.045, SHOJI if shoji else GLASS)
 	b.add_xf("box", Transform3D(r * Basis.from_scale(Vector3(1.3, 1.15, 0.04)), p + fwd * 0.03), SHOJI if shoji else GLASS)
 	for sx in [-1.0, 1.0]:   # yan kasalar
 		b.add_xf("box", Transform3D(r * Basis.from_scale(Vector3(0.14, 1.39, 0.22)), p + right * sx * 0.72 + fwd * 0.11), WOOD)
@@ -1231,6 +1232,7 @@ class KPlacer extends HouseKit.Placer:
 			inner = null
 		super.finish()
 		var vm = float(Game.settings["view"])
+		var near_mm := {}   # hücre+parça -> yakın MultiMesh'ler (uzak kabuk görünürken gizlenir)
 		var far := {}
 		for pair in [[kw, "walls"], [kr, "roof"], [kd, "detail"]]:
 			var dict: Dictionary = pair[0]
@@ -1243,8 +1245,10 @@ class KPlacer extends HouseKit.Placer:
 					var c = Vector2i(int(floor(it[0].origin.x / csz)), int(floor(it[0].origin.z / csz)))
 					if not det:
 						if not far.has(c):
-							far[c] = {"walls": [], "roof": []}
-						far[c][pair[1]].append([it[0], it[1], ti])
+							far[c] = []
+						far[c].append([it[0], it[1], ti, pair[1]])
+					if pair[1] == "walls":
+						far[c].append([it[0], Color.WHITE, ti, "win"])
 					if not cells.has(c):
 						cells[c] = []
 					cells[c].append(it)
@@ -1268,24 +1272,25 @@ class KPlacer extends HouseKit.Placer:
 						mmi.visibility_range_end_margin = 40.0
 						mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 					else:
-						mmi.visibility_range_end = HouseKit.SHELL_NEAR * vm
-						mmi.visibility_range_end_margin = 20.0
+						mmi.visibility_range_end = view * vm   # yakın/uzak geçişini kabuk yönetir (visibility_parent)
+						var nk: Vector2i = c
+						if not near_mm.has(nk):
+							near_mm[nk] = []
+						near_mm[nk].append(mmi)
 					parent.add_child(mmi)
-		for c in far:
-			for part in ["walls", "roof"]:
-				var arr: Array = far[c][part]
-				if arr.is_empty():
-					continue
-				var mi = MeshInstance3D.new()
-				mi.layers = 2
-				mi.mesh = merge(arr, part)
-				mi.material_override = LazyFx.g("Props").roof_toon() if part == "roof" and not roof_plain else LazyFx.g("Props").toon()
-				mi.visibility_range_begin = HouseKit.SHELL_NEAR * vm
-				mi.visibility_range_begin_margin = 20.0
-				mi.visibility_range_end = view * vm
-				mi.visibility_range_end_margin = 60.0
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				parent.add_child(mi)
+		for c in far:   # hücre başına tek kabuk: duvar + çatı aynı ağda, tek yüzey
+			var mi = MeshInstance3D.new()
+			mi.layers = 2
+			mi.mesh = merge(far[c], "walls")
+			mi.material_override = LazyFx.g("Props").toon() if roof_plain else LazyFx.g("Props").shell_toon()
+			mi.visibility_range_begin = HouseKit.SHELL_NEAR * vm
+			mi.visibility_range_begin_margin = 20.0
+			mi.visibility_range_end = view * vm
+			mi.visibility_range_end_margin = 60.0
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(mi, true)
+			for n in near_mm.get(c, []):
+				n.visibility_parent = n.get_path_to(mi)
 		kw.clear(); kr.clear(); kd.clear()
 		if not krecs.is_empty():
 			WorldDamage.register_houses(krecs)
@@ -1322,7 +1327,11 @@ class KPlacer extends HouseKit.Placer:
 		var U = PackedVector2Array()
 		var I = PackedInt32Array()
 		for it in items:
-			var a: Array = tpl[it[2]]["arr"][part]   # şablonda saklı köşe dizileri (iş parçacığında mesh okunmaz)
+			var pt: String = it[3] if it.size() > 3 else part
+			var tuv := Vector2(1, 0) if pt == "roof" else Vector2.ZERO
+			var a: Array = tpl[it[2]]["arr"].get(pt, [])   # şablonda saklı köşe dizileri (iş parçacığında mesh okunmaz)
+			if a.is_empty():
+				continue   # penceresi olmayan şablon (diğer köy stilleri)
 			var xf: Transform3D = it[0]
 			var col: Color = it[1]
 			var nb = xf.basis.inverse().transposed()
@@ -1334,7 +1343,7 @@ class KPlacer extends HouseKit.Placer:
 				V.append(xf * v[i])
 				N.append((nb * nn[i]).normalized())
 				C.append(cc[i] * col)
-				U.append(Vector2.ZERO)
+				U.append(tuv)
 			for i in (a[3] as PackedInt32Array):
 				I.append(base + i)
 		var out = ArrayMesh.new()

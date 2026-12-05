@@ -328,33 +328,3 @@ const PLACES := {
 ## pagoda -> shrine_pagoda (5 m), sakura -> sakura_tree_lowpoly (7 m), cay_evi -> zen_tea_house, ramen_ic -> ramen_shop_lowpoly (iç mekân)
 
 
-static func has_place(id: String) -> bool:
-	return PLACES.has(id) and _path(PLACES[id]["file"]) != ""
-
-
-static func place_node(id: String) -> Node3D:
-	if not has_place(id):
-		return null
-	var d: Dictionary = PLACES[id]
-	var key = "place|" + id
-	if not _cache.has(key):
-		var ps = load(_path(d["file"])) as PackedScene
-		var inst: Node3D = ps.instantiate() if ps else null
-		if inst == null:
-			_cache[key] = null
-		else:
-			var holder = Node3D.new()
-			var pivot = Node3D.new()
-			holder.add_child(pivot)
-			pivot.add_child(inst)
-			pivot.rotation.y = deg_to_rad(float(d.get("yaw", 0.0)))
-			var ab = pivot.transform * _bounds(inst)
-			var k = float(d["size"]) / maxf(maxf(ab.size.x, ab.size.z), 0.0001)
-			pivot.scale = Vector3.ONE * k
-			ab = pivot.transform * _bounds(inst)
-			pivot.position = Vector3(-ab.get_center().x, -ab.position.y, -ab.get_center().z)
-			_toon(inst)
-			_cache[key] = holder
-	var proto: Node3D = _cache[key]
-	return proto.duplicate() if proto else null
-

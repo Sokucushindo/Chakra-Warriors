@@ -1043,28 +1043,6 @@ static func _swirl(pos: Vector3, size: float, dur: float, sdir := 1.0, _ink := O
 	return MsArts.kamui_vortex(pos, minf(size, 8.0), dur, o)
 
 
-## Burgaca çekilen / burgaçtan saçılan zerreler (inward: içe)
-static func _swirl_specks(at: Vector3, r: float, n: int, dur: float, inward: bool) -> void:
-	for k in n:
-		var a0 = randf() * TAU
-		var y0 = randf_range(-0.6, 0.6) * r
-		var mi = _mi(_quad(), _glow(Color(0.85, 0.82, 0.92), OBI_PALE, OBI_INK, 0.9, 0.05, 0.0, 0.0, true, true))
-		mi.scale = Vector3.ONE * randf_range(0.06, 0.13) * maxf(1.0, r * 0.6)
-		var lf = dur * randf_range(0.7, 1.0)
-		var mv = func(x: float) -> void:
-			if not is_instance_valid(mi):
-				return
-			var t = x if inward else 1.0 - x
-			var rr = r * (1.0 - t)
-			var aa = a0 + t * 4.0
-			mi.global_position = at + Vector3(cos(aa) * rr, y0 * (1.0 - t), sin(aa) * rr)
-			if x > 0.75:
-				mi.set_instance_shader_parameter("fade", (x - 0.75) / 0.25)
-		var tw = mi.create_tween()
-		tw.tween_method(mv, 0.0, 1.0, lf).set_ease(Tween.EASE_IN if inward else Tween.EASE_OUT)
-		tw.tween_callback(mi.queue_free)
-
-
 ## Art görüntü: sahibinin o anki pozunun kalıbı, kendi silüet malzememizle; hold sn durur, life sn'de dağılır
 static func _echo(c: Node3D, body: Color, rim: Color, a_body: float, life: float, hold := 0.0, bands := 0.0) -> Node3D:
 	var m = c.get("model") if is_instance_valid(c) else null

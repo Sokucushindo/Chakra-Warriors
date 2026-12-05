@@ -30,7 +30,6 @@ const CLIENTS := ["Daimyō Sarayı", "Tüccar Loncası", "Ateş Tapınağı Rahi
 const JOBS := {"D": ["Kayıp kedi", "Tarla işi", "Tapınak temizliği"], "C": ["Kervan eskortu", "Haydut temizliği", "Köprü inşaatı koruması"],
 	"B": ["Casus avı", "Sınır devriyesi", "Kaçakçı baskını"], "A": ["Daimyō muhafızlığı", "Kaçak jōnin takibi", "Gizli belge teslimi"], "S": ["Akatsuki istihbaratı", "Savaş önleme müzakeresi", "Kuyruklu canavar takibi"]}
 const KAGE_NAMES := {"konoha": "Hokage Hōjō Akitsugu", "suna": "Kazekage Sabaku-ha Raiden", "kiri": "Mizukage Kirisame Utsuho", "kumo": "Raikage Ikazuchi Gōki", "iwa": "Tsuchikage Iwanaga Dosan"}
-const KAGE_LOOKS := {"konoha": Color(0.85, 0.15, 0.12), "suna": Color(0.2, 0.45, 0.4), "kiri": Color(0.2, 0.4, 0.8), "kumo": Color(0.95, 0.85, 0.2), "iwa": Color(0.45, 0.3, 0.2)}
 
 var _decor: Node3D
 var _decor_sig := ""
@@ -662,11 +661,6 @@ func relation(vid: String) -> int:
 	if Game.profile.is_empty():
 		return 0
 	return LazyFx.g("WorldRelations").rel(Progress.home(), vid)
-
-
-## Gerilimli köy: sınır muhafızları düşmanca davranır (diğer sistemler sorabilir)
-func hostile_to(vid: String) -> bool:
-	return relation(vid) <= -40
 
 
 func change_relation(vid: String, n: int) -> void:

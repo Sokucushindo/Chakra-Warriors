@@ -213,9 +213,6 @@ func _update_byakugan() -> void:
 			markers[f.get_instance_id()] = l
 
 
-# ------------------------------------------------------------------ Sekiz Kapı (B)
-var _steam_t := 0.0
-
 
 func next_gate() -> void:
 	if not LegendPaths.joined("kapi"):

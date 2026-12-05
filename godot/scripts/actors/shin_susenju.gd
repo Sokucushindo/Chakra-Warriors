@@ -196,11 +196,6 @@ func random_root_world() -> Vector3:
 	return body.global_transform * (xf * Vector3(0, 0.3, 0))
 
 
-func random_hand_world() -> Vector3:
-	var xf: Transform3D = fan_xf[randi() % fan_xf.size()]
-	return body.global_transform * (xf * Vector3(0, 0.95, 0))
-
-
 # ------------------------------------------------------------------ Chōjō Kebutsu: heykele bağlı uzayan yumruk kolları
 ## Kuyruktaki bir kökten uzayacak kol açar (başta boyu sıfır). r kol kalınlığı (m), fs yumruk boyu (m).
 func new_arm(r: float, fs: float) -> Dictionary:

@@ -24,8 +24,6 @@ static func crown_mesh(n := 9, seed_ := 0) -> ArrayMesh:
 	return b.build(null)
 
 
-static var _crowns: Array = []
-
 
 ## Sıçrama — Naruto Storm 4 videosu (su duvarı 0:32, ejder 5:28): (1) yerde hızla yayılıp sönen düz su örtüsü (kenarı beyaz),
 ## (2) yukarı fırlayıp kendi ağırlığıyla çöken 2-4 iri su sütunu, (3) az sayıda 3B damla. Sivri yaprak / sprite / duman yok.

@@ -7,12 +7,8 @@ extends RefCounted
 
 static var _c := {}
 
-const RUST_D := Color(0.3, 0.05, 0.04)
-const RUST_L := Color(0.76, 0.24, 0.13)
-const RUST_S := Color(1.0, 0.72, 0.5)
 const EYE_R := Color(1.0, 0.12, 0.1, 1.0)
 const VEIN := Color(0.85, 0.06, 0.08, 1.0)
-const MEM := Color(1.0, 0.86, 0.82, 0.9)
 const ITO := Color(0.35, 0.62, 1.0, 1.0)
 
 

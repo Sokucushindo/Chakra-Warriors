@@ -28,7 +28,6 @@ const BARK := {"green": Color(0.43, 0.35, 0.28), "forest": Color(0.45, 0.39, 0.3
 const TEX := {"leaf": "res://assets/tex/anime_leaf.png", "needle": "res://assets/tex/anime_needle.png",
 	"bamboo": "res://assets/tex/anime_bamboo.png", "frond": "res://assets/tex/anime_frond.png"}
 
-static var _leaf_m: ShaderMaterial
 static var _bark_m: ShaderMaterial
 static var _cache := {}
 

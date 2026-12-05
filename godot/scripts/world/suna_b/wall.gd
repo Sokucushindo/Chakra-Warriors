@@ -27,11 +27,6 @@ static func _nz(a: float, sd: float) -> float:
 	return 0.5 * sin(3.0 * a + sd) + 0.3 * sin(7.0 * a + sd * 1.7) + 0.2 * sin(17.0 * a + sd * 2.3)
 
 
-## Sur iç yüzünün yarıçapı (köy merkezinden): başka yapılar buna göre yer seçer
-static func inner_r(v: Dictionary) -> float:
-	return float(v["r"]) * 0.915 - 12.0
-
-
 static func build(b, v: Dictionary) -> void:
 	var R0: float = float(v["r"]) * 0.915
 	var gates: Array = []
