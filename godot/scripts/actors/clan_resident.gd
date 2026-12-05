@@ -26,15 +26,16 @@ func _physics_process(dt: float) -> void:
 func talk() -> void:
 	if Orgs.rogue_confront(self):
 		return   # kaçaksın: köy ninjası konuşmaz, saldırır
-	if Game.player:
+	if Game.player and not has_meta("bedside"):   # hastane yatağında yatan: dönmez, kalkmaz (Discord 2026-12-05: yatağın üstünde ayağa kalkıyordu)
 		var to = Game.player.global_position - global_position
 		facing = atan2(-to.x, -to.z)
 		model.rotation.y = facing
-	model.play("talk", 0.2)
+	if not has_meta("bedside"):
+		model.play("talk", 0.2)
 	wait = 6.0
 	var opts := []
 	var cn := ClanWorld.clan_name(clan)
-	var grown: bool = look.get("age", "adult") != "child"
+	var grown: bool = look.get("age", "adult") != "child" and not has_meta("bedside")   # hastane yatağındaki yaralı düello / ders vermez
 	opts.append({"label": "%s klanını anlat" % cn, "cb": func(): Hud.dialog(display, _lines().pick_random(), [])})
 	if grown and duel_cd <= 0.0:
 		opts.append({"label": "Dostça düello teklif et", "cb": _duel})

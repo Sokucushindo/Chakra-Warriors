@@ -255,11 +255,11 @@ func talk() -> void:
 		var mine = Orgs._spared(self)
 		Combat.popup_text(global_position + Vector3.UP * 2.2, (["Sen... ne yaptın?!", "Yaklaşma bana. Seni tanıyamıyorum.", "Bunu yapan sen misin?! Git buradan!"] if mine else ["Uzak dur benden!", "Lütfen... bana dokunma!", "Katil!"]).pick_random(), Color(1, 0.8, 0.6))
 		return
-	if Game.player:
+	if Game.player and not has_meta("bedside"):   # hastane yatağında yatan: dönmez, kalkmaz (Discord 2026-12-05)
 		var to = Game.player.global_position - global_position
 		facing = atan2(-to.x, -to.z)
 		model.rotation.y = facing
-	if role not in ["sitter", "customer", "student", "patient"] and not floor_sit:
+	if not has_meta("bedside") and role not in ["sitter", "customer", "student", "patient"] and not floor_sit:
 		model.play("talk", 0.2)
 	wait = 4.0
 	var fid = String(get_meta("friend_id", ""))

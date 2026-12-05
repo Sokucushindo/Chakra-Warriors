@@ -12,6 +12,7 @@ func add(d: Dictionary) -> void:
 func nearest(p: Vector3) -> Dictionary:
 	var best = {}
 	var bd = 1e9
+	var back = {}   # "back": oyuncunun peşindeki yer seçimi (sığınak kurma): yakında başka hiçbir şey yoksa seçilir
 	var dead_v = LazyFx.g("VillageFall").any_down()
 	for it in items:
 		var d: float = p.distance_to(it["pos"])
@@ -22,10 +23,13 @@ func nearest(p: Vector3) -> Dictionary:
 		var rr: float = float(it["radius"])
 		if String(it.get("kind", "")) == "enter":
 			rr = maxf(rr, DOOR_R)   # kapı: yaklaşınca yazı çıksın (2-3 m'de ancak kapıya yapışınca çıkıyordu)
+		if d < rr and it.get("back", false):
+			back = it
+			continue
 		if d < rr and d < bd:
 			bd = d
 			best = it
-	return best
+	return best if not best.is_empty() else back
 
 
 ## Haritada gösterilecek önemli yerler: [ad, kısa harf, renk]

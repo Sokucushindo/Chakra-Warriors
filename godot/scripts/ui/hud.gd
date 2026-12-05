@@ -1387,7 +1387,9 @@ func _process(dt: float) -> void:
 	var catch = _near_catchable(pl)
 	var qn = Missions.talk_target_near(pl.global_position, 4.0) if not catch else null
 	var it = Interact.nearest(pl.global_position) if not catch and qn == null else {}
-	var tk = _near_talker(pl) if it.is_empty() and not catch and qn == null else null
+	var tk = _near_talker(pl) if (it.is_empty() or it.get("back", false)) and not catch and qn == null else null
+	if tk != null and it.get("back", false):
+		it = {}   # sığınak kurma yazısı yanındaki kişiyi örtmesin (main.gd F sırası ile aynı)
 	if qn != null:
 		tk = qn
 	var ptxt = (String(catch.get("catch_label")) if catch.get("catch_label") != null else "Yakala!") if catch else (it.get("label", "") if not it.is_empty() else (LazyFx.g("Lang").t("Konuş: %s") % LazyFx.g("Lang").t(String(tk.display)) if tk else ""))

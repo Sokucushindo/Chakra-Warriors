@@ -145,6 +145,12 @@ func _ready() -> void:
 		await _shot("wd_top")
 		if pt:
 			var w = pt.get_meta("ward")
+			pt.talk()   # oyuncunun gerçek akışı: F ile konuş, sonra "Başucunda otur" (Discord 2026-12-05: konuşunca yatakta ayağa kalkıyordu)
+			await get_tree().create_timer(1.5).timeout
+			print("KD talk sonrasi anim=", pt.model.current, " rot=", snappedf(pt.model.rotation.y, 0.01))
+			_camw(I.L(1.2, 1.9, 4.9), I.L(3.6, 0.7, 6.6))
+			await _shot("wd_talk")
+			Hud.close_dialog()
 			w.bedside()
 			for i in 5:
 				await get_tree().create_timer(2.3).timeout

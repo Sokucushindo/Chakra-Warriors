@@ -601,6 +601,8 @@ func _route(e: InputEvent) -> void:
 			LazyFx.g("SixPaths").take(LazyFx.g("SixPaths").corpse_target)   # Rinnegan: cesede kara alıcı sapla (Pein bedeni)
 		elif qn != null:
 			qn.talk()
+		elif it.get("back", false) and Hud._near_talker(player):
+			Hud._near_talker(player).talk()   # sığınak kurma yazısı peşindeyken de yanındaki kişiyle konuşulur
 		elif not it.is_empty():
 			# hizmet bir kişiye bağlıysa: o kişi sana döner ve konuşur (masayla konuşmak yok)
 			var who = it.get("npc")

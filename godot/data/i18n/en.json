@@ -734,6 +734,7 @@
 "%s'in lideri %s.": "Leader of %s: %s.",
 "%s'in planı ortaya çıktı: %s": "%s's plan has been exposed: %s",
 "%s'in ölüm haberi köye yayıldı. Dostların senden uzaklaşıyor.": "News of %s's death spread through the village. Your friends are drifting away from you.",
+"%s'in ölüm haberi %s'ye yayıldı. Oradaki tanıdıkların senden uzaklaşıyor.": "News of %s's death spread to %s. The people you know there are drifting away from you.",
 "%s'nde bir yerde; %s.": "Somewhere in %s; %s.",
 "%s'nin %s'ını söküp kendine nakletti": "Ripped out %s's %s and transplanted it into themselves",
 "%s'nin gözleri için saldırdı, püskürtüldü": "Attacked %s for their eyes and was driven off",
@@ -17197,5 +17198,8 @@
 "Tanigakure Kyōkoku Butai (Kanyon Birliği)": "Tanigakure Kyōkoku Butai (Canyon Unit)",
 "ÖNEMLİ YERLER": "KEY PLACES",
 "%s Chūnin": "%s Chūnin",
-"%s Jōnin": "%s Jōnin"
+"%s Jōnin": "%s Jōnin",
+"Şu an bu amaca uyan ve örgütünün gücüne kulak verecek aday yok (en çok Güç %d). Örgüt büyüdükçe daha güçlüleri gelir; dünya değiştikçe yenileri çıkar.": "No one who fits this goal would listen to an organization of your strength right now (up to Power %d). Stronger candidates come as the organization grows; new ones appear as the world changes.",
+"%s jinchūriki": "%s jinchūriki",
+"Kaçak ninjasın: gizli köylere (%s dahil) ışınlanamazsın. Affedilmek için köy kapısındaki nöbetçiyle konuş.": "You are a rogue ninja: you can't teleport to the hidden villages (including %s). To be pardoned, talk to the guard at the village gate."
 }

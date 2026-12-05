@@ -872,14 +872,18 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 		given = String(v.given)
 		clan = String(v.clan)
 		eye = [int(v.eye_kind), int(v.eye_lvl)]
+	var jin := String(v.get_meta("jinchuriki_of", ""))
+	var jh: Dictionary = TailedBeasts.host_of(jin) if jin != "" else {}
 	if name_over != "":
 		given = name_over
+	elif not jh.is_empty():
+		given = String(jh.get("name", given))   # köyün jinchūriki'si: kendi adıyla tanışılır (eskiden rastgele ad alıp başkasına dönüşüyordu)
 	elif clan == "":
 		var ns = LazyFx.g("VillageFall").new_surname(LazyFx.g("VillageFall").vid_at(v.global_position, 1.05))   # yeniden kurulan köyün yeni aileleri
 		if ns != "":
 			given = "%s %s" % [ns, given]
 	var age = String(v.look.get("age", "adult"))
-	var rank = _rank_of(v, age)
+	var rank = 2 if not jh.is_empty() else _rank_of(v, age)
 	var id = "f%d" % (int(pr().get("friend_seq", 0)) + 1)
 	pr()["friend_seq"] = int(pr().get("friend_seq", 0)) + 1
 	var lk: Dictionary = v.look.duplicate()
@@ -904,6 +908,12 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 				if at_site(sk) == "":
 					fs[id]["site"] = sk
 					break
+	if not jh.is_empty():
+		# jinchūriki: canavar kayıtta kalır (dost olarak da canavarının chakrası / teknikleriyle dövüşür), köyü taşıyıcının köyü
+		fs[id]["beast"] = jin
+		fs[id]["jin_name"] = given
+		fs[id]["village"] = String(jh.get("village", fs[id]["village"]))
+		fs[id]["title"] = "%s jinchūriki" % TailedBeasts._bname(jin)
 	if v.has_meta("site_key"):
 		fs[id]["site"] = String(v.get_meta("site_key"))   # aynı yerde (kapı, avlu) yeniden kurulunca yine o
 	var hp: Vector3 = v.global_position
@@ -912,7 +922,7 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 		fs[id]["village"] = String(v.vid)
 	v.set_meta("friend_id", id)
 	v.display = given
-	v.display_override = given
+	v.display_override = given if jh.is_empty() else "%s (%s jinchūriki)" % [given, TailedBeasts._bname(jin)]
 	tag(v)
 	_ensure_persona(fs[id])
 	if silent:
@@ -1028,7 +1038,8 @@ static func arch(f: Dictionary) -> Dictionary:
 			a["auto_lv"] = lv
 	a["name"] = "%s (%s)" % [f["name"], rank_label(f)]
 	a["respawn"] = false
-	if f.has("beast"):   # içine canavar mühürlenmiş dost: canavarın chakrası ve teknikleriyle dövüşür
+	if f.has("beast") and (not f.has("jin_name") or String(TailedBeasts.host_of(String(f["beast"])).get("name", "")) == String(f["jin_name"])):
+		# içine canavar mühürlenmiş dost: canavarın chakrası ve teknikleriyle dövüşür (köy taşıyıcısı: canavar hâlâ onda ise)
 		a["beast"] = String(f["beast"])
 		lv = maxi(lv, 100)
 	LazyFx.g("Stats").npc_ninja(a, lv)   # tanıdık ninja: ortak eğri
@@ -2387,7 +2398,7 @@ func _graves_tick() -> void:
 				graves.erase(vid)
 		if near and not graves.has(vid):
 			_gy_wait[vid] = float(_gy_wait.get(vid, 0.0)) + 1.0
-			gk = Game.profile.get("flags", {}).get("graveyards2", {}).has(vid) or LazyFx.g("Graveyard").village_ready(vid) or float(_gy_wait[vid]) > 30.0
+			gk = Game.profile.get("flags", {}).get("graveyards4", {}).has(vid) or LazyFx.g("Graveyard").village_ready(vid) or float(_gy_wait[vid]) > 30.0
 		elif not near:
 			_gy_wait.erase(vid)
 		if gk:
@@ -2396,10 +2407,26 @@ func _graves_tick() -> void:
 			g.set_meta("born", Time.get_ticks_msec())
 			g.build(vid, true)
 			graves[vid] = g
+			_funeral_wp_fix(vid)
 		elif not near and graves.has(vid):
 			if is_instance_valid(graves[vid]):
 				graves[vid].queue_free()
 			graves.erase(vid)
+
+
+## Cenaze işareti mezarlığın GERÇEK yerine (oyuncu bildirimi 2026-12-05, Suna: işaret kum tepesini gösteriyordu, mezarlık yoktu):
+## ulak işareti ölüm anında koyar; oyuncu uzaktaysa köy kurulmamıştır, yer tahminidir. Köy kurulup mezarlık yerleşince işaret taşınır.
+func _funeral_wp_fix(vid: String) -> void:
+	var wp = Game.profile.get("waypoint", [])
+	if not (wp is Array and wp.size() >= 4 and String(wp[3]).begins_with("Cenaze")):
+		return
+	var nm := String(wp[3]).trim_prefix("Cenaze: ")
+	for id in all():
+		var f: Dictionary = all()[id]
+		if String(f.get("name", "")) == nm and String(f.get("status", "")) == "öldü" and not f.get("buried", false) and String(f.get("village", Progress.home())) == vid:
+			var gp: Vector3 = LazyFx.g("Graveyard").pos_of(vid)
+			Game.profile["waypoint"] = [gp.x, gp.y, gp.z, wp[3]]
+			return
 
 
 func _rebuild_grave(vid: String) -> void:

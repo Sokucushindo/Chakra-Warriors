@@ -189,8 +189,8 @@ static func candidates() -> Array:
 	for p in WorldPeople.all().values():
 		if not WorldPeople.alive(p) or p.get("missing", false) or p.get("porg", false) or WorldAkatsuki.is_member(p) or String(p.get("kage", "")) != "":
 			continue
-		if int(p["level"]) < minlv:
-			continue
+		if int(p["level"]) < minlv or int(p["level"]) > reach_lv():
+			continue   # örgütün ününün yetmediği güçlüler davete kulak asmaz (örgüt büyüdükçe daha güçlüleri gelir)
 		var rogue: bool = WorldPeople.is_rogue(p)
 		var c := String(p.get("clan", ""))
 		var ok := false
@@ -208,10 +208,19 @@ static func candidates() -> Array:
 				ok = rogue or (String(p["village"]) == String(d.get("target", "")) and int(p.get("loyalty", 50)) < 45)
 		if ok:
 			out.append(p)
-	out.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	out.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))   # ulaşılabilenlerin en güçlüsü önce
 	if goal == "kakurega":
 		out.reverse()   # sığınak en çaresizleri arar
 	return out.slice(0, 6)
+
+
+## Örgütün ulaşabildiği en güçlü aday: kurucunun gücü + üye başına büyüme (oyuncu bildirimi: Güç 30'da kurulan örgüte
+## hep 190+ adaylar çıkıyordu). Dünya ölçeklenmez, yalnız kimin davete uyacağı örgütün gücüne bağlı.
+static func reach_lv() -> int:
+	var top := int(Game.profile.get("level", 1))
+	for p in members():
+		top = maxi(top, int(p["level"]))
+	return top + 25 + 12 * members().size()
 
 
 static func _recruit_pick() -> void:
@@ -220,7 +229,7 @@ static func _recruit_pick() -> void:
 		var pid := String(p["id"])
 		opts.append({"label": "%s (Güç %d, %s%s)" % [String(p["name"]), int(p["level"]), WorldPeople.vname(String(p["village"])), L().t(", kaçak") if WorldPeople.is_rogue(p) else ""], "cb": func(): _invite(pid)})
 	if opts.is_empty():
-		Hud.dialog(String(D()["name"]), L().t("Şu an bu amaca uyan aday yok. Dünya değiştikçe yenileri çıkar."), [])
+		Hud.dialog(String(D()["name"]), L().t("Şu an bu amaca uyan ve örgütünün gücüne kulak verecek aday yok (en çok Güç %d). Örgüt büyüdükçe daha güçlüleri gelir; dünya değiştikçe yenileri çıkar.") % reach_lv(), [])
 		return
 	Hud.dialog(String(D()["name"]), L().t("Kime ulak gönderilsin?"), opts)
 
@@ -350,7 +359,9 @@ static func _build_tick() -> void:
 		_build_item_off()
 		return
 	if _build_item.is_empty():
-		_build_item = {"pos": pl.global_position, "radius": 2.5, "kind": "porg_build", "label": L().t("[F] Örgüt sığınağını buraya kur")}
+		# "back": oyuncunun ayağının dibinde yürüdüğü için en yakın hep oydu, kurma modunda F hiçbir binaya / kişiye gitmiyordu
+		# (oyuncu bildirimi 2026-12-05); artık yakında başka etkileşim yoksa seçilir
+		_build_item = {"pos": pl.global_position, "radius": 2.5, "kind": "porg_build", "back": true, "label": L().t("[F] Örgüt sığınağını buraya kur")}
 		Interact.add(_build_item)
 	_build_item["pos"] = pl.global_position
 
@@ -374,6 +385,7 @@ static func build_here() -> void:
 	await _build_scene(pl)
 	var m := Game.to_map(pl.global_position + pl.face_dir() * 10.0)   # mağara ağzı önüne (hideout_pos 10 m geri çekilir)
 	Orgs.flags()["hideout"] = [m.x, m.y]
+	D()["hq"] = [m.x, m.y]   # örgütün kendi kaydı (Orgs.hideout_pos): kaçak sığınağı kaydı silinse de yer değişmez
 	if is_instance_valid(Orgs._hideout_node):
 		Orgs._hideout_node.queue_free()
 	Orgs._hideout_node = null

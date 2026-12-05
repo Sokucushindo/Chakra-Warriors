@@ -59,7 +59,7 @@ func _ready() -> void:
 			print("GY %s YOK" % vid)
 			continue
 		var gp: Vector3 = gy.global_position
-		var cached = Game.profile.get("flags", {}).get("graveyards2", {}).has(vid)
+		var cached = Game.profile.get("flags", {}).get("graveyards4", {}).has(vid)
 		var hs := []
 		for ix in [-14.0, 0.0, 14.0]:
 			for iz in [-10.0, 0.0, 10.0]:
@@ -78,6 +78,20 @@ func _ready() -> void:
 		cam.look_at(gp, Vector3.UP)
 		await get_tree().create_timer(0.5).timeout
 		await main.shot("gy_" + vid)
+		Hud.close_dialog()
+		for k in 4:   # yerden dört yön (duvarın / tepenin içinde mi)
+			var ang := k * TAU / 4.0 + 0.4
+			cam.global_position = gp + Vector3(sin(ang), 0, cos(ang)) * 24.0 + Vector3.UP * 2.2
+			cam.global_position.y = maxf(cam.global_position.y, Game.terrain_height(cam.global_position.x, cam.global_position.z) + 1.8)
+			cam.look_at(gp + Vector3.UP * 0.8, Vector3.UP)
+			await get_tree().create_timer(0.4).timeout
+			await main.shot("gy_%s_yer%d" % [vid, k])
+		# çevrede 40 m içindeki çarpışma gövdeleri (duvar / plato) ve mezarlık kenarına uzaklık
+		var near := Graveyard._hits(pl.get_world_3d().direct_space_state, gp + Vector3(0, 3.0, 0), Vector3(22.0, 3.0, 18.0), 16)
+		var nn := []
+		for b2 in near:
+			nn.append(String(b2["collider"].name) + "/" + String(b2["collider"].get_parent().name if b2["collider"].get_parent() else ""))
+		print("GY %s cevre_22m=%s" % [vid, str(nn)])
 		cam.current = false
 		pl.set_physics_process(true)
 	get_tree().quit()

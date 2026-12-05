@@ -12,13 +12,13 @@ var center := Vector3.ZERO
 ## 2026-12-05 (Discord "the cemetery ......"): köyler baştan yapılınca eski "kapı dışı sur + 45 m" noktası Suna'da plato duvarının
 ## üstüne, başka köylerde yapıların içine düşüyordu. Yeni seçim: köy kenarı kuşağında (içeriden dışarıya) DÜZ (eğim < 1.4 m),
 ## köy zemini yüksekliğinde (plato / yamaç üstü değil), yoldan uzak, alanında hiç çarpışma (bina, duvar, kaya, ağaç) olmayan ilk yer.
-## Köy daha kurulmamışsa (çarpışma yok) sonuç kayda yazılmaz, köy kurulunca yeniden seçilir. Eski kayıtlar "graveyards2" ile yeniden seçilir.
+## Köy daha kurulmamışsa (çarpışma yok) sonuç kayda yazılmaz, köy kurulunca yeniden seçilir. Eski kayıtlar "graveyards4" ile yeniden seçilir.
 static var _lv_slope := 1.4
 static func pos_of(v_id: String, force := false) -> Vector3:
 	var fl: Dictionary = Game.profile.get("flags", {})
-	if not fl.has("graveyards2"):
-		fl["graveyards2"] = {}
-	var g: Dictionary = fl["graveyards2"]
+	if not fl.has("graveyards4"):
+		fl["graveyards4"] = {}
+	var g: Dictionary = fl["graveyards4"]
 	if g.has(v_id):
 		return Game.from_map(Vector2(float(g[v_id][0]), float(g[v_id][1])))
 	var v = Game.village(v_id)
@@ -33,7 +33,9 @@ static func pos_of(v_id: String, force := false) -> Vector3:
 	var ss = null
 	if Game.player and Game.player.is_inside_tree():
 		ss = Game.player.get_world_3d().direct_space_state
-	var built: bool = ss != null and (village_ready(v_id) or force)
+	# yer YALNIZ köy tam kurulunca kayda yazılır (2026-12-05 Discord Suna: yavaş makinede 30 sn bekleme dolunca yapısız / kum tepesiz
+	# arazide seçilen yer kalıcı yazılıyordu, mezarlık kum tepesinin içinde kalıyordu); erken kurulan geçici mezarlık köy kurulunca taşınır
+	var built: bool = ss != null and village_ready(v_id)
 	var best = c + Vector2(sin(ga), cos(ga)) * (r + 60.0)
 	var found := false
 	_lv_slope = 99.0   # hiç aday yoksa yedek nokta yeniden denetimde taşınmaz (sonsuz yeniden kurma olmasın)
@@ -97,9 +99,9 @@ static func _hits(ss, at: Vector3, half: Vector3, n := 1) -> Array:
 
 ## Kayıtlı mezarlık yeri hâlâ düz mü (köy arazisi mezarlık kurulduktan sonra şekillenebiliyor: Ame); değilse kayıt silinir
 static func still_ok(v_id: String) -> bool:
-	var g: Dictionary = Game.profile.get("flags", {}).get("graveyards2", {})
+	var g: Dictionary = Game.profile.get("flags", {}).get("graveyards4", {})
 	if not g.has(v_id):
-		return true
+		return not village_ready(v_id)   # geçici (köy kurulmadan) yer: köy kurulunca yeniden seçilsin
 	var w: Vector3 = Game.from_map(Vector2(float(g[v_id][0]), float(g[v_id][1])))
 	var lo := 1e9
 	var hi := -1e9
@@ -116,6 +118,19 @@ static func still_ok(v_id: String) -> bool:
 	return false
 
 
+## Alanın üstü kapalı mı: yukarıdan aşağı ışın zeminden önce bir yüzeye çarparsa (sur / kaya kütlesinin İÇİ). İçi boş kabuk
+## yapılarda (Suna kaya suru: çarpışma yalnız yüzeyde) kutu sorgusu gövdenin içinde hiçbir yüzeye değmiyor, mezarlık surun
+## içine yerleşiyordu (2026-12-05 kullanıcı). Köşeler + merkez denenir.
+static func _roofed(ss, w: Vector3, hi: float) -> bool:
+	for o in [Vector3.ZERO, Vector3(-16, 0, -12), Vector3(16, 0, -12), Vector3(-16, 0, 12), Vector3(16, 0, 12)]:
+		var q := PhysicsRayQueryParameters3D.create(w + o + Vector3.UP * (hi - w.y + 250.0), w + o + Vector3.UP * (hi - w.y + 3.0), 1)
+		if Game.player:
+			q.exclude = [Game.player.get_rid()]
+		if not ss.intersect_ray(q).is_empty():
+			return true
+	return false
+
+
 ## Yedek seçim ölçüsü: eğim (su ya da yapı varsa çok büyük)
 static func _ok_slope(q: Vector2, ss) -> float:
 	var w: Vector3 = Game.from_map(q)
@@ -128,7 +143,7 @@ static func _ok_slope(q: Vector2, ss) -> float:
 				return 1e9
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
-	if ss != null and not _hits(ss, Vector3(w.x, hi + 2.2, w.z), Vector3(16.0, 2.0, 12.0)).is_empty():
+	if ss != null and (not _hits(ss, Vector3(w.x, hi + 2.2, w.z), Vector3(16.0, 2.0, 12.0)).is_empty() or _roofed(ss, w, hi)):
 		return 1e9
 	return hi - lo
 
@@ -149,7 +164,7 @@ static func _ok(q: Vector2, h0: float, ss, lv := [20.0, 1.4, 4.0]) -> bool:
 			hi = maxf(hi, h)
 	if hi - lo > float(lv[1]) or absf((hi + lo) * 0.5 - h0) > float(lv[2]) or lo < 0.8:
 		return false
-	if ss != null and not _hits(ss, Vector3(w.x, hi + 2.2, w.z), Vector3(16.0, 2.0, 12.0)).is_empty():
+	if ss != null and (not _hits(ss, Vector3(w.x, hi + 2.2, w.z), Vector3(16.0, 2.0, 12.0)).is_empty() or _roofed(ss, w, hi)):
 		return false
 	return true
 

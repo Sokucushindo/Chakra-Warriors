@@ -465,6 +465,14 @@ func hideout_spawn() -> Vector3:
 
 func hideout_pos() -> Vector3:
 	var f = flags()
+	# kendi örgütün sığınağı örgütün kaydında SABİT (oyuncu bildirimi 2026-12-05: "sığınak yerinde değil ama örgüt çalışıyor"):
+	# kaçaklık / af / köy kurma / soya geçiş kaçak sığınağı kaydını siliyordu, örgütün sığınağı rastgele başka yere taşınıyordu
+	var po: Dictionary = Game.profile.get("porg", {}) if not Game.profile.is_empty() else {}
+	if not po.is_empty():
+		if not po.has("hq"):
+			po["hq"] = f["hideout"] if f.has("hideout") else null
+		if po["hq"] != null:
+			f["hideout"] = po["hq"]
 	if not f.has("hideout"):
 		var vid = String(f.get("rogue_from", Progress.home()))
 		var v = Game.village(vid)
@@ -473,6 +481,8 @@ func hideout_pos() -> Vector3:
 		if q == null or Vector2(q[0], q[1]).distance_to(Vector2(c[0], c[1])) < float(v.get("r", 500)) + 1200.0:
 			q = Missions._spot(vid, 1500.0, 2600.0)
 		f["hideout"] = [float(q[0]), float(q[1])]
+	if not po.is_empty() and po.get("hq") == null:
+		po["hq"] = f["hideout"]
 	var h: Array = f["hideout"]
 	var w = Game.from_map(Vector2(h[0], h[1]))
 	w.y = Game.ground_height(w.x, w.z)

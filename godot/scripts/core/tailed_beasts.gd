@@ -807,6 +807,11 @@ func _host_npcs() -> void:
 			vg.home = at
 			vg.goal = at
 			vg.set_meta("jinchuriki_of", id)
+			for fid in LazyFx.g("Friends").all():   # tanışılmış taşıyıcı: yeniden kurulunca da aynı dost (yeniden tanışma istemez)
+				var fr: Dictionary = LazyFx.g("Friends").all()[fid]
+				if String(fr.get("beast", "")) == id and String(fr.get("jin_name", "")) == String(h["name"]):
+					vg.set_meta("friend_id", fid)
+					break
 			host_npcs[id] = vg
 		elif not near and npc != null and is_instance_valid(npc):
 			npc.queue_free()

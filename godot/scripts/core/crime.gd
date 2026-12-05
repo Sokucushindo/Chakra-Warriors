@@ -361,10 +361,28 @@ func _process(dt: float) -> void:
 				var f: Dictionary = LazyFx.g("Friends").all()[fid]
 				f["status"] = "öldü"
 				LazyFx.g("Friends").log_event(f, "Onu sen öldürdün")
+				# haber yalnız ÖLENİN köyüne yayılır (2026-12-05 Discord: Hokage Suna'ya saldırınca Konoha'daki herkes "yeminli düşman" oluyordu:
+				# her tanıdık ölümünde köy farkı gözetmeden bütün dostlar -30). Başka köyden dostlar yalnız ölenin ailesiyse küser;
+				# iki köy savaştaysa düşman ninjasının ölümü kimseyi küstürmez.
+				var fvid := String(f.get("village", ""))
+				var war: bool = fvid != "" and fvid != Progress.home() and WorldRelations.at_war(fvid, Progress.home())
+				var kin: Array = []
+				for m in f.get("family", []):
+					if m is Dictionary and m.has("fid"):
+						kin.append(String(m["fid"]))
+				var hit := 0
 				for oid in LazyFx.g("Friends").all():
-					if oid != fid and String(LazyFx.g("Friends").all()[oid].get("status", "")) == "":
+					var of: Dictionary = LazyFx.g("Friends").all()[oid]
+					if oid == fid or String(of.get("status", "")) != "":
+						continue
+					if oid in kin:
+						LazyFx.g("Friends").add_bond(oid, -40, true)
+						hit += 1
+					elif not war and String(of.get("village", "")) == fvid:
 						LazyFx.g("Friends").add_bond(oid, -30, true)
-				Hud.msg("%s'in ölüm haberi köye yayıldı. Dostların senden uzaklaşıyor." % f["name"], Color(1, 0.5, 0.45), 5.0)
+						hit += 1
+				if hit > 0:
+					Hud.msg("%s'in ölüm haberi %s'ye yayıldı. Oradaki tanıdıkların senden uzaklaşıyor." % [f["name"], Game.village(fvid).get("name", fvid)], Color(1, 0.5, 0.45), 5.0)
 			commit(KILL_CIV if vc["civ"] else KILL, "Bir köylüyü öldürdün" if vc["civ"] else "Bir köy ninjasını öldürdün", n.global_position)
 	guards = guards.filter(func(g): return is_instance_valid(g) and not g.is_dead())
 	# aranma puanı: köy dışında ve muhafızlar yokken yavaşça düşer

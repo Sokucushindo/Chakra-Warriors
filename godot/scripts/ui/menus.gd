@@ -4827,6 +4827,10 @@ static func region_map(main: Node) -> void:
 		if bool(l.get("important", false)) and not imp_seen.has(l["name"]):   # aynı addan yalnız en yakını (iki kule kapısı, iki han)
 			imp_seen[l["name"]] = true
 			imp.append(l)
+	if LazyFx.g("PlayerOrg").exists() or Orgs.is_rogue():
+		# kendi örgütünün / kaçak sığınağın her zaman listede (oyuncu bildirimi: işaret bir kez konuyordu, başka hedef seçilince kayboluyordu)
+		imp.push_front({"pos": Orgs.hideout_pos(), "name": LazyFx.g("Lang").t("Örgütün sığınağı") if LazyFx.g("PlayerOrg").exists() else LazyFx.g("Lang").t("Sığınak"),
+			"glyph": "◆", "col": Color(0.95, 0.78, 0.42)})
 	var rest: Array = lms.filter(func(l): return not bool(l.get("important", false)))
 	var shown := []
 	if not imp.is_empty():
@@ -4972,6 +4976,11 @@ static func world_map(main: Node) -> void:
 	scroll.add_child(sv)
 	sv.add_child(LazyFx.g("UI").header("HIZLI SEYAHAT", 18))
 	sv.add_child(LazyFx.g("UI").label("Keşfettiğin köylere, haritadaki bölgelere ve yerlere ışınlan.", 13, LazyFx.g("UI").MUTED))
+	if Orgs.is_rogue():   # 2026-12-05 Discord: büyük köyler listede yoktu, oyuncu nedenini bilmiyordu
+		var rl = LazyFx.g("UI").label(LazyFx.g("Lang").t("Kaçak ninjasın: gizli köylere (%s dahil) ışınlanamazsın. Affedilmek için köy kapısındaki nöbetçiyle konuş.") % Game.village(String(Orgs.flags().get("rogue_from", Progress.home()))).get("name", ""), 13, Color(1, 0.5, 0.45))
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.custom_minimum_size.x = side_w - 40
+		sv.add_child(rl)
 	for v in Game.world_info["villages"]:
 		var visited: bool = v["id"] in Game.profile.get("visited", [])
 		if not visited:
