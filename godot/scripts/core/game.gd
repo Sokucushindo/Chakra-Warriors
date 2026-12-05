@@ -1619,8 +1619,8 @@ func apply_graphics() -> void:
 	if env:
 		env.sun.shadow_enabled = bool(settings["shadows"])
 		env.sun.directional_shadow_max_distance = [80.0, 120.0, 170.0][q]
-		env.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		env.sun.directional_shadow_split_1 = 0.1 if q < 2 else 0.04   # 2 kademede tek sınır: dar tutulursa geri kalan alan bulanır
+		env.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # her kalitede 2 kademe (4 kademe gölge geçişini ikiye katlıyordu)
+		env.sun.directional_shadow_split_1 = 0.1   # 2 kademede tek sınır: dar tutulursa geri kalan alan bulanır
 		# yüksek kalitede gölge süzgeci bir kademe yukarı: orta kademe gölge içinde kumlanma (parazit) yapıyordu (~1.5-2 ms)
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 2 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)   # ev içi lamba gölgesi: düşük kademe kenarı noktalı yapıyordu

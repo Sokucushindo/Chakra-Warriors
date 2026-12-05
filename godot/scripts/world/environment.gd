@@ -147,13 +147,12 @@ func _ready() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = Game.settings["shadows"]
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # 4 kademe -> 2 (gölge geçişi yarıya iner)
 	sun.directional_shadow_max_distance = 170.0   # 220 -> 170: aynı gölge haritası daha dar alana, yakında keskin + ucuz
 	sun.directional_shadow_blend_splits = true    # katman sınırında gölge kalitesi sıçramasın
 	sun.directional_shadow_fade_start = 0.75      # uzak uçta gölge yavaşça söner (çizgi gibi kesilmesin)
 	sun.shadow_blur = 0.4                         # 1.2: bacak/kol gölgesi tek lekeye dağılıyordu
-	sun.directional_shadow_split_1 = 0.04         # ilk kademe ~7 m: karakter dibindeki gölge ayrıntılı (0.1 = 17 m idi)
-	sun.directional_shadow_split_2 = 0.12
+	sun.directional_shadow_split_1 = 0.1          # 2 kademede tek sınır: dar tutulursa geri kalan alan bulanır
 	sun.light_angular_distance = 0.1              # 0.5: yerden yüksek uzuvların gölgesi dağılıyordu (anime: keskin kenar)
 	add_child(sun)
 	# gölge süzgeci: yüksek kalitede bir kademe yukarı (orta kademe gölge içinde kumlanma yapıyordu); Game.apply_graphics de aynısını yapar
