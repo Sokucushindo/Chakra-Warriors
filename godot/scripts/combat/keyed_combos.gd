@@ -138,6 +138,9 @@ const TABLE := {
 	"style_rinnegan": [preload("res://scripts/combat/style_rinnegan_anim.gd"), 1.0],
 	"style_temel": [preload("res://scripts/combat/storm_moves.gd"), 1.0],   # arena: temel silahsız kombo
 	"style_tip": [preload("res://scripts/combat/style_tip_anim.gd"), 1.1],
+	# silah duruşları (WeaponStance): kılıç ailesinde Hafif = ters tutuş, Ağır = iki elle
+	"ken_gyaku": [preload("res://scripts/combat/ken_gyaku_anim.gd"), 1.0],
+	"ken_ryote": [preload("res://scripts/combat/ken_ryote_anim.gd"), 1.0],
 	"style_kakuzu": [preload("res://scripts/combat/style_kakuzu_anim.gd"), 0.95],
 	"style_jashin": [preload("res://scripts/combat/style_jashin_anim.gd"), 1.0],
 	"style_hachibi": [preload("res://scripts/combat/style_hachibi_anim.gd"), 1.0],
@@ -169,7 +172,7 @@ const TABLE := {
 ## uzun menzil silahları: yapay zekâ uzakta durup atar (Enemy._chase)
 const RANGED := ["ei_yumi", "igne_tufegi", "kunai_hasshaki", "enmaku_kote", "shinobigote", "katoringu", "fuma_shuriken", "kyodai_shuriken", "fuma_makimono", "senbon", "mateki", "yumi", "arbalet", "fukiya", "sapan", "bilek_senbon"]   # mateki: genjutsu flütü, uzakta durup çalar
 ## silah ağırlığı (0 hafif .. 1 ağır): kol/silah yaylanması (PoseOverlay.key_mass) — ağır silah gecikip taşar
-const MASS := {"temari_ogi": 0.65, "uc_tirpan": 1.0, "samehada": 0.9, "kabutowari": 0.9, "shibuki": 0.85, "gunbai": 0.8, "raijin": 0.35, "kunai": 0.1,
+const MASS := {"ken_gyaku": 0.15, "ken_ryote": 0.6, "temari_ogi": 0.65, "uc_tirpan": 1.0, "samehada": 0.9, "kabutowari": 0.9, "shibuki": 0.85, "gunbai": 0.8, "raijin": 0.35, "kunai": 0.1,
 	"yumi": 0.12, "arbalet": 0.5, "fukiya": 0.06, "sapan": 0.05, "bilek_senbon": 0.08, "kyomei_supika": 0.3, "amagasa": 0.18, "sasumata": 0.45, "konbo": 0.92, "kanabo": 1.0, "ono": 0.88, "tate": 0.3, "katar": 0.12, "natato": 0.9, "oni_kote": 0.6, "kunai_to": 0.3, "kaeri_yari": 0.12, "kusari_fundo": 0.22, "kurosawa": 0.32, "tekko": 0.18, "shinobigote": 0.1, "katoringu": 0.8, "nunoboko": 0.5, "flail": 0.7, "kusari_fubo": 0.25, "cift_tirpan": 0.55, "nester": 0.04, "kunai_hasshaki": 0.42, "enmaku_kote": 0.15, "igne_tufegi": 0.12, "dako": 0.25, "tsurukame": 0.5, "jidanda": 0.95, "hasami_kote": 0.72, "soha_kote": 0.16, "doriru_ude": 0.95, "kajiki_mori": 0.5, "ei_yumi": 0.15, "hono_ken": 0.62, "gariando": 0.34, "fujaku": 0.14, "kuwa": 0.6, "naitosodo": 0.25, "hiraki_tate": 0.2, "nobi_ude": 0.55, "sekka_kote": 0.25, "tenro_doriru": 0.7, "ryujin": 0.25, "jo": 0.25, "chakra_oltasi": 0.1, "shakujo": 0.55, "sai": 0.2, "chakra_bicak": 0.25, "ruzgar_bicak": 0.1, "hiraishin_kunai": 0.15, "homatsu_kiseru": 0.3, "kusanagi": 0.35, "chokuto": 0.35, "kusarigama": 0.55, "fuma_shuriken": 0.4, "kyodai_shuriken": 1.0, "fuma_makimono": 0.15, "nuibari": 0.25, "savas_cekici": 1.0, "zincirli_kunai": 0.3, "tonfa": 0.3, "bashosen": 0.35, "kubikiribocho": 0.95, "yagura_sopa": 0.4, "yelpaze": 0.6, "kongo_asa": 0.45, "kama": 0.75, "pence": 0.15, "senbon": 0.05, "hiramekarei": 0.7, "bo": 0.35, "kiba": 0.25, "nanato": 0.3, "kokuto": 0.3, "shichiseiken": 0.75, "johyo": 0.2, "nunchaku": 0.15, "mizrak": 0.4, "kamci": 0.12, "sansetsukon": 0.35, "tanto": 0.1, "hakko_chakura_to": 0.08, "mateki": 0.06, "wakizashi": 0.25, "nodachi": 0.7, "musta": 0.15, "raikage_kote": 0.15,
 	"style_juken": 0.08, "style_akimichi": 0.65, "style_inuzuka": 0.12, "style_kaguya": 0.2,
 	"style_uchiha": 0.1, "style_hozuki": 0.3, "style_aburame": 0.05, "style_jugo": 0.7,
@@ -183,7 +186,7 @@ static func mass(id: String) -> float:
 
 
 ## iki elli adımlarda sol elin sağ yumruktan sap boyunca uzaklığı
-const TWO_OFF := {"kama": 0.55, "bo": 0.45, "mizrak": 0.45, "shakujo": 0.45, "jo": 0.34, "kuwa": 0.46, "kajiki_mori": 0.5, "jidanda": 0.3, "kunai_hasshaki": 0.3, "cift_tirpan": 0.4, "nunoboko": 0.42, "katoringu": 0.34, "natato": 0.3, "ono": 0.46, "sasumata": 0.5, "konbo": 0.36, "kanabo": 0.42, "arbalet": 0.3, "fukiya": 0.3, "kongo_asa": 0.5, "savas_cekici": 0.45, "uc_tirpan": 0.42, "shibuki": 0.2, "samehada": 0.3, "homatsu_kiseru": 0.3}   # shibuki: sağ el sapın arka ucunda, sol el önde (ruloya yakın)
+const TWO_OFF := {"ken_ryote": -0.12, "kama": 0.55, "bo": 0.45, "mizrak": 0.45, "shakujo": 0.45, "jo": 0.34, "kuwa": 0.46, "kajiki_mori": 0.5, "jidanda": 0.3, "kunai_hasshaki": 0.3, "cift_tirpan": 0.4, "nunoboko": 0.42, "katoringu": 0.34, "natato": 0.3, "ono": 0.46, "sasumata": 0.5, "konbo": 0.36, "kanabo": 0.42, "arbalet": 0.3, "fukiya": 0.3, "kongo_asa": 0.5, "savas_cekici": 0.45, "uc_tirpan": 0.42, "shibuki": 0.2, "samehada": 0.3, "homatsu_kiseru": 0.3}   # shibuki: sağ el sapın arka ucunda, sol el önde (ruloya yakın)
 
 
 const ShakujoFX = preload("res://scripts/combat/fx/shakujo_fx.gd")
@@ -367,13 +370,14 @@ static func mods(id: String, i: int) -> Dictionary:
 			return {"lunge_mul": 0.0, "special": "", "knock": 1.0, "reach_add": -9.0}
 		"style_kil":   # orta-uzak: el değmez, tüm hasar kil figürlerden (on_strike)
 			return {"lunge_mul": 0.0, "special": "", "knock": 1.0, "reach_add": -9.0}
-		"style_kapi":   # yakın Gōken; 5-6 kapı teknikleri uzaktan da (alev yumrukları, kaplan)
-			var m = {"lunge_mul": 0.8, "special": "", "knock": 5.0, "reach_add": 0.5}
+		"style_kapi":   # saf Gōken taijutsu (Lee / Guy): temaslı tekmeler, kombo içinde jutsu yok
+			var m = {"special": "", "knock": 1.0}
 			match i:
-				0: m.merge({"knock": 8.0})
-				1: m.merge({"knock": 2.0, "stun": 0.5})
-				2: m.merge({"knock": 1.0, "launch": 9.0, "heavy": true})
-				3, 4, 5: m.merge({"lunge_mul": 0.0, "reach_add": -9.0})
+				1: m.merge({"knock": 4.0})
+				2: m.merge({"knock": 1.0, "stun": 0.6})   # Reppū: ayağı süpürülen sendeler
+				3: m.merge({"knock": 1.0, "stun": 0.5})   # Shōfū: çeneye ön tekme, rakip yerde kalır (kombo yerde sürer)
+				4: m.merge({"knock": 5.0})
+				5: m.merge({"knock": 16.0, "launch": 4.0, "heavy": true})   # Gōriki Senpū: uçurur
 			return m
 		"style_nara":   # orta menzil: el değmez, tüm etki gölgeden (on_strike)
 			return {"lunge_mul": 0.0, "special": "", "knock": 1.0, "reach_add": -9.0}
@@ -3970,17 +3974,7 @@ static func _style_start(id: String, i: int, who: Node3D) -> void:
 		"style_kil":
 			ov.fist = {"Right": -0.8, "Left": -0.8} if i != 5 else {"Right": 0.6, "Left": 0.2}   # avuç ağızları açık; Katsu: iki parmak mühürü
 		"style_kapi":
-			ov.fist = {"Right": 1.0, "Left": 1.0} if i != 5 else {"Right": -0.9, "Left": -0.9}
-			if i == 3 and who is CharacterBody3D:   # Kage Buyō: havaya kalkan rakibin peşinden sıçra
-				who.velocity.y = 9.0
-				var tgk = _near_foe(who, 6.0)
-				if tgk:
-					var dk = tgk.global_position - who.global_position
-					dk.y = 0
-					who.velocity.x = dk.x * 1.4
-					who.velocity.z = dk.z * 1.4
-			elif i >= 4:   # kapılar açılır: bedenden yeşil buhar (Sekiz Kapı aurası)
-				FX.aura(who, Color(0.45, 1.0, 0.45), 1.0, Vector3(0, 0.9, 0), 0.9)
+			ov.fist = {"Right": 1.0, "Left": 1.0}
 		"style_nara":
 			ov.fist = {"Right": 0.5, "Left": 0.5} if i in [2, 5] else {"Right": -0.6, "Left": -0.6}   # Ne mühürü / açık el
 		"style_hatake":
@@ -5906,51 +5900,7 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 					tw.tween_callback(doll.queue_free)
 					Combat.popup_text(who.global_position + Vector3.UP * 2.4, "Katsu!", Color(1.0, 0.95, 0.85))
 		"style_kapi":
-			var tg = _near_foe(who, 14.0)
-			match i:
-				0, 1:   # tekme rüzgârı
-					LazyFx.g("WindFX").streak(func(u: float) -> Vector3:
-						var a = lerpf(1.2, -1.2, u) * (1.0 if i == 0 else -1.0)
-						return who.global_position + Vector3.UP * (1.3 if i == 0 else 0.3) + (f * cos(a) - side * sin(a)) * 1.6, 0.18, 0.12, Color(0.9, 1.0, 0.92, 0.9), 0.0, 12)
-				3:   # topuk inişi
-					var g = who.global_position + f * 0.6
-					g.y = Game.ground_height(g.x, g.z)
-					VFX.cracks(g, 2.4)
-					VFX.debris(g + Vector3.UP * 0.3, Color(0.55, 0.5, 0.42), 8, 5.0, 0.3)
-					Combat.hit_sphere(who, g + Vector3.UP * 0.6, 2.2, _kinfo(dmg, 1.4, {"element": "", "knock": 6.0, "launch": -4.0, "kind": "heavy", "melee": true}))
-					_shake(who, 0.4)
-				4:   # Asakujaku: sırttan tavuskuşu yelpazesi gibi açılan alevli yumruklar hedefe yağar (gerçek p_asakujaku görünüşü)
-					var aim = (tg.global_position + Vector3.UP) if tg else who.global_position + f * 8.0 + Vector3.UP
-					for k in 10:
-						var a2 = lerpf(-1.2, 1.2, k / 9.0)
-						var from = who.global_position + Vector3.UP * 1.3 + (side * sin(a2) + Vector3.UP * cos(a2)) * 1.4 - f * 0.3
-						who.get_tree().create_timer(k * 0.04).timeout.connect(func():
-							var fb = VFX.fireball(0.45)
-							who.get_tree().current_scene.add_child(fb)
-							fb.global_position = from
-							var to = aim + side * randf_range(-0.7, 0.7) + Vector3.UP * randf_range(-0.4, 0.6)
-							var tw = fb.create_tween()
-							tw.tween_property(fb, "global_position", to, 0.18)
-							tw.tween_callback(func():
-								FX.burst(to, {"amount": 8, "life": 0.25, "tex": FX.tex_spark, "size": 0.3, "vmin": 3.0, "vmax": 7.0, "spread": 180.0, "colors": [Color(1, 0.95, 0.6, 1), Color(1, 0.4, 0.1, 0)]})
-								if is_instance_valid(who):
-									Combat.hit_sphere(who, to, 1.0, _kinfo(dmg, 0.25, {"element": "katon", "knock": 1.5, "kind": "light", "burn": 1.0})))
-							tw.tween_callback(fb.queue_free))
-				5:   # Hirudora: avuçtan kaplan başı hava basıncı (gerçek _tiger_head modeli)
-					var pjh = LazyFx.g("PathJutsu").get_pinst()
-					if pjh:
-						var node = pjh._tiger_head(1.1)
-						who.get_tree().current_scene.add_child(node)
-						var st0 = who.global_position + Vector3.UP * 1.4 + f * 1.4
-						node.global_position = st0
-						node.look_at(st0 + f, Vector3.UP)
-						node.scale = Vector3.ONE * 0.2
-						var tw2 = node.create_tween()
-						tw2.tween_property(node, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK)
-						tw2.parallel().tween_property(node, "global_position", st0 + f * 12.0, 0.5)
-						tw2.tween_callback(node.queue_free)
-					Combat.hit_zone(who, who.global_position, f, 12.0, 20.0, 3.0, _kinfo(dmg, 2.0, {"element": "", "knock": 18.0, "launch": 5.0, "kind": "heavy"}))
-					_shake(who, 0.6)
+			pass   # saf taijutsu: vuruş anında efekt yok (temas tepkisi ortak darbe sisteminden)
 		"style_nara":
 			var tg = _near_foe(who, minf(12.0, Jutsu.shadow_reach()))
 			if tg == null:

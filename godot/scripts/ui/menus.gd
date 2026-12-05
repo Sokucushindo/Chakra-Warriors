@@ -4498,7 +4498,7 @@ static func shop_screen(title: String, entries: Array, buy: Callable, sell := Ca
 	var sel = {}
 	for e in entries:
 		var acc: Color = LazyFx.g("UI").RARITY[int(e.get("rarity", 0))]
-		var t = _tile(e["view"].call(), "%s — %d" % [e["name"], int(e["price"])], acc if not e.get("locked", false) else Color(1, 1, 1, 0.12), e["id"] == _shop_sel, func():
+		var t = _tile(e["view"].call(), "%s — %d" % [LazyFx.g("Lang").t(String(e["name"])), int(e["price"])], acc if not e.get("locked", false) else Color(1, 1, 1, 0.12), e["id"] == _shop_sel, func():
 			_shop_sel = e["id"]
 			shop_screen(title, entries, buy), 132, ("∞" if e.get("unlimited", false) else "x%d" % int(e["owned"])) if int(e.get("owned", 0)) > 0 else "")
 		if e.get("locked", false):
@@ -4612,7 +4612,7 @@ static func sell_screen(title: String, buyer: String, back: Callable) -> void:
 		var view = LazyFx.g("Thumbs").gear_view(e["id"], 96) if e["type"] == "gear" else LazyFx.g("Thumbs").item_view(e["id"], 96)
 		var acc: Color = LazyFx.g("UI").RARITY[int(e.get("rarity", 0))]
 		var badge = "∞" if e.get("unlimited", false) else ("x%d" % int(e["owned"]) if int(e["owned"]) > 1 else "")
-		var t = _tile(view, "%s — %d" % [e["name"], int(e["price"])], acc if e["reason"] == "" else Color(1, 1, 1, 0.12), k == _sell_sel, func():
+		var t = _tile(view, "%s — %d" % [LazyFx.g("Lang").t(String(e["name"])), int(e["price"])], acc if e["reason"] == "" else Color(1, 1, 1, 0.12), k == _sell_sel, func():
 			if _sell_sel != k:
 				_sell_qty = 1
 			_sell_sel = k

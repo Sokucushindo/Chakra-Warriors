@@ -8,12 +8,17 @@ var item := {}
 var center := Vector3.ZERO
 
 
-## Köyün mezarlık yeri (harita [x, y]); bir kez seçilip kayda yazılır
-static func pos_of(v_id: String) -> Vector3:
+## Köyün mezarlık yeri (harita [x, y]); bir kez seçilip kayda yazılır.
+## 2026-12-05 (Discord "the cemetery ......"): köyler baştan yapılınca eski "kapı dışı sur + 45 m" noktası Suna'da plato duvarının
+## üstüne, başka köylerde yapıların içine düşüyordu. Yeni seçim: köy kenarı kuşağında (içeriden dışarıya) DÜZ (eğim < 1.4 m),
+## köy zemini yüksekliğinde (plato / yamaç üstü değil), yoldan uzak, alanında hiç çarpışma (bina, duvar, kaya, ağaç) olmayan ilk yer.
+## Köy daha kurulmamışsa (çarpışma yok) sonuç kayda yazılmaz, köy kurulunca yeniden seçilir. Eski kayıtlar "graveyards2" ile yeniden seçilir.
+static var _lv_slope := 1.4
+static func pos_of(v_id: String, force := false) -> Vector3:
 	var fl: Dictionary = Game.profile.get("flags", {})
-	if not fl.has("graveyards"):
-		fl["graveyards"] = {}
-	var g: Dictionary = fl["graveyards"]
+	if not fl.has("graveyards2"):
+		fl["graveyards2"] = {}
+	var g: Dictionary = fl["graveyards2"]
 	if g.has(v_id):
 		return Game.from_map(Vector2(float(g[v_id][0]), float(g[v_id][1])))
 	var v = Game.village(v_id)
@@ -21,20 +26,132 @@ static func pos_of(v_id: String) -> Vector3:
 		return Vector3.INF
 	var c = Vector2(float(v["x"]), float(v["y"]))
 	var r = float(v["r"])
-	var wall = (r - 40.0) if v_id == "konoha" else r * 0.95
+	var cw: Vector3 = Game.from_map(c)
+	var h0: float = _base_h(cw, r)
 	var gates: Array = v.get("gates", [180.0])
 	var ga = deg_to_rad(float(gates[0] if not gates.is_empty() else 180.0))
-	var out = Vector2(sin(ga), cos(ga))
-	var side = Vector2(out.y, -out.x)
-	var best = c + out * (wall + 45.0) + side * 40.0
-	for k in 12:
-		var q = c + out * (wall + 40.0 + (k % 3) * 8.0) + side * (40.0 + int(k / 3) * 12.0) * (1.0 if k % 2 == 0 else -1.0)
-		var w = Game.from_map(q)
-		if Game.road_dist(w.x, w.z) > 18.0 and Game.terrain_height(q.x, -q.y) > 0.8:
-			best = q
+	var ss = null
+	if Game.player and Game.player.is_inside_tree():
+		ss = Game.player.get_world_3d().direct_space_state
+	var built: bool = ss != null and (village_ready(v_id) or force)
+	var best = c + Vector2(sin(ga), cos(ga)) * (r + 60.0)
+	var found := false
+	_lv_slope = 99.0   # hiç aday yoksa yedek nokta yeniden denetimde taşınmaz (sonsuz yeniden kurma olmasın)
+	# sıkıdan gevşeğe (yol payı, eğim, köy zemininden yükseklik farkı); yapı çakışması hiçbir aşamada kabul edilmez
+	for lv in [[20.0, 1.4, 4.0], [10.0, 2.2, 8.0], [6.0, 3.2, 14.0]]:
+		for f in [1.08, 1.16, 1.26, 1.4, 1.55, 0.95, 0.9, 0.82, 0.74, 0.66, 0.58]:   # önce kapı dışı (kanon), olmazsa köy içi
+			for k in 24:
+				var a: float = ga + (k + 1) / 2 * (1.0 if k % 2 == 0 else -1.0) * TAU / 24.0
+				var q: Vector2 = c + Vector2(sin(a), cos(a)) * r * f
+				if _ok(q, h0, ss, lv):
+					best = q
+					_lv_slope = float(lv[1])
+					found = true
+					break
+			if found:
+				break
+		if found:
 			break
-	g[v_id] = [best.x, best.y]
+	if not found:   # hiçbir aşama tutmadı: en düz, susuz, yapısız aday (kapı dışı sabit nokta yamaca / yola düşüyordu: Ame)
+		var bs := 1e9
+		for f in [1.08, 1.16, 1.26, 1.4, 0.95, 0.9, 0.82, 0.74]:
+			for k in 24:
+				var q: Vector2 = c + Vector2(sin(k * TAU / 24.0), cos(k * TAU / 24.0)) * r * f
+				var sl := _ok_slope(q, ss)
+				if sl < bs:
+					bs = sl
+					best = q
+		_lv_slope = bs
+	if built:
+		g[v_id] = [best.x, best.y, _lv_slope + 0.2]   # 3.: seçildiği aşamanın eğim sınırı (yeniden denetimde aynı ölçü)
 	return Game.from_map(best)
+
+
+## Köy tamamen kuruldu mu (yapılar + çarpışma + düzlenmiş arazi): köy akışının "bitti" kaydı
+static func village_ready(v_id: String) -> bool:
+	return VillageRuin._root_of(v_id) != null
+
+
+## Köy zemini: merkez çevresindeki arazinin ortancası (merkezde yapı / göl olabilir)
+static func _base_h(cw: Vector3, r: float) -> float:
+	var hs := []
+	for k in 16:
+		var a := k * TAU / 16.0
+		for f in [0.3, 0.6]:
+			hs.append(Game.terrain_height(cw.x + sin(a) * r * f, cw.z + cos(a) * r * f))
+	hs.sort()
+	return hs[hs.size() / 2]
+
+
+static func _hits(ss, at: Vector3, half: Vector3, n := 1) -> Array:
+	var sh := BoxShape3D.new()
+	sh.size = half * 2.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.transform = Transform3D(Basis.IDENTITY, at)
+	q.collision_mask = 1
+	if Game.player:
+		q.exclude = [Game.player.get_rid()]
+	return ss.intersect_shape(q, n)
+
+
+## Kayıtlı mezarlık yeri hâlâ düz mü (köy arazisi mezarlık kurulduktan sonra şekillenebiliyor: Ame); değilse kayıt silinir
+static func still_ok(v_id: String) -> bool:
+	var g: Dictionary = Game.profile.get("flags", {}).get("graveyards2", {})
+	if not g.has(v_id):
+		return true
+	var w: Vector3 = Game.from_map(Vector2(float(g[v_id][0]), float(g[v_id][1])))
+	var lo := 1e9
+	var hi := -1e9
+	for ix in [-16.0, 0.0, 16.0]:
+		for iz in [-12.0, 0.0, 12.0]:
+			var h := Game.terrain_height(w.x + ix, w.z + iz)
+			if Game.ground_height(w.x + ix, w.z + iz) > h + 0.05:
+				hi = 1e9   # su basmış
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+	if hi - lo <= (float(g[v_id][2]) if (g[v_id] as Array).size() > 2 else 1.6):
+		return true
+	g.erase(v_id)
+	return false
+
+
+## Yedek seçim ölçüsü: eğim (su ya da yapı varsa çok büyük)
+static func _ok_slope(q: Vector2, ss) -> float:
+	var w: Vector3 = Game.from_map(q)
+	var lo := 1e9
+	var hi := -1e9
+	for ix in [-16.0, 0.0, 16.0]:
+		for iz in [-12.0, 0.0, 12.0]:
+			var h := Game.terrain_height(w.x + ix, w.z + iz)
+			if Game.ground_height(w.x + ix, w.z + iz) > h + 0.05 or h < 0.8:
+				return 1e9
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+	if ss != null and not _hits(ss, Vector3(w.x, hi + 2.2, w.z), Vector3(16.0, 2.0, 12.0)).is_empty():
+		return 1e9
+	return hi - lo
+
+
+## Mezarlık alanı (28 x 20 m + 3 m pay) uygun mu
+static func _ok(q: Vector2, h0: float, ss, lv := [20.0, 1.4, 4.0]) -> bool:
+	var w: Vector3 = Game.from_map(q)
+	if Game.road_dist(w.x, w.z) < float(lv[0]):
+		return false
+	var lo := 1e9
+	var hi := -1e9
+	for ix in [-16.0, 0.0, 16.0]:
+		for iz in [-12.0, 0.0, 12.0]:
+			var h := Game.terrain_height(w.x + ix, w.z + iz)
+			if Game.ground_height(w.x + ix, w.z + iz) > h + 0.05:
+				return false   # su
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+	if hi - lo > float(lv[1]) or absf((hi + lo) * 0.5 - h0) > float(lv[2]) or lo < 0.8:
+		return false
+	if ss != null and not _hits(ss, Vector3(w.x, hi + 2.2, w.z), Vector3(16.0, 2.0, 12.0)).is_empty():
+		return false
+	return true
 
 
 static func dead_of(v_id: String) -> Array:
@@ -47,9 +164,9 @@ static func dead_of(v_id: String) -> Array:
 	return out
 
 
-func build(v_id: String) -> void:
+func build(v_id: String, force := false) -> void:
 	vid = v_id
-	center = pos_of(v_id)
+	center = pos_of(v_id, force)
 	center.y = Game.ground_height(center.x, center.z)
 	global_position = center
 	var b = MB.new()

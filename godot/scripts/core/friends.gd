@@ -2312,6 +2312,7 @@ func _act_end(msg: String) -> void:
 ## Dost ölünce ~4 dk sonra köyünün mezarlığında cenaze töreni; gelirsen tören oynar (rahip, aile, yas tutanlar, son sözler).
 ## Tören bitince ya da 40 dk geçince defnedilir: İlişkiler listesinden düşer, mezar taşında adı kalır.
 const EPITAPHS := ["Ateşin İradesi onda yaşadı", "Son nefesine kadar savaştı", "Arkadaşlarını korurken düştü", "Huzur içinde uyu", "Gölgesi köyü korumaya devam ediyor"]
+var _gy_wait := {}   # köy -> mezarlık için köyün kurulmasını bekleme süresi (sn)
 var graves := {}       # köy -> Graveyard düğümü
 var funeral := {}      # süren tören
 
@@ -2376,10 +2377,24 @@ func _graves_tick() -> void:
 	for v in Game.world_info.get("villages", []):
 		var vid = String(v["id"])
 		var near = Game.to_map(pp).distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v["r"]) + 600.0
+		# mezarlık yeri köy TAMAMEN kurulunca seçilir (yoksa henüz yüklenmemiş yapıların / düzlenmemiş arazinin üstüne düşer);
+		# köy kayıt vermezse 30 sn sonra yine kurulur
+		var gk := false
+		if near and graves.has(vid) and is_instance_valid(graves[vid]) and Time.get_ticks_msec() - int(graves[vid].get_meta("chk", 0)) > 5000:
+			graves[vid].set_meta("chk", Time.get_ticks_msec())   # arazi parça parça yüklenir (Ame suyu / eğimi sonradan gelir): 5 sn'de bir zemine bak
+			if not LazyFx.g("Graveyard").still_ok(vid):
+				graves[vid].queue_free()   # köy kurulunca arazi değişti (eğim): mezarlık yeniden yerleşir
+				graves.erase(vid)
 		if near and not graves.has(vid):
+			_gy_wait[vid] = float(_gy_wait.get(vid, 0.0)) + 1.0
+			gk = Game.profile.get("flags", {}).get("graveyards2", {}).has(vid) or LazyFx.g("Graveyard").village_ready(vid) or float(_gy_wait[vid]) > 30.0
+		elif not near:
+			_gy_wait.erase(vid)
+		if gk:
 			var g = LazyFx.g("Graveyard").new()
 			get_tree().current_scene.add_child(g)
-			g.build(vid)
+			g.set_meta("born", Time.get_ticks_msec())
+			g.build(vid, true)
 			graves[vid] = g
 		elif not near and graves.has(vid):
 			if is_instance_valid(graves[vid]):

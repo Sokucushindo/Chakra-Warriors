@@ -10,6 +10,7 @@ const C = preload("res://scripts/combat/style_common.gd")
 const F = preload("res://scripts/combat/style_legs.gd")
 
 static var _cache := {}
+const STYLE_BRANCH := {"style_kapi": preload("res://scripts/combat/style_kapi_anim.gd")}
 
 
 ## Sağ-sol ayna: kemik adlarında Left/Right yer değiştirir, yönlerin x'i ters döner
@@ -33,7 +34,18 @@ static func _legs(a: Dictionary, b: Dictionary) -> Dictionary:
 
 
 ## Temel silahsız kombo (KeyedCombos "style_temel"): oyuncu ve düşman aynı adımları kullanır
+static var use_old := false   # ölçüm: eski sürümle karşılaştırma
+
+
 static func steps() -> Array:
+	if use_old:
+		return steps_old()
+	# 2026-12-05: gövde mekaniğiyle baştan (kalça-göğüs zinciri, IK uzuvlar, video kaynaklı) — combat/temel_bm.gd
+	return preload("res://scripts/combat/temel_bm.gd").steps()
+
+
+## Eski el yapımı yön anahtarlı sürüm (karşılaştırma için duruyor)
+static func steps_old() -> Array:
 	if _cache.has("base"):
 		return _cache["base"]
 	var st = [
@@ -140,7 +152,12 @@ static func _armed(branch: String) -> Array:
 
 ## Kombo dalı adımları: anahtarlar + dövüş değerleri (dmg yumruk kombosu ölçeğinde; oyuncu silah / ustalık çarpanını ekler)
 ##  launch : rakibi havaya kaldırır   float : havadaki rakibi asılı tutar   spike : rakibi yere çakar   down : yere serer
-static func moves(branch: String, armed := false) -> Array:
+static func moves(branch: String, armed := false, style := "") -> Array:
+	# tarzın kendi dalı (Sekiz Kapı: Shōfū ile kaldır, havada Gōken tekmeleri, Reppū ile ser): yoksa ortak dal
+	if not armed and STYLE_BRANCH.has(style):
+		var sm: Array = STYLE_BRANCH[style].branch_moves(branch)
+		if not sm.is_empty():
+			return sm
 	if armed:
 		if not _cache.has(branch + "_w"):
 			_cache[branch + "_w"] = _armed(branch)
@@ -204,5 +221,24 @@ static func moves(branch: String, armed := false) -> Array:
 					C.t(0.64, 0.35, 0, 4, C.R_GUARD, C.L_GUARD, F.FIGHT),
 				]},
 			]
+	# yerdeki dallar gerçek hareket kaydından ölçülmüş anahtarlarla (temel kombo gibi); dosya yoksa yukarıdaki el yapımı kalır
+	var TB = preload("res://scripts/combat/temel_bm.gd")
+	var meas := {
+		"up": [["upper", {"dmg": 6.0, "reach": 1.7, "lunge": 4.5, "knock": 1.0, "launch": 11.0, "heavy": true}]],   # arka el aparkat: fırlatır
+		"down": [["bhook", {"dmg": 5.5, "reach": 1.7, "lunge": 4.0, "knock": 1.5, "heavy": false}],                 # gövdeye kroşe: büker
+			["axe", {"dmg": 8.0, "reach": 1.9, "lunge": 4.0, "knock": 3.0, "launch": 2.0, "down": true, "heavy": true}]],   # balta tekmesi: yere çakar
+	}
+	if meas.has(branch):
+		var mm: Array = []
+		for e in meas[branch]:
+			var d: Dictionary = TB.measured(e[0])
+			if d.is_empty():
+				mm = []
+				break
+			var o: Dictionary = d.duplicate()
+			o.merge(e[1], true)
+			mm.append(o)
+		if not mm.is_empty():
+			mv = mm
 	_cache[branch] = mv
 	return mv

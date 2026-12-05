@@ -1,4 +1,5 @@
 extends Node
+const WeaponStance = preload("res://scripts/combat/weapon_stance.gd")   # silah duruşları (Hafif / Orta / Ağır)
 ## Dövüş çekirdeği (autoload "Combat"): kapsül hitbox testleri, hasar, hit-stop, hasar sayıları, element tablosu.
 ## Her savaşçı "fighters" grubundadır ve şunları sağlar: team, radius, height, take_hit(info), is_dead()
 
@@ -309,11 +310,73 @@ func block_pass(info: Dictionary, melee_pass: float) -> float:
 	return melee_pass
 
 
+## SİLAH BLOĞU (2026-12-05, kullanıcı: "düz vuruş ve kenjutsu bloğu, stamina bitene kadar"): silahı çekili savunan düz vuruşları
+## ve kenjutsu tekniklerini hasarsız tutar, her tutuş stamina yer; stamina yetmezse blok kırılır. Ninjutsu / büyük teknik silahla
+## tutulmaz (tam geçer). Oyuncu ve yapay zekâ aynı kural (player_combat / enemy take_hit).
+const WB_LIGHT := 8.0    # hafif düz vuruş
+const WB_HEAVY := 16.0   # ağır / fırlatan vuruş
+func weapon_blockable(info: Dictionary) -> bool:
+	if not info.has("tier"):
+		return true
+	var a = info.get("attacker")
+	if a == null or not is_instance_valid(a) or not a.has_meta("jid"):
+		return info.get("melee", false)
+	if Time.get_ticks_msec() / 1000.0 - float(a.get_meta("jid_t", 0.0)) > 12.0:
+		return info.get("melee", false)
+	return String((Data.jutsu.get(String(a.get_meta("jid")), {}) as Dictionary).get("category", "")) == "kenjutsu"
+
+
+func weapon_block_cost(info: Dictionary) -> float:
+	var c := WB_HEAVY if String(info.get("kind", "light")) in ["heavy", "launch"] or float(info.get("launch", 0.0)) > 0.0 else WB_LIGHT
+	if info.has("tier"):
+		c += 5.0 * maxf(0.0, float(info["tier"]))   # kenjutsu tekniği: rütbesi büyüdükçe daha çok yorar
+	return c * WeaponStance.guard_cost(String(info.get("wst", "orta")))   # silah duruşu: Ağır bloğu çok yorar, Hafif az
+
+
 func element_mult(atk: String, dfn: String) -> float:
 	return LazyFx.g("Elements").mult(atk, dfn) * LazyFx.g("Elements").env_mult(atk)
 
 
 ## Bir noktanın savaşçının kapsülüne (boyutuna göre) değip değmediği
+## TEMAS KURALI (ölçülmüş vuruşlar): isabet vuran gerçek uzuvdan (yumruk / ayak) — o uzuv rakibin gövdesine değmeli.
+## Adımın "eff" alanı hangi uzuv; BodyMech her kare konumunu yazar. Yoksa INF (eski geniş alan kuralı kullanılır).
+const CONTACT_R := 0.2   # uzuv kalınlığı + giysi payı (kapsül gövdenin içinde kalır)
+func contact_pt(model: Node, ks) -> Vector3:
+	if not (ks is Dictionary) or not ks.has("eff") or model == null or not ("overlay" in model) or model.overlay == null:
+		return Vector3.INF
+	var bm = model.overlay._bm
+	if bm == null or not bm.eff_w.has(ks["eff"]):
+		return Vector3.INF
+	return bm.eff_w[ks["eff"]]   # bilek; yumruk boğumu / ayak sırtı payı CONTACT_R içinde
+
+
+## Uzuv şu an düşman bir gövdeye değiyor mu (yan etkisiz sınama; isabet sonra hit_sphere ile bir kez)
+func touching(attacker: Node3D, pt: Vector3, r: float) -> bool:
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f == attacker or not is_instance_valid(f):
+			continue
+		var fr0 = f.get("radius")
+		if fr0 != null and not f.has_method("hit_test"):
+			var fp0: Vector3 = f.global_position
+			var reach0: float = r + float(fr0) + 0.2
+			if absf(fp0.x - pt.x) > reach0 or absf(fp0.z - pt.z) > reach0:
+				continue
+		if f.is_dead() or not hostile(attacker, f):
+			continue
+		if capsule_hit(pt, f, r):
+			return true
+	return false
+
+
+## Yaklaşma mesafesi: vuruş anında uzvun gövde yüzeyine tam değeceği gövde-gövde boşluğu (ölçülmüş adım; yoksa -1)
+func contact_stand(model: Node, ks, my_radius: float) -> float:
+	if not (ks is Dictionary) or not ks.has("eff_fw") or model == null or model.overlay == null:
+		return -1.0
+	var bm = model.overlay._bm
+	var s: float = bm._s if bm != null and bm._s > 0.0 else 1.0
+	return maxf(0.0, float(ks["eff_fw"]) * s - model.overlay.rt_now.z - my_radius - 0.06)
+
+
 func capsule_hit(point: Vector3, f: Node3D, extra: float) -> bool:
 	if f.has_method("hit_test"):  # dev canavarlar: parça kutularıyla isabet
 		return f.hit_test(point, extra)

@@ -266,7 +266,8 @@ func take_hit(info: Dictionary) -> void:
 		state = "hitstun"
 		hitstun_len = maxf(float(info.get("hitstun", 0.62)), Combat.combo_stun(info.get("attacker"))) if Combat.storm else 0.45
 		velocity = dir * info.get("knock", 2.0) / size
-		model.play("hit" if randf() < 0.5 else "hit_head", 0.04, 1.4, true)
+		if not (model.has_method("hit_stagger") and model.hit_stagger(dir, 1.0 if heavy else 0.6)):   # gerçek sendeleme kaydı (oyuncuyla aynı)
+			model.play("hit" if randf() < 0.5 else "hit_head", 0.04, 1.4, true)
 
 
 ## Kilit kırma: chakra patlamasıyla çevresini iter, 1.6 sn sersemlemez

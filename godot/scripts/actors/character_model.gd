@@ -1,5 +1,6 @@
 class_name CharacterModel
 extends Node3D
+const WeaponStance = preload("res://scripts/combat/weapon_stance.gd")   # silah duruşları (Hafif / Orta / Ağır)
 const MeshArr = preload("res://scripts/core/mesh_arr.gd")
 const HeadV2 = preload("res://scripts/actors/head_v2.gd")
 const MaskV2 = preload("res://scripts/actors/mask_v2.gd")
@@ -1615,6 +1616,8 @@ func setup(l: Dictionary) -> void:
 	_register_forearm_lock()
 	apply_age(look.get("age", "adult"))
 	stance = _stance_for_look()
+	guard_kind = _guard_for_look()
+	_g_axes = {}
 	play("idle", 0.0)
 	_merge_rigid()
 	_queue_shadow_trim()
@@ -1865,6 +1868,8 @@ var death_lock := false
 func play(key: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 	if death_lock and key != "death":
 		return
+	if overlay != null and overlay.key_t >= 0.0 and overlay.key_anim.get("react", false) and not ("idle" in key):
+		overlay.stop_keys()   # darbe tepkisi bitmeden koşu / saldırı / düşüş başladı: tepki yumuşakça bırakılır
 	var full: String = ANIM.get(key, key)
 	if not anim.has_animation(full):
 		return
@@ -13992,8 +13997,8 @@ const GRIP_OFF := {"samehada": Vector3(0.025, 0, 0)}
 func _rest_tilt(on: bool, dt: float) -> void:
 	for w in weapons:
 		var n: Node3D = w["node"]
-		if n.get_parent() != w["hand"] or SAYA.has(w["id"]):
-			continue   # katana/wakizashi: ince namlu yüzü kapatmaz; yana yatırma kılıcı yan gösteriyordu
+		if n.get_parent() != w["hand"] or SAYA.has(w["id"]) or (_rev_k > 0.0 and w["side"] == "Right"):
+			continue   # ters tutuş: silahı _rev_hold yerleştirir; katana/wakizashi: ince namlu yüzü kapatmaz; yana yatırma kılıcı yan gösteriyordu
 		if not w.has("long"):
 			if _thr_live:
 				continue   # ölçü ana iş parçacığında alınır (_weapon_process): burada betik yükleme / mesh okuma olmaz
@@ -14266,7 +14271,7 @@ func _key_blade_sk(sk: Skeleton3D, blade: Vector3) -> void:
 			z = (skb.orthonormalized().inverse() * dir_w).normalized()
 		# EL SİLAHA UYAR: bileği, tutuş ekseni (avucun içinden geçen kabza ekseni) silahın yönüne gelecek kadar döndür.
 		# Silah avuçta hep aynı yerde kalır (parmak ucuyla tutar gibi görünmez); kalan küçük fark silahta düzeltilir.
-		var cur_z: Vector3 = pb.z
+		var cur_z: Vector3 = -pb.z if (rev_grip and w["side"] == "Right") else pb.z   # ters tutuş: serçe parmak tarafı silaha döner
 		var qh = Quaternion(cur_z.normalized(), z)
 		var hpar = sk.get_bone_parent(hb)
 		var parb: Basis = sk.get_bone_global_pose(hpar).basis if hpar >= 0 else Basis.IDENTITY
@@ -14324,6 +14329,24 @@ func flash(amount: float) -> void:
 	hit_flash = maxf(hit_flash, amount)
 
 
+## Sersemleten darbe: gerçek itilip sendeleme kaydından tepki (yöne göre, sırayla farklı kayıt). Oyuncu ve NPC aynı.
+## world_dir = darbenin itiş yönü (saldırandan kurbana). false: kayıt yok -> eski klip
+var _hr_n := 0
+func hit_stagger(world_dir: Vector3, amp: float) -> bool:
+	if overlay == null or skel == null:
+		return false
+	var d: Vector3 = skel.global_transform.basis.orthonormalized().inverse() * world_dir
+	if Vector2(d.x, d.z).length() < 0.05:
+		d = Vector3(0, 0, -1)
+	_hr_n += 1
+	var st: Dictionary = TemelBMR.hit_react(rad_to_deg(atan2(d.x, d.z)), amp, _hr_n)
+	if st.is_empty():
+		return false
+	overlay.play_keys(st, 1.0)
+	return true
+const TemelBMR = preload("res://scripts/combat/temel_bm.gd")
+
+
 ## Darbe tepkisi (dünya yönünde itiş): poz katmanında gövde/kafa savrulur
 func react(world_dir: Vector3, amp: float, head := false, up := 0.0, heavy := 0.0) -> void:
 	if overlay == null:
@@ -14338,6 +14361,63 @@ const STANCE_ID := {"kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hass
 static var TWO_HAND_IDLE := {"kunai_hasshaki": 0.26, "arbalet": 0.3, "raijin": -0.1, "shibuki": 0.2}   # shibuki: sağ el sapın arka ucunda, sol el 0.2 önde (taramada sapa 4 mm oturdu)   # silaha özel duruş
 const STANCE_OF := {"blade": "w_blade", "dual": "w_dual", "sickle": "w_dual", "claw": "w_dual", "sword": "w_sword", "heavy": "w_shoulder", "staff": "w_shoulder", "chain": "w_dual", "fan": "w_fan"}   # kusarigama alçak tek el (omuzda bıçak kafaya değmesin)
 var stance := ""
+var wstance := "orta"   # silah duruşu (WeaponStance: hafif / orta / ağır); oyuncuda profil, düşmanda kendi seçimi — sahibi yazar
+var rev_grip := false   # ters tutuş (kılıç ailesinde Hafif duruş): ağız serçe parmak tarafından çıkar
+var _rev_k := 0.0       # 0 düz .. 1 ters (elde çevirme geçişi)
+var _st_cur := ""       # şu an uygulanan bekleme pozu (duruş değişince eskisi kapanır)
+
+
+## Sağ eldeki silahın kimliği (taban + kendi) — duruş tabloları için
+func _rwid() -> Array:
+	var wid = look.get("weapon_r")
+	if wid == null or String(wid) == "":
+		return []
+	return [LazyFx.g("Gear").base_id(String(wid)), String(wid)]
+
+
+func _ws_idle() -> String:
+	for id in _rwid():
+		var p0 := WeaponStance.idle_pose(id, wstance)
+		if p0 != "":
+			return p0
+	return ""
+
+
+func _ws_guard() -> String:
+	for id in _rwid():
+		var g := WeaponStance.guard_kind(id, wstance)
+		if g != "":
+			return g
+	return ""
+
+
+func _ws_rev() -> bool:
+	for id in _rwid():
+		if WeaponStance.rev_grip(id, wstance):
+			return true
+	return false
+
+
+## Ters tutuş: sağ eldeki silah tutucunun dik ekseni etrafında 180° çevrilir (ağız serçe parmak tarafından çıkar). Geçişte silah
+## elde döner (çevirme). Anahtar animasyonda silahı _key_blade_sk yönlendirir; bu yalnız bekleme / blok / koşuda.
+func _rev_hold(dt: float) -> void:
+	var want := 1.0 if rev_grip else 0.0
+	if _rev_k <= 0.0 and want <= 0.0:
+		return
+	var k0 := _rev_k
+	_rev_k = move_toward(_rev_k, want, dt * 4.0)
+	if (k0 < 1.0 and _rev_k >= 1.0) or (k0 > 0.0 and _rev_k <= 0.0):
+		_g_axes = {}   # blok eksenleri yeniden ölçülsün (silah ters döndü)
+	for w in weapons:
+		if w["side"] != "Right" or not n_in_hand(w):
+			continue
+		var n: Node3D = w["node"]
+		var sc := n.transform.basis.get_scale()
+		var base := Basis.IDENTITY
+		if SAYA.has(w["id"]):
+			base = Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, deg_to_rad(KATANA_TIP_DOWN * (1.0 - _rev_k)))
+		n.transform.basis = (Basis(Vector3.UP, PI * _rev_k) * base).scaled(sc)
+		n.position = GRIP_OFF.get(w["id"], Vector3.ZERO)
 var fstyle := ""        # dövüş tarzı (FightingStyles kimliği; "" = duruş yok): sahibi yazar
 var fight_on := false   # savaş hâlinde mi (sahibi yazar): silahsız beklerken tarzın hazır duruşuna geçer
 
@@ -14352,6 +14432,93 @@ func _stance_for_look() -> String:
 			if not w.is_empty():
 				return STANCE_OF.get(w.get("style", ""), "")
 	return ""
+
+
+## Silahlı blok türü (PoseOverlay._weapon_guard): önce silaha özel, sonra silah tarzından
+const GUARD_ID := {"kubikiribocho": "slab", "samehada": "slab", "gunbai": "shield", "kabutowari": "slab", "shibuki": "slab", "nanato": "cross",
+	"shakujo": "pole", "kajiki_mori": "pole", "amagasa": "pole", "sasumata": "pole", "fukiya": "pole", "yumi": "pole", "ei_yumi": "pole", "sapan": "pole",
+	"arbalet": "pole", "kunai_hasshaki": "pole", "uc_tirpan": "pole", "cift_tirpan": "pole", "kusarigama": "pole",
+	"raijin": "sword", "kokuto": "sword", "kusanagi": "sword", "ruzgar_bicak": "blade"}
+const GUARD_OF := {"blade": "blade", "dual": "cross", "claw": "cross", "sickle": "cross", "chain": "pole", "sword": "sword", "heavy": "slab", "staff": "pole", "fan": "shield"}
+const GUARD_TWO := {"pole": 0.62, "sword2": -0.12}   # iki elle blok: sol el sağdaki silahın sapına (m)
+var guard_kind := ""
+var _g_axes := {}
+var _g_two := false
+
+
+## Uzun saplı kalkan silah (Gunbai): blokta el sapın üst kısmına kayar, yüzey yüzün önüne iner (kabzadan merkeze 0.12 m kalır);
+## bloktan çıkınca silah eski yerine döner
+var _gs_node: Node3D = null
+var _gs_base := Vector3.ZERO
+func _guard_slide(gk: String, gw: float) -> void:
+	var ax: Array = _g_axes.get("Right", [])
+	var want := 0.0
+	if gk == "shield" and ax.size() >= 5:
+		want = maxf(0.0, float(ax[3]) - 0.12) * gw
+	if want <= 0.0:
+		if _gs_node != null and is_instance_valid(_gs_node):
+			_gs_node.position = _gs_base
+		_gs_node = null
+		return
+	var n: Node3D = null
+	for w in weapons:
+		if w["side"] == "Right" and n_in_hand(w):
+			n = w["node"]
+	if n == null:
+		return
+	if _gs_node != n:
+		_gs_node = n
+		_gs_base = n.position
+	n.position = _gs_base - (n.transform.basis * (ax[4] as Vector3)).normalized() * want * n.transform.basis.get_scale().x
+
+
+func _guard_for_look() -> String:
+	for k in ["weapon_r", "weapon_l"]:
+		var wid = look.get(k)
+		if wid != null and wid != "":
+			if GUARD_ID.has(String(wid)):
+				return GUARD_ID[String(wid)]
+			var w: Dictionary = LazyFx.g("Gear").ITEMS.get(String(wid), {}).get("weapon", {})
+			if not w.is_empty():
+				return GUARD_OF.get(w.get("style", ""), "")
+	return ""
+
+
+## Eldeki silahların uzun / ince ekseni el kemiği uzayında (mesh kutusundan): uzun = kabzadan kütle merkezine, ince = en ince yön
+func _guard_axes() -> Dictionary:
+	var out := {}
+	for w in weapons:
+		var side := String(w["side"])
+		var n: Node3D = w["node"]
+		if out.has(side) or not is_instance_valid(n) or not n_in_hand(w) or not n.is_visible_in_tree():
+			continue
+		var box := AABB()
+		var first := true
+		var inv := n.global_transform.affine_inverse()
+		for mi in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
+			if not mi.is_visible_in_tree():
+				continue
+			var bb: AABB = (inv * mi.global_transform) * (mi as MeshInstance3D).get_aabb()
+			box = bb if first else box.merge(bb)
+			first = false
+		if first:
+			continue
+		var sz := box.size
+		var c := box.get_center()
+		var li := 0 if sz.x >= sz.y and sz.x >= sz.z else (1 if sz.y >= sz.z else 2)
+		var ti := 0 if sz.x <= sz.y and sz.x <= sz.z else (1 if sz.y <= sz.z else 2)
+		if ti == li:
+			ti = (li + 1) % 3
+		var lv := Vector3.ZERO
+		lv[li] = 1.0 if c[li] >= 0.0 else -1.0
+		if c.length() > sz[li] * 0.2:
+			lv = c.normalized()   # kabzadan kütle merkezine (yelpaze: en uzun kenar yelpazenin eni, sap değil)
+			ti = 0 if sz.x <= sz.y and sz.x <= sz.z else (1 if sz.y <= sz.z else 2)
+		var tv := Vector3.ZERO
+		tv[ti] = 1.0
+		var hb: Basis = ((w["hand"] as Node3D).transform * n.transform).basis if n.get_parent() == w["hand"] else ((w["hand"] as Node3D).transform.basis * (w["hand"] as Node3D).global_transform.basis.inverse() * n.global_transform.basis)
+		out[side] = [(hb * lv).normalized(), (hb * tv).normalized(), sz[li], c.length(), lv]
+	return out
 
 
 const SKEL_RANGE := 90.0   # bundan uzaktaki / görünmeyen modelin iskelet katmanları (duruş, silah tutuşu) her kare işlemez
@@ -14489,18 +14656,57 @@ func _process(dt: float) -> void:
 		overlay.set_pose("fstance", 1.0 if fon else 0.0)
 	if stance != "" and overlay:
 		var on = drawn and not _stowed and overlay.key_t < 0.0 and current in ["idle", "walk", "jog", "run", "air", "fall", "sword_idle"] and overlay.weights.get("ninja_run", 0.0) < 0.5 and overlay.weights.get("leap", 0.0) < 0.3
-		overlay.set_pose(stance, 1.0 if on else 0.0)
+		# silah duruşu (Hafif / Ağır) kendi bekleme pozunu getirir; duruş değişince eskisi yumuşakça kapanır
+		var stn := _ws_idle()
+		if stn == "":
+			stn = stance
+		if _st_cur != stn and _st_cur != "":
+			overlay.set_pose(_st_cur, 0.0)
+		_st_cur = stn
+		overlay.set_pose(stn, 1.0 if on else 0.0)
+		rev_grip = drawn and not _stowed and _ws_rev()
+		if overlay.STANCE_AIM.has(stn) and _g_axes.is_empty() and on:
+			_g_axes = _guard_axes()   # bekleme pozu silahı ölçülen eksenle yönlendirir
+		overlay.stance_ax = _g_axes
 		if rig:
 			var th = null
+			var toff := 0.0
 			for w in weapons:
 				if w["side"] == "Right" and TWO_HAND_IDLE.has(w["id"]) and n_in_hand(w):
 					th = w
+					toff = float(TWO_HAND_IDLE[w["id"]])
+				elif w["side"] == "Right" and stn == "w_ryote" and n_in_hand(w) and overlay.key_t < 0.0:   # kombo sırasında sol eli kombo yönetir
+					th = w
+					toff = -0.12   # KeyedCombos.TWO_OFF["ken_ryote"] ile aynı: sol el sağ yumruğun altında, kabzanın alt yarısında
 			if th != null:
 				rig.two_hand_node = th["node"]
-				rig.two_hand_off = float(TWO_HAND_IDLE[th["id"]])
-				rig.two_hand_w = move_toward(rig.two_hand_w, overlay.weights.get(stance, 0.0), dt * 8.0)
+				rig.two_hand_off = toff
+				rig.two_hand_w = move_toward(rig.two_hand_w, overlay.weights.get(stn, 0.0), dt * 8.0)
+			elif rig.two_hand_w > 0.0 and overlay.key_t < 0.0 and overlay.weights.get("guard", 0.0) <= 0.0 and not _g_two:
+				rig.two_hand_w = move_toward(rig.two_hand_w, 0.0, dt * 8.0)   # iki elli duruştan çıkınca sol el bırakır
 		if overlay.key_t < 0.0:
 			_rest_tilt(on, dt)
+			_rev_hold(dt)
+	if overlay:
+		var gw: float = overlay.weights.get("guard", 0.0)
+		var gk := guard_kind if (drawn and not _stowed and not weapons.is_empty()) else ""
+		if gk != "" and _ws_guard() != "":
+			gk = _ws_guard()   # duruşun kendi bloğu (ters tutuş / iki elle)
+		if gk != "" and gw > 0.0 and _g_axes.is_empty():
+			_g_axes = _guard_axes()
+		overlay.guard_kind = gk
+		overlay.guard_ax = _g_axes if gk != "" else {}
+		_guard_slide(gk, gw)
+		if rig and gk in GUARD_TWO and _g_axes.has("Right") and gw > 0.0:
+			for w in weapons:
+				if w["side"] == "Right" and n_in_hand(w):
+					rig.two_hand_node = w["node"]
+					rig.two_hand_off = float(GUARD_TWO[gk])
+					rig.two_hand_w = gw
+					_g_two = true
+		elif _g_two and rig:
+			rig.two_hand_w = 0.0
+			_g_two = false
 	_key_blade()
 	_dangle_process(dt)
 	if hit_flash > 0.0:

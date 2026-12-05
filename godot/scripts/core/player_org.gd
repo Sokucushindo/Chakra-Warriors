@@ -333,8 +333,10 @@ static func build_ok(pos: Vector3) -> String:
 		return L().t("Köyün bu kadar yakınında gizli sığınak olmaz.")
 	if Interiors.inst != null and Interiors.inst.inside != "":
 		return L().t("Önce dışarı çık.")
-	if Missions.quiet():
-		return L().t("Görev sürerken sığınak kurulmaz.")
+	# yalnız sınav / büyük dövüş sırasında kurulmaz: süren uzun görev (kaçağın Kefaret görevi vb.) engellemez
+	# (oyuncu bildirimi 2026-12-05: kaçak ninja görevini bitiremeyince sığınak hiç kurulamıyordu)
+	if int(ChuninExam.stage) != 0 or Exams.cur != "" or Game.has_meta("arena") or (Hud.boss != null and is_instance_valid(Hud.boss)):
+		return L().t("Sınav ya da büyük dövüş sürerken sığınak kurulmaz.")
 	if Orgs.hideout_pos().distance_to(pos) < 60.0:
 		return L().t("Sığınağın zaten burada.")
 	if int(D().get("funds", 0)) + int(Game.profile.get("ryo", 0)) < BUILD_COST:
@@ -359,7 +361,9 @@ static func build_here() -> void:
 		return
 	var why := build_ok(pl.global_position)
 	if why != "":
-		Hud.msg(why, Color(1, 0.6, 0.5), 4.0)
+		# kurulamıyorsa kurma modu kapanır: [F] yazısı oyuncunun peşinde takılı kalmaz, F başka işe yarar
+		build_cancel()
+		Hud.msg(why + " " + L().t("Sığınak kurma iptal edildi; örgüt panosundan yeniden başlatabilirsin."), Color(1, 0.6, 0.5), 6.0)
 		return
 	var d := D()
 	var from_funds: int = mini(int(d.get("funds", 0)), BUILD_COST)

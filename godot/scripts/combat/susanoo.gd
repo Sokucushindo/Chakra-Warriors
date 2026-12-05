@@ -1792,10 +1792,28 @@ func flame_mat(core := Color(1, 1, 1)) -> ShaderMaterial:
 var face_owner: Node3D   # verilirse Susanoo her kare sahibinin baktığı yöne döner (geçici Susanoo teknikleri)
 
 
+var _wall_on := false
+var _ground_pos := Vector3.ZERO
+
+
 func _process(dt: float) -> void:
 	if body == null:
 		return
-	if face_owner and is_instance_valid(face_owner) and "facing" in face_owner:
+	var wo: Node = get_parent()   # sahibi: Susanoo oyuncunun / NPC'nin çocuğu (model kardeş düğüm)
+	var on_wall: bool = wo != null and "wall_n" in wo and wo.wall_n != Vector3.ZERO and tier <= 3 and wo.get("model") != null and wo.model.get_parent() == wo
+	if on_wall:
+		# duvarda / tavanda yürürken karakter modeli duvara yatar: Susanoo da aynı eğimle karakterin iskeletini izler
+		# (oyuncu bildirimi 2026-12-05: "duvarda yürürken Susanoo yatay kalıyor"; kullanıcı: yalnız 3. kademeye kadar, son kademeler değil)
+		var mb: Basis = wo.model.transform.basis.orthonormalized()
+		if not _wall_on:
+			_ground_pos = position   # yerdeki gömülme payı (kademe 2-3 gövdesi toprağın altında başlar, karakter göğsünde kalır)
+		# aynı pay duvarda duvarın içine doğru: karakter Susanoo'nun göğsünde kalır (2026-12-05 "karaktere yapışık değil uçuyor")
+		transform = Transform3D(mb * Basis.from_scale(scale), wo.model.position + mb * _ground_pos)
+		_wall_on = true
+	elif _wall_on:
+		_wall_on = false
+		transform = Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_scale(scale), _ground_pos)
+	if not on_wall and face_owner and is_instance_valid(face_owner) and "facing" in face_owner:
 		rotation.y = face_owner.facing
 	# yere gömülü kademeler (iskelet/İnsansı): zeminin altı çizilmez (ayaklar yerden görünmesin)
 	if mat and tier in [2, 3] and get_parent() is Node3D:

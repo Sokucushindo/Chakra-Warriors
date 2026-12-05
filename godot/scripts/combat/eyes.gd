@@ -987,7 +987,8 @@ func _process(dt: float) -> void:
 			_start_susanoo()
 			v_held = -1.0
 	if susanoo and is_instance_valid(susanoo_node):
-		susanoo_node.rotation.y = p.facing
+		if p.wall_n == Vector3.ZERO:   # duvardayken Susanoo karakter modelinin eğimini kendisi izler (Susanoo._process)
+			susanoo_node.rotation.y = p.facing
 		susanoo_node.follow = p.model
 		var cfg = Susanoo.config(Game.profile)
 		var before = Susanoo.max_tier(Game.profile)

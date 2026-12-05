@@ -99,8 +99,15 @@ static var STANCE := {
 	"w_kgama": [["RightUpperArm", Vector3(-0.25, -0.9, 0.35)], ["RightLowerArm", Vector3(0.15, -0.1, 0.98)], ["RightHand", Vector3(0.0, 0.0, 1.0)], ["LeftUpperArm", Vector3(0.25, -0.85, 0.45)], ["LeftLowerArm", Vector3(-0.3, -0.25, 0.92)]],   # Hanzō kusarigaması: tek el, sap önde yukarı, zincir dipten sarkar
 	"w_yumi": [["RightUpperArm", Vector3(-0.22, -0.95, 0.12)], ["RightLowerArm", Vector3(-0.05, -0.6, 0.8)], ["LeftUpperArm", Vector3(0.25, -0.93, 0.2)], ["LeftLowerArm", Vector3(0.1, -0.35, 0.93)]],   # sol elde dik yay / çatal, sağ elde ok / mermi aşağıda
 	"w_arbalet": [["RightUpperArm", Vector3(-0.25, -0.85, 0.45)], ["RightLowerArm", Vector3(0.2, -0.25, 0.95)], ["LeftUpperArm", Vector3(0.25, -0.85, 0.45)], ["LeftLowerArm", Vector3(-0.35, -0.15, 0.92)]],   # iki elle bel hizasında, namlu önde-aşağı
+	"w_gyaku": [["RightUpperArm", Vector3(-0.22, -0.96, 0.08)], ["RightLowerArm", Vector3(-0.16, -0.95, 0.25)], ["LeftUpperArm", Vector3(0.18, -0.98, 0.05)], ["LeftLowerArm", Vector3(0.1, -0.92, 0.38)]],   # ters tutuş (ref lazimdirrrr): kol yanda sarkık, yumruk kalça önünde, ağız ön kolun boyunca arkaya-yukarı, sırtın arkasından öbür yana taşar
+	"w_ryote": [["RightUpperArm", Vector3(-0.15, -0.75, 0.64)], ["RightLowerArm", Vector3(0.3, 0.1, 0.95)], ["LeftUpperArm", Vector3(0.3, -0.8, 0.52)], ["LeftLowerArm", Vector3(-0.3, 0.05, 0.95)]],   # iki elle chūdan: eller göbek önünde, uç boğaz hizasında (sol el IK ile kabzada)
 	"w_tirpan": [["RightUpperArm", Vector3(-0.3, -0.85, 0.42)], ["RightLowerArm", Vector3(0.25, 0.55, 0.8)], ["RightHand", Vector3(0.98, 0.14, -0.14)]],   # tırpan omuzda: yumruk göğüs önünde, sap sağ omzun üstünden geriye, bıçaklar sırtın arkasında
 }
+
+
+## Bekleme pozunda silah ölçülen ekseniyle yönlendirilir: [uzun eksen (kabzadan uca), ince eksen] (iskelet uzayı)
+const STANCE_AIM := {"w_gyaku": [Vector3(-0.3, 0.5, -0.81), Vector3(0.94, 0, -0.35)], "w_ryote": [Vector3(0.05, 0.5, 0.86), Vector3(1, 0, 0)]}
+var stance_ax := {}   # CharacterModel._guard_axes (el kemiği uzayında silah eksenleri)
 
 
 func _ready() -> void:
@@ -122,7 +129,7 @@ func _ready() -> void:
 		"fstance": {},
 		"puppeteer": {},   # kukla yönetimi (ClanConstruct sürer): kollar önde, parmaklar iplerle oynar
 		# silah duruşları (bekleme/koşu): ters tutuş kunai, iki elle kılıç, omuzda ağır silah, çift bıçak alçak, yelpaze yanda
-		"w_blade": {}, "w_raijin": {}, "w_gunbai": {}, "w_sword": {}, "w_shoulder": {}, "w_kubi": {}, "w_nanato": {}, "w_kokuto": {}, "w_shakujo": {}, "w_samehada": {}, "w_dual": {}, "w_fan": {}, "w_tirpan": {}, "w_shibuki": {}, "w_kabuto": {}, "w_ruzgar": {}, "w_kusa": {}, "w_kgama": {}, "w_yumi": {}, "w_arbalet": {},
+		"w_blade": {}, "w_raijin": {}, "w_gunbai": {}, "w_sword": {}, "w_shoulder": {}, "w_kubi": {}, "w_nanato": {}, "w_kokuto": {}, "w_shakujo": {}, "w_samehada": {}, "w_dual": {}, "w_fan": {}, "w_tirpan": {}, "w_shibuki": {}, "w_kabuto": {}, "w_ruzgar": {}, "w_kusa": {}, "w_kgama": {}, "w_yumi": {}, "w_arbalet": {}, "w_gyaku": {}, "w_ryote": {},
 	}
 
 
@@ -444,9 +451,24 @@ func _process_modification() -> void:
 					d = Basis(Vector3.RIGHT, br) * d
 				_rot_model(sk, e[0], d, ws)
 			_add_local(sk, "Chest", Vector3(-br * 0.6, 0, 0), ws)
+			if STANCE_AIM.has(st) and stance_ax.has("Right"):
+				var sa: Array = STANCE_AIM[st]
+				_aim_weapon(sk, "Right", sa[0], sa[1], ws, stance_ax)
 	# dövüş tarzı duruşu (silahsız, savaş hâlinde beklerken): mühür / blok / tekme bunu ezer
 	var w_fs: float = weights.get("fstance", 0.0)
-	if w_fs > 0.0 and FSTANCE.has(fstance_id):
+	var bm_st: Array = TemelBMC.stance_keys(fstance_id) if w_fs > 0.0 and not StormMovesC.use_old else []
+	if w_fs > 0.0 and not bm_st.is_empty():
+		# tarzın gövde mekaniği savaş duruşu (canlı sekme; kombonun başladığı / döndüğü duruş)
+		if _bm == null:
+			_bm = BodyMechC.new()
+		_bm.idle(self, sk, w_fs, dt * time_comp, bm_st)
+		_fs_fist.clear()
+		var fst: Dictionary = FSTANCE.get(fstance_id, {})
+		for side in fst.get("open", {}):
+			_flat_hand(sk, side, fst["open"][side], w_fs)   # tarzın el şekli (Gōken: öndeki açık el)
+		for side in fst.get("fist", {}):
+			_fs_fist[side] = float(fst["fist"][side]) * w_fs
+	elif w_fs > 0.0 and FSTANCE.has(fstance_id):
 		_fstance_pose(sk, FSTANCE[fstance_id], w_fs)
 	elif not _fs_fist.is_empty():
 		_fs_fist.clear()
@@ -716,6 +738,10 @@ func _hit_pose(sk: Skeleton3D) -> void:
 ## Blok duruşu: dövüş duruşunda dizler kırık, kalça alçak, gövde hafif öne kapalı, çene içeride; ön kollar yüzün önünde çapraz.
 ## Tutulan darbede (guard_hit) kollar yüze doğru ezilir, gövde geriye esner, dizler bir an daha çöker ve yaylanarak döner.
 var guard_jolt := 0.0
+var guard_kind := ""      # silahlı blok türü (CharacterModel yazar; "" = yumruk bloğu)
+var guard_ax := {}
+var guard_dbg := false   # test: _aim_weapon sonucu guard_dbg_out'a
+var guard_dbg_out := {}        # taraf -> [silahın uzun ekseni, ince ekseni] (el kemiği uzayında)
 const GUARD_LEGS = preload("res://scripts/combat/style_legs.gd")
 
 
@@ -726,6 +752,21 @@ func guard_hit(amp: float) -> void:
 func _guard_pose(sk: Skeleton3D, w: float, dt: float) -> void:
 	guard_jolt = move_toward(guard_jolt, 0.0, dt * 4.5)
 	var j = guard_jolt * guard_jolt * (3.0 - 2.0 * guard_jolt)
+	if guard_kind != "" and not guard_ax.is_empty():
+		# silahlı blok: gövde DİK (kullanıcı 2026-12-05: "karakter eğilip bükülmüş, böyle mi olur blok"; ref lazimbabacum.png):
+		# dizler hafif kırık, sırt / göğüs / boyun klibin eğilmesinden bağımsız dik, baş ileri bakar; darbe tutunca hafif geri esner
+		if grounded:
+			var hb2 = _fb(sk, "Hips")
+			if hb2 >= 0:
+				sk.set_bone_pose_position(hb2, sk.get_bone_pose_position(hb2) + Vector3(0, -(0.04 + 0.04 * j) * w, -0.04 * j * w))
+			for b in GUARD_LEGS.FIGHT:
+				_rot_model(sk, b, GUARD_LEGS.FIGHT[b], w * 0.55)
+		_rot_model(sk, "Spine", Vector3(0, 1, 0.03 - 0.12 * j), w)
+		_rot_model(sk, "Chest", Vector3(0, 1, 0.02 - 0.1 * j), w)
+		_rot_model(sk, "Neck", Vector3(0, 1, 0.06), w)
+		_rot_model(sk, "Head", Vector3(0, 1, 0.04), w)
+		_weapon_guard(sk, w, j)
+		return
 	if grounded:
 		var hb = _fb(sk, "Hips")
 		if hb >= 0:
@@ -740,6 +781,112 @@ func _guard_pose(sk: Skeleton3D, w: float, dt: float) -> void:
 	_rot_model(sk, "LeftLowerArm", Vector3(-0.52, 0.8, 0.3 - 0.35 * j), w)
 	_rot_model(sk, "RightUpperArm", Vector3(-0.34, -0.5 + 0.12 * j, 0.8 - 0.2 * j), w)
 	_rot_model(sk, "RightLowerArm", Vector3(0.5, 0.84, 0.2 - 0.35 * j), w)
+
+
+## SİLAHLI BLOK (2026-12-05, oyuncu: "tüm silahlar aynı savunma duruşunu kullanıyor"): her silah türü kendi kanon savunmasıyla.
+## guard_kind CharacterModel'den (silah türü), guard_ax = {taraf: [uzun eksen, ince eksen]} silahın el kemiği uzayındaki ekseni
+## (mesh AABB'sinden: uzun = kabzadan uca, ince = yassı yüzün normali). Kollar konur, sonra el silahı istenen yöne çevirir.
+##  blade : kunai dik tutulur, ağız yukarı, yüzün önünde; sol avuç sağ bileğe dayanır (Kakashi kunai karşılaması)
+##  cross : iki bıçak / pençe / tonfa yüzün önünde X (çift silah)
+##  sword : iki elle kılıç, kabza sağ göğüs önünde, uç sol üste çapraz; ağız düşmana (kesme karşılaması)
+##  shield: geniş silah (Kubikiribōchō, Samehada, Gunbai, dev yelpaze) gövdenin önünde dik, yassı yüzü düşmana; sol avuç yüzeyine dayalı
+##  pole  : asa / yay / tırpan / zincir iki elle yatay, baş hizasında (bō karşılaması)
+## Darbe tutunca (j) kollar göğse ezilir. Yapay zekâ da aynı modeli kullanır (Enemy blokta aynı pozu açar).
+func _weapon_guard(sk: Skeleton3D, w: float, j: float) -> void:
+	var main_side := "Right" if guard_ax.has("Right") else "Left"
+	if guard_ax.has("Right") and guard_ax.has("Left") and float(guard_ax["Left"][2]) > float(guard_ax["Right"][2]) * 1.5:
+		main_side = "Left"   # yay: asıl silah sol eldeki (sağdaki ok)
+	var m := 1.0 if main_side == "Right" else -1.0   # sol eldeki silahta kollar aynalanır
+	var FWD := Vector3(0, 0, 1)
+	match guard_kind:
+		"blade":
+			_rot_model(sk, main_side + "UpperArm", Vector3(-0.22 * m, -0.5 + 0.1 * j, 0.84 - 0.15 * j), w)
+			_rot_model(sk, main_side + "LowerArm", Vector3(0.32 * m, 0.92, 0.2 - 0.25 * j), w)
+			var os := "Left" if main_side == "Right" else "Right"
+			_rot_model(sk, os + "UpperArm", Vector3(0.3 * m, -0.55 + 0.1 * j, 0.78 - 0.15 * j), w)
+			_rot_model(sk, os + "LowerArm", Vector3(-0.78 * m, 0.42, 0.46 - 0.2 * j), w)
+			_flat_hand(sk, os, Vector3(-0.55 * m, 0.75, 0.35), w)
+			_aim_weapon(sk, main_side, Vector3(0.1 * m, 1.0, 0.25), Vector3(m, 0, 0), w)
+		"cross":
+			for sd in ["Right", "Left"]:
+				var s := 1.0 if sd == "Right" else -1.0
+				_rot_model(sk, sd + "UpperArm", Vector3(-0.38 * s, -0.4 + 0.1 * j, 0.83 - 0.15 * j), w)
+				_rot_model(sk, sd + "LowerArm", Vector3(0.5 * s, 0.84, 0.2 - 0.25 * j), w)
+				if guard_ax.has(sd):
+					_aim_weapon(sk, sd, Vector3(-0.55 * s, 0.75, 0.35), Vector3(0, 0, 1), w)
+		"sword":   # ref lazimbabacum.png: tek kol önde kılıcı göğüs hizasında tutar, uç yukarı-öne-içe; öbür kol gövde boyunca sarkar
+			_rot_model(sk, "RightUpperArm", Vector3(-0.2, -0.55 + 0.1 * j, 0.81 - 0.1 * j), w)
+			_rot_model(sk, "RightLowerArm", Vector3(0.18, 0.38, 0.91 - 0.25 * j), w)
+			_rot_model(sk, "LeftUpperArm", Vector3(0.14, -0.99, 0.04), w)
+			_rot_model(sk, "LeftLowerArm", Vector3(0.06, -0.98, 0.16), w)
+			var lg := Vector3(0.35, 0.8, 0.48).normalized()
+			_aim_weapon(sk, "Right", lg, lg.cross(FWD).normalized(), w)
+		"rsword":   # ters tutuş bloğu (ref lazimbabacum.png): kol göğsün önünden çapraz, yumruk sol göğüs-omuz hizasında (yüksek),
+			# ağız serçe parmak tarafından aşağı-sağa-öne iner, gövdeyi örter; öbür kol gövde boyunca sarkar
+			_rot_model(sk, "RightUpperArm", Vector3(0.12, -0.42 + 0.1 * j, 0.9 - 0.1 * j), w)
+			_rot_model(sk, "RightLowerArm", Vector3(0.82, 0.48, 0.32 - 0.2 * j), w)
+			_rot_model(sk, "LeftUpperArm", Vector3(0.14, -0.99, 0.04), w)
+			_rot_model(sk, "LeftLowerArm", Vector3(0.06, -0.98, 0.16), w)
+			var rl := Vector3(-0.5, -0.72, 0.48).normalized()
+			_aim_weapon(sk, "Right", rl, rl.cross(FWD).normalized(), w)
+		"sword2":   # iki elle blok: eller göğüs önünde ortada, ağız dik-öne çapraz (sol el IK ile kabzada)
+			_rot_model(sk, "RightUpperArm", Vector3(-0.1, -0.55 + 0.1 * j, 0.83 - 0.1 * j), w)
+			_rot_model(sk, "RightLowerArm", Vector3(0.4, 0.45, 0.8 - 0.2 * j), w)
+			_rot_model(sk, "LeftUpperArm", Vector3(0.25, -0.6 + 0.1 * j, 0.76 - 0.1 * j), w)
+			_rot_model(sk, "LeftLowerArm", Vector3(-0.3, 0.5, 0.81 - 0.2 * j), w)
+			var l2 := Vector3(0.3, 0.85, 0.42).normalized()
+			_aim_weapon(sk, "Right", l2, l2.cross(FWD).normalized(), w)
+		"shield":   # yelpaze / gunbai: el göğüs önünde, yüzey yüzün / göğsün önünde, yüzü düşmana (Temari yelpazesi, Madara gunbai)
+			_rot_model(sk, main_side + "UpperArm", Vector3(-0.12 * m, -0.75, 0.65 - 0.1 * j), w)
+			_rot_model(sk, main_side + "LowerArm", Vector3(0.55 * m, 0.2 + 0.15 * j, 0.81), w)
+			var os2 := "Left" if main_side == "Right" else "Right"
+			_rot_model(sk, os2 + "UpperArm", Vector3(0.3 * m, -0.45, 0.84), w)
+			_rot_model(sk, os2 + "LowerArm", Vector3(-0.35 * m, 0.55, 0.76 - 0.25 * j), w)
+			_flat_hand(sk, os2, Vector3(-0.15 * m, 0.95, 0.25), w)
+			_aim_weapon(sk, main_side, Vector3(0.05 * m, 1.0, 0.12), FWD, w)
+		"slab":   # dev ağız (Kubikiribōchō, Samehada...): kabza bel önünde, AĞIZ YUKARI kalkan gibi gövdenin önünde, yassı yüzü düşmana;
+			# öbür avuç ağzın yüzüne dayalı (Zabuza karşılaması). 2026-12-05: ters tutuş (kabzayla blok) kullanıcı tarafından reddedildi
+			_rot_model(sk, main_side + "UpperArm", Vector3(-0.12 * m, -0.9, 0.42 - 0.1 * j), w)
+			_rot_model(sk, main_side + "LowerArm", Vector3(0.42 * m, -0.05 + 0.15 * j, 0.9), w)
+			var os3 := "Left" if main_side == "Right" else "Right"
+			_rot_model(sk, os3 + "UpperArm", Vector3(0.22 * m, -0.5, 0.84), w)
+			_rot_model(sk, os3 + "LowerArm", Vector3(-0.28 * m, 0.45, 0.85 - 0.25 * j), w)
+			_flat_hand(sk, os3, Vector3(-0.1 * m, 0.95, 0.3), w)
+			_aim_weapon(sk, main_side, Vector3(0.03 * m, 1.0, 0.08), FWD, w)
+		"pole":
+			_rot_model(sk, main_side + "UpperArm", Vector3(-0.55 * m, -0.38 + 0.1 * j, 0.74 - 0.1 * j), w)
+			_rot_model(sk, main_side + "LowerArm", Vector3(0.05 * m, 0.8, 0.6 - 0.25 * j), w)
+			if main_side == "Left":
+				_rot_model(sk, "RightUpperArm", Vector3(-0.55, -0.38, 0.74), w)
+				_rot_model(sk, "RightLowerArm", Vector3(-0.05, 0.8, 0.6), w)
+			_aim_weapon(sk, main_side, Vector3(m, 0.12, 0.05), FWD, w)
+
+
+## Silahı tutan eli döndür: silahın uzun ekseni `long`, yassı yüz normali `thin` (iskelet uzayı, +Z ön) olsun
+func _aim_weapon(sk: Skeleton3D, side: String, long: Vector3, thin: Vector3, w: float, axd := {}) -> void:
+	var ax: Array = (axd if not axd.is_empty() else guard_ax).get(side, [])
+	var hb = _fb(sk, side + "Hand")
+	if ax.size() < 2 or hb < 0:
+		return
+	var B: Basis = sk.get_bone_global_pose(hb).basis.orthonormalized()
+	var cur := _frame(B * (ax[0] as Vector3), B * (ax[1] as Vector3))
+	var want := _frame(long, thin)
+	var nb: Basis = (want * cur.inverse() * B).orthonormalized()
+	var par = sk.get_bone_parent(hb)
+	var pb: Basis = sk.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis.IDENTITY
+	sk.set_bone_pose_rotation(hb, sk.get_bone_pose_rotation(hb).slerp((pb.inverse() * nb).get_rotation_quaternion(), clampf(w, 0.0, 1.0)))
+	if guard_dbg:
+		var B2: Basis = sk.get_bone_global_pose(hb).basis.orthonormalized()
+		guard_dbg_out[side] = [B2 * (ax[0] as Vector3), B2 * (ax[1] as Vector3), sk.get_bone_global_pose(hb).origin]
+
+
+static func _frame(a: Vector3, b: Vector3) -> Basis:
+	var z := a.normalized()
+	var x := b - z * b.dot(z)
+	if x.length() < 0.01:
+		x = z.cross(Vector3.UP if absf(z.y) < 0.9 else Vector3.RIGHT)
+	x = x.normalized()
+	return Basis(x, z.cross(x), z)
 
 
 ## Kuklacı (kanon: Kankurō / Sasori): kollar göğüs hizasında öne uzanır, avuçlar aşağı, parmaklar açık ve ayrık; her parmak
@@ -881,11 +1028,17 @@ func _plant_pose(sk: Skeleton3D, w: float) -> void:
 
 
 ## Jutsu pozu: gövde, kollar (sırayla), parmaklar
+const TemelBMC = preload("res://scripts/combat/temel_bm.gd")
 func play_keys(step: Dictionary, spd := 1.0) -> void:
 	_key_chain = key_t >= 0.0   # önceki vuruş sürerken geldiyse boş duruşa dönmeden akarak devam
+	var ks: Array = step.get("keys", [])
+	if _key_chain and ks.size() > 0 and ks[0].get("m", false) and not key_anim.is_empty() and key_anim.get("keys", []).size() > 0 and key_anim["keys"][0].get("m", false):
+		# ölçülmüş adımdan ölçülmüşe zincir: önceki adımın şu anki pozundan yeni adıma anahtar uzayında yumuşak geçiş
+		step = TemelBMC.chained(TemelBMC.key_at(key_anim, key_t), step)
 	_key_out = 0.0
 	key_anim = step
 	key_t = 0.0
+	_rt_prev = Vector3.INF   # yeni adımın kök izi sıfırdan başlar: önceki adımın son kök konumu farkı bir karede ışınlama yapıyordu
 	key_spd = spd
 
 
@@ -908,6 +1061,9 @@ var _key_out := 0.0
 
 
 var _key_chain := false
+const BodyMechC = preload("res://scripts/actors/body_mech.gd")
+const StormMovesC = preload("res://scripts/combat/storm_moves.gd")
+var _bm = null
 var key_weapon_cb: Callable   # CharacterModel._key_blade_sk: silah yönü iskelet güncellemesi içinde
 var _key_hold := 0.0
 var _lsm := {}   # boştaki kolun yumuşatılmış yönleri
@@ -954,6 +1110,13 @@ func _apply_keys(sk: Skeleton3D, dt: float) -> void:
 	var k2: Dictionary = keys[mini(i + 1, n - 1)]
 	var k3: Dictionary = keys[mini(i + 2, n - 1)]
 	var u = 0.0 if k2["t"] <= k1["t"] else clampf((key_t - k1["t"]) / (k2["t"] - k1["t"]), 0.0, 1.0)
+	if key_anim.get("bm", false):
+		# gövde mekaniği anahtarları (BodyMech): kalça/göğüs zinciri + IK uzuvlar
+		if _bm == null:
+			_bm = BodyMechC.new()
+		_bm.apply(self, sk, k0, k1, k2, k3, u, (1.0 if _key_chain else clampf(key_t / 0.08, 0.0, 1.0)) * w_out, dt * key_spd * time_comp, _key_chain)   # animasyon zamanı (ağır çekimde yaylar da yavaşlar)
+		key_blade = Vector3.ZERO
+		return
 	var cp = {}
 	for nm in ["crouch", "hips_yaw", "spine", "neck"]:
 		cp[nm] = _cr(float(k0.get(nm, 0.0)), float(k1.get(nm, 0.0)), float(k2.get(nm, 0.0)), float(k3.get(nm, 0.0)), u)
@@ -1162,10 +1325,35 @@ func _add_local(sk: Skeleton3D, bone: String, euler: Vector3, w: float) -> void:
 ## gövde ters yönde ilerler -> root_vel (dünya, yatay). Saldırı kodu bunu hıza ekler (ayak kayması biter, adımlar "basar").
 var _rm_prev_l := Vector3.INF
 var _rm_prev_r := Vector3.INF
+var root_vel_m := Vector3.ZERO   # ölçülmüş adımın açık kök izi (dünya hızı): hedefe yakınken de uygulanır (yana / dönüş kayması)
+var _rt_prev := Vector3.INF
+var rt_now := Vector3.ZERO   # ölçülmüş adımın şimdiye kadarki kök kayması (model uzayı, +Z ileri)
 func _root_motion(sk: Skeleton3D, dt: float) -> void:
 	if key_t < 0.0 or key_anim.is_empty() or dt <= 0.0:
 		root_vel = root_vel.lerp(Vector3.ZERO, clampf(dt * 10.0, 0.0, 1.0))
+		root_vel_m = Vector3.ZERO
+		rt_now = Vector3.ZERO
+		_rt_prev = Vector3.INF
 		_rm_prev_l = Vector3.INF
+		return
+	var ks: Array = key_anim.get("keys", [])
+	if ks.size() > 1 and ks[0].has("rt"):
+		# ölçülmüş adım: kök izi anahtarlarda (model uzayı, yetişkin metre); ayak izinden tahmin yapılmaz
+		var i := 0
+		while i < ks.size() - 2 and float(ks[i + 1]["t"]) <= key_t:
+			i += 1
+		var a: Dictionary = ks[i]
+		var b: Dictionary = ks[i + 1]
+		var u := clampf((key_t - float(a["t"])) / maxf(0.0001, float(b["t"]) - float(a["t"])), 0.0, 1.0)
+		var s: float = _bm._s if _bm != null and _bm._s > 0.0 else 1.0
+		var rt: Vector3 = (a["rt"] as Vector3).lerp(b["rt"], u) * s
+		if _rt_prev != Vector3.INF:
+			var v: Vector3 = sk.global_transform.basis * ((rt - _rt_prev) / dt)
+			v.y = 0.0
+			root_vel_m = v
+		_rt_prev = rt
+		rt_now = rt
+		root_vel = Vector3.ZERO
 		return
 	var lf = _fb(sk, "LeftFoot")
 	var rf = _fb(sk, "RightFoot")
@@ -1233,6 +1421,8 @@ func _foot_ik(sk: Skeleton3D) -> void:
 			return
 		var P: Vector3 = gt * sk.get_bone_global_pose(fb).origin
 		var lift = maxf(0.0, (P.y - root_y) - _ankle_h)   # animasyonun kaldırdığı yükseklik
+		if lift > 0.12:
+			continue   # havadaki ayak (tekme, adım): zemine oturtma yok; bacağı yeniden bükmek dizi ters çeviriyordu
 		var gy = Game.ground_height(P.x, P.z)
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(P.x, root_y + 0.6, P.z), Vector3(P.x, root_y - 0.7, P.z), 1, [owner3d.get_rid()])) if space != null else {}
 		if not hit.is_empty():

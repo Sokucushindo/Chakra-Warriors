@@ -244,8 +244,38 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("jump"):
 		_jump()
 	elif e.is_action_pressed("dash"):
-		if not grounded and not wall_n and air_dash_ok and input_locked <= 0.0:
+		if wall_n != Vector3.ZERO and not limb_on and input_locked <= 0.0:
+			_wall_dodge()
+		elif not grounded and not wall_n and air_dash_ok and input_locked <= 0.0:
 			_air_dash()
+
+
+## Duvarda kaçış (dikey dövüş, 2026-12-05): duvar boyunca yana / yukarı seri kayış; ilk anı darbeyi boşa çıkarır (yerdeki
+## kaçışla aynı bedel ve kural: chakra yer, art arda kısalır)
+var wall_dodge_v := Vector3.ZERO
+var wall_dodge_t := 0.0
+func _wall_dodge() -> void:
+	if wall_dodge_t > 0.0:
+		return
+	var n: Vector3 = wall_n
+	var side = Vector3(n.z, 0, -n.x)
+	var w = wish_dir()
+	var sa: float = w.dot(side)
+	var ua: float = w.dot(-n)
+	var d: Vector3 = side * signf(sa) if absf(sa) >= absf(ua) and absf(sa) > 0.2 else (Vector3.UP * signf(ua) if absf(ua) > 0.2 else side)
+	var now = Game.now()
+	evade_chain = evade_chain + 1 if now - evade_last < 1.6 else 0
+	evade_last = now
+	var k = pow(0.72, evade_chain)
+	if chakra >= EVADE_COST:
+		chakra -= EVADE_COST
+		evade_inv = 0.2 * k
+	else:
+		k *= 0.55
+		evade_inv = 0.0
+	evade_t = 0.46
+	wall_dodge_v = d * EVADE_SPEED * 1.3 * maxf(k, 0.35)
+	wall_dodge_t = 0.28
 
 
 func wish_dir() -> Vector3:
@@ -624,7 +654,8 @@ func _physics_process(dt: float) -> void:
 	# stamina: nefeslenince dolar; harcadıktan 1.5 sn sonra hızlanır, dayanıklılık ustalığı hızlandırır
 	_stam_rest += dt
 	var sreg = (3.0 if _stam_rest < 2.0 else 7.0) * (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "dayaniklilik") * 0.015)   # dolum 6/16 idi: taijutsu bedava kalıyordu (ölçüldü)
-	stamina = minf(max_stamina, stamina + sreg * dt)
+	if not (combat and combat.get("action") == "guard" and model and model.overlay and String(model.overlay.guard_kind) != ""):   # silahla blok tutarken nefes dolmaz
+		stamina = minf(max_stamina, stamina + sreg * dt)
 	if hp > 0.0 and not Buffs.has("rinne_bedel"):   # Rinne Tensei bedeli: iyileşme yok
 		var hreg = 0.5 * (1.0 + LazyFx.g("Stats").skill(Game.profile, "regen_hp"))
 		if clan == "senju" or Eyes.has_senju_dna(Game.profile):   # Saisei Nōryoku: Hashirama hücresi taşıyan herkes (nakil dahil) hızlı iyileşir
@@ -1009,6 +1040,11 @@ func _terrain_wall_move(dt: float) -> void:
 	var up_amt = wish.dot(-n)
 	var side_amt = wish.dot(side)
 	var spd = WALL_SPEED * (1.4 if Input.is_action_pressed("dash") else 1.0) * (1.0 + LazyFx.g("Stats").skill(Game.profile, "wall_run"))
+	if wall_dodge_t > 0.0:   # duvarda kaçış kayışı (uçurum duvarında da)
+		wall_dodge_t -= dt
+		spd = wall_dodge_v.length()
+		up_amt = wall_dodge_v.normalized().y
+		side_amt = wall_dodge_v.normalized().dot(side)
 	if has_meta("train_top"):
 		# tırmanma eğitimi (Ki / Gake Nobori): kendiliğinden yukarı; ustalığın yettiği yükseklikte ayak / el kayar
 		up_amt = 1.0
@@ -1129,6 +1165,10 @@ func _wall_move(dt: float) -> void:
 		up_amt = 0.0
 		side_amt = 0.0
 	var move = Vector3.UP * up_amt * spd + side * side_amt * spd
+	if wall_dodge_t > 0.0:   # duvarda kaçış kayışı
+		wall_dodge_t -= dt
+		move = wall_dodge_v
+		up_amt = 0.0
 	velocity = move - n * 3.0  # duvara bastır
 	var pre = global_position
 	move_and_slide()
