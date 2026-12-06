@@ -55,6 +55,9 @@ WorldDamage="*res://scripts/world/world_damage.gd"
 ClanWorld="*res://scripts/core/clan_world.gd"
 Encounters="*res://scripts/core/world_encounters.gd"
 
+[editor_plugins]
+enabled=PackedStringArray("res://addons/godot_ai_bridge/plugin.cfg")
+
 [shader_globals]
 
 push0={
