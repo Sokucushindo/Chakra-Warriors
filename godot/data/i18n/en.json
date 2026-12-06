@@ -13607,6 +13607,7 @@
 "Pusuyu bizimkiler kurdu, utanıyorum. Ama elçiniz sağ geldi; Kage'me barış istediğinizi söyleyeceğim.": "Our own people set that ambush, I'm ashamed. But your envoy arrived alive; I'll tell my Kage you want peace.",
 "Komutan": "Commander",
 "Cephe Komutanı": "Front Commander",
+"Cephe kampları": "Front camps",
 "%s ile savaştayız. Cephe %s topraklarında; %s ileri karakol kurdu ve bizimkileri sıkıştırıyor. Karakolu düşür.": "We are at war with %s. The front is in %s territory; %s has set up a forward outpost and is pinning our people down. Take the outpost.",
 "Müttefikimiz %s, %s ile savaşta ve yardım istiyor. Cephe %s topraklarında. İttifakın sözünü tut: %s karakolunu düşür.": "Our ally %s is at war with %s and is asking for help. The front is in %s territory. Keep the alliance's word: take the %s outpost.",
 "Cephedeki komutan %s ile buluş.": "Meet commander %s at the front.",
@@ -17320,5 +17321,11 @@
 "KAGE DÜŞTÜ": "THE KAGE HAS FALLEN",
 "Köyün Kage'si savunurken öldü. Saldıran meydana ulaşırsa köy düşecek!": "The village's Kage died in its defense. If the attacker reaches the square, the village will fall!",
 "%s'i yerle bir etti": "razed %s",
-"%s, %s'in meydanına ulaştı ve köyü yerle bir etti.": "%s reached the square of %s and razed the village."
+"%s, %s'in meydanına ulaştı ve köyü yerle bir etti.": "%s reached the square of %s and razed the village.",
+"Görevden vazgeç": "Abandon mission",
+"Görevden Vazgeç": "Abandon Mission",
+"Görev başarısız sayılır ve köyündeki itibarın düşer. Emin misin?": "The mission will count as failed and your reputation in your village will drop. Are you sure?",
+"Evet, vazgeç": "Yes, abandon",
+"Görevden vazgeçtin.": "You abandoned the mission.",
+"Devam et": "Keep going"
 }

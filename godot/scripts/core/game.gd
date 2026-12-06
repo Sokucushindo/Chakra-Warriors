@@ -1459,6 +1459,41 @@ func in_village_wall(x: float, z: float) -> bool:
 	return false
 
 
+## a'dan b'ye giden rota bir kayalık surun (Suna, Kiri) bir yanından öbürüne geçiyorsa, en kısa yolu veren geçidin iç ve dış
+## ağız noktaları (sırayla). Geçmiyorsa boş. Geçit açısı: merkez + (sin, cos) * r harita koordinatında (_default_gates ile aynı).
+func wall_waypoints(a: Vector3, b: Vector3) -> Array:
+	var ma := Vector2(a.x, -a.z)
+	var mb := Vector2(b.x, -b.z)
+	for v in world_info["villages"]:
+		var cw = CRAG_WALLS.get(v["id"])
+		if cw == null:
+			continue
+		var c := Vector2(v["x"], v["y"])
+		var rr: float = float(v["r"]) * float(cw[0])
+		var hw: float = float(cw[1])
+		var ina: bool = ma.distance_to(c) < rr
+		var inb: bool = mb.distance_to(c) < rr
+		if ina == inb:
+			continue
+		var best := []
+		var bl := 1e18
+		for g in (v.get("gates", []) as Array):
+			var dir := Vector2(sin(deg_to_rad(float(g))), cos(deg_to_rad(float(g))))
+			var gi: Vector2 = c + dir * (rr - hw - 14.0)
+			var go: Vector2 = c + dir * (rr + hw + 14.0)
+			var p0: Vector2 = gi if ina else go
+			var p1: Vector2 = go if ina else gi
+			var l: float = ma.distance_to(p0) + p0.distance_to(p1) + p1.distance_to(mb)
+			if l < bl:
+				bl = l
+				best = [p0, p1]
+		var out := []
+		for q in best:
+			out.append(Vector3(q.x, ground_height(q.x, -q.y), -q.y))
+		return out
+	return []
+
+
 ## Kayalık sur bandındaki noktayı en yakın kenara (köy içi ya da dışı) taşır; bant dışındaysa aynen döner
 func out_of_wall(p: Vector3) -> Vector3:
 	var m := Vector2(p.x, -p.z)

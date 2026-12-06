@@ -561,7 +561,7 @@ static func _rel_mission(inc: Dictionary, p: Dictionary, vid: String, vn: String
 			var start = M._spot(vid, 10, 40)
 			var dest = M._poi(["inn", "hamlet", "town", "settlement"], start, 2500.0)
 			if dest == null or Vector2(dest[0], dest[1]).distance_to(Vector2(start[0], start[1])) < 300:
-				dest = M._near_spot(start, 700, 1200)
+				dest = M._near_spot(start, 700, 1200, true)
 			var fl = W._people(foe, 2)
 			var other = _person_npc("karsi", fl.pick_random(), "%s Elçisi" % fn.trim_suffix("gakure")) if not fl.is_empty() else M._npc("karsi", "%s Elçisi" % fn.trim_suffix("gakure"), "ninja")
 			return {"title": _title(inc), "rank": "B",

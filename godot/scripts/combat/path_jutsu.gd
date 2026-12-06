@@ -1683,6 +1683,24 @@ func p_sen_ei_tajashu(c: Node3D, t: Node3D) -> void:
 
 
 ## Rashōmon kapısı: şeytan yüzlü dev kapı yerden fırlar (önündekileri havaya savurur), saldırıları gerçekten durdurur
+## Rashōmon kapısının çarpışması görünen parçalardan (kanat, iki direk + taban taşı, kiriş, tepe kapağı); tek, üç ve beş kapı aynı.
+static func rashomon_body(s: float) -> StaticBody3D:
+	var sb = StaticBody3D.new()
+	sb.collision_layer = 1
+	var parts := [[Vector3(0, 5.0, -0.2), Vector3(9.0, 10.0, 1.5)], [Vector3(0, 12.3, 0), Vector3(12.5, 0.9, 2.2)], [Vector3(0, 13.2, 0), Vector3(14.0, 0.5, 2.8)]]
+	for sx in [-1.0, 1.0]:
+		parts.append([Vector3(5.0 * sx, 6.0, 0), Vector3(1.1, 12.0, 1.6)])
+		parts.append([Vector3(5.0 * sx, 0.4, 0), Vector3(1.6, 0.8, 2.0)])
+	for pr in parts:
+		var cs = CollisionShape3D.new()
+		var bx = BoxShape3D.new()
+		bx.size = (pr[1] as Vector3) * s
+		cs.shape = bx
+		cs.position = (pr[0] as Vector3) * s
+		sb.add_child(cs)
+	return sb
+
+
 func rashomon_gate(c: Node3D, pos: Vector3, d: Vector3, s: float, dur: float, id: String) -> Node3D:
 	var mesh = cached("rashomon", func():
 		var b = MB.new()
@@ -1738,15 +1756,9 @@ func rashomon_gate(c: Node3D, pos: Vector3, d: Vector3, s: float, dur: float, id
 	gate.scale = Vector3.ONE * s
 	toward(root, d)   # şeytan yüzü (-z) düşmana bakar
 	# engel: gövde ve mermiler geçemez
-	var sb = StaticBody3D.new()
-	sb.collision_layer = 1
-	var cs = CollisionShape3D.new()
-	var bx = BoxShape3D.new()
-	bx.size = Vector3(12.0, 13.0, 1.6) * s
-	cs.shape = bx
-	cs.position = Vector3(0, 6.5, 0) * s
-	sb.add_child(cs)
-	root.add_child(sb)
+	# çarpışma görünen parçalardan: kanat, iki direk + taban taşı, kiriş, tepe kapağı (tek 12 m kutu vardı; 14 m tepe kapağının
+	# uçlarına basan oyuncu boşluğa düşüyor, kapının kenarında chakra toplayamıyordu — Discord 2026-12-06)
+	root.add_child(rashomon_body(s))
 	var tw = root.create_tween()
 	tw.tween_property(root, "global_position", gp(pos), 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	VFX.cracks(gp(pos), 8.0 * s)

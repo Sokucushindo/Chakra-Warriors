@@ -1028,6 +1028,8 @@ func _steep_block(pre: Vector3) -> Vector3:
 
 ## Arazi uçurumunda duvar koşusu: yüzeye yapışık yukarı/yana hareket, düz zemine varınca tepeye fırla
 var terrain_wall := false
+var _wall_rock := false     # şu an tutunulan yüzey doğal kaya mı (Son Vadi yarları)
+var _rock_bump := 0         # kaya çıkıntısını aşma denemesi (ilerleyince sıfırlanır)
 func _terrain_wall_move(dt: float) -> void:
 	if combat:
 		combat.climb_tick(dt)
@@ -1183,6 +1185,12 @@ func _wall_move(dt: float) -> void:
 		if ledge != null:
 			_start_mantle(ledge, n)
 			return
+		if wall_stall > 0.45 and _wall_rock and _rock_bump < 6:
+			# doğal kaya çıkıntısı: biraz dışa açılıp üstünden devam et (Son Vadi yarlarında 10 m'de düşüyordun, Discord 2026-12-06)
+			_rock_bump += 1
+			global_position += n * 0.6 + Vector3.UP * 0.4
+			wall_stall = 0.0
+			return
 		if wall_stall > 0.45:
 			velocity = n * 5.0 + Vector3.UP * 2.0
 			_leave_wall()
@@ -1206,6 +1214,18 @@ func _wall_move(dt: float) -> void:
 	# eğimli yüzeyde yüzey merkezden daha uzakta kalır (45° kubbede ~1.3 m): kısa ışın "duvar bitti" sanıp fırlatıyordu
 	var q = PhysicsRayQueryParameters3D.create(center, center - n * 2.2, 1)
 	var hit = space.intersect_ray(q)
+	if hit.is_empty() and _wall_rock:
+		# kaya yüzeyi içeri çekildi (oyuk / girinti): daha uzağa bak, varsa yüzeye yanaş (duvar bitti sanıp fırlatıyordu)
+		var far = space.intersect_ray(PhysicsRayQueryParameters3D.create(center, center - n * 6.0, 1))
+		if not far.is_empty() and float(far["normal"].y) < 0.72:
+			global_position += (far["position"] - center) + n * (radius + 0.05)
+			global_position.y = pre.y + maxf(0.0, global_position.y - pre.y)
+			hit = far
+	if not hit.is_empty():
+		var hc = hit.get("collider")
+		_wall_rock = hc != null and is_instance_valid(hc) and hc.has_meta("rock")
+		if global_position.y - pre.y > 0.05:
+			_rock_bump = 0
 	if not hit.is_empty() and float(hit["normal"].y) > 0.72 and up_amt > 0.2:
 		# yüzey yürünebilir eğime döndü (kubbenin üst kısmı): duvardan bırak, üstünde yürü
 		velocity = -n * 4.0 + Vector3.UP * 3.0
@@ -1225,7 +1245,7 @@ func _wall_move(dt: float) -> void:
 	var hn: Vector3 = hit["normal"]
 	if hn.y < -0.3 and not has_meta("train_top") and _limb_try(hit.get("collider"), int(hit.get("shape", -1)), hit["position"]):
 		return   # dalın altına vardın: chakra ayaklarıyla dala geç (ters asılı koşu)
-	if hn.y < -0.3 and not has_meta("train_top"):   # eğitimde gövde boyunca dalların altından geçilir (4.5 m'de ilk dal)
+	if hn.y < -0.3 and not has_meta("train_top") and not (_wall_rock and hn.y > -0.8):   # doğal kaya oyuğunda chakra ile yapışık kalınır; eğitimde gövde boyunca dalların altından geçilir (4.5 m'de ilk dal)
 		# yüzey sarkmaya döndü (saçak altı, eğik plaka): ters dönüp yapışmak yerine duvardan ayrıl; hemen yeniden
 		# yapışmasın (ileri basılıyken bırak-yapış döngüsünde 1.5-4 sn asılı kalıyordu, ölçüm 2026-11-16)
 		velocity = n * 4.0 + Vector3.DOWN * 1.0

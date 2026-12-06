@@ -64,9 +64,19 @@ static func tick(dt: float) -> void:
 		if not (ab[0] in WorldRelations.GREAT and ab[1] in WorldRelations.GREAT):
 			continue
 		var c := center_of(String(k))
-		if c != Vector3.INF and Vector2(c.x - pp.x, c.z - pp.z).length() < FRONT_R:
+		if c != Vector3.INF and (Vector2(c.x - pp.x, c.z - pp.z).length() < FRONT_R or _in_front_land(String(k), pp)):
 			_open(String(k), c)
 			return
+
+
+## Oyuncu cephe ülkesinin köy topraklarında mı: haber "Cephe: Tanigakure" der, oyuncu köye gider; kamplar köy sınırının
+## dışında (Tani'de merkezden 860 m) kurulduğu için köyde hiçbir şey görmüyordu (Discord 2026-12-06). Köye girince cephe açılır,
+## kamplar haritada işaretlenir.
+static func _in_front_land(k: String, pp: Vector3) -> bool:
+	var vf: Dictionary = Game.village(String(WorldRelations.D()["war"].get(k, {}).get("front", "")))
+	if vf.is_empty():
+		return false
+	return Game.to_map(pp).distance_to(Vector2(float(vf["x"]), float(vf["y"]))) < float(vf.get("r", 100.0)) * 1.3
 
 
 static func _open(k: String, c: Vector3) -> void:
@@ -91,6 +101,8 @@ static func _open(k: String, c: Vector3) -> void:
 		Hud.banner(LazyFx.g("Lang").t("CEPHE"), LazyFx.g("Lang").t("%s topraklarında %s ile savaş sürüyor. Köyünün ninjaları kampından çıkıyor.") % [WorldPeople.vname(fr), WorldPeople.vname(b if home == a else a)], Color(1.0, 0.5, 0.4))
 	else:
 		Hud.msg(LazyFx.g("Lang").t("%s topraklarında %s ile %s savaşıyor. Tarafsızsın: araya girmezsen sana dokunmazlar.") % [WorldPeople.vname(fr), WorldPeople.vname(a), WorldPeople.vname(b)], Color(1.0, 0.75, 0.55), 7.0)
+	if Missions.active().is_empty() and Vector2(c.x - Game.player.global_position.x, c.z - Game.player.global_position.z).length() > 120.0:
+		Game.profile["waypoint"] = [c.x, c.y, c.z, LazyFx.g("Lang").t("Cephe kampları")]   # köyden bakınca kamplar görünmüyor: yönü haritada
 	_wave(a, 3)
 	_wave(b, 3)
 
@@ -154,7 +166,7 @@ static func _live_tick() -> void:
 	var k := String(cur["k"])
 	var pp: Vector3 = Game.player.global_position
 	var c: Vector3 = cur["c"]
-	if not WorldRelations.D()["war"].has(k) or Vector2(c.x - pp.x, c.z - pp.z).length() > DROP_R:
+	if not WorldRelations.D()["war"].has(k) or (Vector2(c.x - pp.x, c.z - pp.z).length() > DROP_R and not _in_front_land(k, pp)):
 		close()
 		return
 	for side in [cur["a"], cur["b"]]:

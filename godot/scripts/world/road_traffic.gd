@@ -45,12 +45,15 @@ func _process(dt: float) -> void:
 				inside = true
 		if inside:
 			continue
+		var kind0: String = ["yolcu", "yolcu", "kervan", "hacı", "kervan", "ninja"][randi() % 6]
+		if kind0 != "ninja" and TravelGroup.wet(q):
+			continue   # köprüsüz suyun üstünde sivil doğmaz (Son Vadi nehri)
 		var g = TravelGroup.new()
 		g.road = e.x
 		g.seg = e.y
 		g.t = t
 		g.dir = 1 if randf() < 0.5 else -1
-		g.kind = ["yolcu", "yolcu", "kervan", "hacı", "kervan", "ninja"][randi() % 6]
+		g.kind = kind0
 		add_child(g)
 		return
 
@@ -256,6 +259,14 @@ class TravelGroup extends Node3D:
 				yv = lerpf(y0, y1, clampf(tt, 0.0, 1.0))
 		return [q, fwd, yv]
 
+	## Köprüsüz su mu (Son Vadi nehri vb.): yalnız ninja kafilesi chakrayla suyun üstünde yürür; tüccar, öküz arabası, yolcu, hacı yürüyemez
+	## (Discord 2026-12-06: Son Vadi'de kervan suyun üstünde yürüyordu)
+	static func wet(m: Vector2) -> bool:
+		var th: float = Game.terrain_height(m.x, -m.y)
+		if Roadside.deck_y(m) > th + 0.3:
+			return false
+		return Game.water_level(m.x, -m.y, th) > th + 0.3
+
 	## Deniz/göl köprüsündeyse güverteye çık (su altından yürümesin)
 	func _onto_deck(m: Vector2, w: Vector3) -> Vector3:
 		var dy = Roadside.deck_y(m)
@@ -308,6 +319,16 @@ class TravelGroup extends Node3D:
 				mem[0].play("run" if kind == "ninja" else "walk", 0.3)
 		var pts: PackedVector2Array = Game.roads[road]["pts"]
 		var L = maxf(pts[seg].distance_to(pts[seg + 1]), 0.01)
+		if kind != "ninja":
+			var hd: Array = _at(0.0)
+			if wet((hd[0] as Vector2) + (hd[1] as Vector2) * 4.0):
+				# kıyıda durur; oyuncu görmüyorsa geri döner gider (yolun bu ucu köprüsüz nehre çıkıyor)
+				for mem in members:
+					if mem[3]:
+						mem[0].play("idle", 0.3)
+				if Game.player == null or global_position.distance_to(Game.player.global_position) > 70.0:
+					done = true
+				return
 		t += speed * dt / L * dir
 		if t > 1.0:
 			if seg + 1 >= pts.size() - 1:

@@ -774,9 +774,29 @@ func travel_to_map(mx: float, my: float, name: String) -> void:
 	_leave_interior()
 	FX.smoke_puff(player.global_position + Vector3.UP, 1.0, 14)
 	var q = Missions.open_ground(Game.from_map(Vector2(mx, my)), 80.0)
+	var HZ = preload("res://scripts/world/hozuki_castle.gd")
+	if Vector2(mx, my).distance_to(HZ.MAP) < HZ.LAKE_R + 60.0:
+		q = HZ.shore_pos()   # Hōzuki-jō girdaplı gölün ortasındaki adada: göl yatağına inip çukurda kalıyordun (Discord 2026-12-06); köprünün kara ayağına in
+	q = _dry_land(q)
 	q.y = Game.ground_height(q.x, q.z)
 	player.respawn(q + Vector3.UP * 0.5)
 	Hud.banner(name, "Işınlanma", Color(0.8, 0.95, 1.0))
+
+
+## Işınlanma noktası suyun içindeyse (göl yatağı, nehir, kıyı) en yakın kuru zemine: halkalarla dışa doğru ara
+func _dry_land(q: Vector3) -> Vector3:
+	var wet := func(p: Vector3) -> bool:
+		var t := Game.terrain_height(p.x, p.z)
+		return Game.water_level(p.x, p.z, t) > t + 0.2
+	if not wet.call(q):
+		return q
+	for ring in range(1, 31):
+		var r := ring * 12.0
+		for i in 16:
+			var c: Vector3 = q + Vector3(cos(TAU * i / 16.0), 0, sin(TAU * i / 16.0)) * r
+			if not wet.call(c):
+				return Missions.open_ground(c, 10.0) if not wet.call(Missions.open_ground(c, 10.0)) else c
+	return q
 
 
 func fast_travel(vid: String, sub := "Hızlı seyahat", title := "") -> void:

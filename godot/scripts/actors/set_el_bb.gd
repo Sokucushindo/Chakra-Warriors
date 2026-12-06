@@ -56,10 +56,14 @@ static func _tabi(k) -> void:
 		K._pant(k, le, pn, 0.018, 0.026, 0.66, 1.4 if sd == "Left" else 2.5)
 		# baldırlık: dizin altından bileğe, üst ağzı katlı
 		P._lt(k, le, func(s, a): return 0.02 + 0.012 * smoothstep(0.7, 0.62, float(s)) + 0.0015 * sin(float(a) * 3.0 + float(s) * 40.0), func(_s, _a, ins): return dk.darkened(0.3) if ins else dk, 0.6, 0.975, 18, 18, 0.02)
+		# pantolon baldırlığın üstünde bol toplanır (ref): katlanan kumaş halkası
+		P._lt(k, le, func(s, a): return 0.034 + 0.012 * sin(PI * clampf((float(s) - 0.55) / 0.08, 0.0, 1.0)) + 0.005 * sin(float(a) * 5.0 + float(s) * 60.0), func(_s, _a, ins): return pn.darkened(0.3) if ins else pn.darkened(0.04), 0.55, 0.63, 8, 20, 0.02)
+		P._wraps(k, le, 0.62, 0.635, 2, 0.034, 0.008, dk.lightened(0.06), 0.0)   # baldırlığın kalın üst ağzı
+		P._wraps(k, le, 0.93, 0.95, 2, 0.022, 0.006, dk.lightened(0.05), 0.0)   # bilekte kıvrım
 	# lila üst: düz kesim, uyluk üstüne iner; yalnız sol yanda kalçadan eteğe yırtmaç (içinden koyu iç katman görünür)
 	var th: float = H - 0.19
-	var sy: float = H - 0.03      # yırtmaç üst ucu
-	var sa: float = 1.05          # yırtmaç açısı (sol ön-yan)
+	var sy: float = H - 0.07      # yırtmaç üst ucu
+	var sa: float = 0.16          # yırtmaç açısı: ön patın altından iner (ref)
 	var tk := [P._kp(nk, N + 0.0, 0.03), [N - 0.055, ch.x * 0.98, ch.y * 0.97 + 0.012, ch.z * 1.04 - 0.012], P._kp(ch, C - 0.03, 0.028), P._kp(wa, H + 0.12, 0.03), P._kp(hp, H - 0.04, 0.036), P._kp(hp, th, 0.05)]
 	var tf := func(a: float, y: float, _v: float) -> float:
 		var t: float = clampf((H + 0.05 - y) / (H + 0.05 - th), 0.0, 1.0)
@@ -77,42 +81,51 @@ static func _tabi(k) -> void:
 	var tff := func(a, y): return tf.call(float(a), float(y), 0.0)
 	for sg in [1.0, -1.0]:   # yan dikişler, omuz dikişi
 		Q._run(k, tk, tff, [Vector2(sg * 1.6, C - 0.05), Vector2(sg * 1.6, (sy + 0.01) if sg > 0.0 else th + 0.01)], 0.002, 0.0035, 0.0012, li.darkened(0.16), tsk, 10)
-	# yırtmaç kenarları (kalın katlı kenar) + üstte dikiş durdurma
-	# kılıç kayışı: sağ omuzdan sol kalçaya, önde ve sırtta ince koyu kayış
-	var stc := Color(0.15, 0.15, 0.2)
-	var bsk := func(p): return k.torso_skin(maxf(float(p.y), H + 0.005))
-	P._over(k, tk, -0.085, N - 0.06, N - 0.06, 0.006, 0.008, 0.0025, stc)
-	P._strap(k, tk, [Vector2(-0.085, N - 0.06), Vector2(-0.02, C - 0.03), Vector2(0.07, C - 0.14), Vector2(0.13, H + 0.02)], true, 0.0055, 0.009, 0.0025, stc, 10, bsk)
-	P._strap(k, tk, [Vector2(-0.085, N - 0.06), Vector2(0.0, C - 0.06), Vector2(0.13, H + 0.02)], false, 0.0055, 0.008, 0.0025, stc, 10, bsk)
+	# ön pat (ref): yakadan yırtmaca inen, bir kat kalkık açık lila şerit; iç kenarı dikişli, yırtmaçta kenar olarak devam eder
+	var px0: float = 0.012
+	var px1: float = 0.048
+	P._patch(k, tk, px0, px1, sy + 0.005, N - 0.03, true, 0.004, li.lightened(0.07), 0.15, 6, 18, tsk)
+	Q._run(k, tk, tff, [Vector2(0.07, N - 0.035), Vector2(0.06, C - 0.05), Vector2(0.045, sy + 0.01)], 0.0018, 0.008, 0.0015, li.darkened(0.2), tsk, 12)
+	Q._run(k, tk, tff, [Vector2(0.255, N - 0.035), Vector2(0.24, C - 0.05), Vector2(0.21, sy + 0.01)], 0.0018, 0.008, 0.0015, li.darkened(0.12), tsk, 12)
+	for ed in [tl["ea"], tl["eb"]]:   # yırtmaç kenarları: katlı kalın kenar
+		P._cord(k, ed, 0.004, li.darkened(0.12), false, tsk)
 	for sd in ["Left", "Right"]:
 		var ar: Dictionary = I._limb(k, sd, false)
 		AJ._sleeve(k, ar, li, 0.9, 0.7 if sd == "Left" else 2.0, 0.019, 0.009, li.darkened(0.3))
 		I._cap(k, ar, li, 0.019)
 		I._cuff(k, ar, 0.86, 0.905, 0.024, li.darkened(0.08))
 		Z._glove_full(k, sd, dk)
-	# pelerin: iki omzu örter, önden açık
-	var hb: float = lerpf(KN, F, 0.45)
-	var wd: float = float(k.UA) + 0.075
-	var aw: float = float(k.UA) + 0.145   # kolları içine alan genişlik: UA omuz EKLEMİ; +0.1 kolun dış yüzüne denk geliyordu (beklerken kol yanda pelerini deliyordu) (kaynak laqzimdir.png: kollar pelerinin altında)
-	# omuzlardan DÜZ aşağı sarkar (2026-12-06 yarov.png: "cübbe gibi değil" — arkaya şişen etek kalktı), genişlik kol hizasında kalır
-	# kaynakta (laqzimdir.png) omuzdan eteğe A biçiminde açılır; eskiden kol hizasında düz tüp -> "çuval" + sarkan el pelerini deliyordu
-	var ks := [P._kp(nk, N + 0.02, 0.055), [N - 0.012, aw - 0.035, ch.y * 1.12, ch.z * 1.3], [N - 0.045, maxf(ch.x * 1.16, aw + 0.005), ch.y * 1.22, ch.z * 1.55], [C - 0.03, aw + 0.035, ch.y + 0.13, ch.z - 0.18], [H + 0.12, aw + 0.05, wa.y + 0.15, wa.z - 0.17],
-		[H - 0.02, aw + 0.075, hp.y + 0.17, hp.z - 0.17], [hb, aw + 0.15, hp.y + 0.22, hp.z - 0.27]]
+	# pelerin (baştan, 2026-12-06; ref laqzimdir.png Boruto Sasuke): iki omzu ve yakayı örter, KOLLARIN ARKASINDAN baldıra iner, önü açık.
+	# Eski pelerin kolları içine alan kapalı tüptü: kol inince / kalkınca yüzey katlanıp delik açıyor, savaşta yırtılmış gibi görünüyordu.
+	# Omuz başı (koltuk altının üstü) üst kolu izler (kol kalkınca pelerin omuzla kalkar); koltuk altından aşağısı sırtta, etek bacakları
+	# izler (k.cloth_skin: kombolarda perde gibi asılı kalmaz). Kumaş fiziği yok (zincirler bacak bağını siliyordu).
+	var hb: float = lerpf(KN, F, 0.72)   # ref: bileğin biraz üstü
+	var UA: float = float(k.UA)
+	var sw: float = UA + 0.115    # omuz başında yarı genişlik (kol başının üstünü örter)
+	var bw: float = UA + 0.13     # koltuk altından aşağı: kolun hemen arkasında
+	var ks := [P._kp(nk, N + 0.02, 0.05), [N - 0.005, sw - 0.04, ch.y * 1.25 + 0.02, ch.z * 1.3], [N - 0.045, sw, ch.y * 1.3 + 0.03, ch.z * 1.45], [C + 0.07, sw + 0.01, ch.y * 1.15 + 0.03, ch.z - 0.08], [C - 0.01, sw - 0.005, ch.y * 0.95, ch.z - 0.12],
+		[C - 0.06, bw, wa.y + 0.05, ch.z - 0.15], [H + 0.1, bw + 0.01, wa.y + 0.06, wa.z - 0.16], [H - 0.04, bw + 0.03, hp.y + 0.06, hp.z - 0.16], [KN + 0.06, bw + 0.06, hp.y + 0.08, hp.z - 0.18],
+		[hb, bw + 0.08, hp.y + 0.08, hp.z - 0.2]]   # kolların ARKASINDA ama arkadan kolları örtecek kadar geniş + derin (koşuda geri giden kol sırttan ~17 cm)
+	# kapsama: omuz hizasında önden omuz başına kadar, koltuk altından aşağı yalnız kolların arkası (önü ve yanları açık)
+	var cov := func(y: float) -> float:
+		var u: float = smoothstep(C + 0.07, C - 0.05, y)    # 0 omuz, 1 koltuk altı ve aşağısı
+		return lerpf(0.5, 2.0, u) - 0.12 * smoothstep(H, hb, y)   # aşağıda etek biraz öne sarar (adımda yanlardan görünür)
 	var csk := func(p: Vector3) -> Array:
-		if p.y < H:
-			return M._rear_skin(k, p, hb, wd)
-		# göğüsten bele inerken kalçaya kayar: gövde dönünce pelerin belde basamak yapmasın, dönüş sırta yayılır
-		var tw: float = smoothstep(C - 0.02, H, p.y) * 0.85
-		var r0: Array = O._upper_skin(k, p, wd)
-		# yan paneller kolla birlikte gider: kol pelerinin içinde kalır (göğüsten bele, dışa doğru artar)
-		var sxa: float = smoothstep(0.55, 1.0, absf(p.x) / aw) * smoothstep(N - 0.02, C - 0.02, p.y) * 0.5   # az kol + köprücük: kola çok bağlıyken (0.6) kol inince yüzey kendi üstüne katlanıp üst kolda delik açıyordu (2026-12-06 kırmızı astar teşhisi)
-		if sxa > 0.0:
+		if p.y < H + 0.02:
+			return k.cloth_skin(p, hb)
+		var r0: Array = O._upper_skin(k, p, sw)
+		# omuz başı: üst kolu izler (yalnız omuz ekleminin dışında ve koltuk altının üstünde) + köprücük
+		var ax: float = smoothstep(UA * 0.55, UA + 0.05, absf(p.x)) * smoothstep(C - 0.05, C + 0.05, p.y)
+		if ax > 0.0:
 			var ra := []
 			for e: Array in r0:
-				ra.append([e[0], float(e[1]) * (1.0 - sxa)])
-			ra.append([("Left" if p.x > 0.0 else "Right") + "UpperArm", sxa * 0.45])
-			ra.append([("Left" if p.x > 0.0 else "Right") + "Shoulder", sxa * 0.55])   # köprücük: kolla az döner, yüzey katlanmaz
+				ra.append([e[0], float(e[1]) * (1.0 - ax * 0.5)])
+			var sd: String = "Left" if p.x > 0.0 else "Right"
+			ra.append([sd + "UpperArm", ax * 0.18])
+			ra.append([sd + "Shoulder", ax * 0.32])
 			r0 = ra
+		# belden kalçaya geçiş: gövde dönünce basamak olmasın
+		var tw: float = smoothstep(C - 0.04, H + 0.02, p.y) * 0.5
 		if tw <= 0.0:
 			return r0
 		var rr := []
@@ -121,18 +134,24 @@ static func _tabi(k) -> void:
 		rr.append(["Hips", tw])
 		return rr
 	var cf := func(a: float, y: float, _v: float) -> float:
-		var t2: float = clampf((N - 0.06 - y) / maxf(0.05, N - 0.06 - hb), 0.0, 1.0)
-		return t2 * (0.045 * sin(a * 6.0 + 0.3) + 0.02 * sin(a * 11.0 + 1.2))
-	var a0 := 0.32           # sol ön kenar
-	var a1 := TAU - 0.5      # sağ ön kenar (iki omuz da örtülü, önü açık)
-	var dv0: int = (k.m._sk["ov"] as PackedVector3Array).size()
-	var g: Dictionary = P._cl(k, {"keys": ks, "ny": 34, "na": 84, "rng": func(_v: float) -> Vector2: return Vector2(a0, a1), "top": func(_a: float) -> float: return N + 0.014,
-		"hem": func(a: float) -> float: return hb + 0.05 * smoothstep(1.4, 0.3, absf(a)) + 0.02 * sin(a * 3.0), "fold": cf,
-		"col": func(_a, y, _v): return nv.darkened(0.06 if y < H - 0.25 else 0.0), "inner": lv, "skin": csk, "th": 0.007, "gain": 5.5})
-	P._cord(k, g["hem"], 0.0045, nv.darkened(0.2), false, func(p: Vector3) -> Array: return csk.call(p), 0.0, 6)
-	k.c["dyn"] = (k.c.get("dyn", []) as Array) + [[dv0, (k.m._sk["ov"] as PackedVector3Array).size(), 0.28]]   # pelerin + etek kenarı sallanır (0.7 çok sertti: "alt tarafı sabit")
+		var t2: float = clampf((C - y) / maxf(0.05, C - hb), 0.0, 1.0)
+		var bk: float = smoothstep(2.2, 3.0, absf(wrapf(a, -PI, PI)))
+		# omuzdan aşağı derinleşen dikey kıvrımlar (sırtta düz ortalı), omuz başında hafif dalga
+		return t2 * ((0.035 + 0.01 * bk) * sin(a * 6.0 + 0.3) + 0.015 * sin(a * 13.0 + 1.2)) + (1.0 - t2) * 0.004 * sin(a * 8.0 + y * 20.0)
+	var g: Dictionary = P._cl(k, {"keys": ks, "ny": 40, "na": 90, "rng": func(v: float) -> Vector2: return Vector2(cov.call(lerpf(N + 0.014, hb, v)), TAU - float(cov.call(lerpf(N + 0.014, hb, v)))), "top": func(_a: float) -> float: return N + 0.014,
+		"hem": func(a: float) -> float: return hb + 0.035 * sin(a * 2.0 + 0.7) + 0.02 * smoothstep(2.6, 3.1, absf(wrapf(a, -PI, PI))), "fold": cf,
+		"col": func(_a, y, _v): return nv.darkened(0.05 if y < H - 0.25 else 0.0), "inner": lv, "skin": csk, "th": 0.008, "gain": 5.5})
+	P._cord(k, g["hem"], 0.0045, nv.darkened(0.2), false, csk, 0.0, 6)
+	# ön kenarlar: içe kıvrık kalın kenar (lila astar görünür), omuz başında kapanır
+	AA._edge_band(k, g["ea"], 0.022, 0.006, lv.darkened(0.08), csk, 1.0)
+	AA._edge_band(k, g["eb"], 0.022, 0.006, lv.darkened(0.08), csk, -1.0)
+	var cff := func(a2, y2): return cf.call(float(a2), float(y2), 0.0)
+	# sırt orta dikişi + omuz dikişleri (pelerin üç parça kesim)
+	Q._run(k, ks, cff, [Vector2(3.1, N - 0.03), Vector2(3.1, C - 0.1), Vector2(3.1, H), Vector2(3.1, hb + 0.05)], 0.002, 0.009, 0.0015, nv.darkened(0.3), csk, 16)
+	for sg in [1.0, -1.0]:
+		Q._run(k, ks, cff, [Vector2(sg * 0.9, N - 0.01), Vector2(sg * 1.5, N - 0.05), Vector2(sg * 2.2, C + 0.02)], 0.0018, 0.009, 0.0015, nv.darkened(0.25), csk, 10)
 	# dik yaka (pelerinin)
-	var cg: Dictionary = AJ._stand(k, nk, 0.07, 0.04, nv, lv, 0.05, 0.008)
+	var cg: Dictionary = AJ._stand(k, nk, 0.1, 0.3, nv, lv, 0.06, 0.03)   # ref: çeneye kadar kalkan büyük yaka, önde açık, dışa açılır
 	for e2 in [cg["ea"], cg["eb"]]:
 		P._cord(k, e2, 0.003, nv.lightened(0.05), false, func(p): return k.torso_skin(minf(p.y, N)))
 
@@ -166,7 +185,7 @@ static func _makimono(k) -> void:
 			k.wrap_turn(P._lp(le, s), P._ld(le, s), P._lr(le, s) + 0.012, 0.014, 0.008, bk.lightened(0.05 * float(i % 2)), P._lskin(le, s))
 		if sd == "Right":   # uylukta beyaz bant
 			for i in 2:
-				var s2: float = 0.4 + 0.035 * i
+				var s2: float = 0.56 + 0.035 * i   # önlüğün ucunun hemen altı (ref)
 				k.wrap_turn(P._lp(le, s2), P._ld(le, s2), P._lr(le, s2) + 0.024, 0.013, 0.006, wh, P._lskin(le, s2))
 		var ar: Dictionary = I._limb(k, sd, false)
 		AJ._sleeve(k, ar, pu, 0.925, 0.7 if sd == "Left" else 2.0, 0.016, 0.006, pu.darkened(0.3))
@@ -174,7 +193,7 @@ static func _makimono(k) -> void:
 		Z._glove_full(k, sd, bk)
 	# yelek: dik yakadan bele, kolsuz, önü fermuarlı
 	var hem: float = H + 0.02
-	var vk := [P._kp(nk, N + 0.0, 0.034), [N - 0.055, ch.x * 0.95, ch.y * 0.98 + 0.016, ch.z * 1.04 - 0.012], P._kp(ch, C - 0.03, 0.03), P._kp(wa, H + 0.12, 0.032), P._kp(wa, hem, 0.036)]
+	var vk := [P._kp(nk, N + 0.0, 0.034), [N - 0.055, ch.x * 0.95, ch.y * 0.96 + 0.01, ch.z * 1.02 - 0.008], [C - 0.03, ch.x + 0.022, ch.y + 0.022, ch.z - 0.036], [H + 0.12, wa.x + 0.024, wa.y + 0.024, wa.z - 0.04], [hem, wa.x + 0.03, wa.y + 0.03, wa.z - 0.046]]   # arkada daha pay: mor üst sırtta turuncunun içinden çıkıyordu   # oturan yelek (eskisi kutu gibi boldu)
 	var vf := func(a: float, y: float, _v: float) -> float:
 		var aa: float = absf(a)
 		return smoothstep(0.08, 0.3, aa) * (0.005 * sin(a * 5.0 + y * 9.0) + 0.003 * sin(a * 11.0 + 0.6))
@@ -189,41 +208,104 @@ static func _makimono(k) -> void:
 	var cg: Dictionary = AJ._stand(k, nk, 0.055, 0.012, orn, orn.darkened(0.3), 0.04, 0.006)
 	for e2 in [cg["ea"], cg["eb"]]:
 		P._cord(k, e2, 0.003, orn.lightened(0.05), false, func(p): return k.torso_skin(minf(p.y, N)))
-	# göğüs kayışı + iki siyah çanta (omuzdan inen dikey kayışlar üstünde)
-	P._sash(k, vk, C - 0.045, 0.013, 0.012, gy.darkened(0.15), 0.05)
+	# omuz koşum kayışları: önde göğüs çantalarına iner, omzun üstünden sırta geçip kürek kemiği altında biter (ref: siyah dikey kayışlar)
 	for sg in [1.0, -1.0]:
-		P._strap(k, vk, [Vector2(sg * 0.12, N - 0.04), Vector2(sg * 0.13, C - 0.05)], true, 0.009, 0.011, 0.003, bk)
-		var cp: Array = P._fp(vk, sg * 0.13, C - 0.02, true, 0.024)
-		P._boxr(k, cp[0], Vector3(0.014, 0, 0), Vector3(0, 0.026, 0), (cp[1] as Vector3) * 0.012, bk, k.torso_skin(C), 0.35)
-		P._boxr(k, (cp[0] as Vector3) + (cp[1] as Vector3) * 0.012 + Vector3(0, 0.018, 0), Vector3(0.015, 0, 0), Vector3(0, 0.008, 0), (cp[1] as Vector3) * 0.004, bk.lightened(0.08), k.torso_skin(C), 0.3)
+		P._strap(k, vk, [Vector2(sg * 0.115, N - 0.035), Vector2(sg * 0.125, C + 0.01)], true, 0.011, 0.012, 0.003, bk)
+		P._strap(k, vk, [Vector2(sg * 0.115, N - 0.035), Vector2(sg * 0.1, C - 0.06)], false, 0.011, 0.012, 0.003, bk)
+		# çanta: kapaklı dikdörtgen kese (gövde + kapak + toka), kayışın ucunda göğsün üst yanında
+		var cp: Array = P._fp(vk, sg * 0.125, C - 0.005, true, 0.02)
+		var c0: Vector3 = cp[0]
+		var cn: Vector3 = cp[1]
+		P._boxr(k, c0 + cn * 0.016, Vector3(0.024, 0, 0), Vector3(0, 0.036, 0), cn * 0.016, bk, k.torso_skin(C), 0.4)
+		P._boxr(k, c0 + cn * 0.034 + Vector3(0, 0.026, 0), Vector3(0.026, 0, 0), Vector3(0, 0.012, 0), cn * 0.004, bk.lightened(0.07), k.torso_skin(C), 0.3)   # kapak
+		P._boxr(k, c0 + cn * 0.039 + Vector3(0, 0.016, 0), Vector3(0.006, 0, 0), Vector3(0, 0.006, 0), cn * 0.002, Color(0.55, 0.55, 0.58), k.torso_skin(C), 0.2)   # çıtçıt
+	# göğüs kayışı: çantaların arasından gövdeyi saran açık gri bant, ortada siyah toka (ref)
+	P._sash(k, vk, C - 0.02, 0.014, 0.014, gy.darkened(0.12), 0.05)
+	var tb: Array = P._fp(vk, 0.0, C - 0.02, true, 0.03)
+	P._boxr(k, (tb[0] as Vector3) + (tb[1] as Vector3) * 0.006, Vector3(0.02, 0, 0), Vector3(0, 0.013, 0), (tb[1] as Vector3) * 0.006, bk, k.torso_skin(C), 0.3)
+	P._boxr(k, (tb[0] as Vector3) + (tb[1] as Vector3) * 0.0125, Vector3(0.012, 0, 0), Vector3(0, 0.005, 0), (tb[1] as Vector3) * 0.002, Color(0.6, 0.6, 0.63), k.torso_skin(C), 0.2)
 	# gri kemer + toka
 	var by: float = H + 0.0
 	var bkeys := [P._kp(wa, H + 0.12, 0.03), P._kp(hp, H - 0.06, 0.03)]
 	P._sash(k, bkeys, by, 0.02, 0.016, gy.darkened(0.25), 0.06)
 	var bx: Array = P._fp(bkeys, 0.0, by, true, 0.03)
 	P._boxr(k, bx[0], Vector3(0.016, 0, 0), Vector3(0, 0.014, 0), (bx[1] as Vector3) * 0.004, Color(0.6, 0.6, 0.64), k.torso_skin(H), 0.3)
-	# önlük: kemerin altından uyluk ortasına, önde; bacakla açılır
-	var ah: float = H - 0.33
-	var ak := [P._kp(wa, H + 0.02, 0.04), P._kp(hp, H - 0.06, 0.045), P._kp(hp, ah, 0.07)]
+	# önlük (ref: Hotaka): kemerden SAĞ uyluğun ön-yanına inen gri önlük, kalçada geniş, uyluk ortasında daralır; koyu biyeli.
+	# Bacağı izler (k.cloth_skin), adımda uylukla kalkar.
+	var ah: float = H - 0.36
+	var a0: float = -1.62    # dış yan (sağ kalça yanı)
+	var a1: float = -0.12    # ön orta çizginin hemen sağı
+	var ak := [P._kp(wa, H + 0.02, 0.036), P._kp(hp, H - 0.06, 0.04), P._kp(hp, H - 0.2, 0.05), P._kp(hp, ah, 0.06)]
 	var ask := func(p: Vector3) -> Array: return k.cloth_skin(p, ah)
-	var ag: Dictionary = P._cl(k, {"keys": ak, "ny": 22, "na": 40, "rng": func(_v: float) -> Vector2: return Vector2(-0.75, 0.75), "top": func(_a: float) -> float: return H - 0.005,
-		"hem": func(a: float) -> float: return ah + 0.02 * absf(a), "fold": func(a: float, y: float, _v: float) -> float: return 0.008 * sin(a * 7.0 + y * 6.0),
-		"col": func(_a, _y, _v): return gy, "inner": gy.darkened(0.3), "skin": ask, "th": 0.006, "gain": 4.0})
-	P._cord(k, ag["hem"], 0.004, gy.darkened(0.12), false, ask)
-	# üç sıra parşömen tüpü: önlüğe yatay, iki uçta beyaz bant
+	var arng := func(v: float) -> Vector2:   # aşağıda iç kenar dışa doğru çekilir (önlük uyluğa doğru daralır)
+		return Vector2(a0 + 0.08 * v, a1 - 0.34 * v * v)
+	var afold := func(a: float, y: float, _v: float) -> float:
+		var t: float = clampf((H - 0.06 - y) / 0.3, 0.0, 1.0)
+		return 0.004 * sin(a * 9.0 + y * 5.0) + t * 0.006 * sin(a * 5.0 + 1.1)
+	var ag: Dictionary = P._cl(k, {"keys": ak, "ny": 26, "na": 44, "rng": arng, "top": func(_a: float) -> float: return H - 0.005,
+		"hem": func(a: float) -> float: return ah + 0.035 * smoothstep(a1, a0, a), "fold": afold,
+		"col": func(_a, y, _v): return gy.darkened(0.04 * smoothstep(H - 0.25, ah, y)), "inner": gy.darkened(0.3), "skin": ask, "th": 0.007, "gain": 4.0})
+	for ed in [ag["ea"], ag["eb"], ag["hem"]]:   # koyu biye (üç kenar)
+		P._cord(k, ed, 0.0045, gy.darkened(0.42), false, ask)
+	P._cord(k, ag["top"], 0.006, gy.darkened(0.3), false, ask)   # üstte kemere dikili kalın kenar
+	# parşömen tüpleri (ref: önlükte üç sıra, her sırada TEK yatay rulo; dış ucunda koyu makara başı + topuz, gövdede iki açık yeşil
+	# bant, önlüğe dikili iki gri tutma halkası). Her rulo düz silindir: gövde krem kâğıt, uçlarda biraz daha geniş koyu makara diski.
+	var pap := Color(0.86, 0.84, 0.76)
+	var grn := Color(0.48, 0.7, 0.44)
+	var rod := Color(0.34, 0.33, 0.33)
+	var R0: float = 0.019     # kâğıt yarıçapı
+	var L0: float = 0.145     # rulo boyu
 	for row in 3:
-		var yy: float = H - 0.075 - 0.08 * row
-		for sg in [1.0, -1.0]:
-			var pts := []
-			for i in 6:
-				var x: float = sg * lerpf(0.015, 0.1, float(i) / 5.0)
-				var fp: Array = P._fp(ak, x, yy, true, 0.032)
-				pts.append(fp[0])
-			P._cord(k, pts, 0.019, sc, false, ask, 0.0, 10)
-			for e in [0, 5]:
-				var fp2: Array = P._fp(ak, sg * lerpf(0.015, 0.1, float(e) / 5.0 * 0.9 + 0.05), yy, true, 0.032)
-				var bp := [(fp2[0] as Vector3) + Vector3(-0.004, 0, 0), (fp2[0] as Vector3) + Vector3(0.004, 0, 0)]
-				P._cord(k, bp, 0.0205, wh, false, ask, 0.0, 10)
+		var yy: float = H - 0.085 - 0.082 * float(row)
+		var ai: float = -0.3 + 0.03 * float(row)                     # iç uç açısı
+		var ao: float = -1.38 + 0.02 * float(row)                    # dış uç açısı (sağ yan)
+		var pi0: Array = P._sa(ak, ai, yy, 0.0)
+		var po0: Array = P._sa(ak, ao, yy, 0.0)
+		var ax: Vector3 = ((po0[0] as Vector3) - (pi0[0] as Vector3))
+		ax.y = 0.0
+		ax = ax.normalized()
+		var mid: Vector3 = ((pi0[0] as Vector3) + (po0[0] as Vector3)) * 0.5
+		var nm: Vector3 = ((pi0[1] as Vector3) + (po0[1] as Vector3)).normalized()
+		# kirişin ortası yüzeyin içinde kalmasın: orta noktadaki yüzey derinliğine göre dışa it
+		var pm: Array = P._sa(ak, (ai + ao) * 0.5, yy, 0.0)
+		var sink: float = maxf(0.0, ((pm[0] as Vector3) - mid).dot(nm))
+		var cen: Vector3 = mid + nm * (sink + R0 + 0.008)
+		var e0: Vector3 = cen - ax * L0 * 0.5
+		var pts := []
+		var ns := 34
+		for q in ns + 1:
+			pts.append(e0 + ax * (L0 + 0.016) * float(q) / ns - ax * 0.0)
+		var prof := func(sv: float, _a: float) -> float:
+			var x: float = sv * (L0 + 0.016)    # 0 iç uç .. dış uç (topuz)
+			if x < 0.003: return 0.0
+			if x < 0.009: return R0 + 0.0025           # iç makara diski
+			if x < L0 - 0.004: return R0               # kâğıt
+			if x < L0 + 0.003: return R0 + 0.003       # dış makara diski
+			if x < L0 + 0.012: return 0.0075            # topuz
+			if x < L0 + 0.016: return 0.005
+			return 0.0
+		var pcol := func(sv: float, _a: float, _p) -> Color:
+			var x: float = sv * (L0 + 0.016)
+			if x < 0.009 or x >= L0 - 0.004: return rod.lightened(0.08 if x > L0 + 0.003 else 0.0)
+			var u: float = (x - 0.009) / (L0 - 0.013)
+			if absf(u - 0.2) < 0.075 or absf(u - 0.8) < 0.075: return grn
+			if absf(u - 0.2) < 0.09 or absf(u - 0.8) < 0.09: return grn.darkened(0.25)
+			if absf(u - 0.5) < 0.012: return pap.darkened(0.18)   # kâğıdın kat ucu
+			return pap
+		var rsk := func(_sv, p): return k.cloth_skin(p, ah)
+		P._tb(k, pts, prof, pcol, rsk, 16)
+		# tutma halkaları: önlükten çıkıp rulonun üstünden geçen gri bez bant
+		for u in [0.36, 0.64]:
+			var c2: Vector3 = e0 + ax * (0.009 + (L0 - 0.013) * u)
+			var up2: Vector3 = Vector3.UP
+			var out2: Vector3 = nm
+			var lp := []
+			for q in 9:
+				var th: float = lerpf(-PI * 0.62, PI * 0.62, float(q) / 8.0)
+				lp.append(c2 + (out2 * cos(th) + up2 * sin(th)) * (R0 + 0.003) - out2 * 0.002)
+			lp.push_front(c2 - out2 * (R0 + 0.006) + up2 * (R0 * 0.75))
+			lp.append(c2 - out2 * (R0 + 0.006) - up2 * (R0 * 0.75))
+			P._bd(k, lp, 0.0065, 0.0025, gy.darkened(0.12), false, ask)
 
 
 # ------------------------------------------------------------------ Kage no Hōi (ref kiyafet/images_25.jpg, Discord 2026-12-06): önü baştan sona açık, baldıra inen koyu gri-mor
@@ -253,7 +335,7 @@ static func _kage_hoi(k) -> void:
 		var wk := []
 		for y in [C + 0.06, C + 0.0, C - 0.06, C - 0.11]:
 			wk.append(P._kp(k.M(y, k.UA), y, 0.007))
-		var wc := Color(0.86, 0.84, 0.78)
+		var wc := Color(0.16, 0.14, 0.2)   # koyu sargı: beyazı cübbenin açık önünde parlıyor, sırtta cübbeden taşıyordu
 		SE.body_layer(k, wk, 10, 52, func(_i, j, _p): return wc.darkened(0.08) if j in [0, 10] else wc, func(a, y): return 0.01 * sin(a * 9.0 + y * 40.0))
 	# pantolon: bol, bilekte toplanır; baldırlık
 	K._seat(k, b, pu)
@@ -283,8 +365,8 @@ static func _kage_hoi(k) -> void:
 	# cübbe: önü açık, baldıra iner; kalçadan aşağı açıklık büyür
 	var hem: float = lerpf(KN, F, 0.62)
 	# kaynakta (images_25) etek A biçiminde açılır: diz altında kalçanın ~2 katı genişlik, arkası daha bol (eskiden düz tüp gibi sarkıyordu)
-	var keys := [P._kp(nk, N + 0.012, 0.03), [N - 0.055, ch.x * 1.04, ch.y * 0.98, ch.z * 1.06], P._kp(ch, C - 0.03, 0.04), [H + 0.12, wa.x + 0.08, wa.y + 0.08, wa.z - 0.1], [H - 0.04, hp.x + 0.1, hp.y + 0.1, hp.z - 0.15],
-		[KN + 0.08, hp.x + 0.2, hp.y + 0.17, hp.z - 0.27], [hem, hp.x + 0.29, hp.y + 0.22, hp.z - 0.38]]
+	var keys := [P._kp(nk, N + 0.012, 0.03), [N - 0.055, ch.x * 1.04, ch.y * 0.98, ch.z * 1.06 - 0.012], [C - 0.03, ch.x + 0.04, ch.y + 0.04, ch.z - 0.054], [H + 0.12, wa.x + 0.08, wa.y + 0.08, wa.z - 0.1], [H - 0.04, hp.x + 0.08, hp.y + 0.08, hp.z - 0.1],
+		[KN + 0.08, hp.x + 0.12, hp.y + 0.07, hp.z - 0.15], [hem, hp.x + 0.16, hp.y + 0.08, hp.z - 0.2]]   # onaylı uzun cübbe ölçüsü (aa): eski +0.29/-0.38 balon gibi şişiyordu
 	var gap := func(y: float) -> float: return lerpf(0.62, 0.55, smoothstep(N, C, y)) + 0.3 * smoothstep(H + 0.05, hem, y)
 	var rf := func(v: float) -> Vector2:
 		var y: float = lerpf(N + 0.012, hem, v)
@@ -305,7 +387,8 @@ static func _kage_hoi(k) -> void:
 	# ön kenarlar: içe dönük astar bandı (kalın yaka gibi boyundan eteğe); cübbeyle birlikte sallanır
 	AA._edge_band(k, g["ea"], 0.03, 0.006, ln.lightened(0.04), fam, 1.0)
 	AA._edge_band(k, g["eb"], 0.03, 0.006, ln.lightened(0.04), fam, -1.0)
-	k.c["dyn"] = (k.c.get("dyn", []) as Array) + [[dv0, (k.m._sk["ov"] as PackedVector3Array).size(), 0.6]]
+	# kumaş fiziği YOK: zincirler eteği yalnız kalçaya asıp bacak bağını siliyordu (kombolarda "abiye perde gibi asılı", bacaklar içinden çıkıyordu);
+	# etek bacakları izler (_fam), ikincil hareket kuşak ucunda
 	# ensede kalın dönük yaka
 	var cg: Dictionary = AJ._stand(k, nk, 0.05, 0.85, cb.lightened(0.04), ln, 0.05, 0.02)   # yalnız ense + yanlar (0.2'de çeneye kadar sarıyordu, bacak.png)
 	for e2 in [cg["ea"], cg["eb"]]:
@@ -313,4 +396,4 @@ static func _kage_hoi(k) -> void:
 	# geniş kollar: bileğe iner
 	for sd in ["Left", "Right"]:
 		var ar: Dictionary = P._limb(k, sd, false)
-		NN._bell(k, ar, cb, ln, 0.12, 0.95, cb.darkened(0.08), 0.03, 1.4 if sd == "Left" else 2.9)   # kaynakta bilekte çok geniş ağız
+		NN._bell(k, ar, cb, ln, 0.075, 0.95, cb.darkened(0.08), 0.03, 1.4 if sd == "Left" else 2.9)   # kaynakta bilekte çok geniş ağız

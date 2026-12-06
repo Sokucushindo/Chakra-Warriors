@@ -41,6 +41,8 @@ func _ready() -> void:
 	get_tree().current_scene.add_child(e)
 	for wid in OS.get_environment("WIDS").split(",", false):
 		Gear.grant(Game.profile, wid, "sag")
+		if OS.get_environment("SID") != "":   # SID: kıyafet seti (kumaş kombo sırasında sallanıyor mu)
+			Gear.grant(Game.profile, OS.get_environment("SID"), "sag")
 		Gear.apply_look(Game.profile)
 		pl.rebuild_model()
 		await get_tree().create_timer(1.0).timeout

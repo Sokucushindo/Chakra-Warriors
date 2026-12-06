@@ -80,9 +80,15 @@ func _spot(vid: String, dmin: float, dmax: float) -> Array:
 	var c = Vector2(float(v["x"]), float(v["y"]))
 	var r = float(v.get("r", 200))
 	var wr: Vector4 = Game.world_rect()
+	# en yakın uzaklık: köy sınırının (r * 1.1) ve kayalık surun (Suna, Kiri) dış kenarının ötesi. Suna'da r+10..40 bandının tamamı
+	# surun içindeydi: 30 deneme de reddedilip yedek nokta (r + dmin) surun ORTASINA düşüyordu (eskort kaya duvarında başlıyordu)
+	var r0: float = r * 1.1 + 6.0
+	var cw = Game.CRAG_WALLS.get(String(v.get("id", vid)))
+	if cw != null:
+		r0 = maxf(r0, r * float(cw[0]) + float(cw[1]) + 15.0)
 	for i in 30:
 		var a = randf() * TAU
-		var q = c + Vector2(cos(a), sin(a)) * (r + randf_range(dmin, dmax))
+		var q = c + Vector2(cos(a), sin(a)) * maxf(r + randf_range(dmin, dmax), r0 + randf_range(0.0, dmax - dmin))
 		if q.x < wr.x + 50 or q.x > wr.x + wr.z - 50 or -q.y < wr.y + 50 or -q.y > wr.y + wr.w - 50:
 			continue
 		if Game.terrain_height(q.x, -q.y) < 0.8 or Game.in_village_wall(q.x, -q.y):
@@ -93,7 +99,7 @@ func _spot(vid: String, dmin: float, dmax: float) -> Array:
 				bad = true
 		if not bad:
 			return [q.x, q.y]
-	return [c.x + r + dmin, c.y]
+	return [c.x + maxf(r + dmin, r0), c.y]
 
 
 ## Köy içinde (sokakta) bir nokta
@@ -114,6 +120,16 @@ func _inside(vid: String, frac_min := 0.25, frac_max := 0.7) -> Array:
 const POI_ALIAS := {"hamlet": "hamlet farm paddy town settlement", "dock": "dock harbor port", "checkpoint": "checkpoint border outpost", "inn": "inn"}
 
 
+## Yer bir köyün içinde ya da kayalık surunda değil (köy dışı görev hedefi köyün kendi içine düşüyordu: Suna eskortu surdan içeri dönüyordu)
+func _poi_outside(q: Vector2) -> bool:
+	if Game.in_village_wall(q.x, -q.y):
+		return false
+	for o in Game.world_info["villages"]:
+		if q.distance_to(Vector2(o["x"], o["y"])) < float(o["r"]) * 1.05:
+			return false
+	return true
+
+
 func _poi(words: Array, near: Array, maxd: float):
 	var best = null
 	var bd = maxd
@@ -124,7 +140,7 @@ func _poi(words: Array, near: Array, maxd: float):
 		if not words.any(func(w): return tid.contains(w)):
 			continue
 		var d = c.distance_to(Vector2(float(p["x"]), float(p["y"])))
-		if d < bd and d > 60.0:
+		if d < bd and d > 60.0 and _poi_outside(Vector2(float(p["x"]), float(p["y"]))):
 			bd = d
 			best = [float(p["x"]) + randf_range(-10, 10), float(p["y"]) + randf_range(-10, 10)]
 	if best != null:
@@ -240,12 +256,13 @@ func _place(kind: String, here: String, maxd := -1.0):
 	return best2
 
 
-func _near_spot(p: Array, dmin: float, dmax: float) -> Array:
-	for i in 20:
+## outside: köy dışında olmalı (eskort hedefi: Suna'nın yanında başlayan eskort köyün içine dönüyordu)
+func _near_spot(p: Array, dmin: float, dmax: float, outside := false) -> Array:
+	for i in (40 if outside else 20):
 		var a = randf() * TAU
 		var d = randf_range(dmin, dmax)
 		var q = [p[0] + cos(a) * d, p[1] + sin(a) * d]
-		if Game.terrain_height(q[0], -q[1]) > 0.5 and not Game.in_village_wall(q[0], -q[1]):
+		if Game.terrain_height(q[0], -q[1]) > 0.5 and not Game.in_village_wall(q[0], -q[1]) and (not outside or _poi_outside(Vector2(q[0], q[1]))):
 			return q
 	return [p[0] + dmin, p[1]]
 
@@ -418,7 +435,7 @@ func _q_escort(here: String, rank: String) -> Dictionary:
 	var start = _spot(here, 10, 40)
 	var dest = _poi(["hamlet", "inn", "town", "settlement"], start, 2500.0)
 	if dest == null or Vector2(dest[0], dest[1]).distance_to(Vector2(start[0], start[1])) < 250:
-		dest = _near_spot(start, 450 if not vip else 800, 800 if not vip else 1300)
+		dest = _near_spot(start, 450 if not vip else 800, 800 if not vip else 1300, true)
 	var n = _npc("eskort", "Daimyo Elçisi Kanemori" if vip else "Tüccar Gonzō", "vip" if vip else "merchant")
 	var amb = [[0.35, "bandit", 3], [0.75, "bandit", 3]]
 	if vip:
@@ -735,7 +752,7 @@ func _from_spec(here: String, sp: Dictionary) -> Dictionary:
 			var start = _spot(here, 10, 40)
 			var dest = _poi(["hamlet", "inn", "town", "oasis", "harbor", "port"], start, 2500.0)
 			if dest == null or Vector2(dest[0], dest[1]).distance_to(Vector2(start[0], start[1])) < 250:
-				dest = _near_spot(start, 450, 900)
+				dest = _near_spot(start, 450, 900, true)
 			var n = _npc("eskort", sp["npc"], "merchant")
 			var amb = [[0.35, e, 3, en], [0.75, e, 3, en]]
 			if r in ["A", "S"]:
@@ -1136,8 +1153,12 @@ func _begin_step() -> void:
 		return
 	for n in step_nodes:
 		if is_instance_valid(n):
+			if n.has_meta("lair_mouth") and m.has("lair_h"):
+				pickups.append(n)   # rehine hâlâ inde: mağara ağzı görev sonuna kadar kalır (çıkınca geri girilemiyordu, Discord 2026-12-06)
+				continue
 			_retire(n)   # adım değişince kamp / cesetler gözünün önünde yok olmaz
 	step_nodes.clear()
+	_lair_mouth_ensure(m)
 	# iş yerleri görev başından beri kurulu (tarla, bahçe); görev veren orada işiyle meşgul
 	for es in m["steps"]:
 		if String(es.get("work", "")) == "paint":
@@ -1215,6 +1236,8 @@ func _begin_step() -> void:
 				es = _spawn_kill(s, c)
 			if s.has("hostage") and String(st.get("lair", "")) in ["cave", "lab"]:
 				m["lair_h"] = String(s["hostage"].get("id", ""))   # rehine inin dibinde (lair_room kurar)
+				m["lair_kind"] = String(st["lair"])
+				m["lair_at"] = s["at"]
 			elif s.has("hostage"):
 				var hp = c + Vector3(3, 0, 3)
 				var h = _make_npc(s["hostage"], hp)
@@ -1718,6 +1741,22 @@ func _spawn_boss(b: Dictionary, kind: String, at: Vector3) -> Enemy:
 
 ## İki nokta arası zeminde yürünebilir yol noktaları
 func _path(a: Vector3, b: Vector3, step: float) -> Array:
+	# kayalık surlu köy (Suna, Kiri): içeriden dışarı (ya da tersi) giden rota surun geçidinden geçer. Düz çizgi kaya duvarına
+	# dayanıyordu: eskort duvarın dibinde %4'te kalıyordu (Discord 2026-12-06, AYAYAYA.png)
+	var wps: Array = Game.wall_waypoints(a, b)
+	if not wps.is_empty():
+		var all := []
+		var pts := [a] + wps + [b]
+		for k in pts.size() - 1:
+			var seg: Array = _path_leg(pts[k], pts[k + 1], step)
+			if k > 0:
+				seg.pop_front()
+			all.append_array(seg)
+		return all
+	return _path_leg(a, b, step)
+
+
+func _path_leg(a: Vector3, b: Vector3, step: float) -> Array:
 	var out = []
 	var d = a.distance_to(b)
 	var n = maxi(2, int(d / step))
@@ -2009,11 +2048,45 @@ func _lair_mouth(c: Vector3, lab: bool, room := "", label := "") -> Node3D:
 		body.add_child(cs)
 	for sx in [-1.0, 1.0]:   # meşale alevleri
 		LazyFx.g("CampKit").fire_fx(root, root.global_transform * Vector3(sx * 2.6, 2.3, 0.6), 0.45)
+	root.set_meta("lair_mouth", true)
 	var door = {"pos": c + face * 0.6 + Vector3(0, 0.4, 0), "radius": 2.6, "kind": "enter", "label": label if label != "" else "[F] %s" % ("İne gir" if lab else "Mağaraya gir"),
 		"room": room if room != "" else ("lair_lab" if lab else "lair_cave"), "out": c + face * 3.0 + Vector3(0, 0.2, 0), "seed": int(c.x)}
 	Interact.add(door)
 	root.tree_exiting.connect(func(): Interact.items.erase(door))
+	# düğüm sahneden çıkarılıp geri konunca (uzak nesne ayıklama / iç mekân) kapı da geri gelsin: içerideyken kapı siliniyor,
+	# çıkınca mağaraya bir daha girilemiyordu (Discord 2026-12-06, kaçırma görevi)
+	root.tree_entered.connect(func(): if not door in Interact.items: Interact.add(door))
+	root.set_meta("lair_door", door)
 	return root
+
+
+## Rehine indeyken (kayıttan dönüş, ya da adım değişti) mağara ağzı yoksa yeniden kurar: içeri girilemeyen rehine görevi kilitliyordu
+func _lair_mouth_ensure(m: Dictionary) -> void:
+	if not m.has("lair_h"):
+		return
+	if not m.has("lair_at"):   # eski kayıt: rehineli öldürme adımının yeri kampın yeri
+		for x in m.get("steps", []):
+			if x.get("kind", "") == "kill" and x.has("hostage") and x.has("at"):
+				m["lair_at"] = x["at"]
+		if not m.has("lair_at"):
+			return
+	for x in pickups + step_nodes:
+		if is_instance_valid(x) and x is Node and x.has_meta("lair_mouth"):
+			return
+	var h = npcs.get(String(m["lair_h"]))
+	if h != null and is_instance_valid(h) and h.mode == "follow" and not h.has_meta("lair_in"):
+		return   # rehine çözülmüş, dışarıda seninle
+	var c: Vector3 = _w(m["lair_at"])
+	pickups.append(_lair_mouth(c, String(m.get("lair_kind", "cave")) == "lab"))
+
+
+## Mağara ağzının [F] kapısı etkileşim listesinde yoksa geri koyar (içerideyken siliniyordu; çıkınca geri girilemiyordu)
+func _lair_door_fix() -> void:
+	for x in pickups + step_nodes:
+		if is_instance_valid(x) and x is Node and x.has_meta("lair_door") and x.is_inside_tree():
+			var d: Dictionary = x.get_meta("lair_door")
+			if not Interact.items.any(func(it): return is_same(it, d)):
+				Interact.add(d)
 
 
 ## İç mekân ini kuruldu: bu adımın düşmanı (ya da daha önce doğmuş olan) odanın dibinde
@@ -2104,6 +2177,7 @@ func _lair_hostage_out(out: Vector3) -> void:
 
 ## İnde yenildin: düşman inde kalır, yeniden girince tam canla karşına çıkar
 func lair_reset() -> void:
+	_lair_door_fix()
 	if Game.player:
 		_lair_hostage_out(Game.player.global_position)
 	if not String(st.get("lair", "")) in ["cave", "lab"]:
@@ -2118,6 +2192,7 @@ func lair_reset() -> void:
 ## İnden çıkınca düşman peşinden dışarı gelir (havada asılı kalmasın)
 func lair_left(out: Vector3) -> void:
 	_lair_hostage_out(out)
+	_lair_door_fix()
 	if not String(st.get("lair", "")) in ["cave", "lab"]:
 		return
 	for e in step_nodes:
@@ -2317,6 +2392,9 @@ func _linger(x: Node3D) -> void:
 
 func _cleanup() -> void:
 	_cleanup_nodes()
+	for x in pickups:
+		if is_instance_valid(x) and x is Node and x.has_meta("lair_door"):
+			Interact.items.erase(x.get_meta("lair_door"))   # görev bitti: boş ine giriş kalmasın
 	for x in pickups:
 		if is_instance_valid(x):
 			# görev bitince kişiler ve iş yeri (tarla, bahçe, sepet) gözünün önünde yok olmaz: sen uzaklaşınca kalkar

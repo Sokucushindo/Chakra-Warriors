@@ -22,6 +22,7 @@ const FOOT1 := 26.0       # birincinin zemine gömülen tabanı = vuruş yarıç
 const FOOT2 := 32.0       # ikinci çarpışın vuruş yarıçapı
 const DUR1 := 3.3         # iniş süresi
 const DUR2 := 3.6
+const SHOCK_K := 2.4      # çarpış şok dalgası: ayak izinin 2.4 katına kadar (kaya altında olmayanlar da savrulup hasar alır)
 const SPAWN2 := 1.7       # ikincinin belirdiği an
 
 
@@ -881,7 +882,8 @@ static func _land1(pj, c, host: Node, st: Dictionary, goal: Vector3) -> void:
 	sph.radius = R1 * 0.97
 	md["body"] = _solid(host, sph, Transform3D(Basis(), C), C)
 	if is_instance_valid(pj) and pj.live(c):
-		pj.hit(c, goal + Vector3.UP, FOOT1, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 30.0, "launch": 12.0, "kind": "heavy", "hitstop": 0.2}))
+		var h1: Array = pj.hit(c, goal + Vector3.UP, FOOT1, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 30.0, "launch": 12.0, "kind": "heavy", "hitstop": 0.2}))
+		_shock(pj, c, goal, FOOT1 * SHOCK_K, 2.0, 24.0, h1)
 	Sfx.play("boom", goal, 0.35, 1.0)
 	_quake(host, goal, R1, 2.8, 0.45)
 
@@ -1009,7 +1011,8 @@ static func _collide(pj, c, host: Node, st: Dictionary, goal: Vector3, top1: Vec
 		_impact(host, goal, R2, FOOT2, ROCK_COL)
 		_dust_column(host, goal + Vector3.UP * R1 * 1.6, R1)
 		if is_instance_valid(pj) and pj.live(c):
-			pj.hit(c, goal + Vector3.UP, FOOT2, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 36.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.2}))
+			var h2: Array = pj.hit(c, goal + Vector3.UP, FOOT2, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 36.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.2}))
+			_shock(pj, c, goal, FOOT2 * SHOCK_K, 2.4, 30.0, h2)
 		WorldDamage.impact(goal, 36.0, {"dmg": 300.0, "kind": "heavy"})   # göktaşı ayak izi: ağaç / ev devrilir (oyunun dünya hasarı)
 		Sfx.play("boom", goal, 0.25, 1.0)
 		_quake(host, goal, R2, 3.4, 0.55))
@@ -1355,3 +1358,21 @@ static func _toss(host: Node, p0: Vector3, v: Vector3, size: float, col: Color, 
 	tw.tween_interval(randf_range(6.0, 10.0))
 	tw.tween_property(mi, "scale", Vector3.ONE * size * 0.02, 1.0)
 	tw.tween_callback(mi.queue_free)
+
+
+## Çarpış şok dalgası: kayanın altında kalmayıp çevrede yakalananlar (oyuncu / NPC aynı) daha az hasar alır, merkezden dışa savrulur
+static func _shock(pj, c, goal: Vector3, r: float, mul: float, knock: float, already: Array) -> void:
+	if not is_instance_valid(pj) or not pj.live(c):
+		return
+	for f in pj.enemies_near(c, goal, r + 30.0):
+		if f in already or not pj.live(f):
+			continue
+		var d: Vector3 = f.global_position - goal
+		if absf(d.y) > 20.0:   # dalga zeminde yayılır: çok yukarıdaki / aşağıdaki etkilenmez
+			continue
+		d.y = 0.0
+		if d.length() > r:
+			continue
+		var k := clampf(1.0 - d.length() / r, 0.35, 1.0)   # uzaklaştıkça zayıflar
+		already.append_array(pj.hit(c, f.global_position + Vector3.UP, 1.5, pj.inf(c, "tengai_shinsei", mul * k, {"knock": knock * k, "launch": 6.0 * k, "kind": "heavy",
+			"dir": d.normalized() if d.length() > 0.1 else Vector3.FORWARD}), already))

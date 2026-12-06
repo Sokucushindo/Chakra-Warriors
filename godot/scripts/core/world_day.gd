@@ -787,9 +787,11 @@ static func run_of(p: Dictionary) -> Dictionary:
 
 
 ## Görevin ne olduğu: köyün çevresindeki GERÇEK yerlerden (kamp, harabe, tapınak, komşu köy)
+static var _what_at := Vector2.INF   # _what'ın seçtiği görev yeri (harita): takım yalnız köyü ile burası arasındaki hatta görülür
 static func _what(vid: String, ri: int) -> String:
 	var v = Game.village(vid)
 	var c = Vector2(float(v.get("x", 0.0)), float(v.get("y", 0.0)))
+	_what_at = c + Vector2.from_angle(randf() * TAU) * (float(v.get("r", 200.0)) + 500.0)   # sınır devriyesi
 	var reach = 2500.0 + ri * 1800.0
 	var near = Game.pois.filter(func(q): return String(q.get("name", "")) != "" and Vector2(float(q["x"]), float(q["y"])).distance_to(c) < reach)
 	var others = (Game.world_info.get("villages", []) as Array).filter(func(o): return String(o["id"]) != vid)
@@ -798,6 +800,7 @@ static func _what(vid: String, ri: int) -> String:
 	if not near.is_empty() and r < 0.6:
 		var q: Dictionary = near.pick_random()
 		var nm = String(q["name"])
+		_what_at = Vector2(float(q["x"]), float(q["y"]))
 		match String(q.get("t", "")):
 			"camp", "bandit":
 				return "%s baskını" % nm
@@ -811,6 +814,7 @@ static func _what(vid: String, ri: int) -> String:
 	if not others.is_empty():
 		var o: Dictionary = others[randi() % mini(3, others.size())]
 		var on = String(o.get("name", o["id"]))
+		_what_at = Vector2(float(o["x"]), float(o["y"]))
 		return ["%s yolunda kervan eskortu", "%s köyüne mühürlü mektup", "%s sınırında devriye", "%s yönünde kaçak takibi"][clampi(ri + randi() % 2 - 1, 0, 3)] % on
 	return "sınır devriyesi"
 
@@ -848,7 +852,7 @@ static func dispatch(vid: String, force := false) -> Dictionary:
 	var d = D()
 	d["seq"] = int(d["seq"]) + 1
 	var run = {"id": "r%d" % int(d["seq"]), "vid": vid, "team": team.map(func(q): return String(q["id"])), "rank": RANKS[ri], "ri": ri,
-		"what": _what(vid, ri), "t0": Aging.clock(), "t1": Aging.clock() + 240.0 + ri * 80.0 + randf_range(0.0, 150.0), "need": avg}
+		"what": _what(vid, ri), "dest": [_what_at.x, _what_at.y], "t0": Aging.clock(), "t1": Aging.clock() + 240.0 + ri * 80.0 + randf_range(0.0, 150.0), "need": avg}
 	(d["runs"] as Array).append(run)
 	for q in team:
 		q["run"] = String(run["id"])
@@ -1159,12 +1163,9 @@ static func _road(dt: float) -> void:
 	_road_t = 30.0
 	var pm = Game.to_map(pp)
 	var best = {}
-	var bd = 3500.0
+	var bd = ROAD_NEAR
 	for run in D()["runs"]:
-		var v = Game.village(String(run["vid"]))
-		if v.is_empty():
-			continue
-		var d = pm.distance_to(Vector2(float(v["x"]), float(v["y"])))
+		var d = _run_dist(run, pm)
 		if d < bd:
 			bd = d
 			best = run
@@ -1172,6 +1173,27 @@ static func _road(dt: float) -> void:
 		return
 	if not road_meet(best).is_empty():
 		_road_t = randf_range(360.0, 600.0)
+
+
+## Takım gerçekte köyü ile görev yeri arasındaki hatta (Discord 2026-12-06 sunakoyu.png: oyuncuya en yakın köyün takımı oyuncunun
+## önünde doğuyordu; Konoha takımı Suna çölünün ortasında). Görev yeri kaydı olmayan eski takım: köyünün 900 m çevresinde.
+const ROAD_NEAR := 260.0
+static func _run_line(run: Dictionary) -> Array:
+	var v = Game.village(String(run["vid"]))
+	if v.is_empty():
+		return []
+	var a := Vector2(float(v["x"]), float(v["y"]))
+	if not run.has("dest"):
+		return [a, a, float(v.get("r", 200.0)) + 900.0]
+	return [a, Vector2(float(run["dest"][0]), float(run["dest"][1])), 0.0]
+
+
+static func _run_dist(run: Dictionary, pm: Vector2) -> float:
+	var ln := _run_line(run)
+	if ln.is_empty():
+		return INF
+	var q := Geometry2D.get_closest_point_to_segment(pm, ln[0], ln[1])
+	return maxf(0.0, pm.distance_to(q) - float(ln[2]))
 
 
 static func road_meet(run: Dictionary) -> Array:
@@ -1189,7 +1211,22 @@ static func road_meet(run: Dictionary) -> Array:
 	var out = float(run["t1"]) - Aging.clock() > (float(run["t1"]) - float(run["t0"])) * 0.5   # ilk yarı: gidiyorlar
 	var fwd: Vector3 = pl.face_dir() if pl.has_method("face_dir") else Vector3.FORWARD
 	var from = Missions.open_ground(pp + fwd.rotated(Vector3.UP, randf_range(-0.5, 0.5)) * randf_range(44.0, 58.0), 16.0)
+	var ln := _run_line(run)
 	var dir = (home - from)
+	if not ln.is_empty() and float(ln[2]) == 0.0 and (ln[0] as Vector2).distance_to(ln[1]) > 1.0:
+		# hattın üstünde, oyuncuya en yakın noktanın biraz ilerisinde (gidişte görev yerine, dönüşte köye doğru)
+		var a2: Vector2 = ln[0]
+		var b2: Vector2 = ln[1]
+		var q2 := Geometry2D.get_closest_point_to_segment(Game.to_map(pp), a2, b2)
+		var u := (b2 - a2).normalized() * (1.0 if out else -1.0)
+		q2 -= u * 60.0   # takım oyuncuya doğru gelir
+		from = Missions.open_ground(Game.from_map(q2), 16.0)
+		dir = Game.from_map(q2 + u * 10.0) - Game.from_map(q2)
+		dir.y = 0
+		dir = dir.normalized()
+		var to2 = from + dir * 260.0
+		var line2 = ("%s-rütbe görev: %s. Yolumuz uzun." if out else "%s-rütbe görev bitti (%s). Köye dönüyoruz.") % [String(run["rank"]), String(run["what"])]
+		return stage_team(people, from, to2, line2)
 	dir.y = 0
 	dir = dir.normalized() * (-1.0 if out else 1.0)
 	var to = from + dir * 260.0

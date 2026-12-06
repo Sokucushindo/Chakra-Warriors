@@ -1751,15 +1751,7 @@ static func _gate(pj, c: Node3D, pos: Vector3, d: Vector3, s: float, dur: float,
 	root.add_child(gate)
 	gate.scale = Vector3.ONE * s
 	pj.toward(root, d)
-	var sb = StaticBody3D.new()
-	sb.collision_layer = 1
-	var cs = CollisionShape3D.new()
-	var bx = BoxShape3D.new()
-	bx.size = Vector3(12.0, 13.0, 1.6) * s
-	cs.shape = bx
-	cs.position = Vector3(0, 6.5, 0) * s
-	sb.add_child(cs)
-	root.add_child(sb)
+	root.add_child(pj.rashomon_body(s))   # çarpışma görünen parçalardan (tek kutunun tepe kapağı uçları boştaydı)
 	var tw = root.create_tween()
 	tw.tween_property(root, "global_position", pj.gp(pos), 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	var base = pj.gp(pos)

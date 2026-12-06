@@ -32,11 +32,13 @@ func _ready() -> void:
 	var sts := (OS.get_environment("STS") if OS.get_environment("STS") != "" else "hafif,orta,agir").split(",", false)
 	for wid in wids:
 		Gear.grant(Game.profile, wid, "sag")
+		if OS.get_environment("SID") != "":   # SID: kıyafet seti
+			Gear.grant(Game.profile, OS.get_environment("SID"), "sag")
 		Gear.apply_look(Game.profile)
 		pl.rebuild_model()
 		await get_tree().create_timer(1.2).timeout
-		Game.profile["weapon_drawn"] = true
-		pl.model.set_drawn(true, false)
+		Game.profile["weapon_drawn"] = OS.get_environment("STOW") == ""
+		pl.model.set_drawn(OS.get_environment("STOW") == "", false)   # STOW=1: kında / sırtta
 		for st in sts:
 			Game.profile["wstance"] = st
 			pl.model.wstance = st
@@ -46,7 +48,10 @@ func _ready() -> void:
 			if fight:
 				pl.fight_until = Game.now() + 999.0
 				pl.model.fight_on = true
-			pl.model.play("idle", 0.1)
+			var an := OS.get_environment("ANIM")   # ANIM=run/walk: hareket hâlinde silah tutuşu (fizik kapalı, poz sabit kalsın)
+			if an != "":
+				pl.set_physics_process(false)
+			pl.model.play(an if an != "" else "idle", 0.1)
 			await get_tree().create_timer(1.6 if st != sts[0] else 2.6).timeout
 			print("WSH %s %s fam=%s fs=%s w=%s" % [wid, st, load("res://scripts/combat/weapon_bm.gd").family(wid), pl.model.overlay.fstance_id, pl.model.overlay.weights.get("fstance", -1)])
 			var sk: Skeleton3D = pl.model.skel

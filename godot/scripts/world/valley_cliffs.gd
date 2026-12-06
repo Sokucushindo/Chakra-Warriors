@@ -143,6 +143,8 @@ static func _emit(b: Builder, mat: Material, pts: PackedVector3Array, cols: Pack
 				var cs = CollisionShape3D.new()
 				cs.shape = tri
 				b.add_shape(cs)
+				if cs.get_parent():
+					cs.get_parent().set_meta("rock", true)   # doğal kaya: chakra tırmanışı çıkıntı / oyuk üstünden devam eder (Player._wall_move)
 		i0 = i1
 	return tris
 

@@ -3942,6 +3942,15 @@ static func _tab_missions(main: Node, body: Control) -> void:
 		for i in steps.size():
 			var done = i < cur_step
 			mv.add_child(LazyFx.g("UI").icon_label("check" if done else ("play" if i == cur_step else "target"), String(steps[i].get("text", "")), 15, LazyFx.g("UI").GOOD if done else (LazyFx.g("UI").TEXT if i == cur_step else LazyFx.g("UI").MUTED)))
+		# görevden vazgeç (Discord 2026-12-06: kaçırma görevinde takılan oyuncu görevi ancak ölerek bırakabiliyordu)
+		var gb = LazyFx.g("UI").button("Görevden vazgeç", func():
+			Hud.dialog("Görevden Vazgeç", "Görev başarısız sayılır ve köyündeki itibarın düşer. Emin misin?", [
+				{"label": "Evet, vazgeç", "cb": func():
+					Missions.fail("Görevden vazgeçtin.")
+					ninja_menu(main, "missions")},
+				{"label": "Devam et", "cb": func(): ninja_menu(main, "missions")}]), 240, "close")
+		gb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		mv.add_child(gb)
 	# takip: ok neyi göstersin (her an aynı yeri göstermesin)
 	var tc = LazyFx.g("UI").card()
 	left.add_child(tc)

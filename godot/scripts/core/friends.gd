@@ -57,7 +57,44 @@ static func all() -> Dictionary:
 		return {}
 	if not p.has("friends"):
 		p["friends"] = {}
+	if not p.get("friend_names_v1", false):   # kayıt başına bir kez
+		p["friend_names_v1"] = true
+		_dedupe(p["friends"])
 	return p["friends"]
+
+
+## Aynı adlı iki tanıdık olmasın (Discord 2026-12-06: iki ayrı "Natsuki Jōnin" yan yana): eski kayıtta sonra tanışılan
+## klanlı olana klan adı eklenir, klansıza boşta bir ad verilir. Jinchūriki / mezun / dünya ninjası adları gerçek kimliktir, dokunulmaz.
+static func _dedupe(fs: Dictionary) -> void:
+	var ids = fs.keys()
+	ids.sort_custom(func(a, b): return int(String(a).substr(1)) < int(String(b).substr(1)))
+	var seen := {}
+	for id in ids:
+		var f: Dictionary = fs[id]
+		var nm := String(f.get("name", ""))
+		if seen.has(nm) and not f.has("beast") and not " " in nm:
+			var clan := String(f.get("clan", ""))
+			if clan != "":
+				f["name"] = "%s %s" % [ClanWorld.clan_name(clan), nm]
+			else:
+				f["name"] = _free_given(fs, String((f.get("look", {}) as Dictionary).get("gender", "m")) == "f")
+			nm = String(f["name"])
+		seen[nm] = true
+
+
+## Tanıdıklarında henüz olmayan bir ad (havuz tükenirse rastgele)
+static func _free_given(fs: Dictionary, female: bool) -> String:
+	var used := {}
+	for id in fs:
+		used[String(fs[id].get("name", ""))] = true
+	var pool: Array = (ClanWorld.GIVEN_F if female else ClanWorld.GIVEN_M).filter(func(g): return not used.has(String(g)))
+	if not pool.is_empty():
+		return String(pool.pick_random())
+	for k in 20:   # yalın adlar tükendi: aile adıyla
+		var nm := "%s %s" % [String(Missions.BB_FAMILY.pick_random()), String((ClanWorld.GIVEN_F if female else ClanWorld.GIVEN_M).pick_random())]
+		if not used.has(nm):
+			return nm
+	return String((ClanWorld.GIVEN_F if female else ClanWorld.GIVEN_M).pick_random())
 
 
 static func level_name(b: int) -> String:
@@ -866,9 +903,12 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 	elif not jh.is_empty():
 		given = String(jh.get("name", given))   # köyün jinchūriki'si: kendi adıyla tanışılır (eskiden rastgele ad alıp başkasına dönüşüyordu)
 	elif clan == "":
+		given = _free_given(fs, female)   # tanıdıklarında aynı ad olmasın
 		var ns = LazyFx.g("VillageFall").new_surname(LazyFx.g("VillageFall").vid_at(v.global_position, 1.05))   # yeniden kurulan köyün yeni aileleri
 		if ns != "":
 			given = "%s %s" % [ns, given]
+	if clan != "" and jh.is_empty() and name_over == "" and fs.values().any(func(q): return String(q.get("name", "")) == given):
+		given = "%s %s" % [ClanWorld.clan_name(clan), given]   # aynı adlı başka tanıdık var: soyadıyla ayrılır
 	var age = String(v.look.get("age", "adult"))
 	var rank = 2 if not jh.is_empty() else _rank_of(v, age)
 	var id = "f%d" % (int(pr().get("friend_seq", 0)) + 1)
@@ -1028,8 +1068,14 @@ static func arch(f: Dictionary) -> Dictionary:
 	if f.has("beast") and (not f.has("jin_name") or String(TailedBeasts.host_of(String(f["beast"])).get("name", "")) == String(f["jin_name"])):
 		# içine canavar mühürlenmiş dost: canavarın chakrası ve teknikleriyle dövüşür (köy taşıyıcısı: canavar hâlâ onda ise)
 		a["beast"] = String(f["beast"])
-		lv = maxi(lv, 100)
-	LazyFx.g("Stats").npc_ninja(a, lv)   # tanıdık ninja: ortak eğri
+		var hh: Dictionary = TailedBeasts.host_of(String(f["beast"]))
+		lv = maxi(lv, maxi(int(hh.get("level", 100)), 100))
+	# tanıdık ninja: ortak eğri. Jinchūriki köyde saldırılan taşıyıcıyla AYNI (TailedBeasts.attack_host: rol 1.6, beceri) —
+	# genin rakip kalıbında 1.0 ile kalıyor, idmanda pelerine girse de kolayca yeniliyordu (Discord 2026-12-06)
+	LazyFx.g("Stats").npc_ninja(a, lv, 1.6 if a.has("beast") else 1.0)
+	if a.has("beast"):
+		a["skill"] = clampf(0.25 + lv * 0.005, 0.3, 0.85)
+		a["aggr"] = maxf(float(a.get("aggr", 0.6)), 0.8)
 	if f.has("taught"):   # hocasının öğrettiği teknikler önce
 		var js: Array = (a.get("jutsu", []) as Array).duplicate()
 		for jid in f["taught"]:
@@ -2216,7 +2262,8 @@ func _act_arrive() -> void:
 			a["xp"] = 0
 			a["ryo"] = 0
 			a["respawn"] = false
-			a["power"] = float(a.get("power", 1.0)) * 0.8
+			if not a.has("beast"):   # jinchūriki idmanda canavarının gücünü dizginleyemez (kanon): indirim yok
+				a["power"] = float(a.get("power", 1.0)) * 0.8
 			a["name"] = "%s (idman)" % f["name"]
 			var e = Enemy.new()
 			e.setup(a)

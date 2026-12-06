@@ -173,7 +173,7 @@ func _fol(n: String, target: float, k: float, z: float, dt: float) -> float:
 	if absf(target - pt) > 180.0:   # HEDEF tek karede tam tur atladıysa (dönerek tekme -390 → duruş -30) yay geri sarmasın
 		x += 360.0 * roundf((target - pt) / 360.0)
 	var v: float = st[1]
-	var sub := 2 if dt > 0.02 else 1
+	var sub := maxi(1, int(ceil(dt / 0.008)))   # sabit küçük adım: alt-tab (arka planda 10 FPS) büyük karede yay patlayıp omurgayı tam tur döndürüyordu (kafa gövdeye gömülürdü)
 	var h := dt / float(sub)
 	for i in sub:
 		v += (k * (target - x) - 2.0 * z * sqrt(k) * v) * h
@@ -246,8 +246,11 @@ func apply(ov, sk: Skeleton3D, k0: Dictionary, k1: Dictionary, k2: Dictionary, k
 	if dt > 0.0 and not meas:
 		var ly: float = float(_land.get("y", 0.0))
 		var lv: float = float(_land.get("v", 0.0))
-		lv += (-260.0 * ly - 2.0 * 0.55 * sqrt(260.0) * lv) * dt
-		ly += lv * dt
+		var lsub := maxi(1, int(ceil(dt / 0.008)))   # büyük karede (arka plan 10 FPS) patlamasın
+		var lh := dt / float(lsub)
+		for _i in lsub:
+			lv += (-260.0 * ly - 2.0 * 0.55 * sqrt(260.0) * lv) * lh
+			ly += lv * lh
 		_land["y"] = ly
 		_land["v"] = lv
 		land = ly

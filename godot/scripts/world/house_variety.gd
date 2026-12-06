@@ -177,9 +177,26 @@ static func make(rng: RandomNumberGenerator, i: int) -> Dictionary:
 	if "w" in ext and floors >= 2 and not front_wing and plan not in ["setback", "overhang"]:   # cumba (çıkma pencere)
 		var wy = 0.5 + fh * 1.5
 		cols.append([Vector3(-w * 0.22, wy, -d * 0.5 - 0.6), Vector3(3.0, fh * 0.75, 1.2), 0.0])
-		det.add("box", Vector3(-w * 0.22, wy, -d * 0.5 - 0.6), Vector3(3.0, fh * 0.75, 1.2), Color(0.85, 0.83, 0.78))
-		det.add("box", Vector3(-w * 0.22, wy, -d * 0.5 - 1.22), Vector3(2.4, fh * 0.5, 0.06), GLASS)
-		det.add("box", Vector3(-w * 0.22, wy + fh * 0.42, -d * 0.5 - 0.6), Vector3(3.3, 0.18, 1.5), DARK)
+		# 2026-12-06 (oyuncu görüntüsü: "duvardan taşan mavi kutu"): düz kutu + tek dev mavi cam yerine gerçek çıkma pencere:
+		# ahşap çerçeve, üç bölmeli cam (kayıt + orta kuşak), alt denizlik, iki ahşap payanda, eğimli küçük saçak, yan camlar
+		var cx = -w * 0.22
+		var fz2 = -d * 0.5
+		var bh = fh * 0.75
+		det.add("box", Vector3(cx, wy, fz2 - 0.6), Vector3(3.0, bh, 1.2), Color(0.85, 0.83, 0.78))
+		det.add("box", Vector3(cx, wy - bh * 0.5 - 0.06, fz2 - 0.62), Vector3(3.2, 0.14, 1.32), WOOD)   # denizlik / taban
+		for sx2 in [-1.0, 1.0]:   # payanda: duvardan tabanın altına çapraz
+			det.add("box", Vector3(cx + sx2 * 1.25, wy - bh * 0.5 - 0.42, fz2 - 0.38), Vector3(0.14, 0.14, 0.95), WOOD, Vector3(-40, 0, 0))
+		var gh = bh * 0.62
+		for k in 3:   # üç cam bölme, aralarında ahşap kayıt
+			det.add("box", Vector3(cx - 0.8 + k * 0.8, wy + 0.04, fz2 - 1.215), Vector3(0.68, gh, 0.04), GLASS)
+		for k in 4:
+			det.add("box", Vector3(cx - 1.2 + k * 0.8, wy + 0.04, fz2 - 1.23), Vector3(0.09, gh + 0.1, 0.07), WOOD)
+		for yy in [wy + 0.04 - gh * 0.5 - 0.04, wy + 0.04 + gh * 0.5 + 0.04, wy + 0.04 + gh * 0.18]:
+			det.add("box", Vector3(cx, yy, fz2 - 1.23), Vector3(2.5, 0.07 if yy != wy + 0.04 + gh * 0.18 else 0.045, 0.07), WOOD)
+		for sx2 in [-1.0, 1.0]:   # yan camlar
+			det.add("box", Vector3(cx + sx2 * 1.515, wy + 0.04, fz2 - 0.62), Vector3(0.04, gh, 0.6), GLASS)
+			det.add("box", Vector3(cx + sx2 * 1.53, wy + 0.04, fz2 - 0.62), Vector3(0.05, gh + 0.1, 0.07), WOOD)
+		det.add("box", Vector3(cx, wy + bh * 0.5 + 0.1, fz2 - 0.68), Vector3(3.4, 0.12, 1.55), DARK, Vector3(-14, 0, 0))   # eğimli saçak
 	if "e" in ext:   # engawa veranda: önde ahşap döşeme + saçak + dikmeler
 		var vw = w * 0.5 if plan == "T" else w   # T: önündeki kanadın genişliği
 		det.add("box", Vector3(0, 0.6, fz - 1.0), Vector3(vw - 0.4, 0.2, 2.0), WOOD_L)

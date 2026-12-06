@@ -564,7 +564,7 @@ class Reach extends Node3D:
 		return tip_to
 
 	func _process(dt: float) -> void:
-		if not is_instance_valid(user):
+		if not is_instance_valid(user) or t > out_t + hold_t + back_t + 1.5:   # süre sınırı: bir geri çağrı hata verse de kol sahnede donup kalmaz
 			queue_free()
 			return
 		t += dt
@@ -582,9 +582,11 @@ class Reach extends Node3D:
 		elif t < out_t + hold_t + back_t:
 			e = 1.0 - ease((t - out_t - hold_t) / back_t, 1.8)
 		else:
+			# önce silin: çarpma geri çağrısı hata verirse queue_free'ye hiç varılmıyor, kol her karede aynı yerde donup ekranda
+			# kalıyordu (Kage zirvesi yolunda dev sarı chakra eli, 2026-12-06)
+			queue_free()
 			if on_back.is_valid():
 				on_back.call(grabbed if is_instance_valid(grabbed) else null)   # yakalanan yok olduysa (öldü/silindi) serbest bırakılmış nesne geçmesin
-			queue_free()
 			return
 		var tip = base.lerp(goal, e)
 		if grabbed and is_instance_valid(grabbed) and t >= out_t + hold_t and not BijuuArts._is_giant(grabbed):

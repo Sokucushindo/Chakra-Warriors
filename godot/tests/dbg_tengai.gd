@@ -17,12 +17,15 @@ func _ready() -> void:
 	Hud.show_game_hud(false)
 	WorldDay.auto = false
 	Game.world.env.time_of_day = 0.42
+	if Interiors.inst.inside != "":   # yeni oyun akademi odasında (gökte) başlar
+		Interiors.inst.exit()
+		await get_tree().create_timer(3.0).timeout
 	pl.max_chakra = 99999.0
 	pl.max_hp = 99999.0
 	# açık, düz çöl (anime: savaş alanı) — yoksa düz otlak
 	var at = Vector3.INF
 	var o = pl.global_position
-	for want in [[3], [0, 2, 4, 5, 6, 7]]:
+	for want in ([] if OS.get_environment("RING") != "" else [[3], [0, 2, 4, 5, 6, 7]]):
 		for r in range(1500, 14000, 500):
 			for k in 24:
 				var q = o + Vector3(cos(TAU * k / 24.0), 0, sin(TAU * k / 24.0)) * float(r)
@@ -43,7 +46,7 @@ func _ready() -> void:
 		if at != Vector3.INF:
 			break
 	if at == Vector3.INF:
-		at = o + Vector3(0, 0, 700)
+		at = o + Vector3(0, 0, 700) if OS.get_environment("RING") == "" else o + Vector3(0, 0, 300)
 	print("TSG yer %s biyom %d" % [str(at), Game.biome_at(at.x, at.z)])
 	pl.respawn(at + Vector3.UP)
 	await get_tree().create_timer(5.0).timeout
@@ -61,13 +64,13 @@ func _ready() -> void:
 		pl.respawn(at)
 		pl.hp = pl.max_hp
 		pl.chakra = pl.max_chakra
-		var a = WorldPeople.arch_of(cands[0])
+		var a = Enemy.archetype("rogue", 0) if OS.get_environment("RING") != "" else WorldPeople.arch_of(cands[0])   # kaçak: oyuncuya kesin düşman
 		a["respawn"] = false
 		a["jutsu"] = []
 		var e = Enemy.new()
 		e.setup(a)
 		get_tree().current_scene.add_child(e)
-		e.global_position = at + Vector3(0, 0, -float(cfg[1]))
+		e.global_position = pl.global_position + Vector3(0, 0, -float(cfg[1]))   # dünya kökeni kayabilir: oyuncuya göre
 		e.global_position.y = Game.ground_height(e.global_position.x, e.global_position.z) + 0.1
 		e.home = e.global_position
 		await get_tree().create_timer(0.5).timeout
@@ -82,6 +85,38 @@ func _ready() -> void:
 		pl.combat.lock_target = e
 		pl.combat.cooldowns.clear()
 		await get_tree().create_timer(0.6).timeout
+		var ring := []   # RING=1: hedefin yanına 15/30/45/60/75 m'de ek düşmanlar (göktaşı altında olmayanlar şok dalgası hasarı alır mı)
+		if OS.get_environment("RING") != "" and not cfg[2]:
+			for dx in [15.0, 30.0, 45.0, 60.0, 75.0]:
+				var r2 = Enemy.new()
+				var a2 = Enemy.archetype("rogue", 0)
+				a2["respawn"] = false
+				a2["jutsu"] = []
+				r2.setup(a2)
+				get_tree().current_scene.add_child(r2)
+				var rp: Vector3 = e.global_position + Vector3(dx, 0, 0)
+				rp.y = Game.ground_height(rp.x, rp.z) + 0.1
+				r2.global_position = rp
+				r2.home = rp
+				ring.append(r2)
+			await get_tree().create_timer(0.5).timeout
+			for r2 in ring:
+				r2.max_hp = 999999.0
+				r2.hp = 999999.0
+				r2.skill = 0.0
+				r2.attack_cd = 999.0
+				r2.target = null
+		if OS.get_environment("RING") != "":   # oyuncu sonradan başka yere taşınabiliyor: herkesi son anda oyuncunun önüne diz
+			pl.global_position.y = Game.ground_height(pl.global_position.x, pl.global_position.z) + 0.1
+			var base: Vector3 = pl.global_position + Vector3(0, 0, -float(cfg[1]))
+			var all := [e] + ring
+			for i in all.size():
+				var q: Vector3 = base + Vector3((0.0 if i == 0 else 15.0 * i), 0, 0)
+				q.y = Game.ground_height(q.x, q.z) + 0.1
+				all[i].global_position = q
+				all[i].home = q
+			await get_tree().create_timer(0.3).timeout
+		print("TSG dusman mi %s pl=%s e=%s" % [Combat.hostile(pl, e), pl.global_position, e.global_position])
 		var victim = e
 		var goal = e.global_position
 		var hp0 = e.hp
@@ -116,6 +151,9 @@ func _ready() -> void:
 			lo = minf(lo, f)
 			sm += f
 		print("TSG %s hasar %.0f  FPS min %.0f ort %.0f" % [cfg[0], hp0 - victim.hp, lo, sm / maxf(1.0, fps.size())])
+		for i in ring.size():
+			print("TSG halka %.0f m hasar %.0f" % [15.0 * (i + 1), 999999.0 - ring[i].hp])
+			ring[i].queue_free()
 		e.queue_free()
 		for n in get_tree().get_nodes_in_group("tengai_fx"):   # önceki atışın enkazı / kraterleri sonraki kareye girmesin
 			n.queue_free()

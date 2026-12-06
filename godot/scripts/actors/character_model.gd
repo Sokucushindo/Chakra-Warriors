@@ -3314,7 +3314,7 @@ static func _build_dyn_garment(mesh: ArrayMesh, center: Vector3, root_y: float, 
 		for i in sel:
 			sv.append(v[i])
 	var sc = Dangle.sector_chains([sv], center, root_y, {"sectors": 8 if sel.is_empty() else 14, "points": 4 if sel.is_empty() else 5, "min_len": 0.12, "fade": fade,
-		"def": {"stiff": stiff, "stiff_tip": stiff * 0.55, "damp": 0.8, "grav": 0.6, "drag": 0.8, "air": 0.22, "follow": 0.6 if sel.is_empty() else 0.95, "col_r": 0.025 if sel.is_empty() else 0.04, "col_from": 1}})
+		"def": {"stiff": stiff, "stiff_tip": stiff * 0.55, "damp": 0.8, "grav": 0.6, "drag": 0.8, "air": 0.22, "follow": 0.6 if sel.is_empty() else 0.8, "col_r": 0.025 if sel.is_empty() else 0.04, "col_from": 1}})
 	if sc.is_empty():
 		return {}
 	var defs: Array = sc["defs"]
@@ -11665,6 +11665,8 @@ func _sheath_holder(kind: String, side: String, id: String, node: Node3D) -> Nod
 			var steep = 1.35 if L > 1.9 else (0.7 if L > 1.2 else 0.55)  # uzun sopalar sırtı daha yatık çaprazlar
 			if id == "samehada":
 				steep = 0.72   # kaynak (Storm): sırtta ~55° dik çapraz, sap sağ omuzun üstünde
+			if id in ["gunbai", "uchiha_gunbai"]:
+				steep = 0.28   # Madara: yelpaze sırtın ortasında neredeyse dik, sap sağ omzun üstünden çıkar (çapraz yatınca belden yana / yere sarkıyordu)
 			var dir = Vector3(-sx * steep, -1.0, 0.0)
 			if id in BACK_TIP_UP:
 				dir = -dir   # ağır başlı silahlar: baş yukarıda (çekiç, tırpan, mızrak)
@@ -11688,6 +11690,9 @@ func _sheath_holder(kind: String, side: String, id: String, node: Node3D) -> Nod
 					near_x = -0.05   # yelpaze yüzü yarı kalınlığı: beldeki ip turları + dipteki halka AABB'yi büyütüp yelpazeyi sırttan uzak tutuyordu (kullanıcı: "arada boşluk var")
 				center.z = bz - pad + near_x + 0.02
 			var mid2 = mid if L > 1.2 else mid * 0.8
+			if id in ["gunbai", "uchiha_gunbai"]:
+				mid2 = span.x + L * 0.74   # yelpaze yüzünün ortası sırtın ortasına (sapın ortası göğse konunca yüz kalçaya iniyordu)
+				center.y -= 0.42   # yüzün üstü omuz hizasında: kafayı arkadan örtmesin (Madara: sap omzun üstünde, yüz kalçaya iner)
 			xf = Transform3D(b, center - b.z * mid2)
 		"low_back":
 			var hp = _grest(skel.find_bone("Hips")).origin
@@ -14121,7 +14126,7 @@ func set_dojutsu(kind: int, tomoe := 3) -> void:
 ## Uzun ağızlı silahlar (Samehada, Kubikiribōchō, Kiba...) beklerken elin ekseninde kalınca başın önünden geçip yüzü kapatıyordu:
 ## duruştayken ağız omzun üstünden başın arkasına yatırılır; saldırıda kolla aynı hizaya döner
 ## Bekleme yönü model uzayında: [ağız yönü (+Z ön, +X karakterin solu), kalınlık ekseni ipucu]
-const REST_DIR := {"ei_yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "ei_yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "amagasa": [Vector3(0.04, 1.0, 0.1), Vector3(1, 0, 0)], "sasumata": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "sapan_catal": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "arbalet": [Vector3(0.12, -0.2, 0.97), Vector3(1, 0, 0)], "fukiya": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kubikiribocho": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "shakujo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)]}   # Shakujō: dik, baş yukarıda, geniş yüzü önde
+const REST_DIR := {"ei_yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "ei_yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "amagasa": [Vector3(0.04, 1.0, 0.1), Vector3(1, 0, 0)], "sasumata": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "sapan_catal": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "arbalet": [Vector3(0.12, -0.2, 0.97), Vector3(1, 0, 0)], "fukiya": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kubikiribocho": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "shakujo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kama": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "savas_cekici": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "natato": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kuwa": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)]}   # Shakujō: dik, baş yukarıda, geniş yüzü önde
 static var REST_TILT_OF := {"cift_tirpan": Vector3(0, 0, -164), "samehada": Vector3(0, 0, 0), "gunbai": Vector3(0, 0, 0), "uc_tirpan": Vector3(0, 0, -164), "shibuki": Vector3(0, 0, 171.6), "kabutowari": Vector3(0, 0, 112.1)}   # tırpan: yalnız sap ekseni etrafında (bıçaklar sırtın arkasında aşağı sarkar), sap yönü kol pozundan   # gunbai: silah yumruğun içinden düz geçer; yönü kol pozu verir (w_gunbai)   # silaha özel bekleme eğimi (kafanın içinden geçmesin)
 const REST_TILT := Vector3(-25.0, -55.0, 0.0)
 const IDLE_GRIP := {"samehada": 0.3}
@@ -14491,7 +14496,8 @@ func react(world_dir: Vector3, amp: float, head := false, up := 0.0, heavy := 0.
 	dangle_kick(world_dir.normalized() * (1.5 + amp * 3.0 + heavy * 4.0) + Vector3.UP * up * 2.0)
 
 
-const STANCE_ID := {"kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hasshaki": "w_arbalet", "cift_tirpan": "w_tirpan", "amagasa": "w_shakujo", "sasumata": "w_shakujo", "yumi": "w_yumi", "sapan": "w_yumi", "arbalet": "w_arbalet", "fukiya": "w_shakujo", "shakujo": "w_shakujo", "samehada": "w_samehada", "gunbai": "w_gunbai", "raijin": "w_raijin", "uc_tirpan": "w_tirpan", "shibuki": "w_shibuki", "kabutowari": "w_kabuto", "ruzgar_bicak": "w_ruzgar", "kusanagi": "w_kusa", "kusarigama": "w_kgama", "kubikiribocho": "w_kubi", "nanato": "w_nanato", "kokuto": "w_kokuto"}
+const SHOULDER_CARRY := []   # 2026-12-06: omza yaslı taşıma kaldırıldı (el sırttan dolanıyordu); uzun saplılar asa gibi dik (w_shakujo)   # yalnız taşıma pozu omuzda; savaş duruşu ailenin gövde mekaniği
+const STANCE_ID := {"kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hasshaki": "w_arbalet", "cift_tirpan": "w_tirpan", "amagasa": "w_shakujo", "sasumata": "w_shakujo", "yumi": "w_yumi", "sapan": "w_yumi", "arbalet": "w_arbalet", "fukiya": "w_shakujo", "shakujo": "w_shakujo", "samehada": "w_samehada", "gunbai": "w_gunbai", "raijin": "w_raijin", "uc_tirpan": "w_tirpan", "shibuki": "w_shibuki", "kabutowari": "w_kabuto", "ruzgar_bicak": "w_ruzgar", "kusanagi": "w_kusa", "kusarigama": "w_kgama", "kubikiribocho": "w_kubi", "nanato": "w_nanato", "kokuto": "w_kokuto", "kama": "w_shakujo", "savas_cekici": "w_shakujo", "natato": "w_shakujo", "kuwa": "w_shakujo"}   # uzun saplı ağır silahlar: omza yaslı taşıma (sapın dibinden tek elle yatay / kafanın yanında dik tutuluyordu, 2026-12-06)
 ## bekleme duruşunda iki elle tutulan silahlar: sol el IK ile kabzaya, sağ elin altına (kabza ekseninde -Z)
 static var TWO_HAND_IDLE := {"kunai_hasshaki": 0.26, "arbalet": 0.3, "raijin": -0.1, "shibuki": 0.2}   # shibuki: sağ el sapın arka ucunda, sol el 0.2 önde (taramada sapa 4 mm oturdu)   # silaha özel duruş
 const STANCE_OF := {"blade": "w_blade", "dual": "w_dual", "sickle": "w_dual", "claw": "w_dual", "sword": "w_sword", "heavy": "w_shoulder", "staff": "w_shoulder", "chain": "w_dual", "fan": "w_fan"}   # kusarigama alçak tek el (omuzda bıçak kafaya değmesin)
@@ -14796,6 +14802,8 @@ func _process(dt: float) -> void:
 			var fam := ""
 			var own := ""
 			for id in _rwid():
+				if STANCE_ID.has(id) and not id in SHOULDER_CARRY:
+					break   # kendi onaylı duruşu olan silah (Samehada, Shibuki, Gunbai, Nanatō...): savaşta da kendi duruşu (aile duruşu ezip bozuyordu)
 				fam = WeaponBMM.stance_family(id)
 				if fam != "":
 					own = WeaponBMM.own_of(id)
