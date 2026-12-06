@@ -17201,5 +17201,14 @@
 "%s Jōnin": "%s Jōnin",
 "Şu an bu amaca uyan ve örgütünün gücüne kulak verecek aday yok (en çok Güç %d). Örgüt büyüdükçe daha güçlüleri gelir; dünya değiştikçe yenileri çıkar.": "No one who fits this goal would listen to an organization of your strength right now (up to Power %d). Stronger candidates come as the organization grows; new ones appear as the world changes.",
 "%s jinchūriki": "%s jinchūriki",
-"Kaçak ninjasın: gizli köylere (%s dahil) ışınlanamazsın. Affedilmek için köy kapısındaki nöbetçiyle konuş.": "You are a rogue ninja: you can't teleport to the hidden villages (including %s). To be pardoned, talk to the guard at the village gate."
+"Kaçak ninjasın: gizli köylere (%s dahil) ışınlanamazsın. Affedilmek için köy kapısındaki nöbetçiyle konuş.": "You are a rogue ninja: you can't teleport to the hidden villages (including %s). To be pardoned, talk to the guard at the village gate.",
+"Sahneyi düşük çözünürlükte çizip AMD FSR ile keskin büyütür. FSR 2.2 daha temiz, kenar yumuşatmayı da kendisi yapar.": "Renders the scene at a lower resolution and sharply upscales it with AMD FSR. FSR 2.2 is cleaner and does its own anti-aliasing.",
+"Yükseltme kipi": "Upscaling mode",
+"İç çözünürlük: Kalite %67, Dengeli %59, Performans %50, Ultra Performans %33. Yerel tam çözünürlükte yalnız yumuşatır.": "Internal resolution: Quality 67%, Balanced 59%, Performance 50%, Ultra Performance 33%. Native only smooths edges at full resolution.",
+"Yerel": "Native",
+"Ultra Kalite": "Ultra Quality",
+"Kalite": "Quality",
+"Dengeli": "Balanced",
+"Performans": "Performance",
+"Ultra Performans": "Ultra Performance"
 }

@@ -1803,10 +1803,12 @@ func _fit_capsule() -> void:
 	radius = 0.38 * k
 	height = 1.8 * k
 	for c in get_children():
-		if c is CollisionShape3D and c.shape is CapsuleShape3D:
+		if c is CollisionShape3D and c.shape is CapsuleShape3D and not c.has_meta("limb"):
 			c.shape.radius = radius
 			c.shape.height = height
 			c.position.y = height * 0.5
+			break
+	Combat.fit_body(self)   # içte dar fizik kapsülü + dışta hurtbox alanı
 
 
 func rebuild_model() -> void:

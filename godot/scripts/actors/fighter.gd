@@ -50,6 +50,7 @@ func _build_body() -> void:
 	add_child(cs)
 	radius *= size
 	height *= size
+	Combat.fit_body(self)   # içte dar fizik kapsülü + dışta hurtbox alanı
 	if model != null and model.get_parent() == null:
 		add_child(model)   # adopt_model ile devralınan hazır model
 		model.position = Vector3.ZERO

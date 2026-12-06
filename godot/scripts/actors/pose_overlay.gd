@@ -779,8 +779,9 @@ func _guard_pose(sk: Skeleton3D, w: float, dt: float) -> void:
 	# sol kol önde (dış), sağ kol arkasında: bilekler burun hizasında çaprazlanır
 	_rot_model(sk, "LeftUpperArm", Vector3(0.28, -0.42 + 0.12 * j, 0.86 - 0.2 * j), w)
 	_rot_model(sk, "LeftLowerArm", Vector3(-0.52, 0.8, 0.3 - 0.35 * j), w)
-	_rot_model(sk, "RightUpperArm", Vector3(-0.34, -0.5 + 0.12 * j, 0.8 - 0.2 * j), w)
-	_rot_model(sk, "RightLowerArm", Vector3(0.5, 0.84, 0.2 - 0.35 * j), w)
+	# sağ dirsek yana-öne açık, ön kol öne eğik: göğüs dönükken sağ omuz geride, eski yönlerle dirsek göğse, yumruk yüze giriyordu
+	_rot_model(sk, "RightUpperArm", Vector3(-0.45, -0.25 + 0.12 * j, 0.86 - 0.2 * j), w)
+	_rot_model(sk, "RightLowerArm", Vector3(0.48, 0.6, 0.64 - 0.35 * j), w)
 
 
 ## SİLAHLI BLOK (2026-12-05, oyuncu: "tüm silahlar aynı savunma duruşunu kullanıyor"): her silah türü kendi kanon savunmasıyla.

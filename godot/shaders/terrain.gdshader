@@ -22,6 +22,7 @@ uniform sampler2D tex_dirt : filter_linear_mipmap_anisotropic, repeat_enable;   
 uniform sampler2D tex_grass : filter_linear_mipmap_anisotropic, repeat_enable;    // çimenli zemin
 uniform sampler2D tex_snow : filter_linear_mipmap_anisotropic, repeat_enable;     // kar: rüzgârla dalgalanmış kar yüzeyi
 uniform float texel = 4.0;
+uniform int normal_taps = 5;   // yumuşak normal örnek sayısı: yakın halkalar 5, uzak halkalar 1 (aralık >= 16 m, fark görünmez; köşe başına 20 yükseklik hesabı GPU'yu yiyordu)
 uniform float grass_tex_amt = 0.28;   // çimen zemin dokusunun gücü
 
 varying vec3 wpos;
@@ -36,13 +37,13 @@ void vertex() {
 	// yumuşak normal (kullanıcı: yol "köşeli köşeli"): yükseklik haritası iki doğrusal örneklendiği için tek ölçekli farkta
 	// eğim her hücre sınırında sıçrıyor -> düz toprakta köşeli ışık yamaları. Çapraz komşularda ve iki ölçekte ortalama.
 	vec2 g = vec2(0.0);
-	for (int i = 0; i < 5; i++) {
+	for (int i = 0; i < normal_taps; i++) {
 		vec2 o = (i == 0) ? vec2(0.0) : vec2((i == 1 || i == 2) ? e : -e, (i == 1 || i == 3) ? e : -e) * 0.75;
 		float ee = e * 1.5;
 		g.x += world_height(w.xz + o + vec2(ee, 0.0)) - world_height(w.xz + o - vec2(ee, 0.0));
 		g.y += world_height(w.xz + o + vec2(0.0, ee)) - world_height(w.xz + o - vec2(0.0, ee));
 	}
-	g /= 5.0;
+	g /= float(normal_taps);
 	vec3 n = normalize(vec3(-g.x, 3.0 * e, -g.y));
 	VERTEX.y = h - level_eps;
 	NORMAL = n;

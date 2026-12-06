@@ -32,6 +32,9 @@ func _ready() -> void:
 	Game.profile["kd_wait"] = 99999.0
 	if OS.get_environment("PT_MC") == "0":   # modeller ana iş parçacığında: parça ölçümü kilit çekişmesiz
 		Game.settings["multicore"] = false
+	if OS.get_environment("PT_LOD") != "":   # uzak model sadeleştirme eşiği denemesi
+		get_viewport().mesh_lod_threshold = float(OS.get_environment("PT_LOD"))
+		print("PT lod esigi ", get_viewport().mesh_lod_threshold)
 	var v = Game.village("konoha")
 	var c = Vector2(v["x"], v["y"])
 	var scen = [
