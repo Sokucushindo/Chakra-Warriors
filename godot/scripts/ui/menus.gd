@@ -3,9 +3,6 @@ extends RefCounted
 ## Tam ekran menüler (modern): bulanık oyun arka planı, sol simge rayı, cam paneller, simgeli kartlar.
 ## Hepsi Hud.dialog_layer'a eklenir.
 
-## Yetenek ağacı verisi: data/skills.json (tools/build_skills.py), ekran: SkillTree
-const SKILL_ICONS := {"Taijutsu": "hand", "Ninjutsu": "chakra", "Destek": "heart"}
-
 static var _fresh := false
 
 
@@ -1771,6 +1768,8 @@ const SET_DESC := {
 	"Kenar yumuşatma": "Kenarlardaki tırtıkları giderir. MSAA daha temiz ama daha ağır; FXAA hafif ama biraz bulanık.",
 	"Ortam gölgesi (SSAO)": "Köşelerde ve temas noktalarında yumuşak gölge. Orta ağırlıkta.",
 	"Çözünürlük ölçeği": "Sahneyi daha düşük çözünürlükte çizip büyütür. Düşürmek FPS'i en çok artıran ayardır.",
+	"Görüntü yükseltme": "Sahneyi düşük çözünürlükte çizip AMD FSR ile keskin büyütür. FSR 2.2 daha temiz, kenar yumuşatmayı da kendisi yapar.",
+	"Yükseltme kipi": "İç çözünürlük: Kalite %67, Dengeli %59, Performans %50, Ultra Performans %33. Yerel tam çözünürlükte yalnız yumuşatır.",
 	"Anime çizgileri": "Karakterlerin ve nesnelerin kenarlarındaki koyu çizgi.",
 	"Yumuşak filtre": "Hafif ışıltı ve yumuşak renk filtresi.",
 	"Görüş mesafesi": "Uzaktaki yapıların ve ağaçların ne kadar uzaktan görüneceği. Kaydırırken hemen görürsün.",
@@ -1797,7 +1796,6 @@ const SET_SEALS := {"Ayarlar": "設", "Kontroller": "操", "Genel": "基", "Gör
 	"Jutsu Aç": "術", "Güç ve Rütbe": "力", "Kuyruklu Canavar": "獣", "Eşya Ver": "具", "Işınlanma ve Dünya": "界"}
 static var _set_tab := "general"
 static var _set_focus := -1          # klavye / kol ile seçili satır (yeniden çizimde korunur)
-static var _brush: Font = null
 static var _diamond: Texture2D = null
 static var _chev := {}
 
@@ -2323,11 +2321,15 @@ static func settings(back: Callable) -> void:
 			toggle.call(g, "Gölgeler", "shadows", true)
 			choose.call(g, "Kenar yumuşatma", "aa", [0, 1, 2, 3], ["Kapalı", "FXAA", "MSAA 2x", "MSAA 4x"], 2)
 			toggle.call(g, "Ortam gölgesi (SSAO)", "ssao", true)
+			var upon := int(s.get("upscale", 0)) > 0
 			var rs := [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0]
 			var ri = rs.find(snappedf(float(s.get("res_scale", 1.0)), 0.05))
 			ri = rs.size() - 1 if ri < 0 else ri
-			dirty.call(pick.call(g, "Çözünürlük ölçeği", "%d%%" % roundi(rs[ri] * 100.0), func(d): s["res_scale"] = rs[clampi(ri + d, 0, rs.size() - 1)], false, Vector2i(ri, rs.size())), ["res_scale"])
+			if not upon:   # yükseltme açıkken iç çözünürlüğü yükseltme kipi belirler
+				dirty.call(pick.call(g, "Çözünürlük ölçeği", "%d%%" % roundi(rs[ri] * 100.0), func(d): s["res_scale"] = rs[clampi(ri + d, 0, rs.size() - 1)], false, Vector2i(ri, rs.size())), ["res_scale"])
 			choose.call(g, "Görüntü yükseltme", "upscale", [0, 1, 2], ["Kapalı", "FSR 1.0", "FSR 2.2"], 0)   # çözünürlük ölçeği %100'ün altındayken keskin büyütme; FSR 2.2 kendi kenar yumuşatmasını yapar
+			if upon:
+				choose.call(g, "Yükseltme kipi", "up_mode", [0, 1, 2, 3, 4, 5], Game.UPSCALE_MODE_NAMES, 2)
 			toggle.call(g, "Anime çizgileri", "outline", true)
 			toggle.call(g, "Yumuşak filtre", "dreamy", false)
 			var w = _set_section(body, "tree", "Dünya")
@@ -3771,9 +3773,6 @@ static func _jutsu_dmg(j: Dictionary) -> int:
 	return int(LazyFx.g("JutsuEngine").base_dmg(Game.player, j))
 
 
-# ------------------------------------------------------------------ yetenek ağacı (düğüm grafiği)
-static var _skill_sel := ""
-
 
 ## Yetenek ağacı kaldırıldı: bu sekme ustalıkları gösterir (nasıl geliştiği + açtığı şeyler)
 static func _tab_skills(_main: Node, body: Control) -> void:
@@ -4029,9 +4028,6 @@ static func _pick_element(_main) -> void:
 			Progress.clan_unlocks(true)})
 	Hud.dialog("Yeni Chakra Doğası", "Ninjutsu ustalığın bir doğa daha açtı. Hangisini geliştireceksin?", opts)
 
-
-# ================================================================== görev masası (ahşap pano + parşömenler)
-static var _board_open := {}
 
 
 static func mission_board(village_id: String) -> void:

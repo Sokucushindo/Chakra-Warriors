@@ -18,21 +18,13 @@ const CORAL := Color(0.93, 0.5, 0.47)
 const CORAL_D := Color(0.64, 0.24, 0.26)
 const CORAL_T := Color(1.0, 0.86, 0.8)
 const FOAM := Color(0.94, 0.98, 1.0)
-const FOAM_S := Color(0.66, 0.82, 0.93)
-const FOAM_LN := Color(0.4, 0.55, 0.68)
 const BONE := Color(0.98, 0.97, 0.94)
 const BONE_S := Color(0.74, 0.74, 0.77)
-const SMOKE_L := Color(0.66, 0.61, 0.57)
-const SMOKE_S := Color(0.43, 0.38, 0.36)
-const SMOKE_LN := Color(0.17, 0.13, 0.12)
 const EMBER := Color(1.0, 0.52, 0.16)
 const CURSE := Color(0.33, 0.07, 0.44)
 const CURSE_L := Color(0.74, 0.45, 0.96)
 const SEAL_R := Color(0.55, 0.1, 0.12)
 const SEAL_HOT := Color(1.0, 0.36, 0.3)
-const DUST_L := Color(0.8, 0.75, 0.62)
-const DUST_S := Color(0.6, 0.54, 0.44)
-const DUST_LN := Color(0.27, 0.23, 0.18)
 const EARTH_C := Color(0.36, 0.29, 0.22)
 const ROCK := Color(0.52, 0.55, 0.5)
 const SNAKE_TAN := Color(0.66, 0.5, 0.33)
@@ -488,11 +480,6 @@ static func _tp(n: Node, key: String, a: float, b: float, dur: float, delay := 0
 		if is_instance_valid(n):
 			_all(n, key, v), a, b, maxf(dur, 0.01))
 	return tw
-
-
-static func _alpha_free(n: Node, delay: float, dur: float) -> void:
-	var tw = _tp(n, "alpha", 1.0, 0.0, dur, delay)
-	tw.tween_callback(n.queue_free)
 
 
 ## Düğümü delay sonra küçültüp siler (yılan başları, Yamata gövdesi)

@@ -297,22 +297,6 @@ static func _circle(c: Node3D, pos: Vector3, r: float, col: Color) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
-# ------------------------------------------------------------------ ortak jutsular (oyuncu + çağrı)
-## Oyuncu bir element jutsusu atınca yakındaki çağrısı ona katılır
-static func on_player_cast(pl: Node3D, jid: String) -> void:
-	var j: Dictionary = Data.jutsu.get(jid, {})
-	var el = String(j.get("element", ""))
-	if el == "":
-		var els: Array = j.get("elements", [])
-		el = String(els[0]) if not els.is_empty() else ""
-	if el == "":
-		return
-	for s in pl.get_tree().get_nodes_in_group("summons"):
-		if s.owner_f != pl or s.dead or s.global_position.distance_to(pl.global_position) > 60.0:
-			continue
-		s.combo(el)
-
-
 # ------------------------------------------------------------------ gizli yerler: sözleşme + sennin eğitimi
 static func realm_interact(it: Dictionary) -> void:
 	var id = String(it.get("contract", "kurbağa"))

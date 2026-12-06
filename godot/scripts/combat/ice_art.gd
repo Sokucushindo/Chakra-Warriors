@@ -96,32 +96,6 @@ static func spike(h: float, r: float) -> MeshInstance3D:
 	return _mi(b)
 
 
-## Tsurara: hedefin çevresinden yerden fışkıran, içe eğik büyük buz kristalleri + ortada hedefi saran buz kütlesi
-static func encase(r := 1.6, h := 3.4) -> MeshInstance3D:
-	var rng = _rng()
-	var b = MB.new()
-	# dış halka: içe eğik büyük kristaller, aralarında küçükler
-	var n = 9
-	for k in n:
-		var a = k * TAU / n + rng.randf_range(-0.15, 0.15)
-		var o = Vector3(cos(a), 0, sin(a))
-		shard(b, o * r * rng.randf_range(0.9, 1.15), (Vector3.UP * 1.0 - o * rng.randf_range(0.25, 0.5)), h * rng.randf_range(0.8, 1.15), r * 0.36, rng)
-		var a2 = a + PI / n
-		var o2 = Vector3(cos(a2), 0, sin(a2))
-		shard(b, o2 * r * 1.35, Vector3.UP * 1.0 + o2 * rng.randf_range(0.2, 0.6), h * rng.randf_range(0.35, 0.55), r * 0.2, rng)
-	# orta kütle: hedefi saran kalın kristal öbeği
-	for k in 5:
-		var a = k * TAU / 5.0 + rng.randf()
-		var o = Vector3(cos(a), 0, sin(a))
-		shard(b, o * r * 0.35, Vector3.UP + o * 0.25, h * rng.randf_range(0.75, 0.95), r * 0.55, rng, Color(0.95, 0.98, 1.0))
-	# dışa saçılan küçük yer kristalleri
-	for k in 12:
-		var a = rng.randf() * TAU
-		var o = Vector3(cos(a), 0, sin(a))
-		shard(b, o * r * rng.randf_range(1.6, 2.4), Vector3.UP + o * rng.randf_range(0.5, 1.2), h * rng.randf_range(0.12, 0.3), r * 0.1, rng)
-	return _mi(b)
-
-
 ## Hyōgan Dōmu: üst üste binen, içe eğik kristal levhalardan örülü pürüzlü kubbe (pürüzsüz yarım küre değil)
 static func dome(r := 2.4) -> MeshInstance3D:
 	var rng = _rng()

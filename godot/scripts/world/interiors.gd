@@ -3506,45 +3506,6 @@ func _tower_decor(vid: String, W: float, D: float, FZ: float, FH: float, wall: C
 				gl("box", W * 0.5 - 1.4 + cos(a) * 0.3, 0.6, FZ + 2.0 + sin(a) * 0.3, Vector3(0.18, 1.0, 0.18), Color(0.7, 0.85, 1.0), Vector3(cos(a) * 18.0, 0, sin(a) * 18.0))
 
 
-## Kage makamının ARŞİV BALKONU (2026-12-02 kullanıcı: büyük binalarda merdivenli, geniş odalar): bir yan duvar boyunca 3 m yükseklikte
-## korkuluklu balkon (yürünür), giriş tarafından merdivenle çıkılır; üstünde gizli belge / parşömen rafları ve mühürlü sandıklar.
-## side: -1 sol / +1 sağ duvar; xw: o duvarın x'i (iç yüz); d1: balkonun bittiği derinlik.
-func _office_loft(side: float, xw: float, d1: float, wood: Color, rail: Color) -> void:
-	var LY := 3.0
-	var lw := 3.1
-	var lx := xw - side * lw * 0.5               # balkon merkezi
-	bx(lx, LY - 0.12, (1.2 + d1) * 0.5, lw, 0.24, d1 - 1.2, wood, true)
-	bx(lx, LY + 0.005, (1.2 + d1) * 0.5, lw, 0.01, d1 - 1.2, wood.lightened(0.12))
-	# merdiven: balkonun iç kenarının yanında, d 2.2 -> 6.0
-	var sx := xw - side * (lw + 0.75)
-	var st := 12
-	for k in st:
-		var t := float(k) / st
-		var sy := LY * (k + 1) / float(st)
-		bx(sx, sy * 0.5, 2.2 + 3.8 * t + 3.8 / st * 0.5, 1.4, sy, 3.8 / st, wood.darkened(0.12 if k % 2 else 0.04))
-	ramp_col(sx, 2.2, 0.0, 6.0, LY, 1.4)
-	# sahanlık: merdiven tepesinden balkona
-	bx((sx + lx) * 0.5 - side * 0.0, LY - 0.12, 6.5, absf(sx - lx) + 1.4 + lw * 0.5 - 0.6, 0.24, 1.0, wood, true)
-	# korkuluk: balkonun iç kenarı (sahanlık hariç) + merdivenin dış yanı
-	var rx := xw - side * lw
-	bx(rx, LY + 0.5, (7.0 + d1) * 0.5, 0.1, 1.0, d1 - 7.0, rail, true)
-	bx(rx, LY + 1.0, (7.0 + d1) * 0.5, 0.14, 0.08, d1 - 7.0, rail.lightened(0.1))
-	bx(rx, LY + 0.5, 1.6, 0.1, 1.0, 0.8, rail, true)
-	bx(sx - side * 0.75, LY * 0.5 + 0.55, 4.1, 0.08, 0.08, 4.4, rail, false, Vector3(-rad_to_deg(atan2(LY, 3.8)), 0, 0))
-	# balkonda arşiv: duvara dayalı raflar + mühürlü sandıklar
-	var goods := [Color(0.92, 0.88, 0.76), Color(0.7, 0.2, 0.15), Color(0.5, 0.42, 0.3)]
-	var k2 := 8.0
-	while k2 < d1 - 1.0:
-		for q in 4:   # raf katları
-			bx(xw - side * 0.3, LY + 0.3 + q * 0.55, k2, 0.5, 0.05, 1.8, wood.darkened(0.2))
-			for r in 5:
-				cy(xw - side * 0.3, LY + 0.42 + q * 0.55, k2 - 0.7 + r * 0.35, 0.12, 0.4, goods[(q + r) % 3], 6, Vector3(0, 0, 90))
-		k2 += 2.4
-	for q in 2:
-		bx(xw - side * 1.6, LY + 0.3, 2.4 + q * 1.4, 0.9, 0.6, 0.7, wood.darkened(0.3))
-		bx(xw - side * 1.6, LY + 0.62, 2.4 + q * 1.4, 0.92, 0.04, 0.72, Color(0.75, 0.2, 0.15))
-
-
 ## HOKAGE MAKAMI (ref Hokages_office.png + Hokage_Residence.png): yuvarlak kulenin tepesi; masanın arkasında kat boyu, kalın
 ## sütunlarla bölünmüş geniş pencereler, alt kısmı krem-bej lambri; önü 影 + yaprak armalı ağır ahşap masa, üstünde ve önünde evrak
 ## yığınları, yüksek arkalıklı mavi koltuk; yanlarda parşömen dolapları, yasak parşömen sandığı, eski Hokage portreleri.

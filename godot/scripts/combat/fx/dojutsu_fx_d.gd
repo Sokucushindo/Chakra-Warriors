@@ -22,7 +22,6 @@ const JOGAN_EDGE := Color(0.06, 0.12, 0.42)
 const VOIDC := Color(0.03, 0.02, 0.09)
 const EARTH := Color(0.45, 0.38, 0.3)
 const DUSTC := Color(0.72, 0.65, 0.54)
-const CROW_RED := Color(0.85, 0.05, 0.05)
 
 
 # ================================================================== gölgelendiriciler

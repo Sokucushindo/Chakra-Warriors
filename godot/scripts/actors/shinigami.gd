@@ -12,7 +12,6 @@ const SKIN := Color(0.42, 0.33, 0.48)
 const HORN := Color(0.8, 0.15, 0.15)
 
 var mat: StandardMaterial3D
-var seal_arm: Node3D        # sağ kol (mühürleyen): lanet işaretleri burada görünür
 var seal_marks: MeshInstance3D
 var alpha := 0.0
 

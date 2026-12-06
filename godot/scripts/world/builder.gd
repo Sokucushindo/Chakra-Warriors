@@ -10,8 +10,7 @@ var root: Node3D
 var origin: Vector3  # Godot dünya konumu (merkez, taban yüksekliği)
 var cells = {}
 var body: StaticBody3D
-var view_dist = 1400.0
-var interactables: Array = []
+var view_dist = 700.0
 var key := ""
 const TREELESS := ["suna", "iwa", "kumo"]   # çöl ve kayalık köyler: köy içinde ağaç yok
 var stream_vid := ""   # akış köyü kimliği (Koy_<id> altında kurulduysa)
@@ -99,7 +98,7 @@ func w(p: Vector3) -> Vector3:
 ## 3/4/5: büyük yuvarlak gövdeler (kubbe, kule, silindir) yakında tam segment, uzaklaştıkça yarı / çeyrek segmentli kopya
 const ROUND_NEAR := 220.0
 const ROUND_MID := 650.0
-const TIERS := [[1.5, 48.0, 220.0, 0.0], [5.0, 128.0, 750.0, 0.0], [INF, CELL, 0.0, 0.0], [INF, CELL, ROUND_NEAR, 0.0], [INF, CELL, ROUND_MID, ROUND_NEAR], [INF, CELL, 0.0, ROUND_MID]]
+const TIERS := [[1.5, 48.0, 60.0, 0.0], [5.0, 128.0, 180.0, 0.0], [INF, CELL, 0.0, 0.0], [INF, CELL, ROUND_NEAR, 0.0], [INF, CELL, ROUND_MID, ROUND_NEAR], [INF, CELL, 0.0, ROUND_MID]]
 
 
 func _mb(wp: Vector3, sz := INF) -> MB:
@@ -127,7 +126,7 @@ func _round(kind: String, wp: Vector3, size: Vector3, col: Color, rot: Vector3, 
 	_cell(wp, 5).add(kind, wp, size, col, rot, clampi(seg / 4, 5, 8))
 
 
-const PACK_NEAR := 300.0
+const PACK_NEAR := 50.0
 static var _tri_cache := {}
 static func _tris(m: ArrayMesh) -> int:
 	var k = m.get_instance_id()
@@ -489,6 +488,9 @@ static func house_density() -> float:
 	return float(e) if e != "" else 0.5
 
 
+const FAR_BLOCK := 3.0   # uzak ağaç bloğu: kenarı kaç hücre
+
+
 func finish() -> void:
 	if not is_instance_valid(root):
 		return
@@ -599,6 +601,7 @@ func _finish_rest_body(spread: bool) -> void:
 			root.add_child(eb)
 	if placer != null:
 		placer.finish()
+	var far := {}   # blok+mesh -> [mesh, dönüşümler, yakın/orta düğümler, başlangıç, bitiş]
 	for pk in packs:
 		if spread and BuildSites.frame_busy():
 			await Engine.get_main_loop().process_frame
@@ -620,6 +623,22 @@ func _finish_rest_body(spread: bool) -> void:
 					lv.append([LazyFx.g("AnimeTree").mesh(at[0], at[1], at[2], true, true), mid, end])
 		elif pe[0] is ArrayMesh and end > near + 50.0 and _tris(pe[0]) > 300:
 			lv = [[pe[0], 0.0, near], [LazyFx.g("AssetLib").lod(pe[0], 0.15), near, end]]
+		var psz := 0.0   # gruptaki en büyük örneğin boyu
+		var ps: Vector3 = (pe[0] as Mesh).get_aabb().size
+		for xf in xfs:
+			var s: Vector3 = ps * (xf as Transform3D).basis.get_scale().abs()
+			psz = maxf(psz, maxf(s.x, maxf(s.y, s.z)))
+		# anime ağacının en uzak kademesi hücre hücre değil geniş blok halinde çizilir (hücre başına ayrı çizim çağrısıydı)
+		var fk := ""
+		if lv.size() == 3:
+			var bs: float = CELL * FAR_BLOCK
+			var o: Vector3 = (xfs[0] as Transform3D).origin
+			fk = "%d|%d|%d" % [int(floor(o.x / bs)), int(floor(o.z / bs)), (lv[2][0] as Mesh).get_instance_id()]
+			if not far.has(fk):
+				far[fk] = [lv[2][0], [], [], lv[2][1], lv[2][2]]
+			far[fk][1].append_array(xfs)
+			lv.pop_back()
+			lv[1][2] = end   # orta kademeyi blok kapatır (visibility_parent): kendi mesafesiyle erken sönerse boşluk kalır
 		for l in lv:
 			var mm = MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -638,9 +657,33 @@ func _finish_rest_body(spread: bool) -> void:
 			mmi.visibility_range_end_margin = 60.0 if l[2] == end else 20.0
 			if l[2] == end or (l[0] is ArrayMesh and (l[0] as ArrayMesh).has_meta("anime_tree")):
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF   # ağaç kademeleri dither ile geçer (pop yok)
-			if l[1] > 0.0:
+			if l[1] > 0.0 or psz < TIERS[0][0]:   # küçük çevre nesnesi gölge geçişine girmez
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mmi)
+			if fk != "":
+				far[fk][2].append(mmi)
+	for k in far:
+		var fe: Array = far[k]
+		var fm := MultiMesh.new()
+		fm.transform_format = MultiMesh.TRANSFORM_3D
+		fm.use_colors = true
+		fm.mesh = fe[0]
+		fm.instance_count = fe[1].size()
+		for i in fe[1].size():
+			fm.set_instance_transform(i, fe[1][i])
+			fm.set_instance_color(i, Color.WHITE)
+		var fi := MultiMeshInstance3D.new()
+		fi.layers = 2
+		fi.multimesh = fm
+		fi.visibility_range_begin = fe[3]
+		fi.visibility_range_begin_margin = 40.0
+		fi.visibility_range_end = fe[4]
+		fi.visibility_range_end_margin = 60.0
+		fi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(fi, true)
+		for c in fe[2]:
+			c.visibility_parent = c.get_path_to(fi)
 	packs.clear()
 	for key in cells:
 		if spread and BuildSites.frame_busy():
@@ -663,6 +706,7 @@ func _finish_rest_body(spread: bool) -> void:
 		if tb > 0.0:
 			mi.visibility_range_begin = tb * float(Game.settings["view"]) + mi.mesh.get_aabb().size.length() * 0.6
 			mi.visibility_range_begin_margin = 30.0
+		if tb > 0.0 or (key is Vector3i and key.z == 0):   # uzak kademe ve küçük parça hücreleri gölge dökmez
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mi.visibility_range_end_margin = 30.0 if tv > 0.0 and tv < 300.0 else 60.0

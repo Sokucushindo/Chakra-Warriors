@@ -48,11 +48,6 @@ static func siege(vid: String) -> bool:
 	return bool(r.get("kage", false)) and not bool(r.get("down", false))
 
 
-static func siege_touch(vid: String) -> void:
-	if siege(vid):
-		rec(vid)["siege_t"] = Game.now()
-
-
 ## Köy şu an yıkık mı (yeniden kurulmaya başlanmamış)
 static func down(vid: String) -> bool:
 	if Game.profile.is_empty() or not Game.profile.has("fall"):

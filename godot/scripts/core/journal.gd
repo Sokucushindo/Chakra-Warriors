@@ -27,7 +27,6 @@ const GOALS := {
 }
 
 static var _t := 0.0
-static var _rival_t := 0.0
 
 
 static func pr() -> Dictionary:

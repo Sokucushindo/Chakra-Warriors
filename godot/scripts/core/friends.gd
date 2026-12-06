@@ -12,7 +12,6 @@ extends Node
 const PARTY_MAX := 2
 const JOIN_BOND := 55
 const TALK_CD := 600.0      # sn (gerçek zaman)
-const GIFT_COST := 100
 const RETURN_T := 60.0
 const DEATH_P := 0.06     # takımdaki dost düşünce kalıcı ölme olasılığı (ölüm nadir)
 const RANKS := ["Genin", "Chūnin", "Jōnin", "Elit Jōnin"]
@@ -349,18 +348,6 @@ const REPLIES := {"like": ["Haha, tam da bunu konuşmak istiyordum!", "Seninle k
 	"neutral": ["Hmm, olabilir.", "Anlıyorum.", "İlginç."], "hate": ["...Bunu konuşmasak?", "Pek hoşuma gitmedi bu.", "Ciddi misin?"]}
 ## Hediyeler: [ad, fiyat]; herkes birini sever, birinden hoşlanmaz
 ## Konuşmanın ikinci yarısı: dostun sözü ve senin cevap seçeneklerin [üslup, söz]
-const TOPIC_TALK := {
-	"antrenman": ["Son zamanlarda chakrayı sıkıştırmaya kafayı taktım. Sence boşuna mı uğraşıyorum?",
-		[["destek", "Hiç boşuna değil, başarırsın."], ["dürüst", "Önce temelini sağlamlaştır bence."], ["şaka", "Kafana taktığın tek şey o mu, ramen değil mi?"]]],
-	"aile": ["Babam hep görevde, annem evi tek başına çeviriyor. Bazen kendimi suçlu hissediyorum.",
-		[["dinle", "Anlat, dinliyorum."], ["destek", "Elinden geleni yapıyorsun zaten."], ["dürüst", "Belki evde biraz daha zaman geçirmelisin."]]],
-	"şaka": ["Hah! Peki sen bunu dinle: Kage'nin şapkası neden bu kadar büyük?",
-		[["şaka", "Kafasındaki dertlere yer açmak için!"], ["dinle", "Neden?"], ["dürüst", "Bu şakayı akademide duymuştum."]]],
-	"dedikodu": ["Duydun mu? Akademi hocalarından biri her akşam çay evine gidiyormuş... hep aynı masaya.",
-		[["şaka", "Demek dersler bu yüzden geç başlıyor!"], ["dürüst", "Başkalarının hayatı bizi ilgilendirmez."], ["dinle", "Kimmiş? Anlat!"]]],
-	"övgü": ["Gerçekten mi? ...Bunu bana pek kimse söylemez.",
-		[["övgü", "Ciddiyim, köyün en iyilerindensin."], ["destek", "Kendine daha çok güvenmelisin."], ["şaka", "Tamam tamam, şımarma hemen."]]],
-}
 ## Kaçak ninjanın sözleri: köyden ayrılmış, saklanan, av ninjalarından kaçan biri (köy hayatı/akademi/aile haberi yok)
 const ROGUE_CHAT := ["Sesini alçak tut. Bu yolda av ninjaları dolaşıyor.", "Bandımı çizdiğim gün geri dönüş yolunu da çizdim.",
 	"Bingo Kitabı'nda yüzüm biraz daha yaşlı çizilmiş. Hah.", "Sığınakta ateş yakmıyorum artık; duman ele veriyor.",
@@ -1412,26 +1399,6 @@ static func show_on_map(id: String) -> void:
 	Game.profile["find_friend"] = id
 	Hud.msg("%s haritada işaretlendi (ışık sütunu). L: görev / diğer hedeflere geri dön." % all()[id]["name"], Color(0.6, 1.0, 0.75))
 
-
-## İşaretlenen dostun yerine varınca orada yoksa ortaya çıkar (seni bekler)
-var _find_node: Node = null
-
-
-func _find_tick() -> void:
-	var id = String(Game.profile.get("find_friend", ""))
-	if id == "" or not all().has(id):
-		return
-	var p = where(id)
-	if p == Vector3.INF or Game.player.global_position.distance_to(p) > 45.0:
-		return
-	Game.profile.erase("find_friend")
-	for n in get_tree().get_nodes_in_group("talkers"):
-		if String(n.get_meta("friend_id", "")) == id:
-			return   # zaten orada (sabit yer aktörü)
-	if all()[id].get("party", false) or not available(all()[id]):
-		Hud.msg("%s şu an burada değil (görevde ya da hastanede)." % all()[id]["name"], Color(1, 0.75, 0.5))
-		return
-	_find_node = _spawn_npc(id, p, false)
 
 
 ## ---------------------------------------------------------------- dinamik işler, yerler, olaylar

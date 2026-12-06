@@ -44,8 +44,6 @@ const MIND := Color(0.93, 0.92, 1.0)
 const LILAC := Color(0.72, 0.62, 0.95)
 const WATER := Color(0.5, 0.76, 0.97)
 const JOGAN := Color(0.55, 0.8, 1.0)
-const STRINGC := Color(0.95, 0.8, 0.52)
-const HIVE := Color(0.44, 0.25, 0.3)
 const TEAL := Color(0.12, 0.22, 0.26)
 
 static var _shaders := {}

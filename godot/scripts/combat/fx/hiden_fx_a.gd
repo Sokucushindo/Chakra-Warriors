@@ -8,7 +8,6 @@ extends RefCounted
 
 static var _cache := {}
 
-const SILK_C := Color(0.96, 0.96, 0.92)
 const BLOOD_C := Color(0.6, 0.03, 0.04)
 const SKIN_C := Color(0.95, 0.78, 0.64)
 const WHITE_V := Color(1, 1, 1)

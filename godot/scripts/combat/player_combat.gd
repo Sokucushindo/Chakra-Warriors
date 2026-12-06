@@ -1665,7 +1665,7 @@ func take_hit(info: Dictionary) -> void:
 		to_w.y = 0
 		var byaku_w = modes and modes.eyes and modes.eyes.active and Progress.has_eye("byakugan")
 		var fdw = to_w.normalized().dot(p.face_dir()) if to_w.length() >= 0.3 else 1.0
-		if fdw > 0.1 or (byaku_w and fdw > -0.9):
+		if fdw > Combat.BLOCK_DOT or (byaku_w and fdw > -0.9):
 			var tier = int(info.get("tier", -1))
 			var gskill = clampf(LazyFx.g("Stats").skill(Game.profile, "guard"), 0.0, 0.8)
 			var wg: bool = p.model != null and p.model.overlay != null and String(p.model.overlay.guard_kind) != ""
@@ -1679,6 +1679,7 @@ func take_hit(info: Dictionary) -> void:
 					Sfx.play("clash", p.global_position, 1.25)
 					if atk.has_method("stagger"):
 						atk.stagger(1.0)
+					Combat.note_block(p, info)
 					return
 				var wc: float = Combat.weapon_block_cost(info) * (1.0 - gskill * 0.5)
 				if p.stamina >= wc:
@@ -1687,6 +1688,7 @@ func take_hit(info: Dictionary) -> void:
 					FX.hit_spark(p.global_position + Vector3.UP * 1.3 + p.face_dir() * 0.55, Color(1.0, 0.9, 0.6), 0.7)
 					Sfx.play("clash", p.global_position, randf_range(0.95, 1.08))
 					p.velocity += info.get("dir", Vector3.ZERO) * 2.0
+					Combat.note_block(p, info)
 					return
 				# stamina bitti: silah savunması kırılır, darbe tam geçer ve sendeletir
 				p.stamina = 0.0
@@ -1702,7 +1704,7 @@ func take_hit(info: Dictionary) -> void:
 		# yalnız önden (yandan/arkadan gelen darbe bloğu geçer); açık Byakugan neredeyse 360° görür — tek kör nokta ensenin arkası
 		var byaku = modes and modes.eyes and modes.eyes.active and Progress.has_eye("byakugan")
 		var fdot = to_atk.normalized().dot(p.face_dir()) if to_atk.length() >= 0.3 else 1.0
-		if fdot > 0.1 or (byaku and fdot > -0.9):
+		if fdot > Combat.BLOCK_DOT or (byaku and fdot > -0.9):
 			var tier = int(info.get("tier", -1))
 			var gskill = clampf(LazyFx.g("Stats").skill(Game.profile, "guard"), 0.0, 0.8)
 			if guard_t < 0.18 and tier < 3:
@@ -1712,9 +1714,10 @@ func take_hit(info: Dictionary) -> void:
 				Sfx.play("block", p.global_position, 1.3)
 				if tier < 0 and atk.has_method("stagger"):
 					atk.stagger(1.0)
+				Combat.note_block(p, info)
 				return
 			# jutsu bloğu deler: büyük jutsuda hasarın çoğu geçer, bloğu tutmak chakra yer
-			var pass_f = Combat.block_pass(info, 0.2) * (1.0 - gskill * (1.0 if tier < 0 else 0.4))
+			var pass_f = Combat.block_pass(info, 0.0) * (1.0 - gskill * (1.0 if tier < 0 else 0.4))   # yakın dövüş önden tutulunca hasar kesilir (2026-12-06)
 			if guard_t < 0.18:
 				pass_f *= 0.6   # büyük jutsuya mükemmel zamanlama: biraz daha az
 			var blocked = dmg * (1.0 - pass_f)
@@ -1734,6 +1737,7 @@ func take_hit(info: Dictionary) -> void:
 				FX.hit_spark(p.global_position + Vector3.UP * 1.2 + p.face_dir() * 0.5, Color(0.6, 0.85, 1.0), 0.6)
 				Sfx.play("block", p.global_position)
 				p.velocity += info.get("dir", Vector3.ZERO) * (3.0 + maxi(0, tier) * 1.5)
+				Combat.note_block(p, info)
 				p.hp -= dmg
 				if dmg >= 1.0:
 					Combat.damage_number(p.global_position + Vector3.UP * 2.0, dmg, Color(0.75, 0.8, 1.0))

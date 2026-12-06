@@ -16,7 +16,6 @@ extends RefCounted
 const RINGS := ["Rei", "Sei", "Byaku", "Shu", "Gen", "Kū", "Nan", "Hoku", "San", "Gyoku"]
 const KANJI := ["零", "青", "白", "朱", "玄", "空", "南", "北", "三", "玉"]
 const FOUND_LV := 180       # kurucu: bu Güç'e ulaşmış güce takmış kaçak
-const HEIR_AGE := 17.0       # Rinnegan'lı yetim bu yaşta (oyun saati ~6 yıl sonra) Gedō Mazō'yu çağırır
 const FOUND_AFTER := 3600.0 # kimse kurmazsa NPC'nin kurması için geçen süre (Aging saati: ~1.5 yıl, ~1 saat oyun)
 const SUMMON_CHAKRA := 1000.0   # Gedō Mazō'yu çağırmak için azami chakra (Discord önerisi; 2026-12-01 kullanıcı: 2000 -> 1000)
 const MEMBER_LV := 95       # jōnin üstü: S-rütbe kaçak olacak güç
@@ -31,8 +30,6 @@ const KANE_YEARS := 3.0       # yıl: para dönemi (kasa erken dolarsa erken bit
 const HUNT_GAP := 0.5         # yıl: iki canavar yakalama arası en az
 
 static var _t := 0.0
-static var _come_t := 0.0
-static var _come_next := 1500.0
 
 
 static func D() -> Dictionary:

@@ -108,7 +108,6 @@ static func hat(model: Node, vid: String) -> void:
 
 ## Striker şapka tonları (ref ekran görüntülerinden; cüppe rengi COLOR ayrı)
 const HAT_COLOR := {"konoha": Color(0.55, 0.08, 0.08), "kumo": Color(0.78, 0.6, 0.22), "kiri": Color(0.08, 0.13, 0.36), "iwa": Color(0.3, 0.17, 0.12), "suna": Color(0.08, 0.38, 0.2)}
-const STRIKER_HATS := ["konoha", "kumo", "kiri", "iwa", "suna"]   # Striker Kage şapkaları (v2, ref büyütülerek)
 
 
 ## Striker Kage şapkası + anime (Hiruzen, Hashirama yakın çekim):

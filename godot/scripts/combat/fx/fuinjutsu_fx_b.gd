@@ -10,7 +10,6 @@ extends RefCounted
 
 const INK := Color(0.05, 0.04, 0.06)
 const PAPER := Color(0.94, 0.91, 0.82)
-const STAMP := Color(0.66, 0.1, 0.12)
 const FOG_PURPLE := Color(0.62, 0.32, 0.9)
 
 static var _cache := {}

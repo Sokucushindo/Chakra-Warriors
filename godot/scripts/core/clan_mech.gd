@@ -21,7 +21,6 @@ const HEART_MAX := 4
 const DOG_COMBO := ["gatsuga", "garoga", "jujin_bunshin", "inuzuka_sototoro"]
 
 static var _dog_t := 0.0
-static var _pill_gift_t := 0.0
 
 
 static func clan() -> String:

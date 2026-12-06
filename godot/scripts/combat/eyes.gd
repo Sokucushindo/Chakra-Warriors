@@ -1276,11 +1276,6 @@ func counter_strike(_info: Dictionary) -> void:
 	t.take_hit({"dmg": 22.0 * LazyFx.g("Stats").melee_mult(Game.profile) * _eye_pow(), "knock": 10.0, "kind": "heavy", "dir": (t.global_position - p.global_position).normalized(), "element": ""})
 
 
-# ------------------------------------------------------------------ anime evrim zincirleri
-## Byakugan / Ketsuryūgan ustalığı (1-3), Tenseigan (ustalaşmış Byakugan + Sv.40 -> Kuzey'deki Ay Mabedi sınavı, KgPaths "moon"),
-## Rinnegan (Ebedi Mangekyō + Senju gücü Sv.45 ya da Sv.60, ölümün eşiğinde), Rinne-Sharingan (Rinnegan + Altı Yol + Sv.60),
-## Jōgan (Uzumaki soyunda nadir, sağ göz)
-var _night_t := 0.0
 var _evo_cd := 0.0
 
 
@@ -1400,7 +1395,6 @@ func add_blind(amount: float) -> void:
 
 
 var _blind_vis := -1.0
-var _ems_healed := false
 func _blind_tick(dt: float) -> void:
 	var pr = Game.profile
 	# Ebedi Mangekyō: körlük iyileşir

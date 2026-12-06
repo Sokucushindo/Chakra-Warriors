@@ -25,6 +25,7 @@ static func track(who: Node3D, size: float, yaw: float, half: float, shape := "p
 		if _acc.size() > 64:
 			_acc.clear()
 		_acc[id] = [p, 0.0, 1.0]
+		_prebuild(shape)   # ilk adıma kadar iz dokusu arka çekirdekte çizilir
 		return
 	var d := Vector2(p.x - rec[0].x, p.z - rec[0].z).length()
 	rec[0] = p
@@ -62,9 +63,32 @@ static func stomp(at: Vector3, size: float, yaw: float, shape := "paw", right :=
 
 
 ## Ayak biçimi dokusu (zemine yansıtılan çıkartma için): koyu çukur tabanı, kenara doğru yumuşar. Biçim başına bir kez çizilir.
+## Çizim ana iş parçacığında 50-110 ms sürüyordu (dev kurbağanın ilk adımında takılma): gövde ilk göründüğünde arka çekirdekte başlar.
+static var _pending := {}   # biçim -> [görev kimliği, sonuç dizisi]
+
+
+static func _prebuild(shape: String) -> void:
+	if _mesh.has(shape) or _pending.has(shape):
+		return
+	var holder := []
+	_pending[shape] = [WorkerThreadPool.add_task(func(): holder.append(_shape_img(shape))), holder]
+
+
 static func _shape_tex(shape: String) -> ImageTexture:
 	if _mesh.has(shape):
 		return _mesh[shape]
+	var img: Image
+	if _pending.has(shape):
+		WorkerThreadPool.wait_for_task_completion(_pending[shape][0])   # çoğunlukla çoktan bitmiştir
+		img = _pending[shape][1][0]
+		_pending.erase(shape)
+	else:
+		img = _shape_img(shape)
+	_mesh[shape] = ImageTexture.create_from_image(img)
+	return _mesh[shape]
+
+
+static func _shape_img(shape: String) -> Image:
 	var blobs: Array = []   # [merkez x, merkez z, yarıçap x, yarıçap z, dönüş] (birim kare içinde, parmaklar -z)
 	match shape:
 		"foot":   # insansı taban: uzun taban + topuk + beş parmak
@@ -103,8 +127,7 @@ static func _shape_tex(shape: String) -> ImageTexture:
 			var wall := clampf(1.0 - absf(best - 0.82) / 0.18, 0.0, 1.0)
 			var v := 0.07 - wall * 0.04
 			img.set_pixel(x, y, Color(v, v * 0.78, v * 0.55, al * (0.8 + wall * 0.2)))
-	_mesh[shape] = ImageTexture.create_from_image(img)
-	return _mesh[shape]
+	return img
 
 
 static func _rim_mesh() -> ArrayMesh:

@@ -17,7 +17,6 @@ const THREAD_C := Color(0.5, 0.82, 1.0)
 const WOOD_C := Color(0.82, 0.71, 0.6)
 const WOOD_D := Color(0.55, 0.45, 0.38)
 const STEEL_C := Color(0.8, 0.82, 0.87)
-const POISON_C := Color(0.6, 0.28, 0.72)
 const KURO_C := Color(0.8, 0.64, 0.48)
 const FINGER_BONES := ["ThumbDistal", "IndexDistal", "MiddleDistal", "RingDistal", "LittleDistal"]
 ## Kukla (ClanConstruct görseli, model -Z'ye bakar) üzerinde iplik bağlanan noktalar: baş, omuzlar, kalça

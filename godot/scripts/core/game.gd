@@ -26,7 +26,8 @@ var settings := {
 	"lang": "",   # arayüz dili: "tr" / "en" ("": bilgisayarın diline göre)
 	# ayrıntılı grafik (kalite ön ayarı bunları birlikte kurar; tek tek de değişir)
 	"look": 2,   # görünüm sürümü: 2 = yumuşak filtre kapalı + hafif doygun renk (eski kayıtlarda bir kez uygulanır)
-	"aa": 2, "ssao": true, "res_scale": 1.0, "upscale": 0, "grass": 3, "crowd": 2, "potato": false,
+	"aa": 2, "ssao": true, "res_scale": 1.0, "upscale": 0, "up_mode": 2, "grass": 3, "crowd": 2, "potato": false,
+	"render_thread": false,   # çok çekirdekli çizim (override.cfg); listede olmazsa açılışta okunmuyor, ilk kayıtta ayar kendini kapatıyordu
 }
 var profile: Dictionary = {}
 var paused := false
@@ -713,12 +714,6 @@ func _bytes_bilin(b: PackedByteArray, i: int, ch: int, tx: float, tz: float) -> 
 	var a := lerpf(b[i * 4 + ch], b[(i + 1) * 4 + ch], tx)
 	var c := lerpf(b[(i + hw) * 4 + ch], b[(i + hw + 1) * 4 + ch], tx)
 	return lerpf(a, c, tz) / 255.0
-
-
-## Ayrıntı genliği 0..1 (köyler/yollar 0)
-func detail_amp(x: float, z: float) -> float:
-	var c := _macro_cell(x, z)
-	return _bytes_bilin(biome_bytes, c[0], 3, c[1], c[2])
 
 
 ## C++ arazi (native/ CwTerrain, terrain_height ile birebir; eşdeğerlik tests/dbg_terrain_cmp.gd). Yoksa (Android) betik yolu.
@@ -1572,6 +1567,13 @@ func mouse(cap: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cap and not _no_cap else Input.MOUSE_MODE_VISIBLE
 
 
+## Ekran kipi değişince Windows imleci gizli bırakabiliyor: fare serbestse kısa gizle-göster ile imleç geri gelir
+func _cursor_refresh() -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
 ## Dört kademeli seçim: 0 Patates (en zayıf telefon / bilgisayar: çimen, gölge, çizgi, parıltı yok, yarı çözünürlük, kısa görüş),
 ## 1 Düşük, 2 Orta, 3 Yüksek
 const QUALITY4_NAMES := ["Patates", "Düşük", "Orta", "Yüksek"]
@@ -1590,8 +1592,6 @@ func set_quality4(i: int) -> void:
 		apply_graphics()
 
 
-## Grafik kalitesi hazır ayarı: 0 Düşük, 1 Orta, 2 Yüksek (görüş, gölge, çizgi değerlerini de ayarlar)
-const QUALITY_NAMES := ["Düşük", "Orta", "Yüksek"]
 func set_quality(q: int) -> void:
 	settings["quality"] = clampi(q, 0, 2)
 	settings["view"] = [0.65, 1.0, 1.3][settings["quality"]]
@@ -1643,6 +1643,10 @@ func apply_graphics() -> void:
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(aa, 0, 3)]
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 			vp.scaling_3d_scale = clampf(float(settings.get("res_scale", 1.0)) * display_render_scale(), 0.25, 1.0)
+			# yükseltme kipi (2026-12-06 kullanıcı: "dengeli, performans gibi seçenekleri yok"): AMD FSR'ın standart iç çözünürlük oranları;
+			# yükseltme açıkken çözünürlük ölçeğinin yerini alır
+			if int(settings.get("upscale", 0)) > 0:
+				vp.scaling_3d_scale = clampf(UPSCALE_MODE_SCALE[clampi(int(settings.get("up_mode", 2)), 0, UPSCALE_MODE_SCALE.size() - 1)] * display_render_scale(), 0.25, 1.0)
 			# görüntü yükseltme (2026-12-02 kullanıcı: "DLSS ve FSR desteği"): motorun kendi AMD FSR 1.0 / FSR 2.2'si (DLSS motorda yok).
 			# FSR 2.2 zamansal: kendi kenar yumuşatmasını yapar (MSAA / FXAA kapanır), yalnız Forward+'ta çalışır -> telefonda FSR 1.0
 			var up := clampi(int(settings.get("upscale", 0)), 0, 2)
@@ -1759,6 +1763,11 @@ func resolution_label(r: String) -> String:
 
 
 ## Tam ekranda seçilen çözünürlüğün 3B çizim payı (pencerede 1)
+## FSR kipleri: Yerel, Ultra Kalite, Kalite, Dengeli, Performans, Ultra Performans (iç çözünürlük oranı)
+const UPSCALE_MODE_SCALE := [1.0, 0.77, 0.67, 0.59, 0.5, 0.33]
+const UPSCALE_MODE_NAMES := ["Yerel", "Ultra Kalite", "Kalite", "Dengeli", "Performans", "Ultra Performans"]
+
+
 func display_render_scale() -> float:
 	var r = resolution_key()
 	if win_mode() == "window" or r == "":
@@ -1777,20 +1786,34 @@ func apply_settings() -> void:
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 		DisplayServer.window_set_size(tscr.size)
 		DisplayServer.window_set_position(tscr.position + Vector2i(tscr.size.x * 3 + 400, 0))
-	elif m == "borderless":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)   # Godot'ta FULLSCREEN = çerçevesiz pencere tam ekran (alt-tab hızlı)
-	elif m == "full":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)   # özel tam ekran
-	elif r == "":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		var pp = r.split("x")
-		var scr = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
-		var want = Vector2i(mini(int(pp[0]), scr.size.x), mini(int(pp[1]), scr.size.y - 32))
-		DisplayServer.window_set_size(want)
-		DisplayServer.window_set_position(scr.position + (scr.size - want) / 2)
+		# ekran kipi yalnız değiştiyse yeniden kurulur: her "Kaydet"te pencere -> tam ekran geçişi Windows'ta fare imlecini gizliyordu
+		var cur := DisplayServer.window_get_mode()
+		var changed := false
+		if m == "borderless":
+			if cur != DisplayServer.WINDOW_MODE_FULLSCREEN:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)   # Godot'ta FULLSCREEN = çerçevesiz pencere tam ekran (alt-tab hızlı)
+				changed = true
+		elif m == "full":
+			if cur != DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)   # özel tam ekran
+				changed = true
+		elif r == "":
+			if cur != DisplayServer.WINDOW_MODE_MAXIMIZED:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+				changed = true
+		else:
+			var pp = r.split("x")
+			var scr = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+			var want = Vector2i(mini(int(pp[0]), scr.size.x), mini(int(pp[1]), scr.size.y - 32))
+			if cur != DisplayServer.WINDOW_MODE_WINDOWED or DisplayServer.window_get_size() != want:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+				DisplayServer.window_set_size(want)
+				DisplayServer.window_set_position(scr.position + (scr.size - want) / 2)
+				changed = true
+		if changed:
+			_cursor_refresh.call_deferred()   # gerçek kip değişiminden sonra imleç yeniden gösterilir
 	apply_audio()
 	LazyFx.g("Lang").apply(lang())
 	get_tree().root.content_scale_factor = float(settings.get("ui_scale", 1.0))   # arayüz ölçeği (yalnız 2B arayüz; 3B görüntü etkilenmez)

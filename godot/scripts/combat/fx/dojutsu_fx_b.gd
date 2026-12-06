@@ -226,32 +226,6 @@ void fragment() {
 }
 """
 
-## Göktaşının önündeki sıkışmış hava: alt yarıda kara lekeler + kutba koşan ak sürtünme çizgileri (ref)
-const PRESSURE_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, blend_mix;
-instance uniform float fade = 1.0;
-varying vec3 lp;
-void vertex() {
-	lp = VERTEX;
-}
-void fragment() {
-	vec3 p = normalize(lp);
-	float low = 1.0 - smoothstep(-0.35, 0.1, p.y);
-	float ang = atan(p.z, p.x);
-	float lat = asin(clamp(p.y, -1.0, 1.0));
-	float cells = sin(ang * 5.0 + sin(lat * 7.0) * 1.5) * sin(lat * 6.0 + ang * 2.0 + TIME * 0.5);
-	float blot = smoothstep(0.15, 0.3, cells);
-	float rim = 1.0 - smoothstep(0.0, 0.08, abs(cells - 0.2));
-	float st = step(0.86, fract(ang / 6.2832 * 46.0 + sin(lat * 13.0) * 0.08)) * (1.0 - smoothstep(-0.6, -0.1, p.y));
-	vec3 col = mix(vec3(0.32, 0.33, 0.31), vec3(0.05, 0.05, 0.05), blot);
-	col = mix(col, vec3(0.75, 0.77, 0.78), rim * 0.8);
-	col = mix(col, vec3(0.95, 0.97, 1.0), st * (1.0 - blot));
-	ALBEDO = col;
-	ALPHA = clamp(low * mix(0.55, 0.92, blot) * fade, 0.0, 1.0);
-}
-"""
-
 ## Yumuşak kenarlı zemin gölgesi (göktaşı yaklaşırken büyür)
 const SHADOW_SHADER := """
 shader_type spatial;

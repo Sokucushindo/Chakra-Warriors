@@ -11,7 +11,6 @@ const WIND := ["fuuton"]                       # Jinton toza ayrıştırır, sav
 const REGEN := 300.0           # saniye: yıkılan/yanan şeyler geri gelir
 const REGEN_DIST := 90.0       # oyuncu bu mesafeden uzaktayken
 const MAX_BLAZE := 10          # aynı anda görünen yangın
-const MAX_FALL := 24           # devrilmiş ağaç vekili
 const MAX_CHAR := 160          # kömürleşmiş gövde vekili
 const MAX_DOWN := 12           # yıkık ev
 const MAX_BEND := 40           # rüzgârla eğilen ağaç
@@ -373,85 +372,6 @@ func _tree_burnt(id: Vector3i, st: Dictionary) -> void:
 	FX.burst(Vector3(tr[0], tr[1] + geo[1] * tr[3], tr[2]), {"cel": true, "amount": 10, "life": 1.6, "size": 1.6 * tr[3], "radius": geo[2] * tr[3] * 0.6,
 		"vmin": 0.5, "vmax": 2.0, "gravity": Vector3(0, -2, 0), "outline_col": Color(0.1, 0.08, 0.08),
 		"colors": [Color(0.25, 0.22, 0.2, 1), Color(0.18, 0.16, 0.15, 0.8), Color(0.15, 0.14, 0.14, 0)]})
-
-
-## Devirme: örnek gizlenir, aynı mesh'li vekil kökünden (ya da kırılma noktasından) darbe yönüne yıkılır
-func _topple(id: Vector3i, tr: Array, from: Vector3, force: float, st) -> void:
-	var t: int = tr[5]
-	var s: float = tr[3]
-	var geo: Array = TREE_GEOM[t]
-	var charred := false
-	if st != null:
-		charred = st["state"] in ["char", "burn"]
-		_free_tree_visual(st)
-	if _fall >= MAX_FALL:
-		_restore_oldest("fall")
-	_fall += 1
-	var inst = _instances(tr)
-	_set_hidden(inst, true)
-	var nst = {"tr": tr, "state": "fall", "t": _now, "inst": inst}
-	trees[id] = nst
-	gone[id] = true
-	# devrilen ağacın gövde çarpışması hemen kalksın: Vegetation gövdeleri yalnız oyuncu 16 m'lik yeni hücreye geçince
-	# yeniden dağıtıyordu -> devrilen ağacın yerinde görünmez, tırmanılabilir gövde kalıyordu ("ormanda görünmez yapılar")
-	var veg = _veg()
-	if veg:
-		veg.last_cell = Vector2i(999999, 999999)
-	var base = Vector3(tr[0], tr[1] - 0.3, tr[2])
-	var d = Vector3(tr[0] - from.x, 0, tr[2] - from.z)
-	if d.length() < 0.1:
-		d = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
-	d = d.normalized()
-	var axis = Vector3.UP.cross(d).normalized()
-	var cut = (1.1 + randf() * 0.6) * s if t != 3 else 0.3
-	var pivot = Node3D.new()
-	get_tree().current_scene.add_child(pivot)
-	pivot.global_position = base + Vector3.UP * cut
-	var mi = MeshInstance3D.new()
-	mi.layers = 2
-	mi.mesh = _char_mesh(t) if charred else _veg().meshes[t][0][0]
-	pivot.add_child(mi)
-	mi.transform = Transform3D(Basis(Vector3.UP, tr[4]).scaled(Vector3.ONE * s), Vector3.DOWN * cut)
-	nst["proxy"] = pivot
-	# kırılan kütük
-	if t != 3:
-		var stump = MeshInstance3D.new()
-		stump.mesh = _stump()
-		stump.layers = 2
-		get_tree().current_scene.add_child(stump)
-		var tr_r: float = geo[3] * s
-		stump.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(tr_r, cut, tr_r)), base)
-		nst["stump"] = stump
-		VFX.debris(pivot.global_position, Color(0.55, 0.4, 0.26), 8, 7.0, 0.3 * sqrt(s))
-	var h: float = geo[0] * s
-	var dur = clampf(0.9 + sqrt(h) * 0.28, 1.2, 3.2) * (0.75 if force > 60.0 else 1.0)
-	var maxa = deg_to_rad(randf_range(84.0, 89.0))
-	var tw = pivot.create_tween()
-	tw.tween_method(func(x: float):
-		if is_instance_valid(pivot):
-			pivot.quaternion = Quaternion(axis, maxa * x * x)
-	, 0.0, 1.0, dur)
-	tw.tween_callback(func():
-		if not is_instance_valid(pivot):
-			return
-		var land = base + d * h * 0.62
-		land.y = Game.ground_height(land.x, land.z)
-		FX.dust(land, 2.2 * sqrt(s))
-		FX.dust(base + d * h * 0.3, 1.6 * sqrt(s))
-		VFX.shockwave(land + Vector3.UP * 0.2, Color(0.78, 0.7, 0.56), 4.0 + h * 0.25, 0.4)
-		if not charred and t != 3:
-			FX.burst(land + Vector3.UP * geo[2] * s * 0.5, {"amount": int(14 + s * 6), "life": 2.2, "tex": FX.tex_leaf, "size": 0.55 * sqrt(s), "radius": geo[2] * s * 0.7,
-				"vmin": 1.5, "vmax": 5.0, "gravity": Vector3(0, -2.5, 0), "spin": 220.0, "add": false,
-				"colors": [Color(0.42, 0.72, 0.28, 1), Color(0.35, 0.6, 0.22, 1), Color(0.3, 0.5, 0.2, 0)]})
-		Sfx.play("earth", land, 0.8, 0.7 if h > 15.0 else 1.0)
-		if Game.world and Game.world.env and Game.player and land.distance_to(Game.player.global_position) < 60.0:
-			Game.world.env.add_shake(clampf(h * 0.012, 0.15, 0.6))
-	)
-	tw.tween_method(func(x: float):
-		if is_instance_valid(pivot):
-			pivot.quaternion = Quaternion(axis, maxa - sin(x * PI) * deg_to_rad(4.0))
-	, 0.0, 1.0, 0.35)
-	Sfx.play("wind" if force < 50.0 else "boom", pivot.global_position, 0.6)
 
 
 ## Rüzgâr: örnek dönüşümü sönümlü salınımla eğilir (Daitoppa ormanı yatırır)

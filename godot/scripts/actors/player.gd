@@ -21,8 +21,6 @@ const GRAV := 36.0
 const JUMP := 16.0   # ~3.6 m: tek sıçrayışta çatı/dal
 const WALL_SPEED := 12.0
 const AIR_DASH := 28.0
-const LEAP_FWD := 17.0   # Ctrl: Shinobi Striker uzun ninja sıçrayışı
-const LEAP_UP := 15.5
 
 var model: CharacterModel
 var cam_pivot: Node3D
@@ -72,7 +70,6 @@ var fight_until := 0.0     # darbe alınca savaş hâli bu ana dek sürer (Ctrl 
 var _no_leap_msg := 0.0
 var evade_face := false    # kaçış atlayışından yere inene dek yüz dönmez
 var ndash_t := 0.0         # öne ninja atılışı sürüyor
-var ndash_n := 0           # atılış sayacı (hareket sırayla değişir)
 var ndash_ghost := 0.0
 var jump_ms := 0
 var flip_t = -1.0          # havada takla zamanlayıcısı
@@ -1806,10 +1803,12 @@ func _fit_capsule() -> void:
 	radius = 0.38 * k
 	height = 1.8 * k
 	for c in get_children():
-		if c is CollisionShape3D and c.shape is CapsuleShape3D:
+		if c is CollisionShape3D and c.shape is CapsuleShape3D and not c.has_meta("limb"):
 			c.shape.radius = radius
 			c.shape.height = height
 			c.position.y = height * 0.5
+			break
+	Combat.fit_body(self)   # içte dar fizik kapsülü + dışta hurtbox alanı
 
 
 func rebuild_model() -> void:

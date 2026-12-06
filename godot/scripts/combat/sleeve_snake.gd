@@ -21,7 +21,6 @@ var back_col := Color(0.24, 0.26, 0.17)
 var belly_col := Color(0.86, 0.8, 0.64)
 
 const RING := 9
-const MAX_PTS := 64
 
 var _mi: MeshInstance3D
 var _im := ImmediateMesh.new()

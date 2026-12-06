@@ -31,6 +31,19 @@ static func roof_toon() -> ShaderMaterial:
 	return _roof
 
 
+static var _shell: ShaderMaterial
+## Uzak ev kabuğu: duvar + çatı tek ağ, tek malzeme (çatı köşeleri UV.x = 1) -> hücre başına tek çizim
+static func shell_toon() -> ShaderMaterial:
+	if _shell == null:
+		_shell = toon().duplicate()
+		var r := roof_toon()
+		_shell.set_shader_parameter("roof_by_uv", true)
+		_shell.set_shader_parameter("roof_tex", r.get_shader_parameter("detail_tex"))
+		_shell.set_shader_parameter("roof_tex_amt", r.get_shader_parameter("detail_tex_amt"))
+		_shell.set_shader_parameter("roof_tex_scale", r.get_shader_parameter("detail_tex_scale"))
+	return _shell
+
+
 static var _rock_m: ShaderMaterial
 static var _bark_m: ShaderMaterial
 ## Kaya / toprak (Doton kayaları, kaya parçaları): gerçek kaya yüzeyi dokusu

@@ -20,14 +20,6 @@ static func build(id: String, b: MB) -> void:
 		"kabutowari_cekic": _kabutowari_cekic(b)
 
 
-## (x, y) kesit noktaları -> add_slab profili; slab Basis(z, y, -x) ile kullanılır (profil.y = -x)
-static func _xy_to_yz(pts: PackedVector2Array) -> PackedVector2Array:
-	var o = PackedVector2Array()
-	for p in pts:
-		o.append(Vector2(p.y, -p.x))
-	return o
-
-
 static func _v(arr: Array) -> PackedVector2Array:
 	var out = PackedVector2Array()
 	for p in arr:

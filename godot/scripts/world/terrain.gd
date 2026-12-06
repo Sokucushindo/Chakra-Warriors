@@ -5,6 +5,7 @@ extends Node3D
 const LEVELS := 9
 const N := 128
 const BASE := 2.0
+const NEAR_TAP_LEVELS := 3   # bu kadar yakın halka yumuşak (5 noktalı) normal hesaplar; ötesi tek nokta (512 m+)
 
 var meshes: Array[MeshInstance3D] = []
 var spacings: Array[float] = []
@@ -35,6 +36,7 @@ func _ready() -> void:
 		for tn in ["rock", "sand", "forest", "dirt", "grass", "snow"]:
 			mat.set_shader_parameter("tex_" + tn, load("res://assets/tex/%s.png" % tn))
 		mat.set_shader_parameter("texel", s)
+		mat.set_shader_parameter("normal_taps", 5 if k < NEAR_TAP_LEVELS else 1)
 		mat.set_shader_parameter("road_rect", Vector4.ZERO)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _ring_mesh(s, k > 0)

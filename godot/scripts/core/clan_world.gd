@@ -149,7 +149,6 @@ const LEGENDS := [
 var _groups := {}        # köy id -> klan grupları (sakinler)
 var _queue: Array = []   # bekleyen sakin doğumları [grup, nokta]
 var _res_t := 0.0
-var _legend_t := 5.0
 var _wander_t := 480.0
 
 
@@ -550,6 +549,18 @@ func _wander_legends() -> void:
 
 
 # ------------------------------------------------------------------ köy sakinleri
+var _life_n: Node = null
+## Köy hayatı düğümü (önbellekli): sahnenin tamamında find_child 130 bin düğümde ~20 ms sürüyordu (1,5 sn'de bir takılma)
+func _life() -> Node:
+	if is_instance_valid(_life_n) and _life_n.is_inside_tree():
+		return _life_n
+	var sc := get_tree().current_scene
+	_life_n = sc.get_node_or_null("Actors/VillageLife") if sc else null
+	if _life_n == null and sc:
+		_life_n = sc.find_child("VillageLife", true, false)
+	return _life_n
+
+
 func _village_here(p: Vector3) -> Dictionary:
 	var m := Game.to_map(p)
 	for v in Game.world_info["villages"]:
@@ -600,7 +611,7 @@ func _resident_spots(v: Dictionary, c: String, n: int) -> Array:
 				off = Vector2(rng.randf_range(-45.0, -5.0), rng.randf_range(-40.0, -18.0)) if i % 3 else Vector2(rng.randf_range(-12.0, 12.0), rng.randf_range(-62.0, -50.0))
 			out.append(Game.from_map(cen + d[0] + off))
 		return out
-	var life = get_tree().current_scene.find_child("VillageLife", true, false)
+	var life = _life()
 	var pts: Array = life._streets(v) if life and life.has_method("_streets") else []
 	if pts.is_empty():
 		for i in n:
@@ -756,7 +767,7 @@ func _make_resident(g: Dictionary, i: int, plan := {}) -> void:
 		if door != null:
 			r.set_meta("home_door", door)
 			at = (door as Vector3) + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
-	var lf = get_tree().current_scene.find_child("VillageLife", true, false)
+	var lf = _life()
 	if lf != null and String(lf.get("phase")) in ["aksam", "gece"]:
 		r.set_meta("night_out", true)   # gece sokakta olan azınlık: hemen eve gönderilmez (doğ-kaybol döngüsü olmasın)
 	at.y = Game.ground_height(at.x, at.z)
@@ -777,7 +788,7 @@ func _free_group(g: Dictionary) -> void:
 func _tick_residents() -> void:
 	var p := Game.player.global_position
 	var here := _village_here(p)
-	var life = get_tree().current_scene.find_child("VillageLife", true, false)
+	var life = _life()
 	var night: bool = life != null and String(life.get("phase")) in ["aksam", "gece"]
 	for vid in _groups:
 		for g in _groups[vid]:

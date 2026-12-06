@@ -17,9 +17,6 @@ const BLUE := 2.0
 const SILVER := 3.0
 const CRIMSON := 4.0
 
-const C_PINK := Color(0.96, 0.62, 0.84)
-const C_JADE := Color(0.62, 1.0, 0.55)
-
 const KEYS := {"fade": "fade", "alpha": "alpha_k", "pal": "pal", "near": "near_d", "fill": "fill_h", "glow": "glow",
 	"reveal": "reveal_d", "flash": "flash", "sheen": "sheen", "ow": "ow", "grow": "grow", "mode": "mode", "kind": "kind"}
 

@@ -566,7 +566,6 @@ func lose_target(t: float) -> void:
 static var _crowd_pf := 0
 static var _crowd_n := 0
 static var _crowd_acc := 0
-var _ai_skip := false
 var _ai_ph := randi() % 4
 const CROWD_R0 := 999   # orta kademe kapalı (30 kişide ölçülebilir kazanç yok)
 const CROWD_R1 := 999   # uzak seyreltme 60/100 kişide de ölçülebilir kazanç vermedi (2026-12-03) -> kapalı
@@ -1917,7 +1916,7 @@ func take_hit(info: Dictionary) -> void:
 	if atk0 and is_instance_valid(atk0):
 		var to_a = atk0.global_position - global_position
 		to_a.y = 0
-		front = to_a.length() < 0.1 or face_dir().dot(to_a.normalized()) > 0.2
+		front = to_a.length() < 0.1 or face_dir().dot(to_a.normalized()) > Combat.BLOCK_DOT
 	var kind_ok = info.get("kind", "light") == "light" or (skill > 0.8 and info.get("kind", "") == "heavy")
 	var want_guard: bool
 	if Combat.storm:
@@ -1956,6 +1955,7 @@ func take_hit(info: Dictionary) -> void:
 				velocity += Vector3(info.get("dir", Vector3.ZERO)) * 2.0
 				FX.hit_spark(global_position + Vector3.UP * 1.3 + face_dir() * 0.55, Color(1.0, 0.9, 0.6), 0.6)
 				Sfx.play("clash", global_position, randf_range(0.95, 1.08))
+				Combat.note_block(self, info)
 				state_t = 0.0
 				if skill > 0.6 and guard_hits >= 2:   # iki darbe tuttuktan sonra karşı saldırı
 					guarding = false
@@ -1988,7 +1988,8 @@ func take_hit(info: Dictionary) -> void:
 		var steel = info.get("attacker") is Player and Game.profile.get("weapon_drawn", false) and String(LazyFx.g("Gear").weapon(Game.profile).get("style", "fist")) in ["sword", "blade", "dual", "heavy", "sickle", "chain"]
 		Sfx.play("clash" if steel else "block", global_position, randf_range(0.95, 1.08))
 		info = info.duplicate()
-		info["dmg"] = info.get("dmg", 5.0) * Combat.block_pass(info, 0.15) * Combat.jutsu_factor(info)   # jutsu bloğu deler (büyüdükçe daha çok)
+		Combat.note_block(self, info)
+		info["dmg"] = info.get("dmg", 5.0) * Combat.block_pass(info, 0.0) * Combat.jutsu_factor(info)   # yakın dövüş önden tutulunca hasar kesilir   # jutsu bloğu deler (büyüdükçe daha çok)
 		info["kind"] = "guarded"
 		info["dmg"] = maxf(0.0, Combat.absorb(self, float(info["dmg"])))   # kalkan blokta da önce emer (oyuncuyla aynı sıra)
 		hp -= info["dmg"]

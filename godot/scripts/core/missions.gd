@@ -2301,18 +2301,6 @@ func _retire(x: Node) -> void:
 		x.queue_free()
 
 
-## Ceset: 90 sn yerde kalır (oyuncu 120 m'den uzaklaşırsa daha erken temizlenir)
-func _corpse_later(x: Node3D) -> void:
-	var t := 0.0
-	while t < 90.0 and is_instance_valid(x):
-		await get_tree().create_timer(3.0).timeout
-		t += 3.0
-		if is_instance_valid(x) and Game.player and x.global_position.distance_to(Game.player.global_position) > 120.0:
-			break
-	if is_instance_valid(x):
-		x.queue_free()
-
-
 func _linger(x: Node3D) -> void:
 	if x is QuestNPC:
 		x.line = ["Tekrar sağ ol, ninja.", "Eline sağlık. Köy seninle gurur duyuyor.", "Bir dahaki sefere yine seni isteyeceğim."].pick_random()
@@ -3364,30 +3352,6 @@ func story_camp_pos() -> Vector3:
 	return _vpos(home, r, 0)
 
 
-func spawn_scroll_thief() -> void:
-	var c = story_camp_pos()
-	if Progress.home() != "konoha":
-		pickups.append(_camp(c))
-		_spawn("bandit", c, 3, 12.0)
-	var e = Enemy.new()
-	var a = Enemy.archetype("rogue", 0)
-	a["name"] = "Haydut Lideri Gouzan"
-	a["hp"] = 220.0
-	a["level"] = 7
-	a["respawn"] = false
-	a["xp"] = 250
-	a["ryo"] = 300
-	e.setup(a)
-	e.set_meta("scroll_thief", true)
-	get_tree().current_scene.add_child(e)
-	c = open_ground(c, 15.0)   # ağaç/bina içinde doğmasın
-	e.global_position = c
-	e.home = c
-	target_marker = c
-	has_marker = true
-	Game.profile["active_mission"] = {"title": "Yasak Parşömen", "desc": "Haydut liderini yen.", "type": "story", "rank": "B", "count": 1, "progress": 0}
-
-
 # ------------------------------------------------------------------ BINGO KİTABI (Aranıyor listesi)
 const BB_GIVEN := ["Raizen", "Kurogiri", "Tsubame", "Gendo", "Hisame", "Akagane", "Somaru", "Kagenari", "Yatsume", "Onibi", "Garyu",
 	"Fuyuki", "Benizuru", "Takuro", "Nokaze", "Hagane", "Isaburo", "Kurotetsu", "Shimon", "Ugetsu", "Zanpa", "Rokuro", "Sazame", "Tobimaru"]
@@ -3400,7 +3364,6 @@ const BB_CRIMES := ["Köy hazinesini soydu", "Daimyo kervanına pusu kurdu", "Ya
 	"Kuyu sularını zehirledi", "Bir tapınağı yağmaladı", "Bir Kage muhafızını yaraladı", "Sahte görev ilanlarıyla genin'leri tuzağa düşürüyor"]
 const BB_RANKS := {"C": [500, 900, 35, 60, 2, "bandit"], "B": [1500, 2800, 70, 110, 3, "rogue"], "A": [4000, 7000, 120, 160, 3, "rogue"], "S": [12000, 20000, 180, 220, 4, "rogue"]}   # 2026-12-03 Discord: oyun sonunda para çok kolaydı (S av = görevin 10-15 katı) -> görevin 2-3 katı   # 2026-11-08 kullanıcı: "Bingo ezik" — S = Kage seviyesi, A/B/C buna göre   # dünya ölçeği: Güç 60 oyunun başı-ortası   # güç üst sınırı yok: S-rank'ın bir kısmı efsanevi (_bb_new)
 const BB_VILLAGES := ["konoha", "suna", "kiri", "kumo", "iwa", "ame", "kusa", "taki", "oto"]
-const BB_ELEM := {"konoha": "katon", "suna": "fuuton", "kiri": "suiton", "kumo": "raiton", "iwa": "doton", "ame": "suiton", "kusa": "doton", "taki": "suiton", "oto": "fuuton"}
 var _bb_spawned := {}   # id -> [boss, escorts..., camp]
 var _bb_t := 0.0
 

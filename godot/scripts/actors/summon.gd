@@ -286,29 +286,41 @@ func _physics_process(dt: float) -> void:
 ## işlenir ve her fizik karesinde parçayı izler (kuyruklu canavarlardaki BeastRig çarpıştırıcılarıyla aynı izleme). Oyuncu üstüne
 ## çıkabilir, duvar koşusu yapabilir; çağrının kendi gövdesi bunlara takılmaz.
 var _solids: Array = []   # [parça, gövde]
+## Katı şekil önbelleği (tür + boy + parça): modelden yüz okumak (ekran kartından geri okuma) ve Jolt'un çarpışma ağacını
+## kurması dev çağrıda 15-30 ms sürüyordu; aynı türün sonraki çağrıları hazır şekli paylaşır (Jolt ağacı şekil başına bir kez kurulur)
+static var _shape_cache := {}
 func _make_solid() -> void:
 	if dead or not is_inside_tree() or height < 2.0 or not visible or parts.is_empty():
 		return
 	var list := []
-	for mi in (parts["root"] as Node).find_children("*", "MeshInstance3D", true, false):
+	var all_mi: Array = (parts["root"] as Node).find_children("*", "MeshInstance3D", true, false)
+	for idx in all_mi.size():
+		var mi: MeshInstance3D = all_mi[idx]
 		if mi.mesh == null or not mi.is_visible_in_tree():
 			continue
 		var sz: Vector3 = mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale()
 		if sz.length() < 1.4:
 			continue
-		list.append([mi, sz])
+		list.append([mi, sz, idx])   # idx: modeldeki sırası (düğüm adları her kurulumda değişir)
 	list.sort_custom(func(a, b): return (a[1] as Vector3).length() > (b[1] as Vector3).length())
 	for e in list.slice(0, 14):
 		var mi: MeshInstance3D = e[0]
 		var sc: Vector3 = mi.global_transform.basis.get_scale()
-		var faces: PackedVector3Array = mi.mesh.get_faces()
-		if faces.is_empty():
-			continue
-		for i in faces.size():
-			faces[i] = faces[i] * sc
-		var sh := ConcavePolygonShape3D.new()
-		sh.set_faces(faces)
-		sh.backface_collision = true
+		# anahtarda ölçek yok: çene / gövde animasyonu ölçeği birkaç % oynatıyor, şekil zaten o anki pozdan alınıyordu (ilk kurulan kullanılır)
+		var key := "%s|%.2f|%.2f|%s" % [def.get("model", ""), height, float(def.get("len", 0.0)) * scale_m, e[2]]
+		var sh: ConcavePolygonShape3D = _shape_cache.get(key)
+		if sh == null:
+			var faces: PackedVector3Array = mi.mesh.get_faces()
+			if faces.is_empty():
+				continue
+			if not sc.is_equal_approx(Vector3.ONE):
+				faces = Transform3D(Basis.from_scale(sc), Vector3.ZERO) * faces
+			sh = ConcavePolygonShape3D.new()
+			sh.set_faces(faces)
+			sh.backface_collision = true
+			if _shape_cache.size() > 120:
+				_shape_cache.clear()
+			_shape_cache[key] = sh
 		var b := AnimatableBody3D.new()
 		b.collision_layer = 1
 		b.collision_mask = 0
@@ -912,16 +924,20 @@ func _split_heal() -> void:
 	if owner_f == null:
 		return
 	say("Bölünüyorum! Herkes iyileşsin!", 2.5)
+	# parçalar peş peşe kopar (her biri ayrı karede kurulur: altısı birden tek karede ~21 ms takılma yapıyordu)
 	for i in 6:
-		var s = Summon.new()
-		s.contract = contract
-		s.tier = 0
-		s.def = LazyFx.g("Contracts").DEFS[contract]["tiers"][0]
-		s.owner_f = owner_f
-		s.team = team
-		get_tree().current_scene.add_child(s)
-		s.life = 12.0
-		s.global_position = global_position + Vector3(cos(i * TAU / 6.0), 0, sin(i * TAU / 6.0)) * (radius + 2.0)
+		get_tree().create_timer(0.05 * i).timeout.connect(func():
+			if dead or not is_instance_valid(owner_f):
+				return
+			var s = Summon.new()
+			s.contract = contract
+			s.tier = 0
+			s.def = LazyFx.g("Contracts").DEFS[contract]["tiers"][0]
+			s.owner_f = owner_f
+			s.team = team
+			get_tree().current_scene.add_child(s)
+			s.life = 12.0
+			s.global_position = global_position + Vector3(cos(i * TAU / 6.0), 0, sin(i * TAU / 6.0)) * (radius + 2.0))
 	if owner_f:
 		owner_f.hp = minf(owner_f.max_hp, owner_f.hp + owner_f.max_hp * 0.25)
 		FX.aura(owner_f, Color(0.5, 1, 0.6), 1.2, Vector3(0, 0.9, 0), 1.5)
@@ -1172,12 +1188,6 @@ func body_span() -> float:
 			if lo.x < 1e8:
 				_span = clampf(maxf(hi.x - lo.x, hi.z - lo.z), height * 0.6, height * 6.0)
 	return _span
-
-
-## Kafanın tepesi (kafa düğümünün uzayında): kafa meshlerinin yatay ortası, o noktadaki en üst yüzey. Boynuz / kulak ucu
-## değil: ortadaki dar sütunun (genişliğin %30'u) tepesi alınır. Kafası olmayan modelde INF (gövde tepesine oturur).
-func _head_seat_local() -> Vector3:
-	return head_top_of(parts.get("head"))
 
 
 static func head_top_of(hd) -> Vector3:

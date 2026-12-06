@@ -48,13 +48,6 @@ static func ruin_r(z: Dictionary) -> float:
 	return float(z["r"]) * clampf(1.0 - (Aging.clock() - float(z["t"])) / float(z["dur"]), 0.0, 1.0)
 
 
-static func ruined_at(pos: Vector3) -> bool:
-	for z in ruins():
-		if Vector2(pos.x - float(z["x"]), pos.z - float(z["z"])).length() <= ruin_r(z):
-			return true
-	return false
-
-
 static func _add_ruin(vid: String, at: Vector3, r: float, by: String, is_live := false) -> Dictionary:
 	D()["seq"] = int(D().get("seq", 0)) + 1
 	var z = {"id": int(D()["seq"]), "vid": vid, "x": at.x, "z": at.z, "r": r, "t": Aging.clock(), "dur": REBUILD, "by": by}

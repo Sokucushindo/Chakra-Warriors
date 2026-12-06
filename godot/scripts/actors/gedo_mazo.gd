@@ -417,10 +417,6 @@ func chest_pos() -> Vector3:
 	return torso.global_transform * Vector3(0, 1.4, -0.5)
 
 
-func height_top() -> float:
-	return H
-
-
 ## Kafanın tepesi (dünya): binici burada durur
 func head_top() -> Vector3:
 	if _head_top_l == Vector3.INF:   # kafa ağının kendi köşelerinden: ortadaki sütunun en üst yüzeyi (ayaklar tam kubbeye basar)

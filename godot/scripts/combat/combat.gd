@@ -74,7 +74,10 @@ func cap_one_shot(target: Node, info: Dictionary) -> Dictionary:
 func speed_dodge(target: Node, info: Dictionary) -> bool:
 	if target.has_meta("olta_uke") and load("res://scripts/combat/fx/chakra_oltasi_fx.gd").parry(target, info):
 		return true   # Chakra oltası: Sao-uke
-	if load("res://scripts/combat/fx/mugen_kogai_fx.gd").absorb(target, info):
+	# önce sırtında Mugen Kōgai var mı (ucuz): betik yalnız takanda yüklenir — koşulsuz load ilk darbede 50-200 ms derliyordu
+	var tm = target.get("model")
+	if tm != null and tm.get("look") is Dictionary and str(tm.look.get("back_item", "")) == "mugen_kogai" \
+			and load("res://scripts/combat/fx/mugen_kogai_fx.gd").absorb(target, info):
 		return true   # Mugen Kōgai: chakralı vuruş yutuldu
 	if target.has_meta("kuro_uke") and load("res://scripts/combat/fx/kurosawa_fx.gd").parry(target, info):
 		return true   # Kurosawa: Uke-kamae
@@ -352,6 +355,9 @@ func contact_pt(model: Node, ks) -> Vector3:
 
 ## Uzuv şu an düşman bir gövdeye değiyor mu (yan etkisiz sınama; isabet sonra hit_sphere ile bir kez)
 func touching(attacker: Node3D, pt: Vector3, r: float) -> bool:
+	if dbg_hits != null:
+		dbg_hits.append([pt, r, Time.get_ticks_msec(), "active", attacker])
+	var hq := hurt_query(pt, r)
 	for f in get_tree().get_nodes_in_group("fighters"):
 		if f == attacker or not is_instance_valid(f):
 			continue
@@ -363,7 +369,7 @@ func touching(attacker: Node3D, pt: Vector3, r: float) -> bool:
 				continue
 		if f.is_dead() or not hostile(attacker, f):
 			continue
-		if capsule_hit(pt, f, r):
+		if body_hit(hq, pt, f, r):
 			return true
 	return false
 
@@ -375,6 +381,88 @@ func contact_stand(model: Node, ks, my_radius: float) -> float:
 	var bm = model.overlay._bm
 	var s: float = bm._s if bm != null and bm._s > 0.0 else 1.0
 	return maxf(0.0, float(ks["eff_fw"]) * s - model.overlay.rt_now.z - my_radius - 0.06)
+
+
+## GÖVDE (2026-12-06, kullanıcı): içte dar fizik kapsülü (gövdeler iç içe girmesin) + dışta yalnız hasar algılayan Hurtbox Area3D.
+## Vuruş kürelerine (hit_sphere / touching) cevap veren dıştaki alandır; fizik kapsülü yalnız hareket çarpışması.
+const HURT_LAYER := 1 << 19   # yalnız hurtbox alanları (hiçbir gövde bu katmanı taramaz)
+const PHYS_K := 0.75          # fizik kapsülü yarıçapı = hurtbox yarıçapı x bu
+const BLOCK_DOT := 0.3        # blok ön açısı: saldıranın yönü · yüz yönü bundan büyükse tutulur (oyuncu ve yapay zekâ)
+
+
+## Gövdenin fizik kapsülünü (iç, dar) ve hurtbox alanını (dış, n.radius / n.height) boyuna göre kurar / günceller
+func fit_body(n: Node3D) -> void:
+	var r: float = float(n.radius)
+	var h: float = float(n.height)
+	for c in n.get_children():
+		if c is CollisionShape3D and c.shape is CapsuleShape3D and not c.has_meta("limb"):
+			c.shape.radius = r * PHYS_K
+			c.shape.height = maxf(h, r * PHYS_K * 2.0 + 0.01)
+			c.position.y = h * 0.5
+			break
+	if n.has_method("hit_test"):
+		return   # dev canavarlar parça kutularıyla vurulur
+	var a: Area3D = n.get_node_or_null("Hurtbox")
+	if a == null:
+		a = Area3D.new()
+		a.name = "Hurtbox"
+		a.collision_layer = HURT_LAYER
+		a.collision_mask = 0
+		a.monitoring = false
+		a.monitorable = true
+		var cs := CollisionShape3D.new()
+		cs.shape = CapsuleShape3D.new()
+		a.add_child(cs)
+		n.add_child(a)
+		n.set_meta("_hurt", a)
+	var cap: CapsuleShape3D = (a.get_child(0) as CollisionShape3D).shape
+	cap.radius = r
+	cap.height = maxf(h, r * 2.0 + 0.01)
+	(a.get_child(0) as CollisionShape3D).position.y = h * 0.5
+
+
+var _hq: PhysicsShapeQueryParameters3D = null
+var _hq_s: SphereShape3D = null
+## Küreye değen hurtbox alanlarının sahipleri (sahip -> true)
+func hurt_query(center: Vector3, radius: float) -> Dictionary:
+	var out := {}
+	var w := get_viewport().find_world_3d()
+	if w == null:
+		return out
+	if _hq == null:
+		_hq = PhysicsShapeQueryParameters3D.new()
+		_hq_s = SphereShape3D.new()
+		_hq.shape = _hq_s
+		_hq.collide_with_areas = true
+		_hq.collide_with_bodies = false
+		_hq.collision_mask = HURT_LAYER
+	_hq_s.radius = maxf(radius, 0.01)
+	_hq.transform = Transform3D(Basis(), center)
+	for res in w.direct_space_state.intersect_shape(_hq, 256):
+		var a = res.get("collider")
+		if a is Area3D and is_instance_valid(a):
+			out[a.get_parent()] = true
+	return out
+
+
+## Bu noktadaki küre gövdeye değiyor mu: hurtbox'ı olan için alan sorgusu (hq), olmayan için kapsül hesabı
+func body_hit(hq: Dictionary, point: Vector3, f: Node3D, extra: float) -> bool:
+	if f.has_meta("_hurt"):
+		return hq.has(f)
+	return capsule_hit(point, f, extra)
+
+
+## BLOK tuttu (oyuncu ve yapay zekâ ortak): önden tutulan yakın dövüş darbesinde saldıran geri seker
+var _blk := false
+func note_block(target: Node3D, info: Dictionary) -> void:
+	_blk = true
+	var atk = info.get("attacker")
+	if not info.get("melee", false) or not (atk is CharacterBody3D) or not is_instance_valid(atk) or atk == target:
+		return
+	var back: Vector3 = atk.global_position - target.global_position
+	back.y = 0.0
+	if back.length() > 0.01:
+		atk.velocity += back.normalized() * 5.0
 
 
 func capsule_hit(point: Vector3, f: Node3D, extra: float) -> bool:
@@ -934,8 +1022,11 @@ func _rogue_strike(attacker: Node3D, center: Vector3, radius: float, info: Dicti
 			LazyFx.g("Crime").on_struck(v)
 
 
+var dbg_hits = null   # hata ayıklama görünümü (hitbox videosu): dizi verilirse her isabet küresi kaydedilir
 func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictionary, exclude: Array = []) -> Array:
 	var hits: Array = []
+	_blk = false
+	var hq := hurt_query(center, radius)
 	WorldDamage.impact(center, radius, info)   # ağaçlar/evler yanar, devrilir, yıkılır
 	_rogue_strike(attacker, center, radius, info)
 	if String(info.get("element", "")) == "fuuton" and get_tree().has_group("kemuri_bulut"):
@@ -950,7 +1041,7 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 				continue
 		if f in exclude or not hostile(attacker, f) or f.is_dead():
 			continue
-		if capsule_hit(center, f, radius):
+		if body_hit(hq, center, f, radius):
 			var inf = info.duplicate()
 			inf["attacker"] = attacker
 			inf["_r"] = radius   # alan genişliği: geniş alandan kaçış tam değil, sıyırır (Player.take_hit)
@@ -969,6 +1060,8 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 		for n in get_tree().get_nodes_in_group("ambient_team"):
 			if is_instance_valid(n) and not n.dead and capsule_hit(center, n, radius):
 				provoke(n)
+	if dbg_hits != null:
+		dbg_hits.append([center, radius, Time.get_ticks_msec(), ("block" if _blk else "hit") if not hits.is_empty() else "miss", attacker])
 	if not hits.is_empty() and info.get("hitstop", 0.0) > 0.0:
 		hitstop(info["hitstop"])
 	return hits

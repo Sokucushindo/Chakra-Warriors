@@ -213,9 +213,6 @@ func _update_byakugan() -> void:
 			markers[f.get_instance_id()] = l
 
 
-# ------------------------------------------------------------------ Sekiz Kapı (B)
-var _steam_t := 0.0
-
 
 func next_gate() -> void:
 	if not LegendPaths.joined("kapi"):
@@ -646,6 +643,7 @@ func set_size(s: float, dur: float) -> void:
 		cap.radius = p.radius
 		cap.height = p.height
 		cs.position.y = p.height * 0.5
+	Combat.fit_body(p)   # fizik kapsülü (iç) + hurtbox (dış) yeni boya
 	p.cam_dist = 5.5 * maxf(1.0, s * 0.8)
 	p.cam_range = Vector2(2.2 * maxf(1.0, s * 0.6), 14.0 * maxf(1.0, s * 0.8))
 	p.cam_giant = s > 3.0

@@ -4269,27 +4269,6 @@ func c_jinton_ento(c: Node3D, t: Node3D) -> void:
 	Sfx.play("genjutsu", c.global_position, 1.5)
 
 
-# ================================================================== SHARINGAN GENJUTSULARI (her biri ayrı)
-## Dönen üç tomoe Sharingan diski (göz göze gelme görseli)
-func _sharingan_disc(size: float) -> Node3D:
-	var b = MB.new()
-	b.add("cyl", Vector3.ZERO, Vector3(1.0, 0.02, 1.0), Color(0.85, 0.05, 0.06), Vector3(90, 0, 0), 32)
-	b.add("torus", Vector3(0, 0, 0.012), Vector3(0.62, 0.62, 0.62), Color(0.08, 0.02, 0.02), Vector3(90, 0, 0), 32)
-	b.add("cyl", Vector3(0, 0, 0.015), Vector3(0.18, 0.02, 0.18), Color(0.05, 0.02, 0.02), Vector3(90, 0, 0), 16)
-	for k in 3:
-		var a = k * TAU / 3.0
-		var p = Vector3(cos(a), sin(a), 0) * 0.31
-		b.add("cyl", p + Vector3(0, 0, 0.018), Vector3(0.12, 0.02, 0.12), Color(0.05, 0.02, 0.02), Vector3(90, 0, 0), 12)
-		b.add_xf("cone", Transform3D(Basis(Vector3.BACK, a + PI * 0.9) * Basis.from_scale(Vector3(0.07, 0.16, 0.02)), p + Vector3(cos(a + 0.6), sin(a + 0.6), 0) * 0.07 + Vector3(0, 0, 0.018)), Color(0.05, 0.02, 0.02), 6)
-	var mi = mesh_of(b)
-	var root = Node3D.new()
-	root.add_child(mi)
-	root.scale = Vector3.ONE * size
-	var spin = Game.safe_loops(mi.create_tween())
-	spin.tween_property(mi, "rotation:z", -TAU, 1.2).from(0.0)
-	return root
-
-
 func _gen_power(c: Node3D) -> float:
 	return (1.0 + Stats.skill(Game.profile, "gen_power")) if c is Player else 1.0
 

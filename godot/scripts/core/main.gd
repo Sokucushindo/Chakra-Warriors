@@ -5,6 +5,9 @@ var world: GameWorld
 var player: Player
 var menu_cam: Camera3D
 var menu_t = 0.0
+const ShaderWarm = preload("res://scripts/combat/shader_warm.gd")   # efekt gölgelendiricilerini menüde önceden derler
+const MENU_VIEW := 2.0   # ana menünün yüksek kamerasında Konoha'nın görünürlük mesafeleri bu katsayıyla uzar (pencereler görünsün)
+var _menu_boost: Array[int] = []   # uzatılan düğümler (düğüm kimliği); boşsa uzatma yok
 var mode = "loading"  # loading | menu | creator | game
 var loading: Control
 var creator_state = {}
@@ -83,6 +86,7 @@ func _ready() -> void:
 		_run_test()
 		return
 	to_main_menu()
+	ShaderWarm.start(self)   # jutsu efekt gölgelendiricileri menüde önceden derlenir (ilk atışta 0,1-3,7 sn donma)
 	var upd = LazyFx.g("Updater").new()   # ana exe: GitHub'da yeni sürüm varsa sorar, indirip kendini günceller
 	upd.name = "Updater"
 	add_child(upd)
@@ -129,15 +133,6 @@ func _loading_progress(v: float, label: String) -> void:
 		(loading.find_child("B", true, false) as ProgressBar).value = v
 
 
-func _spawn_villagers() -> void:
-	for i in 40:
-		var vg = Villager.new()
-		actors.add_child(vg)
-		var v = Game.village("konoha")
-		vg.global_position = Game.from_map(Vector2(v["x"] + randf_range(-300, 300), v["y"] + randf_range(-320, 200)))
-		vg.home = vg.global_position
-
-
 # ------------------------------------------------------------------ menü
 func to_main_menu() -> void:
 	if player:
@@ -180,6 +175,7 @@ func to_main_menu() -> void:
 		WorldDay.vl._pend.clear()
 		WorldDay.vl.current = ""
 	mode = "menu"
+	_menu_view(true)
 	if Interiors.inst:
 		Interiors.inst.hide_room()
 	menu_cam.fov = 75.0
@@ -192,6 +188,29 @@ func to_main_menu() -> void:
 	Game.mouse(false)
 	Menus.main_menu(self)
 	Sfx.music("muz_menu")
+
+
+## Menüde uzat, oyuna girerken geri al. Köy önbelleğine girmesin diye yalnız kurulmuş köyde ve düğüme iz yazmadan;
+## geri alma bölerek yapılır (menüde kalite değişirse Game.rescale_view'in verdiği oran korunur).
+func _menu_view(on: bool) -> void:
+	if on:
+		if not _menu_boost.is_empty() or Builder.dressing > 0 or world == null:
+			return
+		var k: Node = world.get_node_or_null("Sites/Konoha")
+		if k == null:
+			return
+		for g in k.find_children("*", "GeometryInstance3D", true, false):
+			if g.visibility_range_end > 0.0:
+				g.visibility_range_end *= MENU_VIEW
+				g.visibility_range_begin *= MENU_VIEW
+				_menu_boost.append(g.get_instance_id())
+	else:
+		for id in _menu_boost:
+			var g = instance_from_id(id)
+			if g != null:
+				g.visibility_range_end /= MENU_VIEW
+				g.visibility_range_begin /= MENU_VIEW
+		_menu_boost.clear()
 
 
 func back_to_menu() -> void:
@@ -465,6 +484,7 @@ func _begin_game(pos: Vector3) -> void:
 	player.hp = player.max_hp
 	player.chakra = player.max_chakra
 	world.env.attach_post(player.cam)
+	_menu_view(false)
 	mode = "game"
 	Hud.show_game_hud(true)
 	Hud.objective_changed()
@@ -495,16 +515,21 @@ func _settle_world() -> void:
 	_show_loading()
 	player.set_physics_process(false)
 	BuildSites.boost = true
+	ShaderWarm.fast = true   # menüde bitmediyse efekt gölgelendiricileri burada tam hızla biter (oyunda derlenmez)
 	var t0 := Time.get_ticks_msec()
 	var quiet := 0
 	while Time.get_ticks_msec() - t0 < 120000:
 		await get_tree().process_frame
 		var busy: bool = ws.busy() or Builder.dressing > 0 or Builder.resting > 0
 		quiet = 0 if busy else quiet + 1
-		if quiet > 45 and Time.get_ticks_msec() - t0 > 1500:
+		if quiet > 45 and Time.get_ticks_msec() - t0 > 1500 and not ShaderWarm.busy():
 			break
-		_loading_progress(clampf((Time.get_ticks_msec() - t0) / 20000.0, 0.05, 0.97), "Çevre hazırlanıyor")
+		if busy or not ShaderWarm.busy():
+			_loading_progress(clampf((Time.get_ticks_msec() - t0) / 20000.0, 0.05, 0.97), "Çevre hazırlanıyor")
+		else:
+			_loading_progress(clampf(ShaderWarm.progress(), 0.05, 0.97), "Jutsu efektleri hazırlanıyor")
 	BuildSites.boost = false
+	ShaderWarm.fast = false
 	player.set_physics_process(true)
 	if loading:
 		loading.queue_free()
@@ -908,17 +933,6 @@ func _process(dt: float) -> void:
 
 
 var _fight_t := 0.0
-## Müzik durumu: boss > savaş (düşman yanından ayrılınca 6 sn daha sürer) > mağara / iç mekân > gece > köyün kendi parçası > doğa
-## Akatsuki üyesi mi (Akatsuki teması: mağara, üyeleriyle dövüş — 2026-11-30 kullanıcı: "Akatsuki temasını Akatsuki'lere,
-## mağaraya koy")
-func _is_aka(e) -> bool:
-	if e == null or not is_instance_valid(e):
-		return false
-	if e.has_meta("akatsuki") or String(e.get_meta("faction", "")) == "akatsuki":
-		return true
-	return e.has_meta("world_person") and WorldAkatsuki.is_member(WorldPeople.get_p(String(e.get_meta("world_person"))))
-
-
 ## Müzik durumu (2026-11-30 kullanıcı kararları): dövüş / boss herkese normal; Akatsuki tema şarkısı YALNIZ Akatsuki mağarasının
 ## içinde; kaçak ve Akatsuki üyesi dövüş dışında her yerde kaçak müzikleri (köy atmosferi veren parçalar çalmaz).
 func _music_state() -> String:

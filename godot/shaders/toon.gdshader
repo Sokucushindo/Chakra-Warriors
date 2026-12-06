@@ -75,6 +75,10 @@ uniform float detail_noise = 0.0;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;   // gri detay dokusu (ortalama 0.5): sıva / kiremit (dünya uzayı, üç yönlü)
 uniform float detail_tex_amt = 0.0;
 uniform float detail_tex_scale = 0.4;   // m başına tekrar
+uniform bool roof_by_uv = false;   // birleşik uzak ev kabuğu: tek malzeme, UV.x = 1 olan köşeler çatı (kiremit), gerisi duvar
+uniform sampler2D roof_tex : filter_linear_mipmap, repeat_enable;
+uniform float roof_tex_amt = 0.0;
+uniform float roof_tex_scale = 0.5;
 uniform sampler2D leaf_tex : filter_linear_mipmap, repeat_enable;   // yaprak/iğne dokusu (yeşil köşeler)
 uniform float leaf_tex_amt = 0.0;
 uniform bool detail_brown_only = false;   // ağaçlar: doku yalnız kahverengi (gövde) köşelere, yapraklara değil
@@ -1202,6 +1206,11 @@ void fragment() {
 		vec3 sp = wpos * detail_tex_scale;
 		float tv = texture(detail_tex, sp.zy).r * wn.x + texture(detail_tex, sp.xz).r * wn.y + texture(detail_tex, sp.xy).r * wn.z;
 		float amt = detail_tex_amt;
+		if (roof_by_uv && UV.x > 0.5) {
+			vec3 rp = wpos * roof_tex_scale;
+			tv = texture(roof_tex, rp.zy).r * wn.x + texture(roof_tex, rp.xz).r * wn.y + texture(roof_tex, rp.xy).r * wn.z;
+			amt = roof_tex_amt;
+		}
 		if (detail_brown_only) {
 			vec3 vc = COLOR.rgb;
 			amt *= smoothstep(0.02, 0.1, vc.r - vc.g) * smoothstep(0.0, 0.06, vc.g - vc.b) * smoothstep(0.62, 0.48, vc.r);   // koyu kahve: r > g > b (kızıl/sarı yapraklar parlak, hariç)
@@ -1216,7 +1225,7 @@ void fragment() {
 		}
 	}
 	if (scalp && scalp_col.a >= 0.5) { c.rgb = scalp_col.rgb * 0.75; v_nospec = 1.0; }
-	if (roof_tiles) {
+	if (roof_tiles || (roof_by_uv && UV.x > 0.5)) {
 		// kiremit: eğim yönünde 0.45 m sıralar, her sıranın alt kenarı koyu gölge (tırtıklı kenar), sıralar arası şaşırtmalı derz
 		float row = wpos.y / 0.32;
 		float fr = fract(row);

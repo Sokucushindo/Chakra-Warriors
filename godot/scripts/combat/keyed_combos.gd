@@ -3002,78 +3002,6 @@ static func _chain_one(who: Node3D, b: Node3D, dmg: float) -> void:
 		Combat.hit_sphere(who, p, 1.0, _kinfo(dmg, 0.45, {"knock": 4.0}))
 
 
-# ------------------------------------------------------------------ Kusanagi
-## Chōtō: ağız bir anda L metre uzar, kısa tutup geri kısalır (uzantı düğümü KusaExt)
-static func _kusa_extend(who: Node3D, L: float, hold: float) -> void:
-	var n = _weapon_node(who)
-	if n == null:
-		return
-	var ext = n.get_node_or_null("KusaExt")
-	if ext == null:
-		return
-	ext.visible = true
-	ext.scale = Vector3(1, 1, 0.01)
-	var tw = ext.create_tween()
-	tw.tween_property(ext, "scale", Vector3(1, 1, L / maxf(0.01, n.scale.z)), 0.06).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(hold)
-	tw.tween_property(ext, "scale", Vector3(1, 1, 0.01), 0.12)
-	tw.tween_callback(func():
-		if is_instance_valid(ext):
-			ext.visible = false)
-	FX.hit_spark(n.to_global(Vector3(0, 0, 1.0)), Color(0.85, 0.9, 1.0), 0.8)
-
-
-## Uçan Kusanagi: kılıç elden fırlar, hedefe uçup saplanır, çevresinde bir tur atıp tekrar saplar, ele döner (uzaktan yönetim)
-static func _kusa_fly(who: Node3D, dmg: float) -> void:
-	var n = _weapon_node(who)
-	if n == null:
-		return
-	var tg = _hira_target(who)
-	var copy = MeshInstance3D.new()
-	copy.mesh = CharacterModel.weapon_mesh("kusanagi")
-	who.get_tree().current_scene.add_child(copy)
-	copy.global_transform = n.global_transform
-	n.visible = false
-	var start: Vector3 = n.global_position
-	var f: Vector3 = who.face_dir() if who.has_method("face_dir") else Vector3.FORWARD
-	var center: Vector3 = (tg.global_position + Vector3.UP) if tg != null else start + f * 7.0
-	var hits = [0.35, 0.62]
-	var tw = copy.create_tween()
-	tw.tween_method(func(k: float):
-		if not is_instance_valid(copy):
-			return
-		var c = (tg.global_position + Vector3.UP) if tg != null and is_instance_valid(tg) else center
-		var p: Vector3
-		var look: Vector3
-		if k < 0.35:   # hedefe uç
-			p = start.lerp(c, k / 0.35)
-			look = c
-		elif k < 0.62:   # çevresinde tur
-			var a = (k - 0.35) / 0.27 * TAU
-			p = c + Vector3(cos(a), 0.2, sin(a)) * 1.2
-			look = c
-		else:   # ele dön
-			var hand = n.global_position if is_instance_valid(n) else start
-			p = c.lerp(hand, (k - 0.62) / 0.38)
-			look = p + (p - c)
-		var d = (look - p)
-		copy.global_position = p
-		if d.length() > 0.01:
-			copy.look_at(p - d.normalized(), Vector3.UP)   # silah +Z ileri: look_at -Z'yi hedefe çevirir
-		, 0.0, 1.0, 0.75)
-	tw.tween_callback(func():
-		if is_instance_valid(copy):
-			copy.queue_free()
-		if is_instance_valid(n):
-			n.visible = true)
-	for t in hits:
-		who.get_tree().create_timer(t * 0.75).timeout.connect(func():
-			if is_instance_valid(who) and is_instance_valid(copy):
-				FX.hit_spark(copy.global_position, Color(0.8, 0.9, 1.0), 1.0)
-				Combat.hit_sphere(who, copy.global_position, 1.2, {"dmg": dmg * 0.7, "knock": 3.0, "kind": "light", "hitstop": 0.03, "melee": true}))
-	Sfx.play("whoosh", start, 1.3, 0.6)
-
-
 # ------------------------------------------------------------------ Kusarigama (Hanzō tipi, sickle.png)
 ## Zincir CharacterModel'de fizikli (kchain_*): burada yalnız uç noktası (ağırlık / uçan orak) bir işaretçiye tutturulup yol çizdirilir.
 static func _kg_model(who) -> Object:
@@ -4277,14 +4205,6 @@ static func _jugo_club(who: Node3D, bone: String, spiky: bool) -> void:
 
 
 static var _bone_mat: StandardMaterial3D
-static func _bone_material() -> StandardMaterial3D:
-	if _bone_mat == null:
-		_bone_mat = StandardMaterial3D.new()
-		_bone_mat.albedo_color = Color(0.93, 0.92, 0.86)
-		_bone_mat.roughness = 0.6
-	return _bone_mat
-
-
 ## Tsubaki: sağ avuçtan çıkan kemik kılıç (ele bağlı, kombo boyunca)
 static func _bone_blade(who: Node3D) -> void:
 	if who.has_meta("bone_blade") and is_instance_valid(who.get_meta("bone_blade")):
