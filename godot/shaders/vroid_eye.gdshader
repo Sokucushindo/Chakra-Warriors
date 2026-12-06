@@ -17,6 +17,8 @@ uniform vec4 ms_l_a = vec4(0.0, 3.0, 1.5, 0.5);
 uniform vec4 ms_l_b = vec4(0.22, 0.0, 0.0, 0.6);
 uniform vec4 ms_col_r : source_color = vec4(0.9, 0.05, 0.06, 1.0);
 uniform vec4 ms_col_l : source_color = vec4(0.9, 0.05, 0.06, 1.0);
+uniform vec4 ms_r_c = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_r_a2 = vec4(0.0); uniform vec4 ms_r_b2 = vec4(0.0); uniform vec4 ms_r_c2 = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_r_a3 = vec4(0.0); uniform vec4 ms_r_b3 = vec4(0.0); uniform vec4 ms_r_c3 = vec4(0.0, 0.0, 0.0, 1.0);   // ek desen katmanları (b.y = 0 kapalı)
+uniform vec4 ms_l_c = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_l_a2 = vec4(0.0); uniform vec4 ms_l_b2 = vec4(0.0); uniform vec4 ms_l_c2 = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_l_a3 = vec4(0.0); uniform vec4 ms_l_b3 = vec4(0.0); uniform vec4 ms_l_c3 = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec2 iris_c_r = vec2(0.255, 0.52);   // dokuda sağ göz irisi merkezi
 uniform vec2 iris_c_l = vec2(0.745, 0.52);
 uniform vec2 iris_rad = vec2(0.085, 0.2);     // iris yarıçapı (u, v)
@@ -33,15 +35,18 @@ void vertex() {
 }
 
 // Rinnegan: model uzayında göz merkezinden ince, eşit aralıklı halkalar — iris ve göz akı kesintisiz (referans: Sasuke/Nagato)
+// 2026-12-06 (Discord referansı, kullanıcı onayıyla): siyah bebek, koyu mor iç disk, dışında geniş aralıklı kalın siyah halkalar.
+// Ölçüler referans gözden (yarı yükseklik 250 px, yarı genişlik 410 px) oyun gözüne (85 x 235 px, ir ~ yarı yükseklik) oranlandı:
+// bebek 0.24 ir, iç disk 0.62 ir, halka aralığı 0.72 ir, çizgi 0.08 ir (ilk denemede 0.36 hâlâ sıktı) -> göz yarısında 4-5 halka (eskiden 10-12 ince halka).
 vec3 rinne_col(vec3 p, vec3 c, float ir) {
-	float d = length((p - c).xy);
-	float sp = ir * 0.26;
-	vec3 col = mix(vec3(0.76, 0.68, 0.92), vec3(0.62, 0.52, 0.84), clamp(d / (ir * 3.0), 0.0, 1.0));
-	float f = fract(d / sp);
-	float w = fwidth(d / sp) * 0.7 + 0.03;
-	float line = 1.0 - smoothstep(w * 0.5, w, min(f, 1.0 - f));
-	col = mix(col, vec3(0.2, 0.13, 0.3), line);
-	if (d < ir * 0.14) col = vec3(0.05, 0.03, 0.08);
+	float d = length((p - c).xy) / ir;
+	float aa = fwidth(d) * 0.8 + 0.002;
+	vec3 col = mix(vec3(0.34, 0.23, 0.47), vec3(0.30, 0.20, 0.42), clamp((d - 0.62) / 2.5, 0.0, 1.0));
+	col = mix(vec3(0.19, 0.10, 0.29), col, smoothstep(0.62 - aa, 0.62 + aa, d));
+	float rr = d - 0.62;
+	float dl = rr < -0.03 ? 1e3 : abs(rr - round(rr / 0.72) * 0.72);
+	col = mix(col, vec3(0.05, 0.03, 0.07), 1.0 - smoothstep(0.05 - aa, 0.05 + aa, dl));
+	col = mix(vec3(0.02, 0.01, 0.03), col, smoothstep(0.24 - aa, 0.24 + aa, d));
 	return col;
 }
 
@@ -120,7 +125,7 @@ void fragment() {
 						if (abs(r - 0.55) < 0.03) col = vec3(0.08, 0.0, 0.0);
 						for (int k = 0; k < 3; k++) {
 							if (k >= tm) break;
-							float a = spin + float(k) * 6.2831 / 3.0;
+							float a = spin + float(k) * 6.2831 / float(max(tm, 1));   // tomoe eşit aralıklı: 2 tomoe karşılıklı (ref 2.png), 3 tomoe 120°
 							if (tomoe_ink(q, a)) col = vec3(0.02);
 						}
 					} else if (dk == 5 || dk == 4) {
@@ -129,7 +134,7 @@ void fragment() {
 						vec4 mb = eye_side > 0.0 ? ms_l_b : ms_r_b;
 						vec3 base = (eye_side > 0.0 ? ms_col_l : ms_col_r).rgb;
 						col = mix(base, base * 0.55, smoothstep(0.55, 1.0, r));
-						if (ms_any(q, ma, mb, TIME) > 0.5) col = vec3(0.02);
+						if (ms_full(q, ma, mb, eye_side > 0.0 ? ms_l_c : ms_r_c, eye_side > 0.0 ? ms_l_a2 : ms_r_a2, eye_side > 0.0 ? ms_l_b2 : ms_r_b2, eye_side > 0.0 ? ms_l_c2 : ms_r_c2, eye_side > 0.0 ? ms_l_a3 : ms_r_a3, eye_side > 0.0 ? ms_l_b3 : ms_r_b3, eye_side > 0.0 ? ms_l_c3 : ms_r_c3, TIME) > 0.5) col = vec3(0.02);
 					}
 				}
 				c = vec4(mix(col, c.rgb, smoothstep(0.92, 1.0, r) * 0.5), 1.0);

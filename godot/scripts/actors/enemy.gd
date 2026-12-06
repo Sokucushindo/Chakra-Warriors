@@ -1441,10 +1441,14 @@ func _swing_keyed(wid: String) -> void:
 		var wn: Node3D = model.weapons[0]["node"]
 		rig.two_hand_node = wn
 		rig.two_hand_off = KEYED.two_off(wid)
+		var otw = get_meta("two_tw", null)
+		if otw is Tween and (otw as Tween).is_valid():
+			(otw as Tween).kill()   # önceki adımın bırakışı yeni adımda eli saptan koparmasın (oyuncuyla aynı)
 		var tw = model.create_tween()
+		set_meta("two_tw", tw)
 		tw.tween_property(rig, "two_hand_w", 1.0 if key_step["two"] else 0.0, 0.08)
 		if key_step["two"]:
-			tw.tween_interval(maxf(0.1, float(key_step["len"]) - 0.15))
+			tw.tween_interval(maxf(0.1, float(key_step["len"]) + 0.05))
 			tw.tween_property(rig, "two_hand_w", 0.0, 0.12)
 	model.flash(0.25)
 	set_meta("swung", false)
@@ -2115,7 +2119,7 @@ func _make_loot() -> void:
 	if randf() < 0.12: l["pill"] = 1
 	if randf() < 0.35: l["kunai"] = randi_range(1, 3)
 	if randf() < 0.2: l["shuriken"] = randi_range(2, 5)
-	if randf() < 0.06 + lv * 0.002: l["scroll"] = 1
+	if randf() < 0.03 + lv * 0.0005: l["scroll"] = 1   # 2026-12-06 Discord: raidlerde çok parşömen (seviye 100: %26 -> %8)
 	set_meta("loot", l)
 	add_to_group("catchables")
 

@@ -77,6 +77,8 @@ func face_dir() -> Vector3:
 
 
 func take_hit(info: Dictionary) -> void:
+	if info.get("attacker") == Game.player:
+		Game.set_meta("train_t", Time.get_ticks_msec())   # antrenman sahasında çalışıyor (tanışma olayı bunu bilir)
 	Combat.landed(info, self)   # antrenman kuklasına isabet: savaş duruşu
 	if dead:
 		return
@@ -103,6 +105,7 @@ func take_hit(info: Dictionary) -> void:
 	Progress.on_dummy_hit(self, dmg)
 	if hp <= 0.0:
 		dead = true
+		set_meta("downed", true)   # bir kez devrildi (yetim dersi sayar; kukla 4,5 sn sonra kalkınca da sayılır)
 		var tw2 = vis.create_tween()
 		tw2.tween_property(vis, "transform:basis", Basis(axis, PI * 0.47), 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		tw2.tween_interval(4.0)

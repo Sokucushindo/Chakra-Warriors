@@ -2958,6 +2958,8 @@ func _circle_tick(dt: float) -> void:
 	for v in get_tree().get_nodes_in_group("talkers"):
 		if not is_instance_valid(v) or not v.has_meta("world_person") or String(v.get_meta("friend_id", "")) != "" or v.global_position.distance_to(pp) > 22.0:
 			continue
+		if Time.get_ticks_msec() - int(v.get_meta("bumped_t", -999999)) < 120000:
+			continue   # az önce çarptığın kişi seninle tanışmaya gelmez
 		var wp = WorldPeople.get_p(String(v.get_meta("world_person")))
 		if wp.is_empty() or WorldPeople.is_rogue(wp) or String(wp["village"]) != Progress.home() or WorldDay.friend_of(String(wp["id"])) != "":
 			continue
@@ -2973,7 +2975,52 @@ func _circle_tick(dt: float) -> void:
 			best_w = w
 			best = v
 	if best != null:
-		WorldDay.meet(best, true)
+		_approach(best)
+
+
+## Tanışma olayı (2026-12-06 Discord): kişi yanına yürür, ne yaptığına göre konuşur (antrenmandaysan "iyi teknik, bir gün birlikte
+## çalışalım"), sen kabul edersen tanıdığın olur. Yetişemezse / sen uzaklaşırsan vazgeçer.
+var _appr: Node = null
+func _approach(v: Node) -> void:
+	if _appr != null and is_instance_valid(_appr):
+		return
+	_appr = v
+	var training: bool = Time.get_ticks_msec() - int(Game.get_meta("train_t", -999999)) < 90000
+	var t0 := Time.get_ticks_msec()
+	while is_instance_valid(v) and Game.player != null and Time.get_ticks_msec() - t0 < 20000:
+		var pp: Vector3 = Game.player.global_position
+		var d: float = (v as Node3D).global_position.distance_to(pp)
+		if d > 40.0 or Hud.dialog_open() or not Missions.active().is_empty():
+			break
+		if d < 2.6:
+			# kim konuşuyor (2026-12-06 tanisma_olayi.png: bankta oturan ihtiyar "birlikte antrenman yapalım mı" diyordu): ad kişinin
+			# kendi adı; "antrenman" sözü yalnız kendisi de sahada antrenman yapan ninjadan, yaşlı / oturan kişi kendi ağzıyla konuşur
+			var wp2: Dictionary = WorldPeople.get_p(String(v.get_meta("world_person", "")))
+			var given := String(wp2.get("name", "")) if not wp2.is_empty() else (String(v.get("display")) if v.get("display") != null else "")
+			var act := String(v.get_meta("world_act", ""))
+			var elder: bool = not wp2.is_empty() and Aging.person_years(wp2) >= 55.0 or String(v.get("role")) == "sitter" and act != "antrenman"
+			var lines: Array
+			var tail: String
+			if training and act == "antrenman" and not elder:
+				lines = ["İyi teknik! Her gün buradasın, çok çalışıyorsun.", "Sabahtan beri izliyorum, vuruşların sertleşmiş.", "Bu sahada senin kadar ter döken azdır."]
+				tail = "Bir gün birlikte antrenman yapalım mı?"
+			elif elder:
+				lines = ["Gençleri izlemek bu yaşta en büyük keyfim. Seni de sık görüyorum.", "Benim zamanımda da senin gibi hırslı çocuklar vardı.", "Bu bankta oturup köyü izlerim; seni hep koşarken görüyorum."] if training else ["Bu bankta oturup köyü izlerim; seni sık görüyorum.", "Gençlerin adını öğrenmeyi severim, yaşlı kafa unutsa da.", "Köyde adın geçiyor evlat, merak ettim."]
+				tail = "Bir ihtiyarla tanışır mısın?"
+			else:
+				lines = ["Antrenmanlarını gördüm, emek veriyorsun.", "Seni bu sokaklarda sık görüyorum."] if training else ["Seni bu sokaklarda sık görüyorum.", "Hep aynı yoldan geçiyoruz, değil mi?", "Köyde adın geçiyor, merak ettim."]
+				tail = "Tanışalım mı?"
+			Hud.dialog(given if given != "" else "Ninja", "%s %s" % [Lang.t(String(lines.pick_random())), Lang.t(tail)], [
+				{"label": "Olur, tanışalım", "cb": func(): if is_instance_valid(v): WorldDay.meet(v, true)},
+				{"label": "Şimdi değil", "cb": func(): if is_instance_valid(v): v.say(Lang.t("Peki, başka zaman."), 3.0)}])
+			break
+		v.approach = Game.player
+		await get_tree().create_timer(0.3).timeout
+	_appr = null
+	while is_instance_valid(v) and Hud.dialog_open():
+		await get_tree().create_timer(0.3).timeout
+	if is_instance_valid(v):
+		v.approach = null
 
 
 ## Takımdaki dostun yanında [F]

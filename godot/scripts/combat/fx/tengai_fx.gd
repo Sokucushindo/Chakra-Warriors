@@ -712,11 +712,14 @@ static func cast(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	# kırılma dilimlerinin ağları iniş sırasında karede bir tane hazırlanır (çarpış anında takılma olmasın)
 	for i in SLICES:
 		host.get_tree().create_timer(0.6 + i * 0.12).timeout.connect(func(): _slice_mesh(i))
-	# güvenlik: ikincisi hiç gelmezse (atan öldü) birincisi kendi dağılır
-	host.get_tree().create_timer(SPAWN2 + DUR2 + 3.0).timeout.connect(func():
-		if not st["shat"] and st["m1"] != null:
-			st["shat"] = true
-			_shatter(host, st["m1"], goal))
+	# güvenlik: iniş adımları çalışmasa da (atan öldü) kalan kayalar dağılır; duraklatmada durur
+	host.get_tree().create_timer(SPAWN2 + DUR2 + 3.0, false).timeout.connect(func():
+		# atan düşman kaya inerken ölüp silinince iniş işlevi hiç çalışmıyordu (silinmiş beden türlü parametreye verilemez):
+		# bu son yedek kalan her kayayı dağıtır (_shatter iki kez işlemez)
+		st["shat"] = true
+		for k in ["m1", "m2"]:
+			if st[k] != null:
+				_shatter(host, st[k], goal))
 
 
 ## Göktaşı düğümü: kök (ölçek R, +Y arkaya), kaya, hava yayı kabukları, arkaya uzanan hız çizgileri, arka yüzde gevşek bloklar
@@ -863,7 +866,7 @@ static func _pressure(host: Node, g: Vector3, R: float) -> void:
 
 # ================================================================== çarpışlar
 ## Birinci göktaşı yere gömülür
-static func _land1(pj: PathJutsu, c: Node3D, host: Node, st: Dictionary, goal: Vector3) -> void:
+static func _land1(pj, c, host: Node, st: Dictionary, goal: Vector3) -> void:
 	var md: Dictionary = st["m1"]
 	md["landed"] = true
 	var rock = md["rock"]
@@ -877,7 +880,7 @@ static func _land1(pj: PathJutsu, c: Node3D, host: Node, st: Dictionary, goal: V
 	var sph = SphereShape3D.new()
 	sph.radius = R1 * 0.97
 	md["body"] = _solid(host, sph, Transform3D(Basis(), C), C)
-	if pj.live(c):
+	if is_instance_valid(pj) and pj.live(c):
 		pj.hit(c, goal + Vector3.UP, FOOT1, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 30.0, "launch": 12.0, "kind": "heavy", "hitstop": 0.2}))
 	Sfx.play("boom", goal, 0.35, 1.0)
 	_quake(host, goal, R1, 2.8, 0.45)
@@ -962,7 +965,7 @@ static func _impact(host: Node, g: Vector3, R: float, foot: float, rock_col: Col
 
 
 ## İkinci göktaşı birincinin tepesine çarpar: temas çizgisinden yatay katmanlı toz çiçeği + kara taş zerreleri, ak çatlaklar
-static func _collide(pj: PathJutsu, c: Node3D, host: Node, st: Dictionary, goal: Vector3, top1: Vector3) -> void:
+static func _collide(pj, c, host: Node, st: Dictionary, goal: Vector3, top1: Vector3) -> void:
 	var m2: Dictionary = st["m2"]
 	m2["landed"] = true
 	_calm(m2)
@@ -986,8 +989,18 @@ static func _collide(pj: PathJutsu, c: Node3D, host: Node, st: Dictionary, goal:
 		_toss(host, top1 + dv * R1 * 0.25, dv * randf_range(35.0, 60.0), randf_range(0.3, 1.0), ROCK_COL.darkened(0.45), q)
 	Sfx.play("boom", top1, 0.45, 1.0)
 	_quake(host, top1, R2, 3.0, 0.3)
+	# güvenlik ÖNCE kurulur (2026-12-06 zort.png "göktaşı patlamadan kalıyor"): atan düşman kaya inerken ölüp silinince aşağıdaki
+	# satır hata verip işlevi yarıda kesiyordu, bu yedek hiç kurulmuyordu → ikinci kaya sonsuza dek kalıyordu
+	host.get_tree().create_timer(1.2, false).timeout.connect(func():
+		st["shat"] = true
+		if m1 != null:
+			_shatter(host, m1, goal)
+		_shatter(host, m2, goal))
+	if not is_instance_valid(pj):
+		return
 	pj.after(0.6, func():
 		if st["shat"]:
+			_shatter(host, m2, goal)   # bir yedek önce davrandıysa ikinci kaya yine dağılır (_shatter iki kez işlemez)
 			return
 		st["shat"] = true
 		if m1 != null:
@@ -995,25 +1008,19 @@ static func _collide(pj: PathJutsu, c: Node3D, host: Node, st: Dictionary, goal:
 		_shatter(host, m2, goal)
 		_impact(host, goal, R2, FOOT2, ROCK_COL)
 		_dust_column(host, goal + Vector3.UP * R1 * 1.6, R1)
-		if pj.live(c):
+		if is_instance_valid(pj) and pj.live(c):
 			pj.hit(c, goal + Vector3.UP, FOOT2, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 36.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.2}))
 		WorldDamage.impact(goal, 36.0, {"dmg": 300.0, "kind": "heavy"})   # göktaşı ayak izi: ağaç / ev devrilir (oyunun dünya hasarı)
 		Sfx.play("boom", goal, 0.25, 1.0)
 		_quake(host, goal, R2, 3.4, 0.55))
-	# güvenlik: atan bu arada öldüyse (after çalışmaz) yine dağılır
-	host.get_tree().create_timer(1.2).timeout.connect(func():
-		if not st["shat"]:
-			st["shat"] = true
-			if m1 != null:
-				_shatter(host, m1, goal)
-			_shatter(host, m2, goal))
 
 
 ## Kaya dikey dilimlere ayrılıp dışa devrilerek çöker (ref: ak yarıklarla dilimlenen küre); enkaz bir süre kalır
 static func _shatter(host: Node, md: Dictionary, goal: Vector3) -> void:
-	var root: Node3D = md["root"]
-	if not is_instance_valid(root):
+	if md.get("gone", false) or not is_instance_valid(md["root"]):
 		return
+	var root: Node3D = md["root"]
+	md["gone"] = true
 	var R: float = md["R"]
 	var C = root.global_position
 	var rock = md["rock"]

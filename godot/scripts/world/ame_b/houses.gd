@@ -118,9 +118,30 @@ static func ensure() -> void:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 7300 + i * 41
 			var T: Dictionary = KI._new_t(rng)
-			out.append(KI._conv(T, _call(i, T)))
+			var dims: Array = _call(i, T)
+			var c: Dictionary = KI._conv(T, dims)
+			_det_solid(T, c)
+			out.append(c)
 		templates = out
 	_mx.unlock()
+
+
+## Ayrıntı katmanındaki basılabilir parçalar (saçak, tente, sundurma, damdaki depo, köprü tahtası) katı: kendi köşelerinden dışbükey
+## çarpışma. Ölçüm (tests/dbg_ame_roofs, 2026-12-06): görünen yüzeyin %1-12'si çarpışmasızdı — üstüne inen oyuncu içinden düşüyordu
+## (Discord: "Ame çatılarından içeri düşülüyor"). İnce boru / tabela / tel (yatay ölçüsü 0,5 m altı) ve yere değen süs hariç.
+static func _det_solid(T: Dictionary, c: Dictionary) -> void:
+	var det = T["d"]
+	for rg in det.parts:
+		if int(rg[1]) - int(rg[0]) < 4:
+			continue
+		var ab := AABB(det.verts[int(rg[0])], Vector3.ZERO)
+		for k in range(int(rg[0]) + 1, int(rg[1])):
+			ab = ab.expand(det.verts[k])
+		var hx := ab.size.x
+		var hz := ab.size.z
+		if maxf(hx, hz) < 1.0 or minf(hx, hz) < (0.5 if maxf(hx, hz) < 2.0 else 0.25) or ab.position.y + ab.size.y < 1.2:
+			continue
+		(c["shapes"] as Array).append([det.hull(rg), Transform3D.IDENTITY])
 
 
 ## Önizleme (tests/dbg_bld_preview benzeri): bütün türler sıra sıra

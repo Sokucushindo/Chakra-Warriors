@@ -195,6 +195,15 @@ func _two_hand_ik(sk: Skeleton3D, w: float) -> void:
 		return
 	var inv = sk.global_transform.affine_inverse()
 	var wx: Transform3D = two_hand_node.global_transform
+	# silah düğümünün dünya konumu bir önceki karenin (kemik eki iskelet bittikten sonra güncellenir) -> hızlı savuruşta sol el
+	# sapın 10-25 cm gerisinde kalıyordu. Sağ elin BU karedeki kemik pozundan yeniden kur.
+	var ba: Node = two_hand_node.get_parent()
+	while ba and not (ba is BoneAttachment3D):
+		ba = ba.get_parent()
+	if ba and (ba as BoneAttachment3D).get_parent() == sk:
+		var bi: int = sk.find_bone((ba as BoneAttachment3D).bone_name)
+		if bi >= 0:
+			wx = sk.global_transform * sk.get_bone_global_pose(bi) * ((ba as Node3D).global_transform.affine_inverse() * wx)
 	var axis: Vector3 = (sk.global_transform.basis.orthonormalized().inverse() * wx.basis.z).normalized()
 	var p0: Vector3 = inv * wx.origin
 	var rp: Transform3D = sk.get_bone_global_pose(rb)
@@ -206,6 +215,21 @@ func _two_hand_ik(sk: Skeleton3D, w: float) -> void:
 	var D = [Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, 1)), Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))][mirror_axis]
 	var want_hand: Basis = (R * rp.basis.orthonormalized() * D).orthonormalized()
 	var tgt: Vector3 = p0 + R * (rp.origin - p0) + axis * two_hand_off
+	# kol yetişmiyorsa (geniş kurulma / dönüş) el sap boyunca omza en yakın ulaşılabilir noktaya kayar (gerçek sopa / balta tutuşu);
+	# sabit noktada kalınca el saptan 10-25 cm ayrılıyordu (2026-12-06 kombo ölçümü)
+	var sh: Vector3 = sk.get_bone_global_pose(ua).origin
+	var reach: float = (sk.get_bone_global_pose(la).origin.distance_to(sh) + sk.get_bone_global_pose(hb).origin.distance_to(sk.get_bone_global_pose(la).origin)) * 0.97
+	if tgt.distance_to(sh) > reach:
+		var best := tgt
+		var bd := INF
+		for i in 13:
+			var dz: float = lerpf(-0.3, 0.3, float(i) / 12.0)
+			var c: Vector3 = tgt + axis * dz
+			var dd: float = maxf(0.0, c.distance_to(sh) - reach) * 4.0 + absf(dz)
+			if dd < bd:
+				bd = dd
+				best = c
+		tgt = best
 	# yinelemeli IK: kemik eksen sapmaları yüzünden el hedefin ~6 cm yanına düşüyordu -> hatayı hedefe ekleyip 4 kez düzelt
 	var aim = tgt
 	for it in 4:

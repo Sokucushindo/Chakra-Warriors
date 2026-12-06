@@ -50,6 +50,8 @@ func quiet() -> bool:
 		return true
 	if int(ChuninExam.stage) != 0 or Exams.cur != "":
 		return true
+	if Game.player and Game.player.get("scene_hold") and float(Game.player.input_locked) > 0.0:
+		return true   # ara sahne (miras, son nefes, son düello, tören): ulak / olay araya girmez
 	if not _bb_spawned.is_empty():   # Bingo Kitabı hedefi (jinchūriki dahil) sahnede: av sürüyor
 		return true
 	return Hud.boss != null and is_instance_valid(Hud.boss)
@@ -3302,6 +3304,8 @@ func _process_legacy(m: Dictionary) -> void:
 # ------------------------------------------------------------------ hikâye
 ## Hikâye adımının dünyadaki hedefi: {pos, name} (yoksa boş). Oyuncunun köyündeki noktalar tercih edilir.
 func story_target_for(s: int) -> Dictionary:
+	if Game.profile.get("orphan_start", false) and LazyFx.g("OrphanPath").active():
+		return LazyFx.g("OrphanPath").target()   # Ame yetimi: akademi yerine yetim yolunun o anki nesnesi
 	# serbest oyun: sabit hikâye yok; ok oyuncunun seçtiği ilk hedefi gösterir (seçmediyse hiçbir şeyi)
 	if s >= LazyFx.g("Journal").FREE:
 		return LazyFx.g("Journal").primary_target() if Game.player else {}

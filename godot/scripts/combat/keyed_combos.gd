@@ -182,6 +182,9 @@ const MASS := {"ken_gyaku": 0.15, "ken_ryote": 0.6, "temari_ogi": 0.65, "uc_tirp
 
 
 static func mass(id: String) -> float:
+	if id.begins_with("wb_"):
+		var pq := WeaponBM.parse(id)
+		return clampf(float(WeaponBM.MASS.get(pq[0], 0.3)) + (0.15 if pq[1] == "agir" else (-0.08 if pq[1] == "hafif" else 0.0)), 0.0, 1.0)
 	return float(MASS.get(id, 0.5))
 
 
@@ -243,25 +246,46 @@ const BilekSenbonFX = preload("res://scripts/combat/fx/bilek_senbon_fx.gd")
 const KyomeiFX = preload("res://scripts/combat/fx/kyomei_supika_fx.gd")
 
 
+const WeaponBM = preload("res://scripts/combat/weapon_bm.gd")
+## silah kombosu gövde mekaniğine çevrilmesin (ölçüm / karşılaştırma)
+static var keep_old := false
+
+
 static func has(id: String) -> bool:
+	if id.begins_with("wb_"):
+		return WeaponBM.parse(id)[0] in WeaponBM.FAMS
 	return TABLE.has(id)
 
 
+## Silahların kombosu gövde mekaniğiyle (2026-12-06): wb_ = ailenin duruş kombosu; silahın kendi kombosu aynı koreografiyle çevrilir.
+## Dövüş tarzları (style_) olduğu gibi; menzilli silahların atış komboları da çevrilir.
 static func steps(id: String) -> Array:
-	return TABLE[id][0].steps()
+	if id.begins_with("wb_"):
+		var p := WeaponBM.parse(id)
+		return WeaponBM.combo(p[0], p[1])
+	var raw: Array = TABLE[id][0].steps()
+	if keep_old or id.begins_with("style_") or id.begins_with("ken_"):   # menzilli silahlar da çevrilir (2026-12-06 kullanıcı: "senbon yeni tarzda değil")
+		return raw
+	return WeaponBM.convert(id, raw)
 
 
 static func speed(id: String) -> float:
+	if id.begins_with("wb_"):
+		return 1.0
 	return float(TABLE[id][1])
 
 
 static func two_off(id: String) -> float:
+	if id.begins_with("wb_"):
+		return float(WeaponBM.TWO_OFF.get(WeaponBM.parse(id)[0], 0.32))
 	return float(TWO_OFF.get(id, 0.32))
 
 
 ## Adım değiştiricileri — oyuncu ve düşman AYNI: heavy (yere serer), knock, launch, stun, pull (kanca çekişi), reach_add,
 ## lunge_mul (kurulurken kayma), special (silah özelliğini ez: "" = yok). Görsel/alan etkileri on_strike'ta.
 static func mods(id: String, i: int) -> Dictionary:
+	if id.begins_with("wb_"):
+		return WeaponBM.mods(id, i)
 	match id:
 		"style_temel":
 			if i == 5:

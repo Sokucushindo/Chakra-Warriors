@@ -1084,6 +1084,8 @@ static func _ms_disc(c: Node3D, size: float, billboard: bool) -> MeshInstance3D:
 	m.set_shader_parameter("ms_a", vv[0])
 	m.set_shader_parameter("ms_b", vv[1])
 	m.set_shader_parameter("col", vv[2])
+	for li in Eyes.LAYER_KEYS.size():   # ek desen katmanları
+		m.set_shader_parameter("ms_" + Eyes.LAYER_KEYS[li], vv[3 + li])
 	m.set_shader_parameter("billboard", billboard)
 	m.render_priority = 2
 	mi.material_override = m

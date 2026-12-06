@@ -1411,7 +1411,9 @@ func _academy(vid := "konoha") -> void:
 			bx(x, ry + 0.42, d - 0.15, 6.0, 0.06, 0.38, wood.darkened(0.05))   # bank
 			for q in 3:
 				if rng.randf() < 0.7:
-					person("student", x - 2.0 + q * 2.0 + rng.randf_range(-0.3, 0.3), d - 0.15, 180.0, "", [], {"y": ry})
+					var sxq: float = x - 2.0 + q * 2.0 + rng.randf_range(-0.3, 0.3)
+					seat(sxq, ry + 0.42, d - 0.15, 0.6, 0.06, 0.38)   # bank oturağı: oturma düzeltmesi bankı bulur (yoksa çocuk boyu tabure kurup kalçayı bankın içine gömüyordu — 2026-12-06 Discord yasko.png)
+					person("student", sxq, d - 0.15, 180.0, "", [], {"y": ry})
 	# orta koridor zemin hizasında, düz (kapıdan tahtaya yürünür)
 	# yan duvarlarda vurgu renginde kumaş şeritler
 	for sx in [-1.0, 1.0]:

@@ -208,6 +208,7 @@ static func tick(dt: float) -> void:
 			Sfx.play("levelup", null, 1.2, 0.6)
 			Hud.objective_changed()
 	_rival_tick(2.0)
+	Legacy.duel_tick()   # son düello: seçtiğin rakibin bekleme yerine varınca sahne
 
 
 # ------------------------------------------------------------------ rakip: seni yenen biri geri döner
@@ -243,7 +244,8 @@ static func _rival_tick(dt: float) -> void:
 		return
 	r["active"] = true
 	var e = Enemy.new()
-	var a = Enemy.archetype(String(r["kind"]), 0)
+	var wq: Dictionary = WorldPeople.get_p(String(r.get("pid", ""))) if r.has("pid") else {}
+	var a = WorldPeople.arch_of(wq) if not wq.is_empty() and WorldPeople.alive(wq) else Enemy.archetype(String(r["kind"]) if String(r["kind"]) in ["rogue", "oto", "kumo", "kiri", "iwa", "suna", "samurai", "genin_rival", "bandit"] else "rogue", 0)
 	a["respawn"] = false
 	a["name"] = "«Rakip» " + String(r["name"]).replace("«Rakip» ", "")
 	# rakip seni yenen kişinin Güç'üyle döner ve kendi hızıyla güçlenir: her karşılaşmada biraz daha güçlü
@@ -263,15 +265,24 @@ static func _rival_tick(dt: float) -> void:
 	q.y = Game.ground_height(q.x, q.z)
 	e.global_position = q
 	e.home = q
-	Hud.banner("ESKİ BİR YÜZ", "%s: \"Seni yine buldum. Bu sefer de kazanacağımı mı sanıyorsun?\"" % String(r["name"]), Color(1, 0.5, 0.35))
+	if not wq.is_empty():
+		WorldPeople.after_spawn(e, wq)
+	if r.has("parent"):   # son düelloda anneni / babanı öldüren: intikam
+		Hud.banner("İNTİKAM", "%s: \"%s'in çocuğu, ha? Gözlerin onunkiler gibi.\"" % [String(r["name"]), String(r["parent"]).split(" ")[-1]], Color(1, 0.4, 0.3))
+	else:
+		Hud.banner("ESKİ BİR YÜZ", "%s: \"Seni yine buldum. Bu sefer de kazanacağımı mı sanıyorsun?\"" % String(r["name"]), Color(1, 0.5, 0.35))
 	Hud.boss_bar(e)
 
 
 static func on_enemy_killed(e: Node) -> void:
 	if e.has_meta("rival"):
 		var r: Dictionary = pr().get("rival", {})
-		add("Seni bir zamanlar yenen %s'i bu kez sen yendin." % String(r.get("name", "rakibin")), "rival")
-		Hud.banner("RÖVANŞ", "Eski rakibini yendin!", Color(1, 0.85, 0.4))
+		if r.has("parent"):
+			add("%s'in intikamını aldım: %s yenildi." % [String(r["parent"]), String(r.get("name", ""))], "rival")
+			Hud.banner("İNTİKAM ALINDI", "%s artık huzur içinde yatabilir." % String(r["parent"]), Color(1, 0.85, 0.4))
+		else:
+			add("Seni bir zamanlar yenen %s'i bu kez sen yendin." % String(r.get("name", "rakibin")), "rival")
+			Hud.banner("RÖVANŞ", "Eski rakibini yendin!", Color(1, 0.85, 0.4))
 		Progress.add_xp(200 + 30 * int(pr().get("level", 1)))
 		pr()["rival"] = {}
 	elif e.has_meta("bingo_id"):

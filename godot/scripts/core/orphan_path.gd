@@ -98,6 +98,57 @@ static func _job_text(job: Dictionary) -> String:
 	return ""
 
 
+## Hedef okunun gösterdiği gerçek nesne (hikâye hedefi): adımın şu an yapılacak işi — kalkmamış kukla, aranacak çanta, tezgâh,
+## haydut, hoca; iş yoksa barınak. Kayıtta tutulmaz, her an yeniden hesaplanır (2026-12-06 Discord: oyunu kapatıp açınca ok çıkmıyordu:
+## ok yalnız bir kez konan işarete bağlıydı, varınca / yükleyince siliniyordu)
+static func target() -> Dictionary:
+	if not active() or Game.player == null:
+		return {}
+	var d := D()
+	var job: Dictionary = d.get("job", {})
+	var pp: Vector3 = Game.player.global_position
+	var near := func(kinds: Array):
+		var best = null
+		var bd := 1e18
+		for it in Interact.items:
+			if String(it.get("kind", "")) in kinds:
+				var q: Vector3 = it["pos"]
+				if pp.distance_squared_to(q) < bd:
+					bd = pp.distance_squared_to(q)
+					best = q
+		return best
+	match String(job.get("kind", "")):
+		"steal":
+			if job.get("seen", false):
+				return {}
+			var st = near.call(["orphan_steal"])
+			if st == null and job.has("at"):
+				st = Vector3(float(job["at"][0]), float(job["at"][1]), float(job["at"][2]))
+			if st != null:
+				return {"pos": st, "name": L().t("Fırıncı tezgâhı")}
+		"scavenge":
+			var lt = near.call(["orphan_loot"])
+			if lt == null and job.has("at"):
+				lt = Vector3(float(job["at"][0]), float(job["at"][1]), float(job["at"][2]))
+			if lt != null:
+				return {"pos": lt, "name": L().t("Savaş alanı")}
+		"protect":
+			for e in _nodes:
+				if is_instance_valid(e) and not e.is_dead():
+					return {"pos": (e as Node3D).global_position, "name": L().t("Haydutlar")}
+		"lesson1":
+			if is_instance_valid(_scene):
+				for c in _scene.get_children():
+					if not c.has_meta("downed"):
+						return {"pos": (c as Node3D).global_position, "name": L().t("Kukla")}
+		"lesson3":
+			if is_instance_valid(_sennin):
+				return {"pos": (_sennin as Node3D).global_position, "name": L().t(SENNIN)}
+	if String(d.get("stage", "")) == "sennin" and is_instance_valid(_sennin) and job.is_empty():
+		return {"pos": (_sennin as Node3D).global_position, "name": L().t(SENNIN)}
+	return {"pos": shelter_pos(), "name": L().t("Barınak")}
+
+
 static func _waypoint(at: Vector3, label: String) -> void:
 	Game.profile["waypoint"] = [at.x, at.y, at.z, label]
 	Game.profile["track"] = "waypoint"
@@ -800,7 +851,7 @@ static func tick(dt: float) -> void:
 			if is_instance_valid(_scene):
 				var down := 0
 				for c in _scene.get_children():
-					if c.get("dead") == true:
+					if c.get("dead") == true or c.has_meta("downed"):   # kalkan kukla da sayılır (eskiden 3'ü 4,5 sn içinde yerde olmalıydı)
 						down += 1
 				job["got"] = down
 				if down >= 3:

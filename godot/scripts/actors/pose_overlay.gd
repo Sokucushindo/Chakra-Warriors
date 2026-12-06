@@ -456,12 +456,20 @@ func _process_modification() -> void:
 				_aim_weapon(sk, "Right", sa[0], sa[1], ws, stance_ax)
 	# dövüş tarzı duruşu (silahsız, savaş hâlinde beklerken): mühür / blok / tekme bunu ezer
 	var w_fs: float = weights.get("fstance", 0.0)
-	var bm_st: Array = TemelBMC.stance_keys(fstance_id) if w_fs > 0.0 and not StormMovesC.use_old else []
+	var bm_st: Array = []
+	if w_fs > 0.0 and fstance_id.begins_with("wb:"):
+		var wq := fstance_id.substr(3).split("|")
+		var wp := wq[0].split("_")
+		bm_st = load("res://scripts/combat/weapon_bm.gd").stance(wp[0], wp[1], wq[1] if wq.size() > 1 else "")   # silahlı savaş duruşu (WeaponBM; | sonrası silaha özel)
+	elif w_fs > 0.0 and not StormMovesC.use_old:
+		bm_st = TemelBMC.stance_keys(fstance_id)
 	if w_fs > 0.0 and not bm_st.is_empty():
 		# tarzın gövde mekaniği savaş duruşu (canlı sekme; kombonun başladığı / döndüğü duruş)
 		if _bm == null:
 			_bm = BodyMechC.new()
 		_bm.idle(self, sk, w_fs, dt * time_comp, bm_st)
+		if bm_st[0].has("bl") and _bm.idle_k.size() == 3 and key_t < 0.0:
+			_bm_blade(sk, _bm.idle_k[0], _bm.idle_k[1], _bm.idle_k[2], dt * time_comp)   # silah duruşta da ağız yönüyle, bilek uyar
 		_fs_fist.clear()
 		var fst: Dictionary = FSTANCE.get(fstance_id, {})
 		for side in fst.get("open", {}):
@@ -1116,6 +1124,8 @@ func _apply_keys(sk: Skeleton3D, dt: float) -> void:
 			_bm = BodyMechC.new()
 		_bm.apply(self, sk, k0, k1, k2, k3, u, (1.0 if _key_chain else clampf(key_t / 0.08, 0.0, 1.0)) * w_out, dt * key_spd * time_comp, _key_chain)   # animasyon zamanı (ağır çekimde yaylar da yavaşlar)
 		key_blade = Vector3.ZERO
+		if k1.has("bl") and k2.has("bl"):
+			_bm_blade(sk, k1, k2, u, dt * key_spd * time_comp)   # silahlı gövde mekaniği: ağız yönü (bilek silaha uyar)
 		return
 	var cp = {}
 	for nm in ["crouch", "hips_yaw", "spine", "neck"]:
@@ -1184,6 +1194,29 @@ func _apply_keys(sk: Skeleton3D, dt: float) -> void:
 	var w = w_in * w_out
 	_apply_cast(sk, w, cp)
 	_key_feet(sk, w, cp, raw_yaw, dt)
+	if key_weapon_cb.is_valid():
+		key_weapon_cb.call(sk, blade)
+
+
+## Gövde mekaniği silah adımı: ağız yönü ("bl", model uzayı) iki anahtar arasında küresel geçer, silah ağırlığıyla yaylı izler
+## (ağır silah gecikip taşar), hız kenar yönü için ölçülür; silah iskelet güncellemesinin içinde yerleşir (CharacterModel._key_blade_sk)
+func _bm_blade(sk: Skeleton3D, k1: Dictionary, k2: Dictionary, u: float, dt: float) -> void:
+	var a: Vector3 = k1["bl"]
+	var b: Vector3 = k2["bl"]
+	var uu := u * u * (3.0 - 2.0 * u)
+	var blade: Vector3 = _sl(a, b, uu)
+	var om = lerpf(30.0, 11.0, key_mass)
+	var ze = lerpf(0.9, 0.5, key_mass)
+	if not _key_chain and key_t < 0.03:
+		_spr.erase("_blade")
+		_key_prev = Vector3.ZERO
+	if dt > 0.0:
+		blade = _spring("_blade", blade, om, ze, dt).normalized()
+		if _key_prev != Vector3.ZERO:
+			_key_bv = _key_bv.lerp((blade - _key_prev) / dt, clampf(dt * 12.0, 0.0, 1.0))
+	_key_prev = blade
+	key_blade = blade
+	key_roll = lerpf(float(k1.get("roll", 0.0)), float(k2.get("roll", 0.0)), uu)
 	if key_weapon_cb.is_valid():
 		key_weapon_cb.call(sk, blade)
 

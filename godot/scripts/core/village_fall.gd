@@ -210,6 +210,9 @@ static func destroy(vid: String, by := "") -> void:
 	for f in Game.get_tree().get_nodes_in_group("fighters"):
 		if f is Enemy and is_instance_valid(f) and not f.is_dead() and (String(f.get_meta("village_guard", "")) == vid or String(f.get_meta("faction", "")) == vid):
 			f.queue_free()
+	# senin köyünü başkası yok etti (2026-12-06): kaçak olmazsın; sağ kalanlar kapının dışında kamp kurar (VillageCamp)
+	if by != "" and vid == Progress.home() and not Orgs.is_rogue():
+		LazyFx.g("VillageCamp").on_home_fallen(vid, by)
 	resettle(vid)
 	Game.save_game()
 
@@ -250,6 +253,8 @@ static func _refuge_pick(vid: String) -> String:
 
 
 static func resettle(vid: String) -> void:
+	if LazyFx.g("VillageCamp").holds(vid):
+		return   # halk köyün dışındaki kampta (oyuncunun köyü): dağılmaz
 	if refuge_of(vid) == "":
 		return   # sığınacak köy kalmadı
 	var vn = String(rec(vid).get("old_name", Game.village(vid).get("name", vid)))
@@ -358,7 +363,9 @@ static func _npc_rebuild(vid: String) -> void:
 	if fl != null and fl.get_ref() != null:
 		fl.get_ref().queue_free()
 	_flag.erase(vid)
-	Kage.succeed(vid, "köy yeniden kurulurken seçildi")
+	if not bool(r.get("camp_kage", false)):
+		Kage.succeed(vid, "köy yeniden kurulurken seçildi")   # kampta seçilen Kage köyü kurar (ikinci seçim yok)
+	r.erase("camp_kage")
 	TailedBeasts._news("HABER", "%s yeniden kuruluyor: sağ kalanlar yıkıntılara döndü, yeni Kage %s." % [vn, Kage.kage_name(vid)])
 
 
@@ -437,6 +444,7 @@ static func tick(dt: float) -> void:
 	if Game.player == null or Game.profile.is_empty():
 		return
 	_crown_tick()
+	LazyFx.g("VillageCamp").tick(1.0)
 	LazyFx.g("HokageMonument").rt_tick()   # Kage kayası: oyuncunun yüzü + yıkım hasarı
 	# yıkıntıda kimse gezmez (2026-11-28: "hâlâ patrol falan geziyor"): yok olmuş köyün içine giren / orada doğan her köylü,
 	# devriye ve köy takımı kalkar; yanında gezdirdiğin yoldaşların ve sana saldıran düşmanlar hariç
@@ -445,7 +453,7 @@ static func tick(dt: float) -> void:
 			if down(vd) and not bool(D()[vd].get("resettled", false)):
 				D()[vd]["resettled"] = true
 				resettle(vd)   # bu düzen gelmeden önce yok edilmiş köylerin sağ kalanları da yerleşir
-			if down(vd) and String(D()[vd].get("by", "")) != "" and Aging.clock() - float(D()[vd].get("t", 0.0)) > NPC_REGROW 					and vid_at(Game.player.global_position, 1.2) != vd:
+			if down(vd) and String(D()[vd].get("by", "")) != "" and Aging.clock() - float(D()[vd].get("t", 0.0)) > NPC_REGROW 					and vid_at(Game.player.global_position, 1.2) != vd and not LazyFx.g("VillageCamp").holds(vd):
 				_npc_rebuild(vd)
 		for n in Game.get_tree().get_nodes_in_group("talkers"):
 			if is_instance_valid(n) and n is Villager and not n.is_queued_for_deletion() and not n.get("interior") == true 					and n.get("follow") != Game.player and not n.has_meta("friend_id") and dead_at(n.global_position):

@@ -1484,7 +1484,7 @@ func _events_tick() -> void:
 	var pr = p()
 	var ev: Dictionary = state()["events"]
 	var rank = int(pr["rank"])
-	if not Missions.active().is_empty() or Game.ui_open:
+	if not Missions.active().is_empty() or Game.ui_open or Missions.quiet():
 		return
 	# Sınır savaşı: chūnin olduktan bir süre sonra
 	if rank >= 2 and Progress.story() >= LazyFx.g("Journal").FREE and not ev.has("border_war") and randf() < 0.02:

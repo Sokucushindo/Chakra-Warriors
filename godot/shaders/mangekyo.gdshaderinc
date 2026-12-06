@@ -255,3 +255,43 @@ float ms_any(vec2 q, vec4 a, vec4 b, float t) {
 	return ink;
 }
 
+// Ek desen katmanları (Discord 2026-12-06, Cottos: "birden çok katman"): a = (stil, kanat, kıvrım, kalınlık),
+// b = (göz bebeği, kip: 0 kapalı / 1 siyah çizim / 2 renkli oyma / 3 siyah kontur, -, dönüş), c = (yatay, dikey, açı rad, boyut).
+// Sırayla ana desenin üstüne uygulanır. Ana desen de c ile taşınır / döndürülür / büyütülür (varsayılan (0, 0, 0, 1)).
+vec2 ms_xf(vec2 q, vec4 c) {
+	vec2 p = q - c.xy;
+	float cs = cos(c.z), sn = sin(c.z);
+	return vec2(p.x * cs + p.y * sn, -p.x * sn + p.y * cs) / max(c.w, 0.1);
+}
+float ms_layer(float ink, vec2 q, vec4 a, vec4 b, vec4 c, float t) {
+	if (b.y < 0.5) return ink;
+	vec2 p = ms_xf(q, c);
+	vec4 bb = vec4(b.x, 0.0, 0.0, b.w);
+	float l = ms_ink(p, a, bb, t);
+	if (b.y > 2.5) l = l * (1.0 - ms_ink(p / 0.9, a, bb, t));   // 3: kontur (şeklin yalnız kenarı)
+	return (b.y < 1.5 || b.y > 2.5) ? max(ink, l) : min(ink, 1.0 - l);
+}
+float ms_whole(vec2 q, vec4 a, vec4 b, vec4 c, vec4 a2, vec4 b2, vec4 c2, vec4 a3, vec4 b3, vec4 c3, float t) {
+	float ink = ms_ink(ms_xf(q, c), a, b, t);
+	if (b.z > 0.5 && length(ms_xf(q, c)) > 1.0) ink = 1.0;   // ters renkli ana desen küçülünce dışı da siyah kalsın
+	return ms_layer(ms_layer(ink, q, a2, b2, c2, t), q, a3, b3, c3, t);
+}
+float ms_full(vec2 q, vec4 a, vec4 b, vec4 c, vec4 a2, vec4 b2, vec4 c2, vec4 a3, vec4 b3, vec4 c3, float t) {
+	if (ms_morph <= 0.001 || ms_morph >= 0.999) return ms_whole(q, a, b, c, a2, b2, c2, a3, b3, c3, t);
+	// açılış geçişi: katmanlarıyla BÜTÜN desen birlikte dönerek merkezden açılır (eskiden yalnız ana desen açılıp katmanlar
+	// geçiş bitince birden beliriyordu — 2026-12-06 kullanıcı "pattern sonradan geliyor"); dışında hızlanan tomoe (ms_any ile aynı)
+	float m = ms_morph;
+	float r = length(q);
+	float reveal = smoothstep(0.42, 1.0, m) * 1.15;
+	float u = clamp((m - 0.42) / 0.58, 0.0, 1.0);
+	float rot = (1.0 - u) * (1.0 - u) * 9.0;
+	vec2 qr = vec2(q.x * cos(rot) - q.y * sin(rot), q.x * sin(rot) + q.y * cos(rot));
+	if (r < reveal) return ms_whole(qr, a, b, c, a2, b2, c2, a3, b3, c3, t);
+	float spin = t * 0.6 + m * m * 42.0;
+	float ink = 0.0;
+	for (int k = 0; k < 3; k++) {
+		if (tomoe_ink(q, spin + float(k) * 6.2831 / 3.0)) ink = 1.0;
+	}
+	if (abs(r - 0.55) < 0.03) ink = max(ink, 0.6);
+	return ink;
+}

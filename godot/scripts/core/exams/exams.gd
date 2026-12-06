@@ -97,7 +97,7 @@ func spawn_teammates(at: Vector3, n := 2, level := 8) -> Array:
 		var e = Enemy.new()
 		var a = Enemy.archetype("genin_rival", i)
 		var nm: Array = names[i]
-		if own and i < 2:
+		if own and i < 2 and _mate_genin(i):   # chūnin olmuş / ölü / köyde olmayan arkadaş sınava girmez (2026-12-06 Discord): yerine aynı sınıftan genin
 			a = LazyFx.g("GeninSquad").mate_arch(i, level)
 			nm = [String(a["name"]).replace(" (takım)", ""), a["look"]["gender"], a["look"]["hair_style"]]
 		a["name"] = "%s (takım)" % nm[0]
@@ -136,6 +136,15 @@ func spawn_teammates(at: Vector3, n := 2, level := 8) -> Array:
 		out.append(e)
 		nodes.append(e)
 	return out
+
+
+## Genin takımındaki arkadaş hâlâ genin mi ve köyde mi (rütbesi Friends kaydında: 0 genin)
+func _mate_genin(i: int) -> bool:
+	var GS = LazyFx.g("GeninSquad")
+	var f: Dictionary = LazyFx.g("Friends").all().get(GS.fid("m%d" % i), {})
+	if f.is_empty():
+		return true
+	return int(f.get("rank", 0)) <= 0 and String(f.get("status", "")) == ""
 
 
 ## Takım arkadaşlarını oyuncunun yanında tut

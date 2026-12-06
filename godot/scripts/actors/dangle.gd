@@ -221,7 +221,7 @@ func step(dt: float, cols: Array) -> void:
 	var inv = xf.affine_inverse()
 	if ext_root >= 0:
 		xf = xf * skel.get_bone_global_pose(ext_root) * ext_rest_inv
-	if _nat_full and _nat != null:
+	if _nat_full and _nat != null and ext_root < 0:   # dış iskelet modu (pelerin / etek kumaşı) C++ yolunda tüm iskeleti donduruyordu (2026-12-06): betik yolu
 		_step_native(xf, inv, dt, cols)
 		return
 	var h = clampf(dt, 0.001, 0.033)

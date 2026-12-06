@@ -256,6 +256,7 @@ const PATHS := {
 	"Thumbs": "res://scripts/ui/thumbs.gd",
 	"TirpanAnim": "res://scripts/combat/tirpan_anim.gd",
 	"TownAnimals": "res://scripts/actors/town_animals.gd",
+	"VillageCamp": "res://scripts/core/village_camp.gd",
 	"TrainingDummy": "res://scripts/actors/dummy.gd",
 	"TsuriMaruta": "res://scripts/actors/tsuri_maruta.gd",
 	"TyphoonFX": "res://scripts/combat/fx/typhoon_fx.gd",

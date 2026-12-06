@@ -6,6 +6,8 @@ extends RefCounted
 ## Kılıç ailesi: Hafif = ters tutuş (gyakute) — kendi kombosu, bekleme duruşu ve bloğu (ref lazimdirrrr / lazimbabacum);
 ## Ağır = iki elle (ryōte) — kendi kombosu ve bekleme duruşu (chūdan). Kısa bıçaklarda (tantō) Hafif = ters tutuş.
 
+const WeaponBM = preload("res://scripts/combat/weapon_bm.gd")
+const KeyedCombos = preload("res://scripts/combat/keyed_combos.gd")
 const IDS := ["hafif", "orta", "agir"]
 const NAMES := {"hafif": "Hafif duruş", "orta": "Orta duruş", "agir": "Ağır duruş"}
 ## uzun tek elli kılıçlar: ters tutuş + iki elle
@@ -25,20 +27,24 @@ static func next(st: String) -> String:
 
 
 ## Bu silah + duruşta oynanacak kombo (KeyedCombos kimliği); "" = silahın kendi kombosu
+## 2026-12-06: HER yakın dövüş silahı üç duruşta ayrı kombo (WeaponBM, gövde mekaniği): Hafif / Ağır = ailenin kendi teknikleri,
+## Orta = silahın kendi kanon kombosu (gövde mekaniğine çevrilmiş) ya da kombosu yoksa ailenin Orta kombosu. Menzilli silah: kendi kombosu.
 static func combo_id(wid: String, st: String) -> String:
-	if st == "hafif" and (wid in KEN or wid in TAN):
-		return "ken_gyaku"
-	if st == "agir" and wid in KEN:
-		return "ken_ryote"
-	return wid
+	var fam := WeaponBM.family(wid)
+	if fam == "":
+		return wid
+	st = valid(st)
+	if st == "orta":
+		return wid if KeyedCombos.TABLE.has(wid) else WeaponBM.cid(fam, "orta")
+	return WeaponBM.cid(fam, st)
 
 
 static func rev_grip(wid: String, st: String) -> bool:
-	return st == "hafif" and (wid in KEN or wid in TAN)
+	return st == "hafif" and WeaponBM.family(wid) in ["ken", "tan"]
 
 
 static func two_hand(wid: String, st: String) -> bool:
-	return st == "agir" and wid in KEN
+	return st == "agir" and WeaponBM.family(wid) == "ken"
 
 
 ## Bekleme / koşu duruşu (PoseOverlay.STANCE); "" = silahın kendi duruşu

@@ -18,6 +18,8 @@ var band: MeshInstance3D
 var band_at: Node3D
 var _was_phys := true
 var death := false       # yaşlılıktan ölüm: tören yok, son nefes + geçiş
+var mode := ""           # "duel": seçtiğin güçlü birine son düello / "self": Sakumo'nun yolu (2026-12-06 Discord lazimlo.png)
+var killer_pid := ""
 
 
 static func pr() -> Dictionary:
@@ -39,7 +41,8 @@ static func opts(fid: String, node: Node) -> Array:
 	var f: Dictionary = Friends.all().get(fid, {})
 	if not f.get("child", false) or String(f.get("status", "")) != "" or node == null or node.get("interior") == true or is_instance_valid(cur):
 		return []
-	return [{"label": "Yolumu sana bırakıyorum... (miras)", "cb": func(): ask(fid, node)}]
+	return [{"label": "Yolumu sana bırakıyorum... (miras)", "cb": func(): ask(fid, node)},
+		{"label": "Yolumun sonu... (son düello / Sakumo'nun yolu)", "cb": func(): end_menu(fid, node, false)}]
 
 
 static func ask(fid: String, node: Node) -> void:
@@ -144,6 +147,17 @@ static func old_age(y: float, life: float) -> void:
 	var pl = Game.player
 	if not Missions.active().is_empty() or int(ChuninExam.stage) != 0 or Exams.cur != "" or Interiors.inst.inside != "" or not pl.grounded 			or pl.combat.action != "" or pl.hp < pl.max_hp * 0.6 or pl.get("scene_hold") or float(pl.input_locked) > 0.0 or Hud.dialog_open():
 		return   # iş / dövüş ortasında değil: sakin bir anda
+	# yolun sonu (2026-12-06 Discord lazimlo.png): ömür dolunca bir kez sorulur — doğal son nefes, emeklilik, son düello, Sakumo'nun yolu.
+	# Seçim yapılmazsa 10 dk sonra doğal son nefes; son düelloya yola çıkmışsan beden düelloyu bekler.
+	var now := Time.get_unix_time_from_system()
+	if not pr().get("last_duel", {}).is_empty():
+		return
+	if not fl.has("end_asked"):
+		fl["end_asked"] = now
+		end_menu(h, null, true)
+		return
+	if not fl.get("end_natural", false) and now - float(fl["end_asked"]) < 600.0:
+		return
 	var hs = Lineage.heirs()
 	if hs.size() == 1:
 		_die_with(h)
@@ -158,6 +172,349 @@ static func old_age(y: float, life: float) -> void:
 		opts.append({"label": "%s (%d yaş, %s, Güç %d%s)" % [String(hf["name"]), int(Aging.person_years(hf)), Friends.rank_label(hf), int(hf.get("pupil_lv", 1)), fam],
 			"cb": func(): _die_with(String(hid))})
 	Hud.dialog("Son Nefes", "Ömrün doldu; gözlerin kapanmadan önce çocukların başucunda. Alın koruyucunu hangisine uzatıyorsun?", opts)
+
+
+# ====================================================================== yolun sonu: seçenekler (lazimlo.png)
+## Menü: emekli ol (miras töreni: eski sen evde yaşar), son düello (seni yenebilecek birini seç: o seni öldürür, çocuğunun intikam
+## hedefi olur), Sakumo'nun yolu (kendi canına kıyarsın; evdeyse çocuğun seni bulur ve bu onda iz bırakır). old: ömür doldu sorusu
+static func end_menu(h: String, node, old: bool) -> void:
+	var b = block()
+	if b != "" and not old:
+		Hud.dialog("Yolun Sonu", b, [])
+		return
+	if not Friends.all().has(h):
+		return
+	var nm := String(Friends.all()[h]["name"])
+	var opts: Array = []
+	if old:
+		opts.append({"label": "Ailemin başucunda, son nefesimi bekleyerek", "cb": func(): pr()["flags"]["end_natural"] = true})
+	if is_instance_valid(node):
+		opts.append({"label": "Emekli ol: alın koruyucunu %s'e bırak, evde yaşa" % nm.split(" ")[-1], "cb": func(): ask(h, node)})
+	elif old:
+		opts.append({"label": "Emekli ol: alın koruyucunu %s'e bırak, evde yaşa" % nm.split(" ")[-1], "cb": func(): _retire_call(h)})
+	opts.append({"label": "Son düello: beni yenebilecek birini seç", "cb": func(): _duel_pick(h)})
+	opts.append({"label": "Sakumo'nun yolu: kendi sonumu kendim seçerim", "cb": func(): _self_ask(h)})
+	var txt := ("Ömrün doldu. Nefesin kısalıyor, ellerin titriyor. Son sayfayı nasıl yazacaksın?" if old else "Yolunun sonunu sen seçersin. Hangisi olursa olsun, alın koruyucun %s'e geçer." % nm)
+	Hud.dialog("Yolun Sonu", txt, opts)
+
+
+## Emeklilik (ömür dolunca sorulduğunda): mirasçı yanına gelir, miras töreni başlar
+static func _retire_call(h: String) -> void:
+	var pl = Game.player
+	if pl == null:
+		return
+	var at: Vector3 = pl.global_position + pl.face_dir() * 2.2
+	at.y = Game.ground_height(at.x, at.z)
+	var n = Friends.inst()._spawn_npc(h, at, false)
+	if n == null:
+		return
+	ask(h, n)
+
+
+## Son düello: dünyanın gerçek güçlü ninjaları (seni yenebilecek olanlar). Düello o kişinin yaşadığı yerde: köyünün dışındaki yol ağzı.
+static func _duel_pick(h: String) -> void:
+	var me_lv := int(pr().get("level", 1))
+	var cands: Array = []
+	var all_p: Array = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and WorldDay.friend_of(String(q["id"])) == "" and not Game.village(String(q.get("village", ""))).is_empty())
+	all_p.sort_custom(func(x, y): return int(x["level"]) > int(y["level"]))
+	for q in all_p:
+		if int(q["level"]) >= int(me_lv * 0.9):
+			cands.append(q)
+		if cands.size() >= 5:
+			break
+	if cands.is_empty():
+		cands = all_p.slice(0, 3)
+	if cands.is_empty():
+		Hud.dialog("Son Düello", "Seni yenebilecek kimse kalmamış. Belki de sonun kılıçla gelmeyecek.", [])
+		return
+	var opts: Array = []
+	for q in cands:
+		var who: String = ("Nukenin" if WorldPeople.is_rogue(q) else "%s, %s" % [WorldPeople.vname(String(q["village"])), WorldPeople.RANK_NAMES[clampi(int(q["rank"]), 0, 3)]])
+		var pid := String(q["id"])
+		opts.append({"label": "%s — %s (Güç %d)" % [String(q["name"]), who, int(q["level"])], "cb": func(): _duel_set(h, pid)})
+	Hud.dialog("Son Düello", "Kime meydan okuma mektubu yollarsın? Seni yenecek kadar güçlü olmalı; düello onun yurdunun kıyısında olur.", opts)
+
+
+static func _duel_set(h: String, pid: String) -> void:
+	var q: Dictionary = WorldPeople.get_p(pid)
+	var v: Dictionary = Game.village(String(q.get("village", "")))
+	if q.is_empty() or v.is_empty() or Game.player == null:
+		return
+	var c := Vector2(float(v["x"]), float(v["y"]))
+	var me := Game.to_map(Game.player.global_position)
+	var dir := (me - c).normalized() if me.distance_to(c) > 1.0 else Vector2(0, 1)
+	var at: Vector3 = Game.from_map(c + dir * (float(v["r"]) + 70.0))
+	at = Missions.open_ground(at, 25.0)
+	at.y = Game.ground_height(at.x, at.z)
+	pr()["last_duel"] = {"pid": pid, "heir": h, "at": [at.x, at.y, at.z]}
+	Game.profile["waypoint"] = [at.x, at.y, at.z, "Son düello: %s" % String(q["name"])]
+	Game.profile["track"] = "waypoint"
+	Hud.objective_changed()
+	Hud.dialog(String(q["name"]), "\"Mektubunu okudum. %s'in dışında, yol ağzında bekliyorum. Gel; sonunu bir savaşçı gibi karşıla.\"" % WorldPeople.vname(String(q["village"])), [])
+	Journal.add("%s'e son düello mektubu yolladım. Beni yol ağzında bekliyor." % String(q["name"]), "milestone")
+
+
+## Journal her 2 sn çağırır: düello yerine varınca sahne başlar
+static func duel_tick() -> void:
+	var d = pr().get("last_duel")
+	if not d is Dictionary or (d as Dictionary).is_empty() or is_instance_valid(cur) or Game.player == null:
+		return
+	var q: Dictionary = WorldPeople.get_p(String(d.get("pid", "")))
+	if q.is_empty() or not WorldPeople.alive(q) or not Friends.all().has(String(d.get("heir", ""))):
+		pr().erase("last_duel")
+		Hud.msg("Düello yapılamaz: rakibin ya da mirasçın artık yok.", Color(0.85, 0.8, 0.7), 5.0)
+		return
+	var at := Vector3(float(d["at"][0]), float(d["at"][1]), float(d["at"][2]))
+	var pl = Game.player
+	if pl.global_position.distance_to(at) > 30.0 or Hud.dialog_open() or not Missions.active().is_empty() or Interiors.inst.inside != "" or not pl.grounded or not pl.is_physics_processing() or pl.input_locked > 0.0:
+		return
+	var s = Legacy.new()
+	s.id = String(d["heir"])
+	s.mode = "duel"
+	s.killer_pid = String(d["pid"])
+	cur = s
+	Friends.inst().get_parent().add_child(s)
+
+
+static func _self_ask(h: String) -> void:
+	Hud.dialog("Sakumo'nun Yolu", "Hatake Sakumo, \"Konoha'nın Beyaz Dişi\", sonunu kendisi seçti; oğlu onu evde buldu ve o günü hiç unutmadı.\n\nEvindeysen çocuğun seni bulur; bu onda ömür boyu bir iz bırakır. Geri dönüşü yok.", [
+		{"label": "Evet. Sonumu kendim seçiyorum.", "cb": func(): _self_start(h)},
+		{"label": "Hayır", "cb": func(): pass}])
+
+
+static func _self_start(h: String) -> void:
+	if is_instance_valid(cur) or not Friends.all().has(h):
+		return
+	var s = Legacy.new()
+	s.id = h
+	s.mode = "self"
+	cur = s
+	Friends.inst().get_parent().add_child(s)
+
+
+## Geçişin ortak kısmı (son düello / Sakumo'nun yolu): kayıt çocuğa döner, eski sen ölü aile kaydı. Dönüş: eski senin kayıt kimliği
+func _pass_on(why: String) -> String:
+	var p = pr()
+	var old_name := String(p.get("name", ""))
+	var yrs := int(Aging.player_years())
+	var kid_years: float = Aging.person_years(Friends.all()[id])
+	var was_kage: bool = Kage.is_kage()
+	var home := Progress.home()
+	var me_id = Legacy.inherit(id)
+	var me: Dictionary = Friends.all()[me_id]
+	Aging.set_years(me, float(yrs))
+	me["status"] = "öldü"
+	me["party"] = false
+	me["title"] = "Rahmetli annen" if String(me.get("kin", "")) == "anne" else "Rahmetli baban"
+	Friends.log_event(me, "%d yaşında, %s" % [yrs, why])
+	Aging.set_years(p, kid_years)
+	p.erase("life")
+	p["body"] = {"fat": 0.0, "mus": 0.0}
+	if p.has("flags"):
+		for k in ["old_warned", "old_noheir", "end_asked", "end_natural"]:
+			p["flags"].erase(k)
+	p.erase("last_duel")
+	if Orgs.is_rogue():
+		Orgs.flags()["rogue"] = false
+		Orgs.flags().erase("hideout")
+		Orgs.state()["bounty"] = 0
+	if was_kage:
+		Kage.succeed(home, "%s %s" % [old_name, why])
+	return me_id
+
+
+func _new_body(kid_pos: Vector3, look_to: Vector3) -> void:
+	var pl = Game.player
+	pl.global_position = kid_pos + Vector3.UP * 0.05
+	pl.velocity = Vector3.ZERO
+	pl.rebuild_model()
+	pl.apply_profile_stats()
+	pl.hp = pl.max_hp
+	pl.chakra = pl.max_chakra
+	Progress.on_power_changed()
+	_look_at(pl, look_to)
+
+
+## Son düello sahnesi: rakip yol ağzında bekler; kısa söz, çarpışma, son darbe. Rakip gider; yol çocuğa geçer, katil onun hedefi olur.
+func _duel_scene() -> void:
+	var pl = Game.player
+	var q: Dictionary = WorldPeople.get_p(killer_pid)
+	var old_name := String(pr().get("name", ""))
+	var kid_short := String(Friends.all()[id]["name"]).split(" ")[-1]
+	var fd: Vector3 = pl.face_dir()
+	var old_pos: Vector3 = pl.global_position
+	var e = Enemy.new()
+	e.setup(WorldPeople.arch_of(q))
+	e.team = "neutral"
+	Friends.inst().get_tree().current_scene.add_child(e)
+	var kp: Vector3 = old_pos + fd * 7.0
+	kp.y = Game.ground_height(kp.x, kp.z)
+	e.global_position = kp
+	e.set_physics_process(false)
+	WorldPeople.after_spawn(e, q)
+	await _wait(0.2)
+	if is_instance_valid(e.nameplate):
+		e.nameplate.visible = false   # sahnede ad yazısı yok
+	var right: Vector3 = fd.cross(Vector3.UP).normalized()
+	_cine_on()
+	_look_at(e, old_pos)
+	_look_at(pl, kp)
+	e.model.play("idle", 0.2)
+	pl.model.play("idle", 0.2)
+	_cam_shot(old_pos - fd * 3.5 + right * 2.0 + Vector3.UP * 1.8, (old_pos + kp) * 0.5 + Vector3.UP * 1.2)
+	Hud.banner("SON DÜELLO", "%s — %s" % [old_name, String(q["name"])], Color(0.95, 0.75, 0.55))
+	await _wait(2.2)
+	_say(e, "Demek geldin, %s. Sonunu kendin seçtin." % old_name.split(" ")[-1], 3.0)
+	await _wait(3.0)
+	await _tell("Yaşlı bir kurt kendi avcısını seçer. Gel.", 3.0)
+	# çarpışma: iki kez karşılıklı, üçüncüde rakip açığı bulur
+	for k in 3:
+		var mid: Vector3 = old_pos.lerp(kp, 0.5)
+		_cam_shot(mid + right * (4.5 if k % 2 == 0 else -4.5) + Vector3.UP * 1.6, mid + Vector3.UP * 1.1)
+		var pa: Vector3 = mid - fd * 0.7
+		var ka: Vector3 = mid + fd * 0.7
+		_go_w(pl, pa, 9.0)
+		await _go_w(e, ka, 9.0)
+		_look_at(pl, ka)
+		_look_at(e, pa)
+		if k < 2:
+			pl.model.play("hook" if k == 0 else "jab", 0.05, 1.2, true)
+			e.model.play("block", 0.05, 1.0, true)
+			Sfx.play("hit_heavy", mid + Vector3.UP, 0.5, 0.9)
+			await _wait(0.55)
+			e.model.play("jab" if k == 0 else "hook", 0.05, 1.3, true)
+			pl.model.play("hit", 0.05, 1.0, true)
+			Sfx.play("hit_heavy", mid + Vector3.UP, 0.55, 0.8)
+			await _wait(0.7)
+			old_pos = pa
+			kp = ka
+			_go_w(pl, pa - fd * 2.2, 6.0)
+			await _go_w(e, ka + fd * 2.2, 6.0)
+			old_pos = pl.global_position
+			kp = e.global_position
+		else:
+			pl.model.play("jab", 0.05, 0.8, true)
+			await _wait(0.25)
+			_cine_k = 0.45
+			e.model.play("slash_c" if String(e.look.get("weapon_r", "")) != "" else "hook", 0.03, 1.4, true)
+			Sfx.play("hit_heavy", mid + Vector3.UP, 0.7, 0.6)
+			await _wait(0.3)
+			pl.model.play("hit_heavy", 0.03, 0.8, true)
+			await _wait(0.6)
+	# son: diz çöker, son söz, düşer
+	old_pos = pl.global_position
+	_cam_shot(old_pos + right * 2.4 + fd * 0.9 + Vector3.UP * 1.0, old_pos + Vector3.UP * 0.7)
+	pl.model.play("a/Fixing_Kneeling", 0.15, 1.0, true)
+	Sfx.play("heartbeat", old_pos, 0.65, 0.7)
+	await _wait(1.0)
+	pl.model.play("a/Fixing_Kneeling", 0.12, 0.1)
+	await _tell("%s... güçlü ol." % kid_short, 3.0)
+	e.model.play("idle", 0.5)
+	_say(e, "İyi dövüştün. Adın unutulmayacak.", 3.0)
+	await _wait(1.6)
+	pl.model.play("death", 0.35, 0.55, true)
+	_go_w(e, e.global_position + fd * 14.0, 1.3)   # katil sırtını dönüp yürür gider
+	_cine_k = 0.85
+	await _wait(2.6)
+	await Interiors.inst._fade(1.0, 1.6)
+	# geçiş: yol çocuğa; katil onun hedefi (rakip sistemi: yıllar sonra karşısına çıkar)
+	var heir_short := kid_short
+	var me_id := _pass_on("son düelloda %s'in elinde öldü" % String(q["name"]))
+	var me_word := "annemi" if String(Friends.all()[me_id].get("kin", "")) == "anne" else "babamı"
+	var killer_kind := "rogue" if WorldPeople.is_rogue(q) else String(q.get("village", "rogue"))
+	pr()["rival"] = {"name": String(q["name"]), "kind": killer_kind, "element": String(q.get("element", "")), "lv": int(q["level"]), "wins": 1, "t": 900.0,
+		"pid": killer_pid, "parent": old_name, "parent_word": me_word}
+	q["foe_of_player"] = old_name
+	WorldPeople.log_event(q, "%s'i son düelloda öldürdü" % old_name)
+	var at_home := Game.to_map(old_pos).distance_to(Vector2(float(Game.village(Progress.home()).get("x", 0)), float(Game.village(Progress.home()).get("y", 0)))) < float(Game.village(Progress.home()).get("r", 300)) + 60.0
+	if is_instance_valid(e):
+		e.queue_free()
+	_new_body(old_pos - fd * 2.0, old_pos)
+	var body = Friends.inst()._spawn_npc(me_id, old_pos, false)
+	body.set_physics_process(false)
+	body.display_override = old_name
+	if body.name_tag:
+		body.name_tag.visible = false
+	body.model.play("death", 0.0, 1.0, true)
+	body.model.anim.seek(body.model.anim.current_animation_length - 0.02, true)
+	Journal.add("%s, %s'i son düelloda öldürdü. O yüzü bir gün yeniden göreceğim." % [String(q["name"]), old_name], "rival")
+	Game.save_game()
+	_cam_shot(pl.global_position - fd * 2.6 + right * 1.4 + Vector3.UP * 1.7, old_pos + Vector3.UP * 0.4)
+	await _wait(1.0)
+	_cine_k = 0.35
+	await Interiors.inst._fade(0.0, 1.6)
+	Hud.banner("İNTİKAM YEMİNİ", "%s — %s'in yolu sende. %s'i unutma." % [String(pr()["name"]), old_name.split(" ")[-1], String(q["name"])], Color(1.0, 0.45, 0.35))
+	_pose(pl, "bow", {"anim": "idle", "len": 2.6})
+	await _wait(2.8)
+	_clear_pose(pl)
+	_cine_off()
+	var b2 = body
+	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(func():
+		if is_instance_valid(b2):
+			b2.queue_free())
+	if at_home:
+		pass   # cenaze köyün kendi akışında (Friends: ölü aile kaydı)
+
+
+## Sakumo'nun yolu: sessizce oturur, son sözler, kararma (yöntem gösterilmez). Evdeyse çocuk eve gelir ve onu bulur (tanık: iz kalır).
+func _self_scene() -> void:
+	var pl = Game.player
+	var old_name := String(pr().get("name", ""))
+	var kid_short := String(Friends.all()[id]["name"]).split(" ")[-1]
+	var fd: Vector3 = pl.face_dir()
+	var right: Vector3 = fd.cross(Vector3.UP).normalized()
+	var old_pos: Vector3 = pl.global_position
+	var witness := _at_home() or Interiors.inst.inside.begins_with("home")
+	_cine_on()
+	pl.model.play("idle", 0.3)
+	_pose(pl, "rest", {"anim": "idle", "sit": "seiza"})
+	_cam_shot(old_pos + fd * 3.0 + right * 1.2 + Vector3.UP * 1.2, old_pos + Vector3.UP * 0.7)
+	Hud.banner("SESSİZLİK", "%s, son kez ellerine bakıyor." % old_name, Color(0.8, 0.8, 0.85))
+	await _wait(3.0)
+	await _tell("Taşıyamadım... bu yükü artık taşıyamıyorum.", 3.2)
+	await _tell("%s... affet beni." % kid_short, 3.0)
+	_cam_shot(old_pos - fd * 4.0 + right * 2.6 + Vector3.UP * 2.4, old_pos + Vector3.UP * 0.6)
+	_cine_k = 0.85
+	Sfx.play("heartbeat", old_pos, 0.55, 0.5)
+	await _wait(2.4)
+	await Interiors.inst._fade(1.0, 2.2)
+	_clear_pose(pl)
+	var me_id := _pass_on("kendi canına kıydı")
+	var me_word := "Annemi" if String(Friends.all()[me_id].get("kin", "")) == "anne" else "Babamı"
+	_new_body(old_pos - fd * 1.6, old_pos)
+	var body = Friends.inst()._spawn_npc(me_id, old_pos, false)
+	body.set_physics_process(false)
+	body.display_override = old_name
+	if body.name_tag:
+		body.name_tag.visible = false
+	body.model.play("a/Fixing_Kneeling", 0.0, 1.0, true)
+	body.model.anim.seek(1.6, true)
+	body.model.play("a/Fixing_Kneeling", 0.0, 0.0)   # öne eğilmiş, kıpırtısız
+	if witness:
+		# kanon (Kakashi): çocuk babasını bulur; bu onu değiştirir — kurallara sıkı sıkı bağlı, duygularını saklayan biri olur
+		pr()["scar"] = {"kind": "sakumo", "parent": old_name, "t": Time.get_unix_time_from_system()}
+		Journal.add("%s eve döndüğümde buldum. O günü hiç unutmayacağım. Bir daha kuralları çiğnemeyeceğim." % me_word, "milestone")
+	else:
+		Journal.add("%s kendi sonunu seçti; haberini uzakta aldım." % old_name, "milestone")
+	Game.save_game()
+	_cam_shot(pl.global_position - fd * 2.0 + right * 1.2 + Vector3.UP * 1.6, old_pos + Vector3.UP * 0.5)
+	await _wait(1.0)
+	_cine_k = 0.4
+	await Interiors.inst._fade(0.0, 2.0)
+	if witness:
+		Hud.banner("YARA", "%s babasını / annesini buldu. Bu gün onu değiştirecek." % String(pr()["name"]).split(" ")[-1], Color(0.75, 0.78, 0.9))
+		await _tell("...%s?" % ("Anne" if me_word == "Annemi" else "Baba"), 2.6)
+		pl.model.play("a/Fixing_Kneeling", 0.3, 1.0, true)
+		await _wait(3.0)
+	else:
+		Hud.banner("YENİ NESİL", "%s — %s'in yolu artık sende" % [String(pr()["name"]), old_name.split(" ")[-1]], Color(0.85, 0.8, 0.7))
+		await _wait(2.6)
+	pl.model.play("idle", 0.3)
+	_cine_off()
+	var b2 = body
+	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(func():
+		if is_instance_valid(b2):
+			b2.queue_free())
 
 
 func _last_breath() -> void:
@@ -656,6 +1013,16 @@ static func inherit(fid: String) -> String:
 func _ready() -> void:
 	Hud.close_dialog()
 	_lock(120.0)
+	if mode != "":
+		if mode == "duel":
+			await _duel_scene()
+		else:
+			await _self_scene()
+		if cur == self:
+			cur = null
+		_release_player()
+		queue_free()
+		return
 	if death:
 		await _last_breath()
 		if cur == self:

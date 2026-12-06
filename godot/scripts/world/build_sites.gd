@@ -192,16 +192,19 @@ static func _gates(parent: Node3D, v: Dictionary) -> void:
 	var angles: Array = v.get("gates", [])
 	if angles.is_empty():
 		return
-	if not walled(String(v["id"])):
+	# Kiri elle 3B köyü kendi kapısını kayalık surun iç ağzına kurar (kiri_b/gate.gd, r*0.97-72): eski genel kapı 52 m dışarıda ikinci
+	# bir gri sur + kapı olarak kalıyordu (2026-12-06 Discord duzeltamk.png "Kiri kapısı yanlış yerde"). Yalnız nöbetçiler, yeni kapıda.
+	var own_gate: bool = String(v["id"]) == "kiri" and OS.get_environment("OLDB") == "" and ResourceLoader.exists("res://scripts/world/kiri_b/gate.gd")
+	if not walled(String(v["id"])) or own_gate:
 		# sursuz köy: kapı yapısı yok, yalnız kapı nöbetçileri (köy hayatı doldurur)
-		var r0 = float(v["r"]) * 0.95
+		var r0 = float(v["r"]) * (0.97 if own_gate else 0.95) - (72.0 - 9.0 + 6.0 if own_gate else 0.0)
 		var b0 = Builder.new(parent, v["x"], v["y"], v["base"], "Gate_" + String(v["id"]))
 		for a in angles:
 			var ar0 = deg_to_rad(float(a))
 			var out0 = Vector2(sin(ar0), cos(ar0))
 			var side0 = Vector2(cos(ar0), -sin(ar0))
 			for sx in [-1.0, 1.0]:
-				var gp0 = out0 * (r0 - 9.0) + side0 * 17.0 * sx
+				var gp0 = out0 * (r0 - 9.0) + side0 * (10.0 if own_gate else 17.0) * sx
 				LazyFx.g("KageHall")._site(String(v["id"]), {"type": "guard", "pos": LazyFx.g("KageHall")._gp(b0, gp0.x, gp0.y), "face": atan2(-out0.x, out0.y)})
 		b0.finish()
 		return

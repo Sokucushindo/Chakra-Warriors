@@ -80,6 +80,7 @@ var nav := {}               # NpcNav durumu (engelden dolaşma, takılma)
 var fading := false
 var route: Array = []      # sokak boyunca sıradaki ara noktalar (2026-12-03: yolu takip eder)
 var dest := Vector3.INF      # uzun yol hedefi (kapı, görev masası): sokak noktalarından geçerek gider, varınca kaybolur
+var approach: Node3D = null   # tanışmaya geliyor: bu kişinin yanına yürür
 var follow: Node3D = null    # takım: liderin arkasında yürür
 var follow_off := Vector3.ZERO
 var bow_t := 0.0
@@ -673,6 +674,8 @@ func _hips_w() -> Vector3:
 
 
 var _seat_off := Vector3.ZERO   # oturak ortasına kalça kaydırması (model yerel)
+var _seat_wait := 0
+var _seat_prev := Vector3.ZERO
 func _seat_fix() -> void:
 	if floor_sit or model == null or model.skel == null:
 		return
@@ -682,18 +685,45 @@ func _seat_fix() -> void:
 		model.overlay.foot_ik = false   # oturan kişide ayak-zemin uydurması yok (koltuktan yere uzanıp kalçayı yukarıda bırakıyordu)
 	var a: float = model.age_scale
 	var hp := _hips_w()
+	if is_nan(_seat_y) and _seat_wait < 45:
+		# oturma pozu yerleşene (kalça durana) kadar bekle: eskiden pozdan önce bakılıyordu, poz yerleşince kalça ~0,3-0,4 m
+		# kayıp oturaktan çıkıyordu (2026-12-06 kro.png: bankın arkasında oturan yaşlı)
+		var moved: float = Vector2(hp.x - _seat_prev.x, hp.z - _seat_prev.z).length()
+		_seat_prev = hp
+		_seat_wait += 1
+		if _seat_wait < 4 or moved > 0.008:
+			return
 	if is_nan(_seat_y):
 		# kalçanın altında oturak var mı (zeminden 25 cm yukarıda bir çarpışma yüzeyi)
 		var q := PhysicsRayQueryParameters3D.create(Vector3(hp.x, global_position.y + 1.0 * a, hp.z), Vector3(hp.x, global_position.y - 0.2, hp.z))
 		q.exclude = [get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		var gy := maxf(Game.ground_height(hp.x, hp.z), global_position.y - 0.05)   # bastığı zemin: binanın üst katında arazi değil kat döşemesi (döşemeyi oturak sanıp bacakları alt kat tavanından sarkıtıyordu)
+		if not hit.is_empty() and hit.get("collider") is CharacterBody3D:
+			hit = {}   # yanında oturan kişinin bedeni oturak sayılmaz (çardak bankında komşunun gövdesine oturuyordu)
+		var gy := maxf(Game.ground_height(hp.x, hp.z), global_position.y - 0.05)
+		# kalçanın altında oturak yoksa yakınında bank var mı (2026-12-06 kro.png: oturma noktası bankın arkasına düşmüş, kişi bankın
+		# arkasında tabureye oturuyordu): çevrede oturak yüksekliğinde en yakın yüzey bulunursa kalça oraya kayar, tabure kurulmaz
+		var near_off := Vector3.ZERO
+		if hit.is_empty() or float(hit["position"].y) <= gy + 0.25 or float(hit["position"].y) >= global_position.y + 0.8 * a:
+			var best_d := 9.0
+			for rr in [0.35, 0.6, 0.85]:
+				for k in 8:
+					var o: Vector3 = Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0)) * float(rr)
+					var q2 := PhysicsRayQueryParameters3D.create(Vector3(hp.x, global_position.y + 0.75 * a, hp.z) + o, Vector3(hp.x, global_position.y - 0.2, hp.z) + o)
+					q2.exclude = [get_rid()]
+					var h2 := get_world_3d().direct_space_state.intersect_ray(q2)
+					if not h2.is_empty() and not (h2.get("collider") is CharacterBody3D) and float(h2["position"].y) > gy + 0.25 and float(h2["position"].y) < global_position.y + 0.7 * a and float(rr) < best_d:
+						best_d = float(rr)
+						hit = h2
+						near_off = o
+				if best_d < 9.0:
+					break   # bastığı zemin: binanın üst katında arazi değil kat döşemesi (döşemeyi oturak sanıp bacakları alt kat tavanından sarkıtıyordu)
 		if OS.has_environment("SEATDBG"): print("SEATRAY %s hit=%s y=%s gy=%.2f py=%.2f" % [display, str(hit.get("collider")), str(hit.get("position")), gy, global_position.y])  # HPROF
 		if not hit.is_empty() and float(hit["position"].y) > gy + 0.25 and float(hit["position"].y) < global_position.y + 0.8 * a:
 			_seat_y = float(hit["position"].y)
 			# sandalye oturağı (iç mekân oturak katmanı): kalçayı oturağın ortasına kaydır — oturma pozunda kalça basılan noktanın
 			# ~0,4 m gerisine düşüp kişi sandalyenin arkasında oturuyordu (2026-12-02 kule)
-			_seat_off = Vector3.ZERO
+			_seat_off = global_basis.inverse() * near_off
 			var col = hit.get("collider")
 			if col is CollisionObject3D and (col as CollisionObject3D).collision_layer == 16:
 				var own: int = (col as CollisionObject3D).shape_find_owner(int(hit.get("shape", 0)))
@@ -740,6 +770,7 @@ func _unseat() -> void:
 	if _stool:
 		_stool.visible = false
 	_seat_y = NAN
+	_seat_wait = 0
 	if _stool:
 		_stool.queue_free()
 		_stool = null
@@ -786,6 +817,23 @@ func _physics_process(dt: float) -> void:
 			model.play("run" if blood else "walk", 0.15)
 			return
 	_social(dt, dist)
+	if approach != null:
+		# tanışmaya geliyor (Friends tanışma olayı): elindeki işi bırakır, oyuncunun yanına yürür, varınca bekler
+		if not is_instance_valid(approach):
+			approach = null
+		else:
+			if _seat_on:
+				_unseat()
+			var av: Vector3 = approach.global_position - global_position
+			av.y = 0.0
+			if av.length() < 2.0:
+				step_move(Vector3.ZERO, dt, false)
+				_face(av, dt)
+				model.play("talk" if Hud.dialog_open() else "idle", 0.3)
+			else:
+				step_move(LazyFx.g("NpcNav").steer(self, av.normalized(), dt) * 2.4 + _sep() * 1.2, dt)
+				model.play("walk", 0.2)
+			return
 	if _seat_on and Engine.get_physics_frames() - _seat_frame > 2:
 		_unseat()   # artık oturmuyor: model yerine, tabure gizli
 	match role:
@@ -981,6 +1029,7 @@ func _social(dt: float, dist: float) -> void:
 	var pv = Vector2(pl.velocity.x, pl.velocity.z).length()
 	if dist < radius + 0.8 and pv > 6.5 and bump_cd <= 0.0 and role != "roof":
 		bump_cd = 4.0
+		set_meta("bumped_t", Time.get_ticks_msec())   # çarpışma laf atması tanışıklık kurmaz (2026-12-06 Discord)
 		model.play("hit", 0.05, 1.2, true)
 		var bl: String = LazyFx.g("Talk").rank_line(self, "bump")   # Kage'ye "koşma" denmez: özür diler, yol açar
 		say(bl if bl != "" else ["Hey! Dikkat et!", "Ay! Önüne baksana!", "Koşma şurada!", "Ninjalar hep acelede..."].pick_random())

@@ -1230,6 +1230,7 @@ func _gunbai_gust(i: int) -> void:
 
 
 ## İki elle tutuş (videoda Kisame'nin iki elle savurduğu adımlar): sol el sağdaki silahın sapına IK ile uzanır
+var _two_tw: Tween = null
 func _set_two_hand(on: bool, dur: float, off := 0.32) -> void:
 	var m = p.model
 	if m == null or m.get("rig") == null:
@@ -1241,10 +1242,13 @@ func _set_two_hand(on: bool, dur: float, off := 0.32) -> void:
 		if w["side"] == "Right" and is_instance_valid(w["node"]) and w["node"].get_parent() == w["hand"]:
 			wn = w["node"]
 	rig.two_hand_node = wn
+	if _two_tw and _two_tw.is_valid():
+		_two_tw.kill()   # önceki adımın bırakışı bu adımın ortasında eli saptan koparıyordu (kombo zinciri adım süresinden kısa)
 	var tw = m.create_tween()
+	_two_tw = tw
 	tw.tween_property(rig, "two_hand_w", 1.0 if (on and wn) else 0.0, 0.08)
 	if on and wn:
-		tw.tween_interval(maxf(0.1, dur - 0.15))
+		tw.tween_interval(maxf(0.1, dur + 0.05))   # zincirde sonraki adım bu tween'i keser: adım aralarında el saptan kalkmaz
 		tw.tween_property(rig, "two_hand_w", 0.0, 0.12)
 
 

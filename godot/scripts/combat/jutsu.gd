@@ -152,6 +152,8 @@ func execute(caster: Node3D, id: String, target: Node3D) -> void:
 
 func _execute_impl(caster: Node3D, id: String, target: Node3D) -> void:
 	jutsu_cast.emit(caster, id)
+	if Eyes.ms_tracked(id) and caster.get("model") is CharacterModel:
+		caster.model.ms_strain_tear()   # Ebedi olmayan Mangekyō: göz tekniği gözü kanatır (oyuncu ve NPC aynı)
 	Combat.note_caster(caster)   # bağ / yavaşlatma süresi güç farkına göre (Combat.cc_dur)
 	if LazyFx.g("KinginFX").on_cast(caster, id):
 		return   # Benihisago: kaydedilen lanetli kişi lanet sözünü söyledi (o tekniği kullandı) -> teknik yerine su kabağına çekilir

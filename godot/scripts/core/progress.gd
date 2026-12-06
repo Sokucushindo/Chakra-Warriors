@@ -1380,9 +1380,9 @@ func _academy() -> void:
 						pr["skills"].append("genjutsu")
 					_buy_learn("narakumi", 250)})
 			opts.append_array(LazyFx.g("Friends")._teacher_opts())   # Chūnin+: akademide öğretmenlik (başla / ders ver / bırak)
-			var line = "Seninle gurur duyuyorum %s. Yolun açık olsun — hangi yolu seçersen seç, temeli unutma." % pr["name"]
+			var line = Lang.t("Seninle gurur duyuyorum %s. Yolun açık olsun — hangi yolu seçersen seç, temeli unutma.") % pr["name"]   # önce çevir sonra ad: ad eklenmiş cümle çeviride eşleşmiyordu (yarım Türkçe kalıyordu)
 			if int(pr.get("rank", 0)) < 2:
-				line += " Chūnin olduğunda gel; burada ders verebilirsin."
+				line += " " + Lang.t("Chūnin olduğunda gel; burada ders verebilirsin.")
 			Hud.dialog(sensei, line, opts)
 
 

@@ -1190,6 +1190,9 @@ static func _park(c: Ctx, px: float, pn: float, r: float) -> void:
 		var fd = Vector2(px - bx, pn - bn)
 		var yaw = rad_to_deg(atan2(-fd.x, -fd.y))
 		c.put(mesh("bench"), bx, bn, yaw, Vector3.ONE, 200.0)
+		# oturak katı (2026-12-06 kro.png: bankın çarpışması yoktu → oturan yaşlı oturağı bulamayıp bankın arkasına kendi taburesini
+		# kuruyordu; içinden de geçiliyordu). Oturak üstü 0,49 m: oturan kişi kalçasını buna yerleştirir
+		c.solid_box(bx, bn, Vector3(1.8, 0.49, 0.5), yaw)
 		benches.append([bx, bn, fd])
 	# büyük parkta çardak (dinlenme yeri), bazılarında küçük sunak (giriş yolunun karşısı)
 	if r >= 20.0 and c.climate != "desert":
@@ -1253,7 +1256,14 @@ static func _park(c: Ctx, px: float, pn: float, r: float) -> void:
 	# canlı şehir: banklara oturan yaşlılar
 	if VL.sites.has(c.vid):
 		for bb in benches:
-			var wp = b.w(Vector3(bb[0], 0, bb[1]))
-			wp.y = Game.terrain_height(wp.x, wp.z)
 			var fd: Vector2 = bb[2]
-			VL.sites[c.vid].append({"type": "bench", "pos": wp, "face": atan2(-fd.x, fd.y)})
+			# (2026-12-06 kro.png: yaşlı bankın arkasında oturuyordu) yön ve yer bankın gerçek dünya önünden: bank merkeze bakar;
+			# kişi de bankın önüne bakar (model önü -Z: yüz = atan2(-ön.x, -ön.z)); oturma pozu kalçayı kökün ~0,35 m gerisine
+			# koyduğu için kök bankın 0,35 m önünde (kalça oturağın ortasına düşer)
+			var c0 = b.w(Vector3(bb[0], 0, bb[1]))
+			var fw: Vector3 = b.w(Vector3(bb[0] + fd.normalized().x, 0, bb[1] + fd.normalized().y)) - c0 if fd.length() > 0.01 else Vector3.FORWARD
+			fw.y = 0.0
+			fw = fw.normalized()
+			var wp = c0 + fw * 0.35
+			wp.y = Game.terrain_height(wp.x, wp.z)
+			VL.sites[c.vid].append({"type": "bench", "pos": wp, "face": atan2(-fw.x, -fw.z)})

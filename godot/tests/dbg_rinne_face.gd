@@ -22,7 +22,7 @@ func _ready() -> void:
 	m.global_position = p
 	m.rotation.y = 0
 	m.play("idle", 0.0)
-	m.set_dojutsu_eyes(int(OS.get_environment("RR") if OS.get_environment("RR") != "" else "6"), 3, int(OS.get_environment("RL") if OS.get_environment("RL") != "" else "6"), 3)
+	m.set_dojutsu_eyes(int(OS.get_environment("RR") if OS.get_environment("RR") != "" else "6"), int(OS.get_environment("TM") if OS.get_environment("TM") != "" else "3"), int(OS.get_environment("RL") if OS.get_environment("RL") != "" else "6"), int(OS.get_environment("TM") if OS.get_environment("TM") != "" else "3"))
 	await get_tree().create_timer(0.6).timeout
 	var cam = Camera3D.new()
 	main.add_child(cam)
@@ -32,4 +32,17 @@ func _ready() -> void:
 	cam.current = true
 	await get_tree().create_timer(0.3).timeout
 	await main.shot("rinne_face")
+	var hb: int = m.skel.find_bone("Head")
+	var hp: Vector3 = m.skel.global_transform * m.skel.get_bone_global_pose(hb).origin
+	var ey := hp + Vector3(0, 0.075 * m.age_scale, 0)
+	var fw: Vector3 = (cam.global_position - p) * Vector3(1, 0, 1)
+	cam.global_position = ey + fw.normalized() * 0.9
+	cam.look_at(ey)
+	cam.fov = 9
+	await get_tree().create_timer(0.3).timeout
+	await main.shot("rinne_eyes")
+	cam.global_position = ey + (fw.normalized() * 0.8 + Vector3.RIGHT * 0.45 + Vector3.UP * 0.1).normalized() * 0.9
+	cam.look_at(ey)
+	await get_tree().create_timer(0.3).timeout
+	await main.shot("rinne_side")
 	get_tree().quit()

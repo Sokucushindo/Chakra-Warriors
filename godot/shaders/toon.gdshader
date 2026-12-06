@@ -153,6 +153,8 @@ uniform vec4 ms_l_a = vec4(0.0, 3.0, 1.5, 0.5);
 uniform vec4 ms_l_b = vec4(0.22, 0.0, 0.0, 0.6);
 uniform vec4 ms_col_r : source_color = vec4(0.9, 0.05, 0.06, 1.0);
 uniform vec4 ms_col_l : source_color = vec4(0.9, 0.05, 0.06, 1.0);
+uniform vec4 ms_r_c = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_r_a2 = vec4(0.0); uniform vec4 ms_r_b2 = vec4(0.0); uniform vec4 ms_r_c2 = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_r_a3 = vec4(0.0); uniform vec4 ms_r_b3 = vec4(0.0); uniform vec4 ms_r_c3 = vec4(0.0, 0.0, 0.0, 1.0);   // ek desen katmanları (b.y = 0 kapalı)
+uniform vec4 ms_l_c = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_l_a2 = vec4(0.0); uniform vec4 ms_l_b2 = vec4(0.0); uniform vec4 ms_l_c2 = vec4(0.0, 0.0, 0.0, 1.0); uniform vec4 ms_l_a3 = vec4(0.0); uniform vec4 ms_l_b3 = vec4(0.0); uniform vec4 ms_l_c3 = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float iris_r = 0.105;   // göz dokusunda iris yarıçapı (UV)
 uniform float byakugan_veins = 0.0;  // yüzde şakak damarları
 
@@ -330,8 +332,10 @@ void fragment() {
 				vec3 col;
 				if (dk == 6) {
 					// rinnegan: lila iris, eşmerkezli halkalar
-					col = vec3(0.72, 0.62, 0.9);
-					if (abs(fract(r * 3.2) - 0.5) < 0.1) col = vec3(0.2, 0.12, 0.28);
+					// 2026-12-06 referans: koyu iç disk, geniş aralıklı kalın siyah halkalar (anime_eye rinne_col ile aynı oran)
+					col = r < 0.42 ? vec3(0.19, 0.10, 0.29) : vec3(0.34, 0.23, 0.47);
+					if (abs(r - 0.42) < 0.035 || abs(r - 0.78) < 0.035) col = vec3(0.05, 0.03, 0.07);
+					if (r < 0.16) col = vec3(0.02, 0.01, 0.03);
 				} else if (dk == 7) {
 					// tenseigan: mavi, çiçek desenli parlak iris
 					col = mix(vec3(0.55, 0.85, 1.0), vec3(0.15, 0.45, 0.95), r);
@@ -352,7 +356,7 @@ void fragment() {
 						if (abs(r - 0.55) < 0.03) col = vec3(0.08, 0.0, 0.0);
 						for (int k = 0; k < 3; k++) {
 							if (k >= tm) break;
-							float a = spin + float(k) * 6.2831 / 3.0;
+							float a = spin + float(k) * 6.2831 / float(max(tm, 1));   // tomoe eşit aralıklı: 2 tomoe karşılıklı (ref 2.png), 3 tomoe 120°
 							if (tomoe_ink(q, a)) col = vec3(0.02);
 						}
 					} else if (dk == 3) {
@@ -365,7 +369,7 @@ void fragment() {
 						vec4 mb = eye_side > 0.0 ? ms_l_b : ms_r_b;
 						vec3 base = (eye_side > 0.0 ? ms_col_l : ms_col_r).rgb;
 						col = mix(base, base * 0.55, smoothstep(0.55, 1.0, r));
-						if (ms_any(q, ma, mb, TIME) > 0.5) col = vec3(0.02);
+						if (ms_full(q, ma, mb, eye_side > 0.0 ? ms_l_c : ms_r_c, eye_side > 0.0 ? ms_l_a2 : ms_r_a2, eye_side > 0.0 ? ms_l_b2 : ms_r_b2, eye_side > 0.0 ? ms_l_c2 : ms_r_c2, eye_side > 0.0 ? ms_l_a3 : ms_r_a3, eye_side > 0.0 ? ms_l_b3 : ms_r_b3, eye_side > 0.0 ? ms_l_c3 : ms_r_c3, TIME) > 0.5) col = vec3(0.02);
 					}
 				}
 				c = vec4(mix(col, c.rgb, smoothstep(0.92, 1.0, r) * 0.5), 1.0);

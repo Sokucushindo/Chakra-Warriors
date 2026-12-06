@@ -183,6 +183,7 @@ func _fol(n: String, target: float, k: float, z: float, dt: float) -> float:
 
 
 var _idle_t := 0.0
+var idle_k := []
 const TemelBM = preload("res://scripts/combat/temel_bm.gd")
 
 
@@ -200,6 +201,7 @@ func idle(ov, sk: Skeleton3D, w: float, dt: float, ks_in: Array = []) -> void:
 	var k0: Dictionary = ks[i - 1] if i > 0 else ks[n - 2]
 	var k3: Dictionary = ks[i + 2] if i + 2 < n else ks[1]
 	var u := clampf((_idle_t - k1["t"]) / maxf(0.001, k2["t"] - k1["t"]), 0.0, 1.0)
+	idle_k = [k1, k2, u]   # silahlı duruş: ağız yönü aynı anahtarlardan (PoseOverlay._bm_blade)
 	apply(ov, sk, k0, k1, k2, k3, u, w, dt, true)
 
 
@@ -290,8 +292,8 @@ func apply(ov, sk: Skeleton3D, k0: Dictionary, k1: Dictionary, k2: Dictionary, k
 		var p := "l" if side == "Left" else "r"
 		var ank: Vector3 = _cr(_v(k0, p + "f"), _v(k1, p + "f"), _v(k2, p + "f"), _v(k3, p + "f"), u) * s
 		ank += _bal * clampf((ank.y / s - 0.02) / 0.08, 0.0, 1.0)   # havadaki ayak gövdeyle taşınır (denge kayması)
-		if meas and ov.grounded:
-			ank = _foot_lock(ov, sk, p, ank, dt)
+		if (meas or k1.get("fl", false)) and ov.grounded:
+			ank = _foot_lock(ov, sk, p, ank, dt)   # "fl": elle kurulan / çevrilen silah anahtarlarında da basan ayak kaymaz
 		_leg(ov, sk, side, ank, sc[p + "fh"], sc[p + "fy"], hy, [k0, k1, k2, k3], u, w)
 	# --- omuzlar dinlenmede (alttaki klibin omuz silkmesi taşınmaz), sonra kollar
 	var ucb: int = ov._fb(sk, "UpperChest")

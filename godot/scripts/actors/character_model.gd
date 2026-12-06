@@ -712,6 +712,7 @@ static func face_prepare(l: Dictionary) -> bool:
 	if art >= 0:
 		for k in [4, 5, 6, 7, 8, 13]:
 			mv[k] = 0.0
+	mv = face_mature(l2, mv)
 	var soft = age in ["child", "teen"]
 	var need_var: bool = mv.any(func(x): return absf(float(x)) > 0.001)
 	var vkey = "%s|FaceCut|%s|%s" % [donor, str(mv.map(func(x): return snappedf(float(x), 0.05))), str(soft)]
@@ -760,6 +761,30 @@ static func prepare(l: Dictionary) -> bool:
 	return a and b
 
 
+## Yaş + temel çene düzeltmesi (2026-12-06 Discord: "çene çok sivri, 26 yaşındaki karakter çocuk gibi görünüyor"):
+## seçilen hatların üstüne yaşa göre olgunlaşma eklenir (yetişkin: yüz uzar, çene genişler, yanak incelir; yaşlıda daha çok)
+## ve herkese çene ucunu küten ek değer (dizinin 16. öğesi, kayıtlı yüz değerlerine yazılmaz).
+static func face_mature(look_d: Dictionary, mv: Array) -> Array:
+	if OS.get_environment("FACE_MAT") == "":   # 2026-12-06 kullanıcı: "eski haline al, kadını da erkeği de" -> kapalı (yalnız denemede FACE_MAT=1)
+		return mv
+	var o: Array = mv.duplicate()
+	var age := String(look_d.get("age", "adult"))
+	var m: float = {"child": 0.0, "teen": 0.35, "young": 0.65}.get(age, 1.0)
+	var old: float = clampf(float(look_d.get("old", 0.0)), 0.0, 1.0)
+	var fem := String(look_d.get("gender", "m")) == "f"
+	# göz / ağız (Discord: "eyes and mouth could use some work", yaş görünmüyor): yetişkinde göz biraz küçülür ve kapak hafif iner
+	# (çocuk iri, tam açık göz yetişkini genç gösteriyordu), ağız genişler. Kadın: alt çene hattı genişler (V çene yumuşar).
+	# erkek (2026-12-06 "yüz erkekte de gelişmeli"): daha geniş, köşeli alt çene, daha uzun yüz, daha dar göz
+	var add := {"jaw": 0.32 * m + 0.1 * old + (0.22 * m if fem else 0.4 * m), "flen": 0.3 * m + 0.25 * old + (0.0 if fem else 0.15 * m), "cheek": -0.3 * m - 0.25 * old, "chin": -0.25 * m,
+		"esize": -0.2 * m - (0.0 if fem else 0.12 * m), "eopen": -0.12 * m - 0.1 * old - (0.0 if fem else 0.12 * m), "mouth": 0.14 * m + (0.0 if fem else 0.1 * m)}
+	for k in add:
+		var j: int = FP[k]
+		o[j] = clampf(float(o[j]) + float(add[k]), -1.6, 1.6)
+	var sharp: float = maxf(0.0, float(mv[int(FP["chin"])]))   # "Sivri Çene" seçen keskin kalır
+	o.append(clampf(1.0 - sharp, 0.0, 1.0) * (1.35 if fem else 1.45))
+	return o
+
+
 static func face_values(look_d: Dictionary) -> Array:
 	var fv = look_d.get("face_v")
 	if fv is Array and fv.size() == FP.size():
@@ -781,7 +806,7 @@ static func _face_variant(donor: String, sh: Array, soft: bool, fd: Dictionary, 
 	var zb = (fd["aabb"] as AABB).position.z
 	var src: ArrayMesh = fd["mesh"]
 	var mats: Array = fd["mats"]
-	var jaw = float(sh[0]) * 0.12 * k
+	var jaw = float(sh[0]) * 0.12 * k   # (2026-12-06 büyütme denemesi kullanıcı isteğiyle geri alındı)
 	var cheek = float(sh[1]) * 0.085 * k
 	var flen = float(sh[2]) * 0.08 * k
 	var chin = float(sh[3]) * 0.012 * k
@@ -796,6 +821,7 @@ static func _face_variant(donor: String, sh: Array, soft: bool, fd: Dictionary, 
 	var blen = float(sh[12]) * 0.22 * k
 	var iris_k = float(sh[13]) * 0.2 * k
 	var mouth = float(sh[14]) * 0.24 * k
+	var blunt = float(sh[15]) if sh.size() > 15 else 0.0
 	# yüzey türleri + ağız / kaş merkezleri
 	var kinds = []
 	var mc = c + Vector3(0, -0.8 * d, 0)
@@ -870,6 +896,10 @@ static func _face_variant(donor: String, sh: Array, soft: bool, fd: Dictionary, 
 				q.y = c.y + (q.y - c.y) * (1.0 + flen * wl)
 				q.y -= chin * smoothstep(-0.8, -1.2, uy) * wf
 				q.x = c.x + (q.x - c.x) * (1.0 + jaw * smoothstep(-0.3, -0.95, uy) * wf)
+				if blunt > 0.0:   # çene ucu: dar sivri uç genişler ve biraz yukarı toplanır (yuvarlak çene)
+					var wb = smoothstep(-0.8, -1.2, uy) * wf
+					q.x = c.x + (q.x - c.x) * (1.0 + 0.85 * blunt * wb)
+					q.y += 0.009 * blunt * smoothstep(-1.0, -1.35, uy) * wf
 			var wc = exp(-pow((uy + 0.55) / 0.33, 2.0)) * smoothstep(0.35, 0.9, ux) * wf
 			q.x = c.x + (q.x - c.x) * (1.0 + cheek * wc)
 			# ağız: çevresiyle birlikte genişler / daralır
@@ -1156,6 +1186,7 @@ func _face_and_hair() -> void:
 		if art >= 0:
 			for j in [4, 5, 6, 7, 8, 13]:   # göz değerleri artık çizime gider (ağ çekiştirilmez)
 				mv[j] = 0.0
+		mv = face_mature(look, mv)
 		if mv.any(func(x): return absf(float(x)) > 0.001):
 			fd = _face_variant(donor, mv, look.get("age", "adult") in ["child", "teen"], fd)
 		if art >= 0:
@@ -1919,7 +1950,7 @@ func apply_shape() -> void:
 	var f = maxf(fat, 0.0) * kid
 	var th = maxf(-fat, 0.0) * kid
 	mus *= kid * (1.0 - 0.5 * old)   # yaşlandıkça kas erir
-	overlay.b_belly = Vector2(1.0 + 0.42 * f - 0.07 * th - 0.03 * old, 1.0 + 0.58 * f - 0.06 * th)
+	overlay.b_belly = Vector2(1.0 + 0.42 * f - 0.07 * th - 0.03 * old, 0.85 + 0.58 * f - 0.06 * th)   # 2026-12-06 Discord "potbellies": temel gövdede karın önü göğsün ~1 cm önündeydi (ölçüm 0.130 / 0.120), normal kiloda bel derinliği 0.9
 	overlay.b_rib = 1.0 + 0.18 * f + 0.05 * mus - 0.04 * th
 	overlay.b_chest = 1.0 + 0.02 * f + 0.11 * mus - 0.05 * th - 0.04 * old
 	overlay.b_arm = 1.0 + 0.14 * f + 0.16 * mus - 0.11 * th - 0.09 * old   # 2026-11-29: kaslı / kilolu kol fazla şişiyordu (0.22 / 0.26)
@@ -3224,11 +3255,72 @@ func _dyn_garment(shell: MeshInstance3D, key: String) -> void:
 	_dangles.append(dn)
 
 
-static func _build_dyn_garment(mesh: ArrayMesh, center: Vector3, root_y: float, nb: int, stiff: float) -> Dictionary:
+## Elle modellenmiş setin sallanan kumaşı (pelerin): set tarifi c["dyn"] = [[v0, v1, sertlik], ...] köşe aralığı bırakır; yalnız o köşeler
+## kalçaya bağlı dilim zincirlerine derilenir (pantolon / üst sabit). Koşu, dönüş, saldırı ve darbede kumaş fiziğiyle savrulur.
+func dyn_set_cloth(mi: MeshInstance3D) -> void:
+	if OS.get_environment("CW_NODYNSET") != "":
+		return
+	if mi == null or not (mi.mesh is ArrayMesh) or not mi.mesh.has_meta("dyn") or body_mesh == null or body_mesh.skin == null:
+		return
+	var rg: Array = mi.mesh.get_meta("dyn")
+	if rg.is_empty():
+		return
+	var hb = skel.find_bone("Hips")   # (göğüs kökü denendi: zincirler sırtta ayrılıp delik açtı) kalça kökü + geniş yumuşak geçiş
+	if hb < 0:
+		return
+	var hips = _bp("Hips")
+	var ry: float = hips.y + 0.03
+	var base_skin: Skin = mi.skin if mi.skin != null else body_mesh.skin
+	var nb = base_skin.get_bind_count()
+	var ck = "set|%d|%d" % [nb, mi.mesh.get_instance_id()]
+	if not _gdyn_cache.has(ck):
+		var sel := PackedInt32Array()
+		var stf := 0.26
+		for r in rg:
+			stf = float(r[2]) if (r as Array).size() > 2 else stf
+			for i in range(int(r[0]), int(r[1])):
+				sel.append(i)
+		_gdyn_cache[ck] = _build_dyn_garment(mi.mesh, Vector3(hips.x, 0, hips.z), ry, nb, stf, sel, 0.12)
+	var pk: Dictionary = _gdyn_cache[ck]
+	if pk.is_empty():
+		return
+	var flip_i = FLIP.affine_inverse()
+	var skin: Skin = base_skin.duplicate()
+	var defs = []
+	for ch in pk["defs"]:
+		var pts_s = PackedVector3Array()
+		var b0 = -1
+		for q in ch["pts"]:
+			var sp = flip_i * (q as Vector3)
+			var bi = skel.get_bone_count()
+			skel.add_bone("dyn%d" % bi)
+			skel.set_bone_rest(bi, Transform3D(Basis.IDENTITY, sp))
+			skel.set_bone_pose_position(bi, sp)
+			skin.add_bind(bi, Transform3D(Basis.IDENTITY, -sp) * flip_i)
+			if b0 < 0:
+				b0 = bi
+			pts_s.append(sp)
+		var d = ch.duplicate()
+		d["pts"] = pts_s
+		d["b0"] = b0
+		defs.append(d)
+	mi.mesh = pk["mesh"]
+	mi.skin = skin
+	var dn = Dangle.make_ext(skel, hb, defs)
+	add_child(dn)
+	_dangles.append(dn)
+
+
+static func _build_dyn_garment(mesh: ArrayMesh, center: Vector3, root_y: float, nb: int, stiff: float, sel := PackedInt32Array(), fade := 0.05) -> Dictionary:
 	var arr = MeshArr.get_arrays(mesh, 0)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var sc = Dangle.sector_chains([v], center, root_y, {"sectors": 8, "points": 4, "min_len": 0.12, "fade": 0.05,
-		"def": {"stiff": stiff, "stiff_tip": stiff * 0.55, "damp": 0.8, "grav": 0.6, "drag": 0.8, "air": 0.22, "follow": 0.6, "col_r": 0.025, "col_from": 1}})
+	var sv: PackedVector3Array = v
+	if not sel.is_empty():
+		sv = PackedVector3Array()
+		for i in sel:
+			sv.append(v[i])
+	var sc = Dangle.sector_chains([sv], center, root_y, {"sectors": 8 if sel.is_empty() else 14, "points": 4 if sel.is_empty() else 5, "min_len": 0.12, "fade": fade,
+		"def": {"stiff": stiff, "stiff_tip": stiff * 0.55, "damp": 0.8, "grav": 0.6, "drag": 0.8, "air": 0.22, "follow": 0.6 if sel.is_empty() else 0.95, "col_r": 0.025 if sel.is_empty() else 0.04, "col_from": 1}})
 	if sc.is_empty():
 		return {}
 	var defs: Array = sc["defs"]
@@ -3243,8 +3335,9 @@ static func _build_dyn_garment(mesh: ArrayMesh, center: Vector3, root_y: float, 
 	var per = bones.size() / maxi(v.size(), 1)
 	var nbones = bones.duplicate()
 	var nweights = weights.duplicate()
-	for i in v.size():
-		var res: Array = asg.call(i, 0)
+	for j in (sv.size()):
+		var i: int = sel[j] if not sel.is_empty() else j
+		var res: Array = asg.call(j, 0)
 		if res.is_empty():
 			continue
 		var ent = {}
@@ -13896,6 +13989,7 @@ func set_sage(kind: int) -> void:
 
 
 func set_dojutsu_eyes(kind_r: int, lvl_r: int, kind_l: int, lvl_l: int, veins := false) -> void:
+	_eye_kinds = Vector2i(kind_r, kind_l)
 	_set_eye_trails(kind_r, kind_l)
 	if sclera_mat:
 		var rc = Color(0.74, 0.66, 0.92)
@@ -13950,6 +14044,105 @@ func _set_eye_trails(kind_r: int, kind_l: int) -> void:
 		_eye_trails.append(ba)
 
 
+## Mangekyō bedeli (kanon: Itachi / Sasuke / Kakashi Amaterasu, Tsukuyomi, Kamui sonrası): Ebedi olmayan Mangekyō ile göz tekniği
+## kullanınca o gözden yanağa kan süzülür. Jutsu.execute her atan için çağırır (oyuncu ve NPC aynı kural); Ebedi Mangekyō (5) kanamaz.
+var _eye_kinds := Vector2i.ZERO
+var _tears := {}   # taraf -> [düğüm, tween]
+const TEAR_SH := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_opaque;
+uniform float grow = 0.0;
+uniform float fade = 1.0;
+void vertex() {
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	v.z += 0.006;   // yanağın yüzeyinde kalsın (deriye gömülmesin)
+	POSITION = PROJECTION_MATRIX * v;
+}
+void fragment() {
+	float t = UV.y;
+	if (t > grow) discard;
+	float w = abs(UV.x - 0.5) * 2.0;
+	float hw = mix(0.55, 0.28, t) + 0.7 * smoothstep(grow - 0.09, grow, t) * smoothstep(0.15, 0.4, grow);   // süzülen iz incelir, ucunda damla
+	if (w > min(hw, 1.0)) discard;
+	vec3 c = mix(vec3(0.42, 0.01, 0.03), vec3(0.24, 0.0, 0.015), t * 0.7);
+	c = mix(c, vec3(0.85, 0.25, 0.25), (1.0 - smoothstep(0.0, 0.35, w)) * 0.25);   // ıslak parlama
+	ALBEDO = c;
+	if (fade < 0.999 && fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) > fade) discard;
+}
+"""
+static var _tear_shader: Shader
+
+
+func ms_strain_tear() -> void:
+	for side in [-1.0, 1.0]:
+		var k: int = _eye_kinds.x if side < 0.0 else _eye_kinds.y
+		if k == 4:
+			blood_tear(side)
+
+
+func blood_tear(side: float, dur := 9.0) -> void:
+	if skel == null or skel.find_bone("Head") < 0 or not is_inside_tree():
+		return
+	var old = _tears.get(side)
+	if old is Array and is_instance_valid(old[0]):
+		# zaten akıyor: süreyi tazele
+		if old[1] is Tween and (old[1] as Tween).is_valid():
+			(old[1] as Tween).kill()
+		var mt0: ShaderMaterial = (old[0].get_child(0).get_child(0) as MeshInstance3D).material_override
+		mt0.set_shader_parameter("fade", 1.0)
+		var tw0 = create_tween()
+		tw0.tween_interval(dur)
+		tw0.tween_method(func(x): mt0.set_shader_parameter("fade", x), 1.0, 0.0, 1.5)
+		tw0.tween_callback(old[0].queue_free)
+		old[1] = tw0
+		return
+	# gözün alt kapağı: iris merkezi (yüz modelinden), yoksa göz merkezi + yarım göz aralığı
+	var ic: Vector3 = eye_center_model + Vector3(side * eye_half * 1.0, 0, 0)   # model uzayında sağ göz -x (görüntüyle ölçüldü)
+	for v in eye_iris_model:
+		if signf((v as Vector3).x - eye_center_model.x) == side:
+			ic = v
+	var start := ic + Vector3(side * eye_half * 0.1, -eye_half * 0.24, 0.002)
+	var L: float = 0.034 * age_scale
+	var W: float = 0.0055 * age_scale
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var N := 14
+	var pts := []
+	for i in N + 1:
+		var t := float(i) / N
+		# yanak boyunca: aşağı, elmacık kemiğinde hafif öne, dışa doğru çok az kayar
+		pts.append(Vector3(side * (0.0025 * t + 0.0008 * sin(t * 9.0)), -L * t, 0.003 * sin(t * PI)))
+	for i in N:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var t0 := float(i) / N
+		var t1 := float(i + 1) / N
+		var ox := Vector3(W * 0.5, 0, 0)
+		st.set_uv(Vector2(0, t0)); st.add_vertex(a - ox)
+		st.set_uv(Vector2(1, t0)); st.add_vertex(a + ox)
+		st.set_uv(Vector2(1, t1)); st.add_vertex(b + ox)
+		st.set_uv(Vector2(0, t0)); st.add_vertex(a - ox)
+		st.set_uv(Vector2(1, t1)); st.add_vertex(b + ox)
+		st.set_uv(Vector2(0, t1)); st.add_vertex(b - ox)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _tear_shader == null:
+		_tear_shader = Shader.new()
+		_tear_shader.code = TEAR_SH
+	var mt := ShaderMaterial.new()
+	mt.shader = _tear_shader
+	mi.material_override = mt
+	var ba := _attach("Head", Transform3D(Basis.IDENTITY, start))
+	ba.get_child(0).add_child(mi)
+	var tw := create_tween()
+	tw.tween_method(func(x): mt.set_shader_parameter("grow", x), 0.0, 1.0, 1.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(dur)
+	tw.tween_method(func(x): mt.set_shader_parameter("fade", x), 1.0, 0.0, 1.5)
+	tw.tween_callback(ba.queue_free)
+	_tears[side] = [ba, tw]
+
+
 ## Özel Mangekyō desenleri (Eyes.design_vecs ile)
 var _ms_custom := false   # desen dışarıdan verildi (oyuncu): set_dojutsu_eyes kişiye özgü NPC desenini yazmaz
 func set_ms_designs(right: Dictionary, left: Dictionary) -> void:
@@ -13970,6 +14163,8 @@ func set_ms_designs(right: Dictionary, left: Dictionary) -> void:
 		eye_mat.set_shader_parameter("ms_%s_a" % pair[1], v[0])
 		eye_mat.set_shader_parameter("ms_%s_b" % pair[1], v[1])
 		eye_mat.set_shader_parameter("ms_col_%s" % pair[1], v[2])
+		for li in Eyes.LAYER_KEYS.size():   # yerleşim + ek desen katmanları
+			eye_mat.set_shader_parameter("ms_%s_%s" % [pair[1], Eyes.LAYER_KEYS[li]], v[3 + li])
 
 
 ## Göz tekniği görünümü: 0 yok, 1 sharingan, 2 byakugan, 3 ketsuryugan, 4 mangekyō
@@ -14226,7 +14421,7 @@ func _mk_trail(w: Dictionary) -> void:
 ## Yumruk sapın en ucunda (silah sap boyunca kaydırılır); kılıç ucu yere girecekse yerin hemen üstüne kaldırılır.
 func _key_blade_sk(sk: Skeleton3D, blade: Vector3) -> void:
 	for w0 in weapons:
-		if w0["id"] in ["tekko", "chakra_bicak", "pence", "nanato", "katar", "kusari_fundo"] or w0["id"] in ARM_WEAR:
+		if w0["id"] in ["tekko", "tonfa", "chakra_bicak", "pence", "nanato", "katar", "kusari_fundo"] or w0["id"] in ARM_WEAR:   # tonfa: gövde ön kol boyunca (FOREARM_LOCK); bilek çevrilince kol önünde yatay çıkıyordu
 			return   # muşta bıçak / pençe: yumruğa bağlı, bilek silaha göre çevrilmez (kol pozları yeter; pençenin ucu +x,
 			# kılıç gibi +z'yi "blade"e çevirmek sağ eldeki pençeyi yan yatırıyordu, sol el hiç çevrilmiyordu)
 		if w0["id"] == "sai_sol" and n_in_hand(w0):
@@ -14247,7 +14442,7 @@ func _key_blade_sk(sk: Skeleton3D, blade: Vector3) -> void:
 			w["key_pos0"] = GRIP_OFF.get(w["id"], Vector3.ZERO)   # bekleme tutuş kaydırması anahtar animasyona taşınmasın
 			if not w.has("key_basis0"):
 				w["key_basis0"] = n.transform.basis
-		if not w.has("trail") and is_inside_tree() and not w["id"] in ["ei_yumi", "igne_tufegi", "jidanda", "katoringu", "nunoboko", "flail", "kusari_fubo", "cift_tirpan", "nester", "hono_ken", "fujaku", "chakra_oltasi", "kurosawa", "kokuto", "yumi", "arbalet", "fukiya", "sapan", "kunai_hasshaki"]:   # Kokutō: yansımasız kara ağız — parlak iz yok (KokutoFX koyu gölge çizer)
+		if not w.has("trail") and overlay.key_t >= 0.0 and is_inside_tree() and not w["id"] in ["ei_yumi", "igne_tufegi", "jidanda", "katoringu", "nunoboko", "flail", "kusari_fubo", "cift_tirpan", "nester", "hono_ken", "fujaku", "chakra_oltasi", "kurosawa", "kokuto", "yumi", "arbalet", "fukiya", "sapan", "kunai_hasshaki"]:   # Kokutō: yansımasız kara ağız — parlak iz yok (KokutoFX koyu gölge çizer)
 			# iz düğümü ana iş parçacığında kurulur ve sahneye eklenir (bu işlev model iş parçacığında çalışabilir)
 			w["trail"] = null
 			Game.call_deferred_thread_group("run_main", _mk_trail.bind(w))
@@ -14361,6 +14556,8 @@ const STANCE_ID := {"kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hass
 static var TWO_HAND_IDLE := {"kunai_hasshaki": 0.26, "arbalet": 0.3, "raijin": -0.1, "shibuki": 0.2}   # shibuki: sağ el sapın arka ucunda, sol el 0.2 önde (taramada sapa 4 mm oturdu)   # silaha özel duruş
 const STANCE_OF := {"blade": "w_blade", "dual": "w_dual", "sickle": "w_dual", "claw": "w_dual", "sword": "w_sword", "heavy": "w_shoulder", "staff": "w_shoulder", "chain": "w_dual", "fan": "w_fan"}   # kusarigama alçak tek el (omuzda bıçak kafaya değmesin)
 var stance := ""
+var _wbm := ""          # silahlı savaş duruşu kimliği ("wb:aile_duruş"; "" = yok)
+const WeaponBMM = preload("res://scripts/combat/weapon_bm.gd")
 var wstance := "orta"   # silah duruşu (WeaponStance: hafif / orta / ağır); oyuncuda profil, düşmanda kendi seçimi — sahibi yazar
 var rev_grip := false   # ters tutuş (kılıç ailesinde Hafif duruş): ağız serçe parmak tarafından çıkar
 var _rev_k := 0.0       # 0 düz .. 1 ters (elde çevirme geçişi)
@@ -14650,12 +14847,28 @@ func _process(dt: float) -> void:
 		_weapon_process(dt)
 	if overlay:
 		var armed = drawn and not _stowed and not weapons.is_empty()
-		var fon = fight_on and fstyle != "" and not armed and overlay.key_t < 0.0 and current == "idle" and overlay.weights.get("ninja_run", 0.0) < 0.3 and overlay.weights.get("leap", 0.0) < 0.3 and overlay.weights.get("cast", 0.0) < 0.3 and overlay.weights.get("seal", 0.0) < 0.3
-		if fon:
+		var calm: bool = overlay.key_t < 0.0 and current == "idle" and overlay.weights.get("ninja_run", 0.0) < 0.3 and overlay.weights.get("leap", 0.0) < 0.3 and overlay.weights.get("cast", 0.0) < 0.3 and overlay.weights.get("seal", 0.0) < 0.3 and overlay.weights.get("guard", 0.0) < 0.3
+		var fon = fight_on and fstyle != "" and not armed and calm
+		_wbm = ""
+		if armed and calm:
+			# SİLAHLI SAVAŞ DURUŞU (2026-12-06): silah çekili beklerken ailenin + duruşun gövde mekaniği duruşu (sekme ritmi, ağız yönü,
+			# bilek silaha uyar, iki elli silahta sol el sapta). Yürürken / koşarken eski taşıma pozu.
+			var fam := ""
+			var own := ""
+			for id in _rwid():
+				fam = WeaponBMM.stance_family(id)
+				if fam != "":
+					own = WeaponBMM.own_of(id)
+					break
+			if fam != "":
+				_wbm = "wb:%s_%s" % [fam, WeaponStance.valid(wstance)] + ("|" + own if own != "" else "")
+				overlay.fstance_id = _wbm
+				fon = true
+		elif fon:
 			overlay.fstance_id = fstyle if overlay.FSTANCE.has(fstyle) else "temel"
 		overlay.set_pose("fstance", 1.0 if fon else 0.0)
 	if stance != "" and overlay:
-		var on = drawn and not _stowed and overlay.key_t < 0.0 and current in ["idle", "walk", "jog", "run", "air", "fall", "sword_idle"] and overlay.weights.get("ninja_run", 0.0) < 0.5 and overlay.weights.get("leap", 0.0) < 0.3
+		var on = drawn and not _stowed and overlay.key_t < 0.0 and current in ["idle", "walk", "jog", "run", "air", "fall", "sword_idle"] and overlay.weights.get("ninja_run", 0.0) < 0.5 and overlay.weights.get("leap", 0.0) < 0.3 and _wbm == ""
 		# silah duruşu (Hafif / Ağır) kendi bekleme pozunu getirir; duruş değişince eskisi yumuşakça kapanır
 		var stn := _ws_idle()
 		if stn == "":
@@ -14678,10 +14891,13 @@ func _process(dt: float) -> void:
 				elif w["side"] == "Right" and stn == "w_ryote" and n_in_hand(w) and overlay.key_t < 0.0:   # kombo sırasında sol eli kombo yönetir
 					th = w
 					toff = -0.12   # KeyedCombos.TWO_OFF["ken_ryote"] ile aynı: sol el sağ yumruğun altında, kabzanın alt yarısında
+				elif w["side"] == "Right" and _wbm != "" and n_in_hand(w) and overlay.key_t < 0.0 and (_wbm.begins_with("wb:agir") or _wbm.begins_with("wb:asa") or _wbm == "wb:ken_agir") and not WeaponBMM.one_hand(_wbm):
+					th = w   # iki elli silahın savaş duruşu: sol el sapta
+					toff = float(WeaponBMM.TWO_OFF.get(_wbm.substr(3).split("_")[0], 0.32))
 			if th != null:
 				rig.two_hand_node = th["node"]
 				rig.two_hand_off = toff
-				rig.two_hand_w = move_toward(rig.two_hand_w, overlay.weights.get(stn, 0.0), dt * 8.0)
+				rig.two_hand_w = move_toward(rig.two_hand_w, maxf(overlay.weights.get(stn, 0.0), overlay.weights.get("fstance", 0.0) if _wbm != "" else 0.0), dt * 8.0)
 			elif rig.two_hand_w > 0.0 and overlay.key_t < 0.0 and overlay.weights.get("guard", 0.0) <= 0.0 and not _g_two:
 				rig.two_hand_w = move_toward(rig.two_hand_w, 0.0, dt * 8.0)   # iki elli duruştan çıkınca sol el bırakır
 		if overlay.key_t < 0.0:

@@ -871,10 +871,14 @@ static func rinbo_hengoku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var host = _host(pj)
 	_eye_glint(pj, c, LAV, DUR)
 	for i in n:
-		var shadow: MeshInstance3D = null
+		var shadow: Node3D = null
 		if viewer_sees:
-			shadow = _figure("limbo", Color(0.06, 0.05, 0.1, 0.42), Color(0.86, 0.84, 1.0, 0.85))
-			shadow.set_instance_shader_parameter("wob", 0.012)
+			# kanon: Limbo gölgesi kullanıcının KENDİ kopyasıdır (2026-12-06 zort.png: genel silüet oyuncuya benzemiyordu) —
+			# bedenin o anki hâli kara dolgulu, açık konturlu hayalet olarak kopyalanır; model yoksa eski silüet
+			shadow = _caster_ghost(c, Color(0.06, 0.05, 0.1, 0.5), Color(0.86, 0.84, 1.0, 0.85))
+			if shadow == null:
+				shadow = _figure("limbo", Color(0.06, 0.05, 0.1, 0.42), Color(0.86, 0.84, 1.0, 0.85))
+				shadow.set_instance_shader_parameter("wob", 0.012)
 			_put(host, shadow, c.global_position)
 			shadow.scale = Vector3(0.6, 0.05, 0.6)   # bedenden yere sızıp doğrulur
 			shadow.create_tween().tween_property(shadow, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -892,15 +896,66 @@ static func rinbo_hengoku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if is_instance_valid(shadow):
 				var tw = shadow.create_tween()   # gölge bedene döner
 				tw.tween_property(shadow, "global_position", c.global_position if is_instance_valid(c) else shadow.global_position, 0.3)
-				tw.parallel().tween_method(_pf(shadow, "fade"), 1.0, 0.0, 0.3)
+				tw.parallel().tween_method(_pfa(shadow, "fade"), 1.0, 0.0, 0.3)
 				tw.tween_callback(shadow.queue_free))
 	if c is Player:
 		Combat.popup_text(c.global_position + Vector3.UP * 2.6, "Rinbo: %d gölge" % n, Color(0.75, 0.65, 0.95))
 	Sfx.play("genjutsu", tt.global_position, 1.4)
 
 
+## Kullanıcının o anki bedeninin hayalet kopyası (kök: önü -Z, ayak tabanı kökte). Her yüzey ghost gölgelendiricisiyle.
+static func _caster_ghost(c: Node3D, body: Color, edge: Color) -> Node3D:
+	var m = c.get("model")
+	if m == null or not is_instance_valid(m):
+		return null
+	var fd: Vector3 = c.face_dir() if c.has_method("face_dir") else -c.global_basis.z
+	fd.y = 0.0
+	if fd.length() < 0.01:
+		fd = Vector3.FORWARD
+	var frame := Transform3D(Basis.looking_at(fd.normalized(), Vector3.UP), c.global_position)
+	var inv := frame.affine_inverse()
+	var root := Node3D.new()
+	var mat = _mat("ghost", GHOST_SHADER)
+	var n := 0
+	for mi in (m as Node).find_children("*", "MeshInstance3D", true, false):
+		var src := mi as MeshInstance3D
+		if src.mesh == null or not src.is_visible_in_tree():
+			continue
+		var mesh: Mesh = src.mesh
+		if src.skin != null or src.get_node_or_null(src.skeleton) is Skeleton3D:
+			var baked = src.bake_mesh_from_current_skeleton_pose()
+			if baked:
+				mesh = baked
+		var e := _gi(mesh, mat)
+		e.set_instance_shader_parameter("body_col", body)
+		e.set_instance_shader_parameter("edge_col", edge)
+		e.set_instance_shader_parameter("fade", 1.0)
+		e.set_instance_shader_parameter("wob", 0.006)
+		e.transform = inv * src.global_transform
+		root.add_child(e)
+		n += 1
+	if n == 0:
+		root.free()
+		return null
+	return root
+
+
+## Köke bağlı tüm yüzeylerin gölgelendirici değeri (tek yüzeyse kendisi)
+static func _pfa(n: Node3D, pname: String) -> Callable:
+	var w = weakref(n)
+	return func(x: float):
+		var o = w.get_ref()
+		if o == null or not is_instance_valid(o):
+			return
+		if o is GeometryInstance3D:
+			o.set_instance_shader_parameter(pname, x)
+		for ch in (o as Node).get_children():
+			if ch is GeometryInstance3D:
+				ch.set_instance_shader_parameter(pname, x)
+
+
 ## Gölge hamlesi: geriden çekilip hedefe atılır, vuruş noktasında durur
-static func _limbo_lunge(shadow: MeshInstance3D, from: Vector3, dv: Vector3) -> void:
+static func _limbo_lunge(shadow: Node3D, from: Vector3, dv: Vector3) -> void:
 	var flat = Vector3(dv.x, 0, dv.z)
 	shadow.global_position = from - flat * 0.9
 	_face_dir(shadow, flat)

@@ -239,8 +239,11 @@ static func _abstract(p: Dictionary, pl: Dictionary, bonus: float, zone: Diction
 	if randf() < kage_p and not (Kage.is_kage() and vid == Progress.home()):
 		kage_dead = true
 		Kage.kage_killed(vid, false)
+	# Kage ölünce köy düşebilir (2026-12-06 Discord): ezici olmasa da üstün saldıran Kage'yi öldürdüyse
+	if not wipe and kage_dead and ratio >= 1.2 and randf() < 0.35 and not LazyFx.g("VillageFall").down(vid) and OS.get_environment("NOWIPE") != "1":
+		wipe = true
 	var txt: String
-	if randf() < die_p:
+	if randf() < die_p and not wipe:
 		WorldPeople._die(p, "%s saldırısında öldürüldü" % vn)
 		var be = WorldPeople.bingo_of(p)
 		if not be.is_empty():
@@ -361,6 +364,7 @@ static func _enter() -> void:
 		kg.home = q2
 		kg.wander_to = q0
 		(live["allies"] as Array).append(kg)
+		live["kage"] = kg
 
 
 static func _live_tick(dt: float) -> void:
@@ -399,9 +403,12 @@ static func _live_tick(dt: float) -> void:
 			d.state = "chase"
 		else:
 			d.wander_to = e.global_position
+	_march(dt, e)
+	if live.is_empty():
+		return   # köy düştü (sahne bitti)
 	if e.target == null or not is_instance_valid(e.target) or e.target.is_dead():
 		var best: Node3D = null
-		var bd = 90.0
+		var bd = 35.0   # yakındakine döner; uzaktakiler için yürüyüşünü sürdürür (eskiden 90 m)
 		for d in allies + [Game.player]:
 			var dd = e.global_position.distance_to(d.global_position)
 			if dd < bd:
@@ -410,6 +417,69 @@ static func _live_tick(dt: float) -> void:
 		if best != null:
 			e.target = best
 			e.state = "chase"
+
+
+## Saldıran kapıda kalmaz (2026-12-06 Discord iyifiqirovic.png): dövüşmediği anlarda köyün merkezine doğru yürür, yıkım izi
+## peşinden gelir (her ~40 m'de yeni yıkıntı bölgesi). Kage savunurken öldüyse ve saldıran meydana varıp CENTER_HOLD kadar
+## orada kalırsa köy düşer (VillageFall.destroy: oyuncunun köyüyse kamp). Oyuncunun Kage olduğu köy bu yoldan düşmez.
+const CENTER_HOLD := 25.0
+static func _march(dt: float, e: Node3D) -> void:
+	var vid = String(live["vid"])
+	var VF = LazyFx.g("VillageFall")
+	var vc: Vector3 = VF.center(vid)
+	var vr = float(Game.village(vid)["r"])
+	var engaged: bool = e.target != null and is_instance_valid(e.target) and not e.target.is_dead() and e.global_position.distance_to(e.target.global_position) < 35.0
+	live["march_t"] = float(live.get("march_t", 3.0)) - dt
+	var to: Vector3 = vc - e.global_position
+	to.y = 0.0
+	if not engaged and float(live["march_t"]) <= 0.0:
+		live["march_t"] = 4.0
+		if e.target != null and is_instance_valid(e.target) and e.global_position.distance_to(e.target.global_position) > 35.0:
+			e.target = null   # uzaktaki hedefi kovalamaz (havada / çatıda bekleyen oyuncu yürüyüşü durduruyordu): köyün içine yürür
+			e.state = "idle"
+		if to.length() > 12.0:
+			var nxt: Vector3 = Missions.open_ground(e.global_position + to.normalized() * minf(26.0, to.length()), 10.0)
+			e.home = nxt
+			e.wander_to = nxt
+	# yıkım izi saldıranla birlikte ilerler
+	var tr: Array = live.get("trail", [live["zone"]])
+	live["trail"] = tr
+	var lz: Dictionary = tr[tr.size() - 1]
+	if Vector2(e.global_position.x - float(lz["x"]), e.global_position.z - float(lz["z"])).length() > 40.0:
+		var nz = _add_ruin(vid, e.global_position, 38.0, String(e.get("display_name")) if e.get("display_name") != null else "", true)
+		tr.append(nz)
+		if Game.world and Game.world.env and e.global_position.distance_to(Game.player.global_position) < 250.0:
+			Game.world.env.add_shake(0.5)
+	# Kage savunmada düştü mü
+	var kg = live.get("kage")
+	if not bool(live.get("kage_dead", false)) and live.has("kage") and (not is_instance_valid(kg) or kg.is_dead()):   # silinmiş nesne null'a eşit görünür
+		live["kage_dead"] = true
+		Kage.kage_killed(vid, false)
+		Hud.banner(Lang.t("KAGE DÜŞTÜ"), Lang.t("Köyün Kage'si savunurken öldü. Saldıran meydana ulaşırsa köy düşecek!"), Color(1.0, 0.35, 0.3))
+	if to.length() < vr * 0.18:
+		live["center_t"] = float(live.get("center_t", 0.0)) + dt
+		if bool(live.get("kage_dead", false)) and float(live["center_t"]) > CENTER_HOLD and not (Kage.is_kage() and vid == Progress.home()) and not VF.down(vid):
+			var p = WorldPeople.get_p(String(live["who"]))
+			var nm = String(p.get("name", "?"))
+			var lv = live
+			live = {}
+			for z in lv.get("trail", []):
+				D()["ruins"].erase(z)   # parça yıkıntılar tek "tam yıkım" bölgesine katılır
+			for d in lv["allies"]:
+				if is_instance_valid(d) and not d.is_dead():
+					d.queue_free()
+			if is_instance_valid(e):
+				e.queue_free()   # saldıran işini bitirip gider
+			if Game.profile.has("waypoint") and String(Game.profile["waypoint"][3]) == "Olay: Köy Saldırısı":
+				Game.profile.erase("waypoint")
+				Game.profile["track"] = ""
+			if not p.is_empty():
+				WorldAmbition._crime(p, "%s'i yerle bir etti" % WorldPeople.vname(vid))
+				_spoils(p, lv["plan"])
+			VF.destroy(vid, nm)
+			if vid != Progress.home():
+				_announce(vid, "%s YOK OLDU" % WorldPeople.vname(vid).to_upper(), "%s, %s'in meydanına ulaştı ve köyü yerle bir etti." % [nm, WorldPeople.vname(vid)])
+			D()["next"] = Aging.clock() + GAP * randf_range(0.8, 1.4)
 
 
 ## Oyuncu canlı sahnede yenildi: saldırı onsuz sürer ve güçlere göre biter
@@ -426,6 +496,8 @@ static func _live_end(kind: String) -> void:
 	var zone: Dictionary = lv["zone"]
 	zone.erase("live")
 	zone.erase("r_max")
+	for z in lv.get("trail", []):
+		z.erase("live")
 	for d in lv["allies"]:
 		if is_instance_valid(d) and not d.is_dead():
 			d.queue_free()

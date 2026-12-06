@@ -2992,6 +2992,8 @@ static func _ms_editor_fill(box: VBoxContainer, d: Dictionary) -> void:
 	box.add_child(row)
 	var pv = ColorRect.new()
 	pv.custom_minimum_size = Vector2(160, 160)
+	pv.size_flags_vertical = Control.SIZE_SHRINK_CENTER   # yan sütun uzayınca dikine çekilip elips oluyordu (2026-12-06 anz.png): kare kalır
+	pv.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var sm = ShaderMaterial.new()
 	sm.shader = load("res://shaders/ms_preview.gdshader")
 	pv.material = sm
@@ -3001,11 +3003,55 @@ static func _ms_editor_fill(box: VBoxContainer, d: Dictionary) -> void:
 		sm.set_shader_parameter("ms_a", vv[0])
 		sm.set_shader_parameter("ms_b", vv[1])
 		sm.set_shader_parameter("col", vv[2])
+		for li in Eyes.LAYER_KEYS.size():   # ek desen katmanları
+			sm.set_shader_parameter("ms_" + Eyes.LAYER_KEYS[li], vv[3 + li])
 		if Game.player and Game.player.combat and Game.player.combat.modes and Game.player.combat.modes.eyes:
 			Game.player.combat.modes.eyes.refresh_visual()
 	apply_pv.call()
 	var ctl = LazyFx.g("UI").vbox(6)
 	row.add_child(ctl)
+	# katman: ◀ Ana desen / Katman 2 / Katman 3 ▶ (Discord: birden çok sembolü üst üste koyup desen kurmak)
+	var _ms_li: int = clampi(int(d.get("edit_layer", 0)), 0, Eyes.LAYER_MAX)   # düzenlenen katman (0 ana desen), her gözün kendi deseninde
+	var ld: Dictionary = d
+	if _ms_li > 0:
+		if not d.has("layers"):
+			d["layers"] = []
+		while (d["layers"] as Array).size() < Eyes.LAYER_MAX:
+			(d["layers"] as Array).append(Eyes.new_layer())
+		ld = d["layers"][_ms_li - 1]
+	var lr = LazyFx.g("UI").hbox(8)
+	var ll0 = LazyFx.g("UI").label("Katman", 13, LazyFx.g("UI").MUTED)
+	ll0.custom_minimum_size = Vector2(92, 0)
+	lr.add_child(ll0)
+	var lname = LazyFx.g("UI").label("Ana desen" if _ms_li == 0 else "Katman %d" % (_ms_li + 1), 15, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	lname.custom_minimum_size = Vector2(150, 0)
+	var lstep = func(dir: int) -> void:
+		d["edit_layer"] = posmod(_ms_li + dir, Eyes.LAYER_MAX + 1)
+		_ms_editor_fill.call_deferred(box, d)
+	lr.add_child(LazyFx.g("UI").button("◀", func(): lstep.call(-1), 44))
+	lr.add_child(lname)
+	lr.add_child(LazyFx.g("UI").button("▶", func(): lstep.call(1), 44))
+	ctl.add_child(lr)
+	if _ms_li > 0:
+		# kip: ◀ Kapalı / Siyah çizim / Renkli oyma ▶
+		var mr = LazyFx.g("UI").hbox(8)
+		var ml0 = LazyFx.g("UI").label("Kip", 13, LazyFx.g("UI").MUTED)
+		ml0.custom_minimum_size = Vector2(92, 0)
+		mr.add_child(ml0)
+		var mname = LazyFx.g("UI").label("", 15, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+		mname.custom_minimum_size = Vector2(150, 0)
+		var MODES := ["Kapalı", "Siyah çizim", "Renkli oyma", "Siyah kontur"]
+		var upd_m = func() -> void:
+			mname.text = MODES[int(ld.get("mode", 0)) % 4]
+		var mstep = func(dir: int) -> void:
+			ld["mode"] = posmod(int(ld.get("mode", 0)) + dir, 4)
+			upd_m.call()
+			apply_pv.call()
+		mr.add_child(LazyFx.g("UI").button("◀", func(): mstep.call(-1), 44))
+		mr.add_child(mname)
+		mr.add_child(LazyFx.g("UI").button("▶", func(): mstep.call(1), 44))
+		upd_m.call()
+		ctl.add_child(mr)
 	# stil: < Ad (n/N) > oklu seçici
 	var sr = LazyFx.g("UI").hbox(8)
 	var sl0 = LazyFx.g("UI").label("Desen", 13, LazyFx.g("UI").MUTED)
@@ -3014,10 +3060,10 @@ static func _ms_editor_fill(box: VBoxContainer, d: Dictionary) -> void:
 	var name_l = LazyFx.g("UI").label("", 15, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 	name_l.custom_minimum_size = Vector2(150, 0)
 	var upd_name = func() -> void:
-		var st = int(d.get("style", 0)) % MS_STYLES.size()
+		var st = int(ld.get("style", 0)) % MS_STYLES.size()
 		name_l.text = "%s  (%d/%d)" % [MS_STYLES[st], st + 1, MS_STYLES.size()]
 	var step = func(dir: int) -> void:
-		d["style"] = posmod(int(d.get("style", 0)) + dir, MS_STYLES.size())
+		ld["style"] = posmod(int(ld.get("style", 0)) + dir, MS_STYLES.size())
 		upd_name.call()
 		apply_pv.call()
 	sr.add_child(LazyFx.g("UI").button("◀", func(): step.call(-1), 44))
@@ -3028,17 +3074,17 @@ static func _ms_editor_fill(box: VBoxContainer, d: Dictionary) -> void:
 	var slider = func(title: String, key: String, mn: float, mx: float, stp: float) -> void:
 		var hh = LazyFx.g("UI").hbox(8)
 		var l = LazyFx.g("UI").label(title, 13, LazyFx.g("UI").MUTED)
-		l.custom_minimum_size = Vector2(92, 0)
+		l.custom_minimum_size = Vector2(132, 0)
 		hh.add_child(l)
 		var sl = HSlider.new()
 		sl.min_value = mn
 		sl.max_value = mx
 		sl.step = stp
-		sl.value = float(d.get(key, mn))
+		sl.value = float(ld.get(key, mn))
 		sl.custom_minimum_size = Vector2(180, 22)
 		sl.focus_mode = Control.FOCUS_NONE   # ok tuşları kaydırıcıyı değil menüyü gezsin
 		sl.value_changed.connect(func(x):
-			d[key] = x
+			ld[key] = x
 			apply_pv.call())
 		hh.add_child(sl)
 		ctl.add_child(hh)
@@ -3046,9 +3092,17 @@ static func _ms_editor_fill(box: VBoxContainer, d: Dictionary) -> void:
 	slider.call("Kıvrım", "curve", -3.0, 3.0, 0.05)
 	slider.call("Kalınlık", "thick", 0.2, 0.9, 0.01)
 	slider.call("Göz bebeği", "inner", 0.08, 0.4, 0.01)
+	# yerleşim: her katman (ana desen dahil) gözün içinde istenen yere taşınır, döndürülür, büyütülür (Discord 2026-12-06)
+	for kd in [["x", 0.0], ["y", 0.0], ["rot", 0.0], ["size", 1.0 if _ms_li == 0 else 0.7]]:
+		if not ld.has(kd[0]):
+			ld[kd[0]] = kd[1]
+	slider.call("Boyut", "size", 0.1 if _ms_li > 0 else 0.3, 1.4, 0.01)
+	slider.call("Yatay konum", "x", -0.9, 0.9, 0.01)
+	slider.call("Dikey konum", "y", -0.9, 0.9, 0.01)
+	slider.call("Açı", "rot", 0.0, 360.0, 1.0)
 	slider.call("Dönüş hızı", "spin", 0.0, 2.0, 0.05)
 	var tg = LazyFx.g("UI").hbox(6)
-	for opt in [["ring", "Dış halka"], ["invert", "Ters renk"]]:
+	for opt in ([["ring", "Dış halka"], ["invert", "Ters renk"]] if _ms_li == 0 else []):
 		var cb = CheckBox.new()
 		cb.text = opt[1]
 		cb.button_pressed = bool(d.get(opt[0], false))

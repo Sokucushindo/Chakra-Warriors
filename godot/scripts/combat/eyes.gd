@@ -191,7 +191,35 @@ static func design_vecs(d: Dictionary) -> Array:
 	var c: Array = d.get("col", [0.9, 0.05, 0.06])
 	return [Vector4(d.get("style", 0), d.get("blades", 3), d.get("curve", 1.5), d.get("thick", 0.5)),
 		Vector4(d.get("inner", 0.22), 1.0 if d.get("ring", false) else 0.0, 1.0 if d.get("invert", false) else 0.0, d.get("spin", 0.6)),
-		Color(c[0], c[1], c[2])]
+		Color(c[0], c[1], c[2])] + layer_vecs(d)
+
+
+## Ek desen katmanları (en çok 2): her biri {"mode": 0 kapalı / 1 siyah çizim / 2 renkli oyma / 3 siyah kontur, "style", "blades", "curve", "thick",
+## "inner", "size", "spin", "x", "y", "rot"} -> gölgelendirici için LAYER_KEYS sırası
+const LAYER_MAX := 2
+static func new_layer() -> Dictionary:
+	return {"mode": 0, "style": 3, "blades": 3, "curve": 1.0, "thick": 0.5, "inner": 0.18, "size": 0.7, "spin": 0.6}
+
+
+## gölgelendirici adları (design_vecs()[3..] sırasıyla): ana desenin yerleşimi + katman başına a, b, c
+const LAYER_KEYS := ["c", "a2", "b2", "c2", "a3", "b3", "c3"]
+
+
+## yerleşim: (yatay, dikey, açı (rad), boyut); x / y -0.9..0.9 göz yarıçapı oranı, rot derece
+static func _place(l: Dictionary, size_def: float) -> Vector4:
+	return Vector4(float(l.get("x", 0.0)), -float(l.get("y", 0.0)),   # gölgelendiricide +y aşağı: kaydırıcıda + yukarı
+		 deg_to_rad(float(l.get("rot", 0.0))), float(l.get("size", size_def)))
+
+
+static func layer_vecs(d: Dictionary) -> Array:
+	var out := [_place(d, 1.0)]
+	var ls: Array = d.get("layers", [])
+	for i in LAYER_MAX:
+		var l: Dictionary = ls[i] if i < ls.size() and ls[i] is Dictionary else {}
+		out.append(Vector4(l.get("style", 0), l.get("blades", 3), l.get("curve", 1.0), l.get("thick", 0.5)))
+		out.append(Vector4(l.get("inner", 0.18), l.get("mode", 0), 0.0, l.get("spin", 0.6)))
+		out.append(_place(l, 0.7))
+	return out
 
 
 ## Takılı Mangekyō/EMS gözünün desen sözlüğü (yoksa üretip kaydeder)
@@ -701,7 +729,33 @@ func use_skill(side: String) -> void:
 				_genjutsu_gaze(t, 2.5, 15.0)
 			else:
 				_dimension_sight()
+	_eye_mastery(k, side)
 	Sfx.play("genjutsu", p.global_position, 0.8, 0.7)
+
+
+## Göz tuşu teknikleri de ustalık verir (2026-12-06 Discord: Shinra Tensei / Banshō Ten'in kullanınca ustalık gelmiyordu: göz tuşu
+## normal teknik akışından geçmediği için hiç işlenmiyordu). Aynı formül: dal + chakra, kullanım sayısı (lakap) ve görev / sınav sayacı.
+func _eye_mastery(k: int, side: String) -> void:
+	if p != Game.player:
+		return
+	var right := side == "sag"
+	var jid := ""
+	if k == 6:
+		jid = "shinra_tensei" if right else "bansho_ten_in"
+	elif k == 4 or k == 5:
+		var mj = _ms_eye_jutsu(side)
+		jid = "amaterasu" if mj == "" and right else ("tsukuyomi" if mj == "" else ("" if String(mj).begins_with("@") else String(mj)))
+	var jd: Dictionary = Data.jutsu.get(jid, {})
+	var tier: int = int(jd.get("tier", 5 if k >= 4 else 2))
+	var br: String = "genjutsu" if (k in [1, 3, 8] and right) or jid == "tsukuyomi" else LazyFx.g("Mastery").branch_of(jd if not jd.is_empty() else {"category": "dojutsu"})
+	var M = LazyFx.g("Mastery")
+	M.gain(Game.profile, br, 0.3 * (1.0 + tier * 0.35))
+	M.gain(Game.profile, "chakra", float(jd.get("cost", 30)) / 60.0)
+	if jid != "":
+		if not Game.profile.has("jcast"):
+			Game.profile["jcast"] = {}
+		Game.profile["jcast"][jid] = int(Game.profile["jcast"].get(jid, 0)) + 1
+		Progress.on_technique_used(jid)
 
 
 func _enemies_in(r: float) -> Array:
