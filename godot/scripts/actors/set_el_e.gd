@@ -917,8 +917,9 @@ static func _hole(k, keys: Array, sg: float, y: float, ha: float, hy: float, hw:
 
 
 ## Açık bacak / kol: bedenin kendi kalınlığında ten
+## Çıplak uzuv derisi; kolda bilekte incelip gerçek el derisinin altına girer (düz bitince bilekte ten rengi basamak görünüyordu)
 static func _bare(k, l: Dictionary, col: Color, s0 := 0.0, s1 := 1.0) -> void:
-	_lt(k, l, func(_s, _a): return 0.001, func(_s, _a, ins): return col.darkened(0.3) if ins else col, s0, s1, 26, 16)
+	_lt(k, l, func(s, _a): return 0.001 - (_lr(l, float(s)) * 0.9 * smoothstep(0.955, 0.99, float(s)) if not l.get("leg", false) else 0.0), func(_s, _a, ins): return col.darkened(0.3) if ins else col, s0, s1, 26, 16)
 
 
 # ------------------------------------------------------------------ Kumo Kenshi (ref Darui_full_body): koyu kolsuz üst + dik yaka, tek omuzdan verev inen beyaz göğüslük, kalçaya sarılı bez + açık kahve astar kanadı, bol pantolon, bilek sargısı

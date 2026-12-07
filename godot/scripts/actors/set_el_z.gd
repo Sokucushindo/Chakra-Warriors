@@ -153,100 +153,31 @@ static func _mp_on(keys: Array, ff: Callable, a: float, y: float) -> Callable:
 
 ## Tam eldiven: avuç kılıfı + her parmağa kemiğiyle giden kılıf (parmak ucu kapalı)
 static func _glove_full(k, sd: String, col: Color) -> void:
-	var m = k.m
-	var hd: Vector3 = m._bp(sd + "Hand")
-	var el: Vector3 = m._bp(sd + "LowerArm")
-	var d: Vector3 = (hd - el).normalized()
-	var w := (Vector3.BACK - d * d.dot(Vector3.BACK)).normalized()
-	var t := d.cross(w).normalized()
-	var skin_h := [[sd + "Hand", 1.0]]
-	var V0: PackedVector3Array = (k.c["V"] as PackedVector3Array).slice(0, int(k.c.get("nbody", (k.c["V"] as PackedVector3Array).size())))   # yalnız beden
-	var near := PackedVector3Array()
-	for q: Vector3 in V0:
-		if q.distance_to(hd) < 0.2:
-			near.append(q)
-	# avuç kılıfı: elin kendi köşelerinden ölçülür, parmak köküne kadar sarar
-	var hs := [-0.03, -0.012, 0.004, 0.02, 0.034, 0.046, 0.054]
-	var nb := 18
-	var rad := []
-	for h in hs:
-		var ro := []
-		ro.resize(nb)
-		ro.fill(0.0)
-		rad.append(ro)
-	for q: Vector3 in near:
-		var rel := q - hd
-		var h0 := rel.dot(d)
-		if h0 < -0.045 or h0 > 0.075:
-			continue
-		var x := rel.dot(w)
-		var y := rel.dot(t)
-		var r0 := sqrt(x * x + y * y)
-		if r0 > 0.08:
-			continue
-		var bi: int = posmod(int(round((atan2(y, x) + PI) / TAU * nb)), nb)
-		for j in hs.size():
-			if absf(h0 - float(hs[j])) < 0.012:
-				rad[j][bi] = maxf(rad[j][bi], r0)
-	var rows := []
-	for j in hs.size():
-		var src: Array = rad[j]
-		var ro := []
-		for i in nb:
-			var a := TAU * i / nb - PI
-			var best: float = maxf(float(src[i]), maxf(float(src[(i + 1) % nb]), float(src[(i + nb - 1) % nb])) * 0.96)
-			var e_max: float = 1.0 / sqrt(pow(cos(a) / 0.042, 2.0) + pow(sin(a) / 0.026, 2.0))   # gerçek avuç (başparmak dışarı taşıyıp eldiveni kutuya çeviriyordu)
-			var e_min: float = 1.0 / sqrt(pow(cos(a) / 0.03, 2.0) + pow(sin(a) / 0.018, 2.0))
-			best = clampf(best, e_min, e_max)
-			var rr: float = best + 0.0028
-			ro.append(hd + d * float(hs[j]) + w * cos(a) * rr + t * sin(a) * rr)
-		rows.append(ro)
-	var sk_rows := []
-	for j in hs.size():
-		var hj: float = hs[j]
-		sk_rows.append(skin_h if hj > -0.005 else [[sd + "Hand", 0.6], [sd + "LowerArm", 0.4]])
-	k.grid(rows, true, func(i, j, _p): return col.darkened(0.12 * float((i + j) % 5 == 0)), func(_i, j, _p): return sk_rows[j])
-	# parmaklar
+	k.c["fh_" + sd] = true   # tam eldiven: altındaki el derisi çizilmez (set_el.build hand_box)
+	# avuç kılıfı: elin kendi kesitinden (merkez + yarıçap, k.hand_shell; kemik eksenine kurulunca elden yana kayıyordu), parmak köküne kadar
+	var kn: float = k.knuckle_h(sd)
+	var hs := [-0.03, -0.012, 0.004, kn * 0.3, kn * 0.55, kn * 0.78, kn + 0.004, kn + 0.016, kn + 0.026]
+	var hsh: Dictionary = k.hand_shell(sd, hs, 18, 0.005, 0.002, 0.0045)
+	if hsh.is_empty():
+		return
+	k.grid(hsh["rows"], true, func(i, j, _p): return col.darkened(0.12 * float((i + j) % 5 == 0)), hsh["skin"])
+	k.glove_thumb(sd, col, 0.75, 0.005)   # başparmak kökü (tenar) kalın kılıf: kök derisi avuçla başparmak arasından çıkıyordu
+	# parmaklar: her parmağın kendi köşelerinden (k.finger_fit: merkez kayması + yarıçap + gerçek uç)
 	for f in ["Thumb", "Index", "Middle", "Ring", "Little"]:
-		var segs: Array = ["Metacarpal", "Proximal", "Distal"] if f == "Thumb" else ["Proximal", "Intermediate", "Distal"]
-		var pts := []
-		var bones := []
-		for sn in segs:
-			var bn: String = sd + f + String(sn)
-			if m.skel.find_bone(bn) < 0:
-				pts = []
-				break
-			pts.append(m._bp(bn))
-			bones.append(bn)
-		if pts.size() < 3:
+		var ff: Dictionary = k.finger_fit(sd, f)
+		if ff.is_empty():
 			continue
-		var dl: Vector3 = (pts[2] as Vector3) - (pts[1] as Vector3)
-		var tip: Vector3 = (pts[2] as Vector3) + dl.normalized() * clampf(dl.length() * 0.95, 0.014, 0.026)
-		pts.append(tip)
-		# yarıçap: o parmağın kendi köşelerinden
-		var rs := []
-		for si in 3:
-			var a3: Vector3 = pts[si]
-			var b3: Vector3 = pts[si + 1]
-			var ab := b3 - a3
-			var sum := 0.0
-			var cnt := 0
-			for q: Vector3 in near:
-				var tt := (q - a3).dot(ab) / maxf(1e-6, ab.length_squared())
-				if tt < 0.1 or tt > 0.9:
-					continue
-				var dd := (q - a3 - ab * tt).length()
-				if dd < 0.014:
-					sum += dd
-					cnt += 1
-			rs.append(clampf(sum / maxf(1, cnt) * 1.25, 0.0055, 0.011) if cnt > 0 else 0.008)
-		var r0: float = rs[0]
-		var r1: float = rs[1]
-		var r2: float = rs[2]
-		if f == "Thumb":
-			pts[0] = (pts[0] as Vector3).lerp(pts[1], 0.35)
-		var prof := [[0.0, r0 + 0.0024], [0.34, r1 + 0.0022], [0.68, r2 + 0.002], [0.9, r2 * 0.8 + 0.0016], [1.0, r2 * 0.25]]
-		k.tube(pts, bones, prof, func(tt, _a, ins): return col.darkened(0.3) if ins else col.lightened(0.04 * float(tt > 0.85)), 10, 8, false)
+		var pts: Array = (ff["pts"] as Array).duplicate()
+		var bones: Array = (ff["bones"] as Array).duplicate()
+		var r0: float = ff["rs"][0] * (1.25 if f == "Thumb" else 1.0)   # başparmak eklemi bükülünce kılıftan çıkıyordu
+		var r1: float = ff["rs"][1] * (1.25 if f == "Thumb" else 1.0)
+		var r2: float = ff["rs"][2] * (1.15 if f == "Thumb" else 1.0)   # başparmak ucu dolgun (yastığı kılıftan çıkıyordu)
+		# kılıf eklemin gerisinden (avucun içinden) başlar: parmak bükülünce eklem derisi avuç kılıfıyla parmak kılıfı arasından çıkıyordu
+		var d0: Vector3 = ((pts[1] as Vector3) - (pts[0] as Vector3)).normalized()
+		pts.push_front((pts[0] as Vector3) - d0 * (0.012 if f != "Thumb" else 0.006))
+		bones.push_front(sd + "Hand" if f != "Thumb" else String(bones[0]))
+		var prof := [[0.0, r0 + 0.0065], [0.2, r0 + 0.0075], [0.4, r0 + 0.0042], [0.56, r1 + 0.0032], [0.75, r2 + 0.0038], [0.9, r2 + 0.0038], [0.95, r2 * 0.9 + 0.0035], [0.985, r2 * 0.55 + 0.002], [1.0, 0.0]]   # uç kapalı (açık uçtan parmak ucu derisi görünüyordu)
+		k.tube(pts, bones, prof, func(tt, _a, ins): return col.darkened(0.3) if ins else col.lightened(0.04 * float(tt > 0.85)), 12, 10, false)
 
 
 ## Uzun eldiven (kol tüpü s0'dan bileğe) + el

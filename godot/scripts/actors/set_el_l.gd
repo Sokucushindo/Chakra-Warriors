@@ -967,6 +967,7 @@ static func _joki(k) -> void:
 			return red.darkened((1.0 - pow(float(seg.call(s)), 0.5)) * 0.55 + (0.12 if cos(a * 18.0) < -0.5 else 0.0)), 0.0, 0.73, 76, 36, 0.04)
 		_lt(k, l, func(s, a): return 0.012 + 0.016 * smoothstep(0.86, 0.68, s) + 0.002 * sin(a * 3.0 + s * 20.0), func(s, _a, ins):
 			return blk.darkened(0.4) if ins else (blk.lightened(0.09) if s < 0.7 else blk), 0.66, 1.0, 14, 20, 0.03)
+		load("res://scripts/actors/set_el_z.gd")._glove_full(k, "Left" if lk == "aL" else "Right", blk)   # ref Han_1 / steam_armour_anime: kalın koyu tam eldiven (eskiden bilekte bitiyordu)
 	# paça: gri, baldırda toplanır; ip sargı
 	for lk in ["lL", "lR"]:
 		var l: Dictionary = b[lk]

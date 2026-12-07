@@ -525,6 +525,7 @@ func _ensure_hideout() -> void:
 		d.global_position = dp
 		if k == 0:
 			Spawner.maruta_near(_hideout_node, dp + fx * 3.0)
+	_org_guards(mouth, fz, fx)
 	# eski kayıt: sığınakta tanıştığın (yeri kaydedilmemiş) kaçaklar ateş başına yerleşir
 	for fid0 in LazyFx.g("Friends").all():
 		var f0: Dictionary = LazyFx.g("Friends").all()[fid0]
@@ -554,6 +555,37 @@ func _ensure_hideout() -> void:
 		q2.y = Game.ground_height(q2.x, q2.z)
 		vg.global_position = q2
 		vg.home = q2
+
+
+## Kendi örgütünün sığınağında kapı nöbeti (2026-12-07 Discord: "Kekkei no Mori'nin de Akatsuki gibi dışarıda 2 nöbetçisi olsun"):
+## örgütün gerçek üyelerinden (WorldPeople) en çok ikisi mağara ağzının iki yanında ayakta durur. Lider sensin: dosttur, saldırmaz;
+## sen saldırırsan karşılık verir. Ölen / ayrılan üye nöbetten düşer (members yalnız yaşayanları verir).
+func _org_guards(mouth: Vector3, fz: Vector3, fx: Vector3) -> void:
+	var PO = LazyFx.g("PlayerOrg")
+	if not PO.exists():
+		return
+	var ms: Array = PO.members()
+	ms.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))   # kapıyı en güçlüleri tutar
+	var n := 0
+	for p in ms:
+		if n >= 2:
+			break
+		var a: Dictionary = WorldPeople.arch_of(p)
+		a.erase("world_person")   # nöbet yeri burası (dünyadaki konumuna taşınmasın)
+		a["respawn"] = false
+		var e := Enemy.new()
+		e.setup(a)
+		_hideout_node.add_child(e)
+		var q: Vector3 = mouth + fz * 3.0 + fx * (3.6 if n == 0 else -3.6)
+		q.y = Game.ground_height(q.x, q.z)
+		e.global_position = q
+		e.home = q
+		e.wander_to = q
+		e.team = "neutral"
+		e.set_meta("porg_guard", String(p["id"]))
+		e.set_meta("post", true)   # gezinmez: nöbet yerinde durur
+		e.rotation.y = atan2(fz.x, fz.z)   # dışarıya, yaklaşanlara bakar
+		n += 1
 
 
 const ROGUE_KINDS := ["rogue_broker", "rogue_tailor", "rogue_weapons", "rogue_scrolls", "rogue_summoner", "rogue_surgeon"]

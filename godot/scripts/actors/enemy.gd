@@ -1440,7 +1440,7 @@ func _swing_keyed(wid: String) -> void:
 		var wn: Node3D = model.weapons[0]["node"]
 		rig.two_hand_node = wn
 		rig.two_hand_off = KEYED.two_off(wid)
-		var otw = get_meta("two_tw", null)
+		var otw = get_meta("two_tw") if has_meta("two_tw") else null   # varsayılan null "değer yok" sayılıp hata yazıyordu
 		if otw is Tween and (otw as Tween).is_valid():
 			(otw as Tween).kill()   # önceki adımın bırakışı yeni adımda eli saptan koparmasın (oyuncuyla aynı)
 		var tw = model.create_tween()

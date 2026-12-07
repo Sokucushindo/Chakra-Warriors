@@ -81,7 +81,8 @@ static func _long_mitt(k, sd: String, ar: Dictionary, s0: float, col: Color, sv:
 	P._lt(k, ar, gf, func(s, a, ins):
 		if ins:
 			return col.darkened(0.35)
-		return P._fs(col, float(gf.call(float(s), float(a))) - 0.003, 16.0).lightened(0.05 * float(float(s) < s0 + 0.018)), s0, 0.958, 28, 18, 0.012)
+		return P._fs(col, float(gf.call(float(s), float(a))) - 0.003, 16.0).lightened(0.05 * float(float(s) < s0 + 0.018)), s0, 0.97, 28, 18, 0.012)
+	k.fingerless(sd, col)   # parmaksız: avuç + başparmak ağzı (eskiden yalnız bileğe iniyordu, el çıplaktı)
 	return gf
 
 

@@ -780,6 +780,8 @@ func on_technique_used(id: String) -> void:
 
 
 func on_player_died() -> void:
+	if Game.player and is_instance_valid(Game.player):
+		Game.player._death_sent = true   # aynı düşüş için ikinci kez işlenmesin (Player._physics_process yedek tetiği)
 	if Cheats.on("god") and Game.player:   # hile: ölümsüzlük (can düşüren her yol buraya gelir)
 		Game.player.hp = Game.player.max_hp
 		return

@@ -1,5 +1,6 @@
 class_name Player
 extends CharacterBody3D
+var _death_sent := false   # can 0: ölüm akışı bu düşüş için işlendi
 const OccGuard = preload("res://scripts/world/occ_guard.gd")
 ## Oyuncu: Shinobi Striker tarzı parkur + Storm tarzı dövüş girişleri.
 ## Ctrl/Space: zıpla, havada çift zıplama, duvarda -> duvardan sek.  Shift: ninja koşusu / havada dash.
@@ -663,7 +664,14 @@ func _physics_process(dt: float) -> void:
 	if hp <= 0.0:
 		if not has_meta("dying"):   # ölüm ara sahnesi pozları kendisi verir
 			model.play("death", 0.1)
+		# can darbe dışı bir yoldan bittiyse (zehir, Kapı bedeli, pelerin yanığı, klan bedeli...) ölüm akışı da bir kez işlenir
+		# (2026-12-07 oyuncu: "yere düşüp duruyor ama ölmüyor": yalnız düşme pozu çalıyor, ölüm sahnesi / hastane hiç gelmiyordu)
+		if not _death_sent and not has_meta("dying") and not is_instance_valid(DeathScene.cur):
+			_death_sent = true
+			if not LazyFx.g("ClanMech").try_extra_life():
+				Progress.on_player_died()
 		return
+	_death_sent = false
 	_update_leap_charge(dt)
 	if fly_src != "":
 		_fly_move(dt)

@@ -269,57 +269,26 @@ static func _holster(k, l: Dictionary, pf: Callable, st: Color, box: Color) -> v
 
 ## Parmaksız eldiven: bilek kolluğu + el sırtı
 static func _glove(k, sd: String, ar: Dictionary, col: Color) -> void:
-	var m = k.m
-	var hd: Vector3 = m._bp(sd + "Hand")
-	var el: Vector3 = m._bp(sd + "LowerArm")
-	var d: Vector3 = (hd - el).normalized()
 	P._lt(k, ar, func(s, _a): return 0.0125 + 0.004 * smoothstep(0.93, 0.985, s), func(_s, _a, ins): return col.darkened(0.4) if ins else col, 0.9, 0.99, 6, 18)
-	var w := (Vector3.BACK - d * d.dot(Vector3.BACK)).normalized()
-	var t := d.cross(w).normalized()
 	var skin_h := [[sd + "Hand", 1.0]]
-	# avuç kılıfı: elin kendi köşelerinden ölçülür, parmak köküne kadar sarar
-	var hs := [-0.014, 0.004, 0.02, 0.034, 0.046, 0.052]
-	var nb := 16
-	var V: PackedVector3Array = (k.c["V"] as PackedVector3Array).slice(0, int(k.c.get("nbody", (k.c["V"] as PackedVector3Array).size())))   # yalnız beden (alttaki eski giysi ölçüyü şişiriyordu)
-	var rad := []
-	for h in hs:
-		var ro := []
-		ro.resize(nb)
-		ro.fill(0.0)
-		rad.append(ro)
-	for q: Vector3 in V:
-		var rel := q - hd
-		var h0 := rel.dot(d)
-		if h0 < -0.03 or h0 > 0.075:
-			continue
-		var x := rel.dot(w)
-		var y := rel.dot(t)
-		var r0 := sqrt(x * x + y * y)
-		if r0 > 0.08:
-			continue
-		var bi: int = posmod(int(round((atan2(y, x) + PI) / TAU * nb)), nb)
-		for j in hs.size():
-			if absf(h0 - float(hs[j])) < 0.014:
-				rad[j][bi] = maxf(rad[j][bi], r0)
-	var rows := []
-	for j in hs.size():
-		var src: Array = rad[j]
-		var ro := []
-		for i in nb:
-			var a := TAU * i / nb - PI
-			var best: float = maxf(float(src[i]), maxf(float(src[(i + 1) % nb]), float(src[(i + nb - 1) % nb])) * 0.96)
-			var e_max: float = 1.0 / sqrt(pow(cos(a) / 0.042, 2.0) + pow(sin(a) / 0.026, 2.0))   # gerçek avuç
-			var e_min: float = 1.0 / sqrt(pow(cos(a) / 0.036, 2.0) + pow(sin(a) / 0.02, 2.0))
-			best = clampf(best, e_min, e_max)
-			var rr: float = best + (0.0035 if j < hs.size() - 1 else -0.002)
-			ro.append(hd + d * float(hs[j]) + w * cos(a) * rr + t * sin(a) * rr)
-		rows.append(ro)
-	k.grid(rows, true, func(_i, j, _p): return col.darkened(0.3) if j >= 4 else col, func(_i, _j, _p): return skin_h)
-	# el sırtı metal plaka
+	# avuç kılıfı + başparmak ağzı: elin kendi kesitinden (set_el.gd hand_shell)
+	var hsh: Dictionary = k.fingerless(sd, col)
+	if hsh.is_empty():
+		return
+	var hs: Array = hsh["hs"]
+	# el sırtı metal plaka: el sırtının ortasına (ölçülen merkez + üst yarıçap)
+	var d: Vector3 = hsh["d"]
+	var w: Vector3 = hsh["w"]
+	var t: Vector3 = hsh["t"]
+	var hd: Vector3 = hsh["hd"]
+	var jp := 3
+	var cj: Vector2 = hsh["ctr"][jp]
+	var nb := 18
 	var o2 := (t if t.y > 0.0 else -t)
 	var top_i: int = posmod(int(round((PI * (0.5 if t.y > 0.0 else -0.5) + PI) / TAU * nb)), nb)
-	var lift: float = maxf(0.016, float(rad[2][top_i]))
-	P._boxr(k, hd + d * 0.03 + o2 * (lift + 0.005), w * 0.021, d * 0.018, o2 * 0.0028, Color(0.66, 0.68, 0.72), skin_h, 0.25)
+	var lift: float = float(hsh["rad"][jp][top_i])
+	var c0: Vector3 = hd + d * float(hs[jp]) + w * cj.x + t * cj.y
+	P._boxr(k, c0 + o2 * (lift + 0.0045), w * 0.021, d * 0.018, o2 * 0.0028, Color(0.66, 0.68, 0.72), skin_h, 0.25)
 
 
 # ------------------------------------------------------------------ çizim parçaları

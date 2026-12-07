@@ -129,20 +129,32 @@ static func _boot(k, le: Dictionary, s0: float, col: Color, strap: Color) -> Cal
 
 ## El sargısı: el sırtını ve avucu saran eğik turlar (parmaklar açık)
 static func _hand_wrap(k, sd: String, col: Color) -> void:
-	var hd: Vector3 = k.m._bp(sd + "Hand")
-	var el: Vector3 = k.m._bp(sd + "LowerArm")
-	var d: Vector3 = (hd - el).normalized()
-	var w: Vector3 = (Vector3.BACK - d * d.dot(Vector3.BACK)).normalized()
-	var ri: Vector3 = (-d).cross(w).normalized()
-	var prof := [[-0.04, 0.03, 0.028], [-0.012, 0.031, 0.026], [0.02, 0.043, 0.025], [0.055, 0.051, 0.024], [0.08, 0.051, 0.022]]
-	var at := func(x: float) -> Vector2:
-		for i in prof.size() - 1:
-			if x <= float(prof[i + 1][0]):
-				var t: float = clampf(inverse_lerp(float(prof[i][0]), float(prof[i + 1][0]), x), 0.0, 1.0)
-				return Vector2(lerpf(prof[i][1], prof[i + 1][1], t), lerpf(prof[i][2], prof[i + 1][2], t))
-		return Vector2(prof[prof.size() - 1][1], prof[prof.size() - 1][2])
+	# turlar elin KENDİ kesitine oturur (k.hand_shell: el modeli kemik ekseninde değil; sabit ölçüyle kemiğe kurulunca sargı elden kayıp havada duruyordu)
+	var kn: float = k.knuckle_h(sd)
+	var hs := []
+	for q in 9:
+		hs.append(lerpf(-0.04, kn - 0.006, float(q) / 8.0))
+	var hsh: Dictionary = k.hand_shell(sd, hs, 18, 0.0)
+	if hsh.is_empty():
+		return
+	var d: Vector3 = hsh["d"]
+	var w: Vector3 = hsh["w"]
+	var t: Vector3 = hsh["t"]
+	var hd: Vector3 = hsh["hd"]
+	var skf: Callable = hsh["skin"]
+	var at := func(x: float, a: float) -> Vector3:   # x uzaklığında, a açısında: merkez + yarıçap (dilimler arası ara değer)
+		var f: float = clampf(inverse_lerp(float(hs[0]), float(hs[hs.size() - 1]), x), 0.0, 1.0) * (hs.size() - 1)
+		var j0: int = mini(int(floor(f)), hs.size() - 2)
+		var u: float = f - j0
+		var cc: Vector2 = (hsh["ctr"][j0] as Vector2).lerp(hsh["ctr"][j0 + 1], u)
+		var fi: float = (a + PI) / TAU * 18.0
+		var i0: int = int(floor(fi)) % 18
+		var i1: int = (i0 + 1) % 18
+		var r0: float = lerpf(float(hsh["rad"][j0][i0]), float(hsh["rad"][j0][i1]), fi - floor(fi))
+		var r1: float = lerpf(float(hsh["rad"][j0 + 1][i0]), float(hsh["rad"][j0 + 1][i1]), fi - floor(fi))
+		return Vector3(cc.x, cc.y, lerpf(r0, r1, u))
 	for i in 7:
-		var x0: float = lerpf(-0.03, 0.066, float(i) / 6.0)
+		var x0: float = lerpf(-0.03, kn - 0.014, float(i) / 6.0)
 		var rows := []
 		for j in 4:
 			var v := float(j) / 3.0
@@ -150,13 +162,13 @@ static func _hand_wrap(k, sd: String, col: Color) -> void:
 			for q in 18:
 				var a := TAU * q / 18.0 - PI
 				var x: float = x0 + lerpf(-0.0075, 0.0075, v) + 0.006 * sin(a + float(i) * 1.3)
-				var e: Vector2 = at.call(x)
+				var e: Vector3 = at.call(x, a)
 				var bl: float = 0.0032 + 0.0018 * sin(v * PI)
-				ro.append(hd + d * x + w * cos(a) * (e.x + bl) + ri * sin(a) * (e.y + bl))
+				ro.append(hd + d * x + w * (e.x + cos(a) * (e.z + bl)) + t * (e.y + sin(a) * (e.z + bl)))
+			ro.reverse()   # yüzler dışa baksın
 			rows.append(ro)
-		var bo := [[sd + "Hand", 1.0]] if x0 > 0.0 else [[sd + "Hand", 0.6], [sd + "LowerArm", 0.4]]
 		var tone: Color = col.darkened(0.06 * float(i % 3))
-		k.grid(rows, true, func(_i, j, _p): return tone.darkened(0.12) if j in [0, 3] else tone, func(_i, _j, _p): return bo)
+		k.grid(rows, true, func(_i, j, _p): return tone.darkened(0.12) if j in [0, 3] else tone, skf)
 
 
 ## Sırt yazısı / desen: mp(u, v, kalkış) üstünde çizgi listesi (kabartma)

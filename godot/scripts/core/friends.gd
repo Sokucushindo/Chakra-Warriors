@@ -189,6 +189,12 @@ static func look_of(f: Dictionary) -> Dictionary:
 	return o
 
 
+## Tanıştığın kişinin kendi kıyafet seti (kayıtlı görünüşünde)
+static func _raw_set(f: Dictionary) -> String:
+	var v = (f.get("look", {}) as Dictionary).get("set_id")
+	return "" if v == null else String(v)
+
+
 static func _look_raw(f: Dictionary) -> Dictionary:
 	var o = {}
 	var src: Dictionary = f.get("look", {})
@@ -259,6 +265,11 @@ static func options_for(v: Node) -> Array:
 	var id = String(v.get_meta("friend_id", ""))
 	if id != "" and all().has(id):
 		return _friend_opts(id, v)
+	if v.has_meta("act_fid"):   # birlikte yemekte / yürüyüşte olduğun arkadaş: tanışma yok, yalnız birkaç söz
+		var af: Dictionary = all().get(String(v.get_meta("act_fid")), {})
+		if not af.is_empty() and v.has_method("say"):
+			v.say(LazyFx.g("Talk").hello(af), 4.0)
+		return []
 	if v.has_meta("grad_id"):
 		return [{"label": "Kendini tanıt (yeni mezun)", "cb": func(): _meet_grad(v)}]
 	if v.role == "teacher" and v.interior:
@@ -772,9 +783,9 @@ static func _romance_opts(id: String) -> Array:
 		if rm == "flört":
 			var need = []
 			if love < 60:
-				need.append("gönül %d/60" % love)
+				need.append(Lang.t("gönül %d/60") % love)
 			if b < 65:
-				need.append("bağ %d/65" % b)
+				need.append(Lang.t("bağ %d/65") % b)
 			if need.is_empty():
 				opts.append({"label": "Çıkma teklif et ♥", "cb": func():
 					if randf() < clampf((love - 40) / 40.0, 0.3, 0.95):
@@ -793,13 +804,13 @@ static func _romance_opts(id: String) -> Array:
 		var dating = now - float(f.get("since", now))
 		var need2 = []
 		if love < 85:
-			need2.append("gönül %d/85" % love)
+			need2.append(Lang.t("gönül %d/85") % love)
 		if b < 85:
-			need2.append("bağ %d/85" % b)
+			need2.append(Lang.t("bağ %d/85") % b)
 		if dating < 1800.0:
-			need2.append("birlikte %d dk daha" % int((1800.0 - dating) / 60.0))
+			need2.append(Lang.t("birlikte %d dk daha") % int((1800.0 - dating) / 60.0))
 		if spouse_id() != "":
-			need2.append("zaten evlisin")
+			need2.append(Lang.t("zaten evlisin"))
 		if Wedding.pending():
 			if String(pr()["wedding"].get("id", "")) == id:
 				opts.append({"label": "Tören alanını haritada göster 💍", "cb": func(): Wedding.mark()})
@@ -1173,8 +1184,8 @@ static func arch(f: Dictionary) -> Dictionary:
 	if f.get("medic", false):
 		Gear.preview_set_look(L, "set_iryonin")
 		L["set_id"] = "set_iryonin"
-	elif int(f.get("rank", 0)) >= 1:
-		LazyFx.g("Outfits").village_set(L, Progress.home(), int(f.get("rank", 0)) >= 2)
+	elif int(f.get("rank", 0)) >= 1 and _raw_set(f) == "":
+		LazyFx.g("Outfits").village_set(L, Progress.home(), int(f.get("rank", 0)) >= 2)   # kendi seti olan kendi kıyafetinde kalır
 	if String(f.get("weapon", "")) != "":
 		L["weapon_r"] = String(f["weapon"])   # senin verdiğin silah: taşır, çeker, o silahın kombosuyla vurur
 	return a
@@ -1449,7 +1460,9 @@ func _npc_look(id: String) -> Dictionary:
 	if f.get("medic", false):
 		Gear.preview_set_look(lk, "set_iryonin")   # şifacı dost iryō-nin kıyafetiyle
 		lk["set_id"] = "set_iryonin"
-	elif int(f.get("rank", 0)) >= 1:
+	elif int(f.get("rank", 0)) >= 1 and lk.get("set_id") in [null, ""]:
+		# seti olmayan eski kayıt köyünün üniformasını giyer; tanıştığın kıyafeti (klan / jōnin seti) olan kendi kıyafetinde kalır
+		# (2026-12-07 oyuncu: Uchiha jōnin kıyafetliyle tanıştım, konuşunca köy kıyafetine döndü)
 		LazyFx.g("Outfits").village_set(lk, Progress.home(), int(f.get("rank", 0)) >= 2)
 	lk["keep_hair"] = true
 	return lk
@@ -2128,6 +2141,7 @@ static func begin_activity(id: String, kind: String) -> void:
 	var comp = me._spawn_npc(id, start, true)
 	comp.set_meta("act", true)
 	comp.remove_meta("friend_id")   # yoldayken konuşma menüsü açılmasın
+	comp.set_meta("act_fid", id)   # etkinlikteki arkadaş: "Kendini tanıt" çıkmasın (yabancı sanılıp aynı kişiden ikinci tanıdık açılıyordu)
 	if orig:
 		orig.visible = false
 		orig.remove_from_group("talkers")
@@ -2248,6 +2262,7 @@ func _act_arrive() -> void:
 					return
 				n = _spawn_npc(id, Game.player.global_position, false)
 				n.remove_meta("friend_id")
+				n.set_meta("act_fid", id)
 				if is_instance_valid(act["node"]):
 					act["node"].queue_free()
 				act["node"] = n

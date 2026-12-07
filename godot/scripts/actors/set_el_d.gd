@@ -737,8 +737,9 @@ static func _sleeve(k, ar: Dictionary, col: Color, add: float, sv: float, s0 := 
 
 
 ## Çıplak uzuv
+## Çıplak uzuv derisi; kolda bilekte incelip gerçek el derisinin altına girer (düz bitince bilekte ten rengi basamak görünüyordu)
 static func _bare(k, l: Dictionary, skc: Color, s0 := 0.0, s1 := 1.0) -> void:
-	_lt(k, l, func(_s, _a): return 0.001, func(_s, _a, _i): return skc, s0, s1, 24, 16)
+	_lt(k, l, func(s, _a): return 0.001 - (_lr(l, float(s)) * 0.9 * smoothstep(0.955, 0.99, float(s)) if not l.get("leg", false) else 0.0), func(_s, _a, _i): return skc, s0, s1, 24, 16)
 
 
 ## Serbest düşen bez: a0..a1 açı aralığı, jag(u) alt kenar uzaması. Arkası astarlı

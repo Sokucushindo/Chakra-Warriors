@@ -911,8 +911,9 @@ static func _hole(k, keys: Array, sg: float, y: float, ha: float, hy: float, hw:
 
 
 ## Açık bacak / kol: bedenin kendi kalınlığında ten
+## Çıplak uzuv derisi; kolda bilekte incelip gerçek el derisinin altına girer (düz bitince bilekte ten rengi basamak görünüyordu)
 static func _bare(k, l: Dictionary, col: Color, s0 := 0.0, s1 := 1.0) -> void:
-	_lt(k, l, func(_s, _a): return 0.001, func(_s, _a, ins): return col.darkened(0.3) if ins else col, s0, s1, 26, 16)
+	_lt(k, l, func(s, _a): return 0.001 - (_lr(l, float(s)) * 0.9 * smoothstep(0.955, 0.99, float(s)) if not l.get("leg", false) else 0.0), func(_s, _a, ins): return col.darkened(0.3) if ins else col, s0, s1, 26, 16)
 
 
 # ------------------------------------------------------------------ kimono / uzuv yardımcıları
@@ -1634,6 +1635,7 @@ static func _nekomata(k) -> void:
 		_wraps(k, ar, ak + 0.01, 0.92, 15, 0.005, 0.0125, wh, 0.005)
 		# parmaksız eldiven kolluğu
 		_lts(k, ar, func(s, _a): return 0.0095 + 0.003 * smoothstep(0.93, 1.0, s), func(_s, _a, ins): return gl.darkened(0.4) if ins else gl, func(a): return 0.905 - 0.018 * cos(a), 0.995, 6, 18)
+		k.fingerless(sd, gl)   # ref Yugito_1: parmaksız koyu eldiven avucu ve el sırtını örter (eskiden bilekte bitiyordu)
 		# boncuk dizisi: önkola sarmal
 		var nb := 20
 		for i in nb:

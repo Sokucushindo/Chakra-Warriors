@@ -634,51 +634,8 @@ static func _lpath(k, l: Dictionary, ctrl: Array, liftf: Callable, hw: float, co
 
 ## Eldiven: avucu ve el sırtını saran koyu kılıf (elin kendi köşelerinden ölçülür), bilek ağzı
 static func _mitt(k, sd: String, ar: Dictionary, col: Color) -> void:
-	var m = k.m
-	var hd: Vector3 = m._bp(sd + "Hand")
-	var el: Vector3 = m._bp(sd + "LowerArm")
-	var d: Vector3 = (hd - el).normalized()
 	P._lt(k, ar, func(s, _a): return 0.009 + 0.004 * smoothstep(0.93, 0.985, s), func(_s, _a, ins): return col.darkened(0.4) if ins else col, 0.88, 0.99, 6, 18)
-	var w := (Vector3.BACK - d * d.dot(Vector3.BACK)).normalized()
-	var t := d.cross(w).normalized()
-	var skin_h := [[sd + "Hand", 1.0]]
-	var hs := [-0.014, 0.004, 0.02, 0.034, 0.046, 0.052]
-	var nb := 16
-	var V: PackedVector3Array = (k.c["V"] as PackedVector3Array).slice(0, int(k.c.get("nbody", (k.c["V"] as PackedVector3Array).size())))   # yalnız beden (alttaki eski giysi ölçüyü şişiriyordu)
-	var rad := []
-	for h in hs:
-		var ro := []
-		ro.resize(nb)
-		ro.fill(0.0)
-		rad.append(ro)
-	for q: Vector3 in V:
-		var rel := q - hd
-		var h0 := rel.dot(d)
-		if h0 < -0.03 or h0 > 0.075:
-			continue
-		var x := rel.dot(w)
-		var y := rel.dot(t)
-		var r0 := sqrt(x * x + y * y)
-		if r0 > 0.08:
-			continue
-		var bi: int = posmod(int(round((atan2(y, x) + PI) / TAU * nb)), nb)
-		for j in hs.size():
-			if absf(h0 - float(hs[j])) < 0.014:
-				rad[j][bi] = maxf(rad[j][bi], r0)
-	var rows := []
-	for j in hs.size():
-		var src: Array = rad[j]
-		var ro := []
-		for i in nb:
-			var a := TAU * i / nb - PI
-			var best: float = maxf(float(src[i]), maxf(float(src[(i + 1) % nb]), float(src[(i + nb - 1) % nb])) * 0.96)
-			var e_max: float = 1.0 / sqrt(pow(cos(a) / 0.042, 2.0) + pow(sin(a) / 0.026, 2.0))   # gerçek avuç
-			var e_min: float = 1.0 / sqrt(pow(cos(a) / 0.036, 2.0) + pow(sin(a) / 0.02, 2.0))
-			best = clampf(best, e_min, e_max)
-			var rr: float = best + (0.0035 if j < hs.size() - 1 else -0.002)
-			ro.append(hd + d * float(hs[j]) + w * cos(a) * rr + t * sin(a) * rr)
-		rows.append(ro)
-	k.grid(rows, true, func(_i, j, _p): return col.darkened(0.3) if j >= 4 else col, func(_i, _j, _p): return skin_h)
+	k.fingerless(sd, col)   # avuç kılıfı + başparmak ağzı: elin kendi kesitinden (eskiden kemik eksenine kurulup elden kayıyordu)
 
 
 ## Alev dili: kumaşa oturan sivri uçlu kabartma (dış sarı, iç turuncu)

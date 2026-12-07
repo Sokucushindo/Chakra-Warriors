@@ -938,8 +938,9 @@ static func _hole(k, keys: Array, sg: float, y: float, ha: float, hy: float, hw:
 
 
 ## Açık bacak / kol: bedenin kendi kalınlığında ten
+## Çıplak uzuv derisi; kolda bilekte incelip gerçek el derisinin altına girer (düz bitince bilekte ten rengi basamak görünüyordu)
 static func _bare(k, l: Dictionary, col: Color, s0 := 0.0, s1 := 1.0) -> void:
-	_lt(k, l, func(_s, _a): return 0.001, func(_s, _a, ins): return col.darkened(0.3) if ins else col, s0, s1, 26, 16)
+	_lt(k, l, func(s, _a): return 0.001 - (_lr(l, float(s)) * 0.9 * smoothstep(0.955, 0.99, float(s)) if not l.get("leg", false) else 0.0), func(_s, _a, ins): return col.darkened(0.3) if ins else col, s0, s1, 26, 16)
 
 
 
@@ -1279,6 +1280,7 @@ static func _tetsu_sho(k) -> void:
 		# kol: beyaz dar kolluk, üstüne gri geniş kısa yen, siyah bilek eldiveni
 		_lt(k, ar, func(s, a): return 0.006 + 0.0028 * _lf(float(s), float(a), 1.5), func(_s, _a, ins): return wh.darkened(0.35) if ins else wh.darkened(0.04), 0.42, 0.98, 18, 16)
 		_lt(k, ar, func(_s, _a): return 0.011, func(_s, _a, ins): return bk.darkened(0.3) if ins else bk.lightened(0.05), 0.885, 0.985, 4, 16)
+		load("res://scripts/actors/set_el_z.gd")._glove_full(k, sd, bk)   # ref tetsu/Samurai: koyu tam eldiven (eskiden bilekte bitiyordu)
 		_wide_sleeve(k, ar, {"col": gr, "s1": 0.66, "add": 0.016, "wide": 0.03, "sag": 0.04, "seed": 1.2 if sd == "Left" else 2.6})
 	# kusazuri: ön, iki yan, arka
 	var kk := [_kp(bl, yo - 0.015, 0.05), _kp(hp, H - 0.04, 0.075), [H - 0.32, hp.x + 0.115, hp.y + 0.095, hp.z - 0.1]]
