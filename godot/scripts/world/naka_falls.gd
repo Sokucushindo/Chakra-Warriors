@@ -114,7 +114,7 @@ static func build(b: Builder, decor: Node3D, at: Vector2, cliff_n: float) -> voi
 	fm.mesh = st.commit()
 	fm.material_override = _falls()
 	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fm.visibility_range_end = b.view_dist
+	fm.visibility_range_end = 1400.0   # 2026-12-07: dünya koordinatlı tek parça (AABB merkezi uzak): 700 m kesimi suyu/zemini siliyordu
 	b.root.add_child(fm)
 	# ---- dip göleti: merkez çarpma noktası, güneyde nehrin başına uzanır; kenarı nehir suyuna karışır
 	var imp: Vector3 = grid[ROWS - 1][MID]
@@ -158,7 +158,7 @@ static func build(b: Builder, decor: Node3D, at: Vector2, cliff_n: float) -> voi
 	pm.mesh = ps.commit()
 	pm.material_override = _pool()
 	pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pm.visibility_range_end = b.view_dist
+	pm.visibility_range_end = 1400.0   # 2026-12-07: dünya koordinatlı tek parça (AABB merkezi uzak): 700 m kesimi suyu/zemini siliyordu
 	b.root.add_child(pm)
 	var mid_n = n_imp - (rs - rn) * 0.5
 	var wc = b.w(Vector3(at.x, y_pool, mid_n))

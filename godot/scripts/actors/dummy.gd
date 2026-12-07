@@ -13,6 +13,8 @@ var vis: Node3D
 
 func _ready() -> void:
 	add_to_group("fighters")
+	process_priority = 1000            # konumu yazan tekniklerden sonra çalışsın (yere çakılı kalma)
+	process_physics_priority = 1000
 	# arazi yüksekliği; yükseltilmiş zeminde (teras, avlu döşemesi) verilen yükseklik korunur
 	var g = Game.ground_height(global_position.x, global_position.z)
 	if not has_meta("exam_target") or global_position.y < g:
@@ -70,6 +72,38 @@ func _ready() -> void:
 
 func is_dead() -> bool:
 	return dead
+
+
+## Yere çakılı direk: tutma / çekme / fırlatma teknikleri (hedefin konumunu doğrudan yazar) kuklayı yerinden oynatmaz (2026-12-08 Discord).
+## Çakılı yer ilk fizik karesinde alınır (kuran kod konumu sahneye ekledikten sonra verir).
+var _anchor = null
+
+
+func _hold_anchor() -> void:
+	if _anchor == null:
+		_anchor = global_position
+		set_notify_transform(true)
+	elif global_position != _anchor:
+		global_position = _anchor
+
+
+func _physics_process(_dt: float) -> void:
+	_hold_anchor()
+
+
+func _process(_dt: float) -> void:
+	_hold_anchor()
+
+
+## Konum değişir değişmez (teknik konumu tween / kare işinde yazınca) çakılı yere döner: çekilirken bir kare bile kaymaz
+var _snapping := false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and _anchor != null and not _snapping and is_inside_tree() and global_position != _anchor:
+		_snapping = true
+		global_position = _anchor
+		_snapping = false
 
 
 func face_dir() -> Vector3:

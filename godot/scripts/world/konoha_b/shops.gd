@@ -63,6 +63,8 @@ static func _shop(b: Builder, x: float, nc: float, w: float, d: float, dn: float
 			return _bbq(c)
 		"pharmacy":
 			return _pharmacy(c)
+		"gamble":   # 2026-12-07 kumarhane: Edo kumar hanı (gamble_house.gd, köylerdekiyle aynı ateş cephesi)
+			return load("res://scripts/world/gamble_house.gd")._ext_fire(c, "chohan", true)
 	return _general(c)
 
 

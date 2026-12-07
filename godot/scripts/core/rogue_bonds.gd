@@ -75,7 +75,38 @@ static func yield_to(e: Enemy) -> void:
 			FX.smoke_puff(e.global_position + Vector3.UP, 0.9, 12)
 			e.queue_free()})
 	opts.append({"label": "Bağışla", "cb": func(): if is_instance_valid(e): spare(e)})
+	opts.append({"label": "Dövüşe devam et", "cb": func(): resume_fight(e)})
+	for o in opts:   # bir seçenek seçildi: pencere kapanınca dövüşe dönme (aşağıdaki bekçi) çalışmasın
+		var cb: Callable = o["cb"]
+		o["cb"] = func():
+			if is_instance_valid(e):
+				e.set_meta("yield_done", true)
+			cb.call()
 	Hud.dialog(nm, "Beni öldürecek misin? ...Ya da beni o ödül kâğıdı için teslim mi edeceksin?", opts)
+	_watch_yield(e)
+
+
+## Pencere seçimsiz kapandı (Esc / Kapat): kaçak pes etmiş halde sonsuza dek kalmasın, ayağa kalkıp dövüşe döner (2026-12-08 Discord)
+static func _watch_yield(e: Enemy) -> void:
+	var tree := Game.get_tree()
+	while is_instance_valid(e) and not e.has_meta("yield_done"):
+		await tree.create_timer(0.4).timeout
+		if is_instance_valid(e) and not e.has_meta("yield_done") and not Hud.dialog_open():
+			resume_fight(e)
+			return
+
+
+## Dövüşe geri döner: bir kez pes ettiği için bir daha pes etmez (sonuna kadar dövüşür)
+static func resume_fight(e: Enemy) -> void:
+	if not is_instance_valid(e) or e.dead:
+		return
+	e.set_meta("yield_done", true)
+	e.team = "enemy"
+	e.add_to_group("fighters")
+	e.set_physics_process(true)
+	e.target = Game.player
+	e.state = "chase"
+	Combat.popup_text(e.global_position + Vector3.UP * 2.4, LazyFx.g("Lang").t("Madem öyle... sonuna kadar!"), Color(1, 0.6, 0.5))
 
 
 ## Ad değil unvan mı ("Av-Ninjası", "Konohagakure ANBU", "Kumo Chunin"...): kişi adı yerine geçmesin

@@ -1608,24 +1608,38 @@ static func reverse_summoning_technique(pj, c: Node3D, _t: Node3D) -> void:
 static func kuchiyose_edo_tensei(pj, c: Node3D, t: Node3D) -> void:
 	var d = pj.fwd(c, t)
 	var side = d.cross(Vector3.UP).normalized()
-	var names: Array = []
+	var slots: Array = []   # oyuncu: çağrılacak tabut yuvaları (Kuchiyose > Edo Tensei)
 	if c is Player:
-		var dna: Array = Game.profile.get("edo_dna", [])
-		var vic = null
-		for e in pj.enemies_near(c, c.global_position, 12.0):
-			if e is Enemy and not e is Boss and e.hp <= e.max_hp * 0.35:
-				vic = e
-				break
-		if dna.is_empty():
-			Hud.msg("Edo Tensei: diriltecek bir ölünün DNA'sı yok — güçlü, isimli bir rakibi yen.", Color(0.85, 0.6, 0.45))
+		# 2026-12-08: sözleşme gibi — tabutlara atanmış bedenler; bir kez kurbanla bağlanan beden, kabı dağılana dek hep gelir
+		var ET = LazyFx.g("EdoTensei")
+		var warn := Color(0.85, 0.6, 0.45)
+		if ET.assigned().is_empty():
+			if ET.data()["dna"].is_empty():
+				Hud.msg(LazyFx.g("Lang").t("Edo Tensei: diriltecek bir ölünün DNA'sı yok — güçlü, isimli bir rakibi yen."), warn)
+			else:
+				Hud.msg(LazyFx.g("Lang").t("Edo Tensei: tabutlar boş — Kuchiyose sekmesinden tabutlara DNA ata."), warn)
 			return
-		if vic == null:
-			Hud.msg("Edo Tensei: canlı bir kurban gerek — 12 m içindeki bir düşmanı %35 canın altına indir.", Color(0.85, 0.6, 0.45))
+		var ub: int = ET.first_unbound()
+		if ub != 0:
+			var vic = null
+			for e in pj.enemies_near(c, c.global_position, 12.0):
+				if e is Enemy and not e is Boss and not e.has_meta("edo_id") and e.hp <= e.max_hp * 0.35:
+					vic = e
+					break
+			if vic != null:
+				ET.bind(ub)
+				_flakes(pj, vic.global_position, float(vic.get("height")) if vic.get("height") != null else 1.8, 34)
+				Combat.popup_text(vic.global_position + Vector3.UP * 2.5, LazyFx.g("Lang").t("Kurban: %s için kap oldu") % String(ET.body(ub).get("name", "")), Color(0.85, 0.7, 0.5))
+				vic.hp = 0.0
+				vic.die({"kind": "heavy", "attacker": c})   # kurban mühürlenir: darbe değil (Kawarimi / blok kurtaramaz)
+		slots = ET.ready_slots()
+		if slots.is_empty():
+			if ET.count_out() > 0:
+				ET.recall_all()
+				Hud.msg(LazyFx.g("Lang").t("Edo Tensei: diriltilenler tabutlarına döndü."), Color(0.85, 0.75, 0.6))
+			else:
+				Hud.msg(LazyFx.g("Lang").t("Edo Tensei: bedenin kabı yok — canlı bir kurban gerek: 12 m içindeki bir düşmanı %35 canın altına indir."), warn)
 			return
-		names = dna.slice(maxi(0, dna.size() - 2))
-		_flakes(pj, vic.global_position, float(vic.get("height")) if vic.get("height") != null else 1.8, 34)
-		Combat.popup_text(vic.global_position + Vector3.UP * 2.5, "Kurban: mühür kâğıtları bedeni sardı", Color(0.85, 0.7, 0.5))
-		vic.take_hit({"dmg": 99999.0, "kind": "heavy", "knock": 0.0, "attacker": c})
 	pj.busy(c, 1.2)
 	var fp = c.global_position + d * 4.0
 	var seal = _seal(pj, fp, 5.0, 1, Color(0.62, 0.42, 0.3), 0.6, 1.3, 0.8, randf() * TAU)
@@ -1634,7 +1648,7 @@ static func kuchiyose_edo_tensei(pj, c: Node3D, t: Node3D) -> void:
 	ts.tween_method(_pf(seal, "pit"), 0.0, 1.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pj.shake(0.3)
 	Sfx.play("earth", c.global_position, 0.5)
-	for k in (names.size() if c is Player else 2):
+	for k in (slots.size() if c is Player else 2):
 		var pos = pj.gp(c.global_position + d * 4.0 + side * (k * 2.6 - 1.3))
 		var coffin = pj._edo_coffin(k)
 		pj.scene_add(coffin, pos - Vector3.UP * 2.8)
@@ -1654,15 +1668,18 @@ static func kuchiyose_edo_tensei(pj, c: Node3D, t: Node3D) -> void:
 			_rocks(pj, front, 6, 3.0, Color(0.55, 0.52, 0.5), 0.7, 0.6, 0.6)
 			_flake_swirl(pj, pos + d * 1.2, 12)
 			Sfx.play("earth", pos, 1.2)
+			if c is Player:
+				var eb = LazyFx.g("EdoTensei").spawn(int(slots[k]), c, pos + d * 1.2)
+				if eb != null:
+					Combat.popup_text(pos + Vector3.UP * 3.0, LazyFx.g("Lang").t("%s dirildi") % String(LazyFx.g("EdoTensei").body(LazyFx.g("EdoTensei").slot_id(int(slots[k]))).get("name", "")), Color(0.85, 0.75, 0.6))
+				return
 			var w = EdoWarrior.new()
 			w.team = c.team
 			w.owner_f = c
 			w.look = EdoWarrior.edo_look(k)
-			w.power = (Stats.jutsu_mult(Game.profile) if c is Player else float(c.get("power") if c.get("power") != null else 1.0)) * 1.6
+			w.power = float(c.get("power") if c.get("power") != null else 1.0) * 1.6
 			pj.get_tree().current_scene.add_child(w)
-			w.global_position = pos + d * 1.2
-			if k < names.size():
-				Combat.popup_text(pos + Vector3.UP * 3.0, "%s dirildi" % names[k], Color(0.85, 0.75, 0.6)))
+			w.global_position = pos + d * 1.2)
 		tw.tween_interval(28.0)
 		tw.tween_callback(func(): _dust(pj, pos, 1.8, 7, Color(0.62, 0.56, 0.48, 0.9), 0.7))
 		tw.tween_property(coffin, "global_position", pos - Vector3.UP * 3.0, 0.6)

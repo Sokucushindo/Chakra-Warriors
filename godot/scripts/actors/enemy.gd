@@ -879,7 +879,7 @@ func _patrol(dt: float) -> void:
 	v.y = 0
 	# seni takip eden (takım arkadaşı, Pein bedeni, çağrı): yerine varınca DURUR — eskiden herkes gibi evinin 15 m çevresinde
 	# rastgele gezinti noktası seçiyordu, sen dururken de sürekli dolaşıyorlardı
-	var follower: bool = has_meta("teammate")
+	var follower: bool = has_meta("teammate") or has_meta("post")   # post: nöbet yerinde duran (Akatsuki mağara nöbetçisi)
 	if follower and v.length() < 2.0:
 		wander_to = home
 		step_move(Vector3.ZERO, dt)
@@ -2165,6 +2165,8 @@ static var fallen: Array = []
 
 
 func die(info: Dictionary) -> void:
+	if has_meta("edo_id") and not dead and LazyFx.g("EdoTensei").on_down(self, info):
+		return   # Edo Tensei bedeni ölmez: kâğıt külüne dağılır, kap yıpranır (kap biterse beden yok olur)
 	_charge_end()   # chakra toplarken ölürse aura cesette kalmasın
 	if model and model.get("overlay") and not has_meta("spare") and not has_meta("kidnap"):
 		for pk in model.overlay.targets.keys():   # mühür / blok / duruş katmanları: jutsu ya da toplama ortasında ölen ceset o pozda donuyordu (baga.png)
@@ -2245,12 +2247,7 @@ func die(info: Dictionary) -> void:
 		return   # takım arkadaşı düştü: öldürme sayılmaz (XP, görev sayacı yok), yeniden doğmaz
 	Progress.on_enemy_killed(self)
 	if info.get("attacker") is Player and display_name != "" and (level >= 15 or self is Boss):
-		var dna: Array = Game.profile.get("edo_dna", [])
-		if not display_name in dna:
-			dna.append(display_name)
-			if dna.size() > 12:
-				dna.pop_front()
-			Game.profile["edo_dna"] = dna
+		LazyFx.g("EdoTensei").add_dna(self)   # Edo Tensei: tam beden kaydı (görünüş, güç, teknikler) — Kuchiyose sekmesinde tabutlara atanır
 		# Akasuna yolu: güçlü rakibin bedeni insan kuklası için saklanır
 		if LegendPaths.joined("akasuna"):
 			var bodies: Array = Game.profile.get("kugutsu_bodies", [])

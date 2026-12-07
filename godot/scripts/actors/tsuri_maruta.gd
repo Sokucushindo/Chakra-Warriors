@@ -88,6 +88,7 @@ func take_hit(info: Dictionary) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_hold_anchor()
 	if pivot == null:
 		return
 	# sarkaç: θ'' = -ω² sin θ - sönüm

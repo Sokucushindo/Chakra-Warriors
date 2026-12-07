@@ -101,7 +101,7 @@ static func _status(m: Dictionary) -> Array:
 			var f: Dictionary = _F().all()[m["id"]]
 			var w = String(_F().where_text(m["id"])).split("  (")[0]
 			var st = String(f.get("status", ""))
-			var col = _U().BAD if st in ["öldü", "ölü", "kaçak", "hapiste"] or f.get("abducted", false) else (Color(1, 0.72, 0.4) if f.has("injury") else _U().GOOD)
+			var col = _U().BAD if st in ["öldü", "ölü", "kaçak", "hapiste"] or f.get("abducted", false) else (Color(1, 0.72, 0.4) if _F().in_hospital(f) else _U().GOOD)
 			return [w, col]
 		_:
 			var s = LazyFx.g("KidLife").stage(m["kid"])

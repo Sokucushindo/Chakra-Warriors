@@ -116,6 +116,7 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	await _market(b, v, gates, site_cl)
 	if not is_instance_valid(b.root):
 		return
+	LazyFx.g("GambleHouse").place_auto(b, 80.0)   # kumarhane: evlerden önce
 	# ---------------------------------------------------------------- sokak evleri (tüm yolların iki yanı)
 	await _street_houses(b, v, gates, site_cl)
 	if not is_instance_valid(b.root):

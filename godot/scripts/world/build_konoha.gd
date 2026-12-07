@@ -87,7 +87,7 @@ static func _face(dx: float, dn: float) -> float:
 ## Bölgeler (2026-11-24, kaynak: anime Konoha haritası — kayanın önünde sık çekirdek şehir, aralarda korular, dış halkada tarla):
 ## 0 çekirdek şehir (bitişik nizam, sık), 1 orta halka (korular + küçük mahalle kümeleri), 2 dış halka (tarla, çiftlik, orman)
 ## çarşının adı olan dükkânları + Ichiraku: [x, caddenin yanı (+kuzey / -güney)] — tezgâh / fener direği kapı önüne konmaz
-const NAMED_FRONTS := [[-170.0, -1.0], [170.0, -1.0], [-250.0, -1.0], [250.0, -1.0], [-110.0, 1.0], [230.0, 1.0], [-30.0, -1.0], [70.0, -1.0]]
+const NAMED_FRONTS := [[-170.0, -1.0], [170.0, -1.0], [-250.0, -1.0], [250.0, -1.0], [-110.0, 1.0], [230.0, 1.0], [-30.0, -1.0], [70.0, -1.0], [-200.0, 1.0]]
 const CORE_C := Vector2(0.0, 300.0)
 const CORE_RX := 780.0
 const CORE_RN := 720.0
@@ -1148,7 +1148,8 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 		[250.0, -23.0, "teahouse", "[F] Gir: Dango ve Çay Evi", Color(0.85, 0.45, 0.55), "teahouse", 14.0],
 		[-110.0, 23.0, "bbq", "[F] Gir: Yakiniku Restoranı", Color(0.85, 0.3, 0.2), "bbq", 16.0],
 		[230.0, 24.0, "inn", "[F] Gir: Han (konaklama)", Color(0.25, 0.4, 0.6), "inn", 18.0],
-		[-30.0, -23.0, "scrolls", "[F] Gir: Parşömenci", Color(0.72, 0.56, 0.22), "shop_scrolls", 14.0]]
+		[-30.0, -23.0, "scrolls", "[F] Gir: Parşömenci", Color(0.72, 0.56, 0.22), "shop_scrolls", 14.0],
+		[-200.0, 23.0, "gamble", "[F] Gir: Kumarhane — Chō-han", Color(0.14, 0.14, 0.3), "gamble", 16.0]]
 	for sh in shops:
 		var face_south = sh[1] > 0.0  # caddenin kuzeyindekiler güneye (caddeye) bakar
 		var yaw = 0.0 if face_south else 180.0

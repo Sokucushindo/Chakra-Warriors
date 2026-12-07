@@ -828,7 +828,7 @@ static func mist(b: Builder, count: int, rmin: float, rmax: float, ymin: float, 
 	var mi = MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = b.view_dist
+	mi.visibility_range_end = 1400.0   # 2026-12-07: dünya koordinatlı tek parça (AABB merkezi uzak): 700 m kesimi suyu/zemini siliyordu
 	b.root.add_child(mi)
 
 
@@ -853,7 +853,7 @@ static func mist_points(b: Builder, pts: Array, size: float, rng: RandomNumberGe
 	var mi = MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = b.view_dist
+	mi.visibility_range_end = 1400.0   # 2026-12-07: dünya koordinatlı tek parça (AABB merkezi uzak): 700 m kesimi suyu/zemini siliyordu
 	b.root.add_child(mi)
 
 
@@ -892,7 +892,7 @@ static func light_shafts(b: Builder, pts: Array, length: float, width: float, rn
 	var mi = MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = b.view_dist
+	mi.visibility_range_end = 1400.0   # 2026-12-07: dünya koordinatlı tek parça (AABB merkezi uzak): 700 m kesimi suyu/zemini siliyordu
 	b.root.add_child(mi)
 
 
@@ -918,7 +918,7 @@ static func water(b: Builder, p: Vector3, size: Vector2, yaw := 0.0, tint := Col
 	pm.material = mat
 	mi.mesh = pm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = b.view_dist
+	mi.visibility_range_end = 1400.0   # 2026-12-07: dünya koordinatlı tek parça (AABB merkezi uzak): 700 m kesimi suyu/zemini siliyordu
 	b.root.add_child(mi)
 	mi.global_position = b.w(p)
 	mi.rotation.y = deg_to_rad(-yaw)

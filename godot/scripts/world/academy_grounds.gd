@@ -406,7 +406,7 @@ static func _oval_water(b: Builder, p: Vector3, wdt: float, dep: float) -> void:
 	var mi = MeshInstance3D.new()
 	mi.mesh = cm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = b.view_dist
+	mi.visibility_range_end = 1400.0   # 2026-12-07: dünya koordinatlı tek parça (AABB merkezi uzak): 700 m kesimi suyu/zemini siliyordu
 	b.root.add_child(mi)
 	mi.global_position = b.w(p) - Vector3(0, 0.15, 0)
 	mi.scale = Vector3(wdt, 1.0, dep)

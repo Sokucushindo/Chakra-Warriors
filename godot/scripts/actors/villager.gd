@@ -63,6 +63,7 @@ var wander_r := 0.0
 var stay := false             # yerinden hiç ayrılmaz (balkondaki izleyiciler: dolaşınca korkuluktan arenaya düşüyorlardı)
 var stand_face := 0.0        # sabit rollerin baktığı yön (radyan)
 var fixed_face := false
+var _agura: ScenePoser = null   # yerde oturan: bağdaş + eller dizde (ortak sahne poz sistemi)
 var going_home := false
 var work_anims: Array = []
 var work_points: Array = []
@@ -380,6 +381,9 @@ func _bubble_base() -> float:
 
 
 func _exit_tree() -> void:
+	if _agura != null:
+		_agura.free()
+		_agura = null
 	_speakers.erase(self)
 	_all.erase(self)
 	if not jd.is_empty():
@@ -858,7 +862,11 @@ func _physics_process(dt: float) -> void:
 			if fixed_face:
 				_hold_face(dt)
 			if floor_sit:
-				model.play("crouch", 0.3)
+				# 2026-12-08: çömelme yerine bağdaş (ScenePoser "agura" bacakları + "rest" eller dizde)
+				if _agura == null:
+					_agura = ScenePoser.new()
+					_agura.st[self] = {"k": "rest", "t": 0.0, "sit": "agura", "anim": "idle", "lift": 0.0}
+				_agura._apply_poses(dt)
 			elif role == "customer" and not eat_mode:
 				_cycle(dt, ["idle", "interact", "talk", "yes", "no", "fold"])
 			elif eat_mode or role == "student":

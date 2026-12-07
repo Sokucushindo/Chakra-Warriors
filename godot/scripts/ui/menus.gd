@@ -235,6 +235,8 @@ static func _tab_summons(main: Node, body: Control) -> void:
 		var mtip = LazyFx.g("UI").label(LazyFx.g("Lang").t("Mühür kabındaki canavarları da Mangekyō'nla dışarı çağırıp yönetebilirsin; boyun eğdirmek için canavarı dövüşte diz çöktürüp mühürleme penceresinde «Sharingan ile boyun eğdir» seç. Jutsular (%s) ekranından «Bijū Kuchiyose»yi bir yuvaya koy; Mangekyō açıkken çağırırsın (40 sn, 120 chakra). Kontrol ettiğin canavarın gözleri Sharingan olur.") % Keys.name("skills"), 14, LazyFx.g("UI").MUTED)
 		mtip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		mv.add_child(mtip)
+	if "kuchiyose_edo_tensei" in pr.get("learned", []):
+		_edo_card(main, v)
 	var cs: Dictionary = pr.get("contracts", {})
 	if cs.is_empty():
 		v.add_child(LazyFx.g("UI").label("Hiçbir hayvanla sözleşmen yok. Gizli bilgelerin diyarlarını bul ya da köy sözleşme ustalarına danış.", 17, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
@@ -281,6 +283,55 @@ static func _tab_summons(main: Node, body: Control) -> void:
 			cs[cid]["tier_pref"] = int(opts[i])))
 		if not locked.is_empty():
 			cv.add_child(LazyFx.g("UI").label(L.t("Kilitli: %s") % ", ".join(locked), 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+
+
+## Edo Tensei (Kuchiyose sekmesi, 2026-12-08): tabutlara DNA ata (◀ ▶), kıyafet seç, kabı gör, istenen bedeni yok et
+static func _edo_card(main: Node, v: Control) -> void:
+	var ET = LazyFx.g("EdoTensei")
+	var L = LazyFx.g("Lang")
+	var col: Color = ET.COL
+	var card = LazyFx.g("UI").card(col)
+	v.add_child(card)
+	var ev = LazyFx.g("UI").vbox(8)
+	card.add_child(ev)
+	var dna: Array = ET.data()["dna"]
+	ev.add_child(LazyFx.g("UI").label("Edo Tensei", 20, col, HORIZONTAL_ALIGNMENT_LEFT, true))
+	ev.add_child(LazyFx.g("UI").label(L.t("DNA arşivi: %d / %d") % [dna.size(), ET.ARCHIVE_MAX], 15, LazyFx.g("UI").TEXT))
+	var help = LazyFx.g("UI").label(L.t("Güçlü, isimli bir rakibi öldürünce DNA'sı arşive girer. Tabutlara ata; ilk çağırışta her beden bir canlı kurban ister (12 m içinde canı %35'in altındaki bir düşman). Bağlanan beden, kabı dağılana dek her çağırışta gelir: kendi görünüşü, gücü ve teknikleriyle. Kül olunca yeniden birleşir ama kabı yıpranır; kap biterse beden yok olur. Bir bedeni erken değiştirmek için aşağıdan yok edebilirsin."), 13, LazyFx.g("UI").MUTED)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ev.add_child(help)
+	var labels: Array = [L.t("Boş")]
+	var ids: Array = [0]
+	for b in dna:
+		labels.append(L.t("%s (Güç %d)") % [String(b["name"]), int(b["level"])])
+		ids.append(int(b["id"]))
+	var wlabels: Array = [L.t("Kendi kıyafeti")]
+	var wids: Array = [""]
+	for sid in LazyFx.g("SixPaths").wear_choices():
+		wlabels.append(L.t(String(LazyFx.g("Gear").item(sid).get("name", sid))))
+		wids.append(sid)
+	for i in ET.SLOTS:
+		var si: int = i
+		var row = _arrow_row(L.t("Tabut %d") % (i + 1), labels, maxi(0, ids.find(ET.slot_id(i))), func(k: int):
+			ET.assign(si, int(ids[k]))
+			ninja_menu(main, "summons"))
+		ev.add_child(row)
+		var bid: int = ET.slot_id(i)
+		if bid == 0:
+			continue
+		ev.add_child(_arrow_row("Kıyafet", wlabels, maxi(0, wids.find(ET.wear_id(i))), func(k: int): ET.set_wear(si, String(wids[k]))))
+		var st = LazyFx.g("UI").hbox(12)
+		ev.add_child(st)
+		var vs: int = ET.vessel(bid)
+		st.add_child(LazyFx.g("UI").label(L.t("Kap: %d / %d") % [vs, ET.VESSEL] if vs > 0 else L.t("Kap yok — ilk çağırışta kurban gerek"), 14, col if vs > 0 else LazyFx.g("UI").MUTED))
+		if vs > 0:
+			st.add_child(LazyFx.g("UI").button("Bedeni yok et", func():
+				ET.destroy(bid)
+				ninja_menu(main, "summons"), 200))
+	if ET.count_out() > 0:
+		ev.add_child(LazyFx.g("UI").button("Tabutlara geri gönder", func():
+			ET.recall_all()
+			ninja_menu(main, "summons"), 260))
 
 
 static var _eyes_paths := false
@@ -1265,7 +1316,7 @@ static func _friends_card(main: Node, left: Control) -> void:
 		st_txt = LazyFx.g("Lang").t("  •  Köyde — seni artık kaçak biliyor (dost değil)")
 	elif not LazyFx.g("Friends").available(f):
 		var mins = ceili((float(f.get("away", 0.0)) - Time.get_unix_time_from_system()) / 60.0)
-		st_txt = (LazyFx.g("Lang").t("  •  Hastanede: %s (~%d dk)") % [LazyFx.g("Lang").t(String(f["injury"])), mins]) if f.has("injury") and float(f.get("inj_away", -1.0)) == float(f.get("away", 0.0)) else LazyFx.g("Lang").t("  •  Köyde değil (görev)")
+		st_txt = (LazyFx.g("Lang").t("  •  Hastanede: %s (~%d dk)") % [LazyFx.g("Lang").t(String(f["injury"])), mins]) if LazyFx.g("Friends").in_hospital(f) else LazyFx.g("Lang").t("  •  Köyde değil (görev)")
 	elif not f.get("party", false):
 		st_txt = "  •  " + LazyFx.g("Lang").t(String(LazyFx.g("Friends").JOB_NAMES.get(LazyFx.g("Friends").job_of(f), "Evde")))
 	var rm = LazyFx.g("Friends").romance_of(id)

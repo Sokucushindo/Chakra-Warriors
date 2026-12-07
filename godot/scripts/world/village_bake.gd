@@ -35,6 +35,7 @@ static func key() -> String:
 	var acc = ""
 	for f in files:
 		acc += f + FileAccess.get_md5(f)
+	acc += OS.get_environment("LODCFG")   # mesafe ölçüm koşuları kendi önbelleğini kurar
 	_key = acc.md5_text().substr(0, 12)
 	return _key
 

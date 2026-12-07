@@ -128,7 +128,13 @@ static func level_color(b: int) -> Color:
 ## Köyde, görevde değil, yaralı değil, kaçmamış
 static func available(f: Dictionary) -> bool:
 	var st = String(f.get("status", ""))
-	if Time.get_unix_time_from_system() < float(f.get("away", 0.0)):
+	var now_u := Time.get_unix_time_from_system()
+	if not f.get("abducted", false) and float(f.get("away", 0.0)) > now_u + AWAY_MAX:   # kaçırılma dışında hiçbir ayrılış bu kadar sürmez (eski kayıtlardaki günlerce hastane)
+		var hosp := in_hospital_raw(f)
+		f["away"] = now_u + randf_range(120.0, 300.0)
+		if hosp:
+			f["inj_away"] = f["away"]
+	if now_u < float(f.get("away", 0.0)):
 		return false
 	if st == "kaçak":
 		return Orgs.is_rogue() or f.get("rogue", false)   # köyden kaçan dost yalnız sen de kaçakken; bağışladığın kaçak kampında
@@ -497,6 +503,8 @@ static func _friend_opts(id: String, v: Node) -> Array:
 		opts.append({"label": "Sohbet et...", "cb": func(): _topic_dialog(id)})
 	if now - float(f.get("last_gift", 0.0)) >= GIFT_CD:
 		opts.append({"label": "Hediye ver...", "cb": func(): _gift_dialog(id)})
+	if b >= 0 and f.get("ninja", true):
+		opts.append({"label": "Silah ver...", "cb": func(): weapon_dialog(String(f["name"]), f, func(): _rearm(id))})
 	var rogue = f.get("rogue", false) and String(f.get("status", "")) == "kaçak"   # kaçak köye giremez: köy içi etkinlikler yok
 	if b >= 15 and now - float(f.get("last_train", 0.0)) >= TRAIN_CD and not rogue:
 		opts.append({"label": "Antrenman alanına gidip idman yapalım", "cb": func(): begin_activity(id, "train")})
@@ -561,6 +569,65 @@ static func _topic_dialog(id: String) -> void:
 					Hud.dialog(String(f["name"]), String((LazyFx.g("KinTalk").REACT[kk] if kk != "" else STYLE_REACT)[res].pick_random()), [])})
 			Hud.dialog(String(f["name"]), "%s\n\n%s" % [txt, tk[0]], ropts)})
 	Hud.dialog(String(f["name"]), "Ne hakkında konuşalım?" + (("\n(%s)" % TRAITS[f["trait"]]["desc"]) if trait_known(f) else ""), opts)
+
+
+## Silah ver (2026-12-08 Discord): çantandaki (kuşanılmamış) bir silahı takım arkadaşına / örgüt üyesine verirsin; o silahı taşır ve
+## onunla dövüşür (NPC silah kuralları oyuncuyla aynı: Gear.weapon_of). Eşya çantandan çıkar, istersen geri alırsın.
+## holder: dost kaydı ya da dünya kişisi (WorldPeople); "weapon" alanı ikisinde de silahı belirler.
+static func weapon_dialog(who: String, holder: Dictionary, after: Callable) -> void:
+	var L = LazyFx.g("Lang")
+	var p := pr()
+	var opts := []
+	for g in p.get("gear", []):
+		var gid := String(g.get("id", ""))
+		if not Gear.item(gid).has("weapon") or Gear.is_equipped(p, g):
+			continue
+		var gg: Dictionary = g
+		opts.append({"label": String(Gear.item(gid).get("name", gid)), "cb": func():
+			_weapon_back(holder)
+			(p["gear"] as Array).erase(gg)
+			if not holder.has("weapon_prev"):
+				holder["weapon_prev"] = holder.get("weapon", "")
+			holder["given_wpn"] = gg
+			holder["weapon"] = String(gg["id"])
+			Hud.msg(L.t("%s artık %s taşıyor.") % [who, L.t(String(Gear.item(String(gg["id"])).get("name", "")))], Color(0.7, 0.95, 0.8))
+			after.call()})
+	if holder.has("given_wpn"):
+		opts.append({"label": L.t("Verdiğin silahı geri al (%s)") % L.t(String(Gear.item(String(holder["given_wpn"].get("id", ""))).get("name", ""))), "cb": func():
+			_weapon_back(holder)
+			Hud.msg(L.t("Silahını geri aldın."), Color(0.8, 0.85, 0.9))
+			after.call()})
+	var txt: String = L.t("Çantandaki silahlardan birini ver; onu taşır ve onunla dövüşür. Kuşandığın silah verilemez.") if opts.size() > (1 if holder.has("given_wpn") else 0) else L.t("Çantanda verebileceğin bir silah yok (kuşandığın silah verilemez).")
+	Hud.dialog(who, txt, opts)
+
+
+## Verilen silah çantana döner, kişi eski silahına döner
+static func _weapon_back(holder: Dictionary) -> void:
+	if not holder.has("given_wpn"):
+		return
+	(pr()["gear"] as Array).append(holder["given_wpn"])
+	holder.erase("given_wpn")
+	var prev := String(holder.get("weapon_prev", ""))
+	holder.erase("weapon_prev")
+	if prev == "":
+		holder.erase("weapon")
+	else:
+		holder["weapon"] = prev
+
+
+## Silahı değişen takım arkadaşı yanındaysa yeni silahıyla yeniden kurulur
+static func _rearm(id: String) -> void:
+	var fi := inst()
+	if fi == null:
+		return
+	for m in fi.members:
+		if String(m["id"]) == id and m.get("node") != null and is_instance_valid(m["node"]):
+			var at: Vector3 = (m["node"] as Node3D).global_position
+			(m["node"] as Node).queue_free()
+			var n = fi._spawn(id)
+			if n is Node3D:
+				n.global_position = at
+			m["node"] = n
 
 
 ## Hediye: seç ve ver; sevdiği hediye çok, sevmediği eksi
@@ -922,6 +989,10 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 		"last_talk": Time.get_unix_time_from_system(), "element": ELS.pick_random(), "clan": clan, "eye": eye, "rank": rank,
 		"family": _family(clan, female, rank), "status": "", "log": [], "news": "",
 		"title": ("%s klanı" % ClanWorld.clan_name(clan)) if clan != "" else "%s ninjası" % String(Game.village(Progress.home()).get("name", "Köy"))}
+	if v.role == "nurse" or (v.role == "job" and String(v.job) in ["heal", "supply", "stretcher", "chart"]):
+		# iryō-nin (hastane / sahra şifacısı): dost olunca da şifacı kalır (unvan, iryō-nin kıyafeti, Shōsen) — 2026-12-08 Discord
+		fs[id]["medic"] = true
+		fs[id]["title"] = "Iryō-nin (%s)" % String(Game.village(Progress.home()).get("name", "Köy"))
 	if v.has_meta("rogue_npc") or String(v.look.get("band_style", "")) == "slashed":
 		# sığınaktaki kaçak: köy rütbesi, köy ailesi yok; rütbesi Bingo Kitabı sınıfı (Nukenin)
 		fs[id]["rogue"] = true
@@ -1083,6 +1154,13 @@ static func arch(f: Dictionary) -> Dictionary:
 				js.push_front(jid)
 		a["jutsu"] = js.slice(0, 5)
 		a.erase("auto_jutsu")
+	if f.get("medic", false):   # şifacı dost: Shōsen bilir (yaralanınca kendini iyileştirir)
+		var mj: Array = (a.get("jutsu", []) as Array).duplicate()
+		if not "shousen" in mj:
+			mj.push_front("shousen")
+		a["jutsu"] = mj.slice(0, 5)
+		a.erase("auto_jutsu")
+		a["medic"] = true
 	a["xp"] = 0
 	a["ryo"] = 0
 	var L: Dictionary = a["look"]
@@ -1092,8 +1170,13 @@ static func arch(f: Dictionary) -> Dictionary:
 	L["band"] = hi["band"]
 	L["band_style"] = "head"
 	L["village"] = Progress.home()
-	if int(f.get("rank", 0)) >= 1:
+	if f.get("medic", false):
+		Gear.preview_set_look(L, "set_iryonin")
+		L["set_id"] = "set_iryonin"
+	elif int(f.get("rank", 0)) >= 1:
 		LazyFx.g("Outfits").village_set(L, Progress.home(), int(f.get("rank", 0)) >= 2)
+	if String(f.get("weapon", "")) != "":
+		L["weapon_r"] = String(f["weapon"])   # senin verdiğin silah: taşır, çeker, o silahın kombosuyla vurur
 	return a
 
 
@@ -1363,7 +1446,10 @@ var _prep_looks := {}   # id -> sahneye girmeden hazırlanan görünüş
 func _npc_look(id: String) -> Dictionary:
 	var f: Dictionary = all()[id]
 	var lk = look_of(f)
-	if int(f.get("rank", 0)) >= 1:
+	if f.get("medic", false):
+		Gear.preview_set_look(lk, "set_iryonin")   # şifacı dost iryō-nin kıyafetiyle
+		lk["set_id"] = "set_iryonin"
+	elif int(f.get("rank", 0)) >= 1:
 		LazyFx.g("Outfits").village_set(lk, Progress.home(), int(f.get("rank", 0)) >= 2)
 	lk["keep_hair"] = true
 	return lk
@@ -1469,7 +1555,9 @@ static func where_text(id: String) -> String:
 	if Orgs.is_rogue() and st == "" and LazyFx.g("KinDrama").is_family(id):
 		return LazyFx.g("Lang").t("köyde — gece gizlice evine uğrayabilirsin")
 	if not available(f):
-		return LazyFx.g("Lang").t("hastanede") if f.has("injury") else LazyFx.g("Lang").t("köy dışında (görev)")
+		# tanıdıklar listesiyle aynı kural: yara bu ayrılışınki mi (iyileşip sonra göreve çıkanda eski yara kaydı kalıyordu: Aile sekmesi
+		# "hastanede", liste "görevde" diyordu — Discord yaparque.png)
+		return LazyFx.g("Lang").t("hastanede") if in_hospital(f) else LazyFx.g("Lang").t("köy dışında (görev)")
 	return LazyFx.g("Lang").t(String(JOB_NAMES.get(job_of(f), "Evde")).to_lower()) + LazyFx.g("Lang").t("  (tıkla: haritada göster)")
 
 
@@ -2567,9 +2655,23 @@ func _end_funeral(id: String, what: String) -> void:
 const INJURIES := ["kolu kırıldı", "kaburgaları çatladı", "ağır yanık", "zehirlendi", "chakra tükenmesi", "derin kılıç yarası", "bacağı kırıldı"]
 
 
+## Şu an hastanede mi (yara bu ayrılışa ait): tanıdıklar listesi ve Aile sekmesi aynı yerden okur
+static func in_hospital(f: Dictionary) -> bool:
+	return in_hospital_raw(f) and not available(f)
+
+
+static func in_hospital_raw(f: Dictionary) -> bool:
+	return f.has("injury") and float(f.get("inj_away", -1.0)) == float(f.get("away", 0.0))
+
+
+## Bir ayrılışın (görev / hastane) en uzun süresi (gerçek sn); kaçırılma ayrı
+const AWAY_MAX := 1200.0
+
+
 static func injure(id: String, why: String) -> void:
 	var f: Dictionary = all()[id]
-	var mins = randf_range(12.0, 30.0)
+	# oyunda 1 gün = 20 gerçek dk: 3-8 dk = oyun saatiyle 4-10 saat (eskiden 12-30 dk = 14-36 oyun saati, aile "saatlerce" çıkmıyordu)
+	var mins = randf_range(3.0, 8.0)
 	f["away"] = Time.get_unix_time_from_system() + mins * 60.0
 	f["injury"] = INJURIES.pick_random()
 	f["inj_away"] = f["away"]

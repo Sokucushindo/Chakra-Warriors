@@ -1025,6 +1025,8 @@ func interact(it: Dictionary) -> void:
 		"enter":
 			if Interiors.inst:
 				Interiors.inst.enter(it)
+		"gamble":
+			LazyFx.g("Gamble").sit(it)
 		"exit":
 			if Interiors.inst:
 				Interiors.inst.exit()

@@ -204,7 +204,7 @@ static func _close(fid: String) -> void:
 		var f: Dictionary = Friends.all()[fid]
 		if f.get("abducted", false):
 			f.erase("abducted")
-			if not f.has("injury"):
+			if not Friends.in_hospital(f):   # eski yara kaydı kalmışsa kaçırılmanın 7 günü sürüp gidiyordu (Discord: babam 6040 dk hastanede)
 				f["away"] = 0.0
 
 
@@ -386,7 +386,7 @@ static func ward(inter: Node) -> void:
 	var now = Time.get_unix_time_from_system()
 	for fid in Friends.all():
 		var f: Dictionary = Friends.all()[fid]
-		if is_family(fid) and f.has("injury") and String(f.get("status", "")) == "" and now < float(f.get("away", 0.0)) and not f.get("abducted", false):
+		if is_family(fid) and Friends.in_hospital(f) and String(f.get("status", "")) == "" and now < float(f.get("away", 0.0)) and not f.get("abducted", false):
 			var s = _spawn("ward", String(fid))
 			inter.room.add_child(s)
 			return

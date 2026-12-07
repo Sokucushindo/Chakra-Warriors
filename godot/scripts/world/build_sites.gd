@@ -370,6 +370,8 @@ static func _shop_row(b: Builder, style: String, rng: RandomNumberGenerator, inn
 		b.kanji(Vector3(q.x + so.x * 1.01, g + 4.3, q.y + so.y * 1.01), String(sh[4]), 0.8, Color(0.12, 0.1, 0.1), yaw)
 		var door = q + fd * (hd * 0.5 + 1.4)
 		b.interact(Vector3(door.x, g, door.y), 3.0, "enter", String(sh[1]), {"room": sh[0], "alias": sh[3], "vid": v["id"], "out": b.w(Vector3(door.x, g, door.y))})
+	# kumarhane (2026-12-07): köyün ülkesinin oyunu, kendi mimarisinde; ev denetimiyle boş arsaya
+	LazyFx.g("GambleHouse").place(b, v, ga, d0, spread)
 	# küçük köylerin kendi yemeği (2026-12-05): ilk kapı caddesinin iki yanında birer yemek tezgâhı (StreetStalls; büyük beşin kendi pazarı var)
 	if not String(v["id"]) in ["konoha", "suna", "kiri", "kumo", "iwa"]:
 		var frng := RandomNumberGenerator.new()

@@ -74,6 +74,7 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	if not is_instance_valid(b.root):
 		return
 	_shops(b, v, rng)
+	LazyFx.g("GambleHouse").place_auto(b, 110.0)   # kumarhane: evlerden önce
 	await BuildSites._yield()
 	var spires: Array = await _spires(b, rng)
 	if not is_instance_valid(b.root):

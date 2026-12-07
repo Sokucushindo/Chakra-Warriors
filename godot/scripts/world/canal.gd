@@ -148,13 +148,13 @@ static func build(b: Builder, pts: Array, width: float, road_fn: Callable, rng: 
 	fi.mesh = stf.commit()
 	fi.material_override = fm
 	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fi.visibility_range_end = b.view_dist
+	fi.visibility_range_end = 0.0   # 2026-12-07: tek parça uzun şerit; AABB merkezi uzak sayılıp su / taban kayboluyordu (YARRAK.png)
 	b.root.add_child(fi)
 	var mi = MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _water()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = b.view_dist
+	mi.visibility_range_end = 0.0
 	b.root.add_child(mi)
 	for sg in segs:
 		Game.add_water(mi, sg[0], sg[1], sg[2], sg[3])

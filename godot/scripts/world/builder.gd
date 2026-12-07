@@ -10,7 +10,7 @@ var root: Node3D
 var origin: Vector3  # Godot dünya konumu (merkez, taban yüksekliği)
 var cells = {}
 var body: StaticBody3D
-var view_dist = 700.0
+var view_dist = 1400.0   # 2026-12-07: 700 uzun kanal / su şeritlerini yaklaşınca söndürüyordu; eski değer
 var key := ""
 const TREELESS := ["suna", "iwa", "kumo"]   # çöl ve kayalık köyler: köy içinde ağaç yok
 var stream_vid := ""   # akış köyü kimliği (Koy_<id> altında kurulduysa)
@@ -98,7 +98,7 @@ func w(p: Vector3) -> Vector3:
 ## 3/4/5: büyük yuvarlak gövdeler (kubbe, kule, silindir) yakında tam segment, uzaklaştıkça yarı / çeyrek segmentli kopya
 const ROUND_NEAR := 220.0
 const ROUND_MID := 650.0
-const TIERS := [[1.5, 48.0, 60.0, 0.0], [5.0, 128.0, 180.0, 0.0], [INF, CELL, 0.0, 0.0], [INF, CELL, ROUND_NEAR, 0.0], [INF, CELL, ROUND_MID, ROUND_NEAR], [INF, CELL, 0.0, ROUND_MID]]
+const TIERS := [[1.5, 48.0, 120.0, 0.0], [5.0, 128.0, 400.0, 0.0], [INF, CELL, 0.0, 0.0], [INF, CELL, ROUND_NEAR, 0.0], [INF, CELL, ROUND_MID, ROUND_NEAR], [INF, CELL, 0.0, ROUND_MID]]
 
 
 func _mb(wp: Vector3, sz := INF) -> MB:
@@ -126,7 +126,20 @@ func _round(kind: String, wp: Vector3, size: Vector3, col: Color, rot: Vector3, 
 	_cell(wp, 5).add(kind, wp, size, col, rot, clampi(seg / 4, 5, 8))
 
 
-const PACK_NEAR := 50.0
+const PACK_NEAR := 150.0   # 2026-12-07: mesafe HÜCRE MERKEZİNE (128 m) ölçülür -> ağacın dibinde bile merkez ~90 m uzak olabilir; CELL*0.71 + geçiş payından
+## kısa olursa yanındaki ağaç dither geçişine girip yarı saydam görünür (arkadaşın 50 m ayarı = hayalet ağaç, yarq.png). 300 kart yükü fazla.
+## Mesafe ayarı [ayrıntılı ağaç/model, küçük süs, orta nesne, uzak ağaç bloğu açık]. Ölçüm için LODCFG="a,b,c,d" (yalnız geliştirme).
+static var _lod_cfg: Array = []
+static func lod_cfg() -> Array:
+	if _lod_cfg.is_empty():
+		_lod_cfg = [PACK_NEAR, TIERS[0][2], TIERS[1][2], 1.0]
+		var e := OS.get_environment("LODCFG")
+		if e != "" and not OS.has_feature("template"):
+			var p := e.split(",")
+			for i in mini(4, p.size()):
+				_lod_cfg[i] = float(p[i])
+	return _lod_cfg
+
 static var _tri_cache := {}
 static func _tris(m: ArrayMesh) -> int:
 	var k = m.get_instance_id()
@@ -611,7 +624,7 @@ func _finish_rest_body(spread: bool) -> void:
 		var xfs: Array = pe[1]
 		var end = view_dist * float(Game.settings["view"]) * float(pe[2])
 		# ağır modeller (köy ağacı ~860 üçgen; Konoha'da binlercesi 1.5 km'ye dek ~17 M üçgen): uzakta sadeleştirilmiş kopya
-		var near = PACK_NEAR * float(Game.settings["view"])
+		var near = lod_cfg()[0] * float(Game.settings["view"])
 		var lv = [[pe[0], 0.0, end]]
 		if pe[0] is ArrayMesh and (pe[0] as ArrayMesh).has_meta("anime_tree"):
 			# anime ağacı: yakın tam taç -> az kartlı orta -> birkaç kartlı çok uzak (dither geçişli)
@@ -630,15 +643,14 @@ func _finish_rest_body(spread: bool) -> void:
 			psz = maxf(psz, maxf(s.x, maxf(s.y, s.z)))
 		# anime ağacının en uzak kademesi hücre hücre değil geniş blok halinde çizilir (hücre başına ayrı çizim çağrısıydı)
 		var fk := ""
-		if lv.size() == 3:
+		if lv.size() == 3 and lod_cfg()[3] > 0.0:
 			var bs: float = CELL * FAR_BLOCK
 			var o: Vector3 = (xfs[0] as Transform3D).origin
 			fk = "%d|%d|%d" % [int(floor(o.x / bs)), int(floor(o.z / bs)), (lv[2][0] as Mesh).get_instance_id()]
 			if not far.has(fk):
 				far[fk] = [lv[2][0], [], [], lv[2][1], lv[2][2]]
 			far[fk][1].append_array(xfs)
-			lv.pop_back()
-			lv[1][2] = end   # orta kademeyi blok kapatır (visibility_parent): kendi mesafesiyle erken sönerse boşluk kalır
+			lv.pop_back()   # orta kademe kendi mesafesinde biter; blok onunla örtüşerek başlar (aşağıda), visibility_parent YOK
 		for l in lv:
 			var mm = MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -660,8 +672,6 @@ func _finish_rest_body(spread: bool) -> void:
 			if l[1] > 0.0 or psz < TIERS[0][0]:   # küçük çevre nesnesi gölge geçişine girmez
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mmi)
-			if fk != "":
-				far[fk][2].append(mmi)
 	for k in far:
 		var fe: Array = far[k]
 		var fm := MultiMesh.new()
@@ -675,15 +685,16 @@ func _finish_rest_body(spread: bool) -> void:
 		var fi := MultiMeshInstance3D.new()
 		fi.layers = 2
 		fi.multimesh = fm
-		fi.visibility_range_begin = fe[3]
+		# blok mesafesi blok MERKEZİNE ölçülür; hücre merkezinden en çok yarım köşegen kadar sapar -> o kadar erken başla (boşluk yok).
+		# 2026-12-07: eski hâli yakın / orta kademeyi visibility_parent ile bloğa bağlıyordu: blok görünür sayıldığında yakındaki
+		# ağaç gizlenip yerine kaba kart ağaç çıkıyordu (hayalet / yanıp sönen ağaç, yarq.png, zort.png)
+		fi.visibility_range_begin = maxf(lod_cfg()[0], fe[3] - CELL * FAR_BLOCK * 0.71)
 		fi.visibility_range_begin_margin = 40.0
 		fi.visibility_range_end = fe[4]
 		fi.visibility_range_end_margin = 60.0
 		fi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(fi, true)
-		for c in fe[2]:
-			c.visibility_parent = c.get_path_to(fi)
 	packs.clear()
 	for key in cells:
 		if spread and BuildSites.frame_busy():
@@ -700,7 +711,7 @@ func _finish_rest_body(spread: bool) -> void:
 			mi.name = "K%d_%d_%d" % [key.z, key.x, key.y]
 		# görünürlük mesafesi parçanın merkezinden ölçülür: dev parçalar (Suna sur kayalıkları, uzun duvarlar) yanındayken bile
 		# uzak merkezleri yüzünden yarı saydam soluyordu (çarpışma durduğu için "şeffaf ama yürünen duvar") — parça boyu kadar uzat
-		var tv: float = TIERS[key.z][2] if key is Vector3i else 0.0
+		var tv: float = (float(lod_cfg()[1 + key.z]) if key.z < 2 else TIERS[key.z][2]) if key is Vector3i else 0.0
 		var tb: float = TIERS[key.z][3] if key is Vector3i else 0.0
 		mi.visibility_range_end = (tv if tv > 0.0 else view_dist) * float(Game.settings["view"]) + mi.mesh.get_aabb().size.length() * 0.6
 		if tb > 0.0:
@@ -1165,7 +1176,7 @@ func tree(x: float, n: float, s: float, rng: RandomNumberGenerator, y := 0.0) ->
 			return   # yanında başka ağaç var: gövdeler iç içe, taçlar birbirine giriyordu
 		tree_mark(Vector2(wp0.x, wp0.z), sc)
 		var rot = rng.randf() * 360.0
-		pack_mesh(tm, Vector3(x, y, n), rot, sc, 1.0)
+		pack_mesh(tm, Vector3(x, y, n), rot, sc, 1.0, false)   # gövde çarpışması aşağıda (kendi kurulumu)
 		tree_limbs(tm, Vector3(x, y, n), rot, sc)
 		leaf_spots.append([w(Vector3(x, y + LazyFx.g("Props").VILLAGE_TREE_TOP[vi] * sc, n)), LazyFx.g("Props").VILLAGE_TREE_LEAF[vi], 3.0 * sc])
 		add_solid(w(Vector3(x, 0, n)), 2.6 * s, 2.6 * s, 0.0)   # yerleşim için taç genişliği (gövde değil): sonradan konan evlerin içinden ağaç geçmesin
@@ -1191,7 +1202,7 @@ func tree(x: float, n: float, s: float, rng: RandomNumberGenerator, y := 0.0) ->
 
 
 ## Hazır bir modeli (AssetLib) bu yapı grubuna ekler: hücre başına MultiMesh. dist: görünürlük çarpanı
-func pack_mesh(m: Mesh, p: Vector3, yaw_deg := 0.0, scale := 1.0, dist := 1.0) -> void:
+func pack_mesh(m: Mesh, p: Vector3, yaw_deg := 0.0, scale := 1.0, dist := 1.0, trunk_col := true) -> void:
 	if m == null:
 		return
 	var wp = w(p)
@@ -1201,6 +1212,19 @@ func pack_mesh(m: Mesh, p: Vector3, yaw_deg := 0.0, scale := 1.0, dist := 1.0) -
 	if not packs.has(k):
 		packs[k] = [m, [], dist]
 	packs[k][1].append(Transform3D(Basis(Vector3.UP, deg_to_rad(-yaw_deg)).scaled(Vector3.ONE * scale), wp))
+	# ağaç gövdesi: elle dikilen ağaçlar (antrenman bahçesi sakuraları, Kusa ormanı, Suna palmiyeleri...) çarpışmasız kalıyordu,
+	# içlerinden geçiliyordu (2026-12-07 zort.png). Gövde bilgisi taşıyan her ağaç mesh'i kendi gövde kapsülünü alır.
+	if trunk_col and m.has_meta("trunk") and is_instance_valid(body):
+		var T: Array = m.get_meta("trunk")
+		var tb := Transform3D(Basis(Vector3.UP, deg_to_rad(-yaw_deg)) * Basis.from_scale(Vector3.ONE * scale), wp)
+		var tcs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = float(T[2]) * scale
+		cap.height = maxf(cap.radius * 2.0 + 0.01, ((T[1] as Vector3) - (T[0] as Vector3)).length() * scale + cap.radius * 2.0)
+		tcs.shape = cap
+		var lx = LazyFx.g("AnimeTree").limb_xf(T[0], T[1])
+		tcs.transform = Transform3D(tb.basis.orthonormalized() * lx.basis, tb * lx.origin)
+		add_shape(tcs)
 
 
 ## Hazır aksesuar (AssetLib.PROPS anahtarı): torii, pagoda, stone_lamp, red_lantern, post_lantern, bench, shrine...

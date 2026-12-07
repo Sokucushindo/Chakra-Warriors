@@ -75,6 +75,7 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	await BuildSites._yield()
 	# --- ekonomik kuşak + tersane + su antrenman göleti
 	await _economy(b, v, BuildSites._rng(33))
+	LazyFx.g("GambleHouse").place_auto(b, 60.0)   # kumarhane: evlerden önce (evler boş arsa ararken onu görür)
 	# --- evler (bölgeli yerleşim)
 	await _houses(b, v, BuildSites._rng(34))
 	KH.zone_hint = ""

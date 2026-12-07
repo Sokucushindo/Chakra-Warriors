@@ -284,6 +284,13 @@ static func _tab_uye(v: VBoxContainer) -> void:
 		cv.add_child(UI.label(String(p["name"]), 22, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(UI.label(L().t("Güç %d") % int(p["level"]), 17, Color(0.95, 0.35, 0.3), HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(UI.label(L().t("Kökeni: %s") % WorldPeople.vname(String(p["village"])), 15, Color(0.95, 0.85, 0.65)))
+		var wn := String(p.get("weapon", "")) if p.has("given_wpn") else ""
+		if wn != "":
+			cv.add_child(UI.label(L().t("Verdiğin silah: %s") % L().t(String(Gear.item(wn).get("name", wn))), 15, Color(0.7, 0.95, 0.8)))
+		var pp: Dictionary = p
+		cv.add_child(UI.button(L().t("Silah ver..."), func():
+			Menus.clear()
+			Friends.weapon_dialog(String(pp["name"]), pp, func(): pass), 200))
 		cv.add_child(UI.button(L().t("Örgütten çıkar"), func():
 			(PO().D()["members"] as Array).erase(pid)
 			WorldPeople.get_p(pid).erase("porg")

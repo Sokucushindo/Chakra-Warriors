@@ -127,7 +127,55 @@ static func _exterior(at: Vector3) -> void:
 		b.boulder(Vector3(x, gy + 2.2, n), Vector3(7.0, 6.5, 6.0), EXT_ROCK.darkened(0.1), k + 9, true, k * 50.0)
 		_tag(b, Vector3(x, gy + 3.0, n - 3.2), 0.42)
 		b.interact(Vector3(x, gy + 0.8, n - 4.6), 8.5, "aka_tag", "[F] Etiketi sök (禁)", {"idx": k})
+	# nöbet kampı (2026-12-08 Discord): torii'nin yanında küçük ateş; ava çıkmamış 1-2 üye dışarıda nöbet tutar / ateş başında oturur
+	var fire_l := Vector3(15.0, 0.0, -30.0)
+	fire_l.y = g.call(fire_l.x, fire_l.z)
+	var fb = MB.new()
+	LazyFx.g("CampKit").campfire(fb, Transform3D.IDENTITY)
+	for k in 3:   # ateş çevresinde kütük oturaklar
+		var a = TAU * k / 3.0 + 0.6
+		fb.add("cyl", Vector3(cos(a) * 2.6, 0.25, sin(a) * 2.6), Vector3(0.45, 1.4, 0.45), Color(0.42, 0.3, 0.18), Vector3(90, rad_to_deg(-a), 0), 8)
+	var fmi = MeshInstance3D.new()
+	fmi.mesh = fb.build(LazyFx.g("Props").toon())
+	b.root.add_child(fmi)
+	var fire_w: Vector3 = b.w(fire_l)
+	fmi.global_position = fire_w
+	LazyFx.g("CampKit").fire_fx(b.root, fire_w)
 	b.finish()
+	_guards(b, g, fire_w)
+
+
+## Dışarıda nöbet: ava çıkmamış takımlardan (lider hariç) en çok iki üye; biri torii'nin altında ayakta, biri ateş başında.
+## Gerçek dünya kişileri (WorldPeople): üyeysen dost (selam verir), değilsen yabancıyı izler; saldırırsan karşılık verir.
+static func _guards(b: Builder, g: Callable, fire_w: Vector3) -> void:
+	var sl: Array = WorldAkatsuki.D()["slots"]
+	var asg: Dictionary = WorldAkatsuki.D().get("assign", {})
+	var ids: Array = []
+	for pair in range(1, 5):
+		if asg.has(str(pair)):
+			continue   # bu takım avda
+		for k in 2:
+			var id := String(sl[pair * 2 + k]) if pair * 2 + k < sl.size() else ""
+			if WorldAkatsuki._ok(id) and ids.size() < 2:
+				ids.append(id)
+	var spots := [b.w(Vector3(-9.0, g.call(-9.0, -22.0), -22.0)), fire_w + Vector3(2.2, 0, 1.4)]
+	for i in ids.size():
+		var a: Dictionary = WorldPeople.arch_of(WorldPeople.get_p(ids[i]))
+		a.erase("world_person")   # nöbet yeri burası (dünyadaki konumuna taşınmasın)
+		a["respawn"] = false
+		var e := Enemy.new()
+		e.setup(a)
+		ext.add_child(e)
+		var q: Vector3 = spots[i]
+		q.y = Game.ground_height(q.x, q.z)
+		e.global_position = q
+		e.home = q
+		e.wander_to = q
+		e.team = "neutral"
+		e.set_meta("akatsuki", String(WorldPeople.get_p(ids[i]).get("name", "")))
+		e.set_meta("aka_guard", true)
+		e.set_meta("post", true)   # gezinmez: nöbet yerinde durur
+		e.rotation.y = atan2(0.0, -1.0) if i == 0 else atan2((fire_w - q).x, (fire_w - q).z)
 
 
 ## Dış etiketlerden biri sökülmek istendi. Kanon (Gofū Kekkai): etikete dokunanın karşısına bariyerin yarattığı KENDİ KOPYASI

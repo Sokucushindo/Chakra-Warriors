@@ -11,7 +11,7 @@ const TITLES := {
 	"academy": "Ninja Akademisi", "hokage": "Hokage Kulesi — Görev Ofisi", "weapon_shop": "Silah Dükkânı",
 	"pharmacy": "Eczane", "scrolls": "Parşömenci", "contract_hall": "Sözleşme Ustası — Kuchiyose Salonu", "chunin_hall": "Merkez Kule — Ön Eleme Salonu", "secret_hq": "Gizli Birlik Karargâhı", "tailor": "Terzi", "bbq": "Yakiniku Restoranı", "hospital": "Konoha Hastanesi",
 	"hozuki_keep": "Hōzuki-jō — Efendinin Dairesi",
-	"home_player": "Senin Evin", "home": "Bir Ev", "teahouse": "Dango ve Çay Evi", "inn": "Han (Ryokan)",
+	"gamble": "Kumarhane (Bakuchi-ba)", "home_player": "Senin Evin", "home": "Bir Ev", "teahouse": "Dango ve Çay Evi", "inn": "Han (Ryokan)",
 	"summit": "Demir Kalesi — Beş Kage Zirve Salonu", "naka_shrine": "Naka Tapınağı", "rogue_hideout": "Kaçak Sığınağı", "prison_cell": "Hapishane Hücresi", "akatsuki_cave": "Akatsuki Mağarası", "snake_lab": "Yer Altı Laboratuvarı", "lair_cave": "Kaçakların Sığınağı", "lair_lab": "Gizli Deney İni",
 }
 
@@ -189,6 +189,8 @@ func exit() -> void:
 	p.y += 0.05
 	_teleport(p, entry_yaw + 180.0)
 	_rain(true)
+	if was == "gamble":
+		LazyFx.g("Gamble").outside(p)   # kaybeden kumarbaz kapıda bekliyorsa
 	await _fade(0.0)
 	busy = false
 
@@ -513,7 +515,7 @@ func _spawn_npc(req: Dictionary) -> void:
 		vg.display_override = req["display"]
 	vg.lines_override = req["lines"]
 	for k in req["extra"]:
-		if k in ["council_clan", "council_elder", "summit_kage", "squad_i"]:
+		if k in ["council_clan", "council_elder", "summit_kage", "squad_i", "gamble_seat", "gamble_dealer", "gamble_boss", "gamble_guard"]:
 			vg.set_meta(k, req["extra"][k])   # konsey: toplantı sahnesi bu kişileri bulur
 		elif k != "kage_vid":
 			vg.set(k, req["extra"][k])
@@ -1297,6 +1299,7 @@ func _build(kind: String, seed: int) -> void:
 	if kind in ["weapon_shop", "pharmacy", "tailor", "scrolls", "teahouse", "inn", "home_player", "home", "bbq"] and ROOM_THEME.has(_door_vid()):
 		_room_theme = ROOM_THEME[_door_vid()]
 	match kind:
+		"gamble": LazyFx.g("GambleHouse").interior(self, _door_vid())
 		"academy": _academy(String(door.get("vid", "konoha")))
 		"hokage", "kage": _kage_office(String(door.get("vid", "konoha")))
 		"konsey": _council(String(door.get("vid", "konoha")))

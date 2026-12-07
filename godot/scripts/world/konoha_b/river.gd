@@ -255,13 +255,13 @@ static func river(b: Builder, pts: Array, width: float, road_fn: Callable, rng: 
 	fi.mesh = stf.commit()
 	fi.material_override = fm
 	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fi.visibility_range_end = b.view_dist
+	fi.visibility_range_end = 0.0   # 2026-12-07: uzun tek parça şerit; 700 m sınırında yaklaşınca su / taban kayboluyordu (YARRAK.png)
 	b.root.add_child(fi)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = Canal._water()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = b.view_dist
+	mi.visibility_range_end = 0.0
 	if OS.get_environment("RV_NOWATER") != "":   # yalnız çarpışma denetimi: su yüzeyi bilerek geçilir, denetim listesini doldurmasın
 		mi.visible = false
 		mi.mesh = null
