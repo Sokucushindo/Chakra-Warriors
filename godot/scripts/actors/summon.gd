@@ -60,6 +60,10 @@ static func issue_next(owner: Node3D) -> void:
 			n += 1
 			b.hold_pos = b.global_position
 			b.show_cmd()
+	for b in owner.get_tree().get_nodes_in_group("fighters"):   # Edo Tensei bedenleri de çağrı gibi komut dinler (EdoTensei._command)
+		if b.has_meta("edo_id") and not b.has_meta("edo_ash") and not b.dead:
+			n += 1
+			b.remove_meta("edo_hold")
 	Hud.msg("Çağrı komutu: %s%s" % [CMD_NAMES[nxt], "" if n > 0 else " (çağrın yok)"], Color(1.0, 0.85, 0.5))
 
 

@@ -291,3 +291,64 @@ func _process(_dt: float) -> void:
 			e.set_meta("edo_eyes", true)
 		if now >= float(e.get_meta("edo_until", now + 1.0)) and not e.has_meta("edo_ash"):
 			recall(i)
+			continue
+		_command(e, i)
+
+
+## Kuchiyose komutları (J: Saldır -> Koru -> Bekle -> Takip, Summon.command_of) Edo bedenlerinde de geçer:
+##  Saldır: kilitlediğin hedefe / yakındaki düşmana; Koru: yalnız sana 10 m yaklaşanla dövüşür; Bekle: bulunduğu yerde nöbet,
+##  9 m'ye gireni karşılar; Takip: dövüşmez, peşinden gelir. Dövüş yokken yanında durur (gezinmez); çok uzaksa kül olup yanında birleşir.
+static func _command(e: Enemy, i: int) -> void:
+	var pl = Game.player
+	if pl == null or e.has_meta("edo_ash"):
+		return
+	e.set_meta("post", true)   # boşta gezinmez: dinlendiği yerde durur
+	var cmd := Summon.command_of(pl)
+	var pp: Vector3 = pl.global_position
+	var off := Vector3(cos(i * 2.1 + 2.2), 0, sin(i * 2.1 + 2.2)) * 3.5
+	var rest: Vector3 = pp + off
+	if cmd == "bekle":
+		if not e.has_meta("edo_hold"):
+			e.set_meta("edo_hold", e.global_position)
+		rest = e.get_meta("edo_hold")
+	elif e.has_meta("edo_hold"):
+		e.remove_meta("edo_hold")
+	e.home = rest
+	var t = e.target
+	var t_ok: bool = t != null and is_instance_valid(t) and not t.is_dead()
+	match cmd:
+		"takip":
+			t_ok = false
+		"koru":
+			if not t_ok or t.global_position.distance_to(pp) > 10.0:
+				var n = Combat.nearest_enemy(pl, 8.0)
+				t_ok = n != null
+				t = n
+		"bekle":
+			if not t_ok or t.global_position.distance_to(rest) > 14.0:
+				t_ok = false
+				for f in e.get_tree().get_nodes_in_group("fighters"):
+					if Combat.hostile(e, f) and not f.is_dead() and f.global_position.distance_to(rest) < 9.0:
+						t = f
+						t_ok = true
+						break
+		_:
+			var lt = pl.combat.lock_target if pl.combat else null
+			if lt != null and is_instance_valid(lt) and not lt.is_dead() and Combat.hostile(e, lt):
+				t = lt
+				t_ok = true
+	if t_ok:
+		if e.target != t:
+			e.target = t
+			e.state = "chase"
+		return
+	if e.target != null:
+		e.target = null
+		e.state = "idle"
+	if cmd != "bekle" and e.global_position.distance_to(pp) > 60.0:
+		var q: Vector3 = rest
+		q.y = Game.jutsu_floor_at(q).y
+		_flake_burst(e.global_position + Vector3.UP, 14)
+		e.global_position = q
+		_flake_burst(q + Vector3.UP, 14, true)
+	e.wander_to = rest

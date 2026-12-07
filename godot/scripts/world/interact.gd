@@ -45,10 +45,11 @@ const LANDMARKS := {
 	"chunin_exam": ["Chūnin Sınavı", "C", Color(1, 0.6, 0.2)], "shrine": ["Tapınak", "⛩", Color(1, 0.5, 0.4)],
 	"invest_site": ["Köy yatırımı", "◆", Color(1, 0.82, 0.35)],
 	"rogue_hideout": ["Sığınak", "⌂", Color(0.85, 0.45, 0.35)],
+	"gamble": ["Kumarhane", "賭", Color(1.0, 0.78, 0.3)],
 	"aka_gate": ["Mühürlü kaya", "禁", Color(0.85, 0.15, 0.18)], "aka_tag": ["Mühür etiketi", "禁", Color(0.95, 0.55, 0.3)],
 }
 ## Haritanın yan listesinde uzaklığa bakılmadan hep üstte gösterilen köy yerleri
-const IMPORTANT := ["academy", "hokage", "kage", "mission_board", "hospital", "training", "trainer", "home_player", "chunin_exam", "contract_keeper", "contract_hall", "bounty_board", "inn", "inn_sleep"]
+const IMPORTANT := ["academy", "hokage", "kage", "mission_board", "hospital", "training", "trainer", "home_player", "chunin_exam", "contract_keeper", "contract_hall", "bounty_board", "inn", "inn_sleep", "gamble"]
 ## İngilizce oyunda harfler İngilizce adlardan (Ç / Ö gibi Türkçe harfler kalıyordu: Tea House "Ç", Training "Ö")
 const GLYPH_EN := {"weapon_shop": "W", "shop_weapons": "W", "pharmacy": "M", "shop_items": "M", "tailor": "O", "scrolls": "S",
 	"shop_scrolls": "S", "bbq": "Y", "ramen": "R", "teahouse": "T", "inn": "I", "inn_sleep": "I", "graveyard": "C",
