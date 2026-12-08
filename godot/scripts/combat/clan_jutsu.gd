@@ -1243,15 +1243,18 @@ func c_chodan_bakugeki(c: Node3D, t: Node3D) -> void:
 
 ## Kelebek Modu: kalori patlaması: kanatlar, ×2.2 yakın dövüş, hız ve zırh; her saniye can yakar
 func c_cho_modo(c: Node3D, _t: Node3D) -> void:
-	_butterfly_wings(c, 25.0)
-	var a = FX.aura(c, Color(1.0, 0.5, 0.7), 1.6, Vector3(0, 0.9, 0), 25.0)
+	var MD = LazyFx.g("Modes")
+	var D: float = MD.mode_s("cho_modo")
+	var wg = _butterfly_wings(c, D)
+	var a = FX.aura(c, Color(1.0, 0.5, 0.7), 1.6, Vector3(0, 0.9, 0), D)
 	if c is Player:
-		Buffs.add("cho_modo", 25.0, {"melee": 1.6, "speed": 1.15, "armor": 0.8, "reach": 1.6})
-	every(25.0, 1.0, func(_i, _k):
+		Buffs.add("cho_modo", D, {"melee": 1.6, "speed": 1.15, "armor": 0.8, "reach": 1.6})
+	MD.watch(c, "cho_modo", D, 1.0, func(_i):
 		if is_instance_valid(c):
-			c.hp = maxf(1.0, c.hp - c.max_hp * 0.01))
+			c.hp = maxf(1.0, c.hp - c.max_hp * 0.005), func():
+		MD.fx_kill([wg, a]))
 	VFX.shockwave(c.global_position + Vector3.UP, Color(1.0, 0.6, 0.8), 14.0, 0.5, false)
-	Hud.msg("Chō Mōdo! Kalorilerin yanıyor (25 sn)", Color(1, 0.6, 0.75))
+	Hud.msg("Chō Mōdo! Kalorilerin yanıyor", Color(1, 0.6, 0.75))
 
 
 ## Süper Açık El Tokadı (anime ref): kol ve açık avuç devleşir (kemik büyümesi), avuç mavi chakrayla parlar;

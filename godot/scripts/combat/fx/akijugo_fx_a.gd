@@ -1496,27 +1496,33 @@ static func chodan_bakugeki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 ## Chō Mōdo (ref): sırttan camgöbeği kelebek kanatları (içinde akan koyu mavi alev lekeleri), kanatlardan yükselen parıltılar (25 sn);
 ## açılışta ayak altında mavi halka ve kelebek pulu parıltısı. Her saniye kalori (can) yanar
 static func cho_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
-	_wings(pj, c, 25.0, 1.0)
+	var MD = LazyFx.g("Modes")
+	var D: float = MD.mode_s("cho_modo")
+	var snap: Dictionary = MD.fx_begin(c)
+	_wings(pj, c, D, 1.0)
+	var fxn: Array = MD.fx_new(c, snap)
 	if c is Player:
-		Buffs.add("cho_modo", 25.0, {"melee": 1.6, "speed": 1.15, "armor": 0.8, "reach": 1.6})
+		Buffs.add("cho_modo", D, {"melee": 1.6, "speed": 1.15, "armor": 0.8, "reach": 1.6})
 	elif c.has_method("add_buff"):
-		c.add_buff("cho_modo", 25.0, {"melee": 1.6, "speed": 1.15, "armor": 0.8})
-	pj.every(25.0, 1.0, func(_i, _k):
+		c.add_buff("cho_modo", D, {"melee": 1.6, "speed": 1.15, "armor": 0.8, "reach": 1.6})
+	# kalori (can) yanar: süre uzadı (kanon: Chōji dövüşün sonuna dek), oran düştü — toplam ~%45
+	MD.watch(c, "cho_modo", D, 1.0, func(_i):
 		if is_instance_valid(c):
-			c.hp = maxf(1.0, c.hp - c.max_hp * 0.01))
+			c.hp = maxf(1.0, c.hp - c.max_hp * 0.005), func():
+		MD.fx_kill(fxn))
 	var p = pj.gp(c.global_position)
 	_decal(pj, p, 5.0, 3, 0.0, {"col": Color(0.5, 0.82, 1.0), "grow_t": 0.55})
 	for k in 14:
 		var dv = (UP * 1.2 + _rnd_dir()).normalized()
 		_puff(pj, c.global_position + UP * 1.4 + _rnd_dir() * 0.3, 0.35, 0.7, dv * randf_range(2.0, 4.0), Color(0.65, 0.92, 1.0), 2, randf() * 0.2)
-	pj.every(25.0, 0.3, func(_i, _k):
+	MD.watch(c, "cho_modo", D, 0.3, func(_i):
 		if not pj.live(c):
 			return
 		var ch = _bone_world(c, "UpperChest", c.global_position + UP * 1.4)
 		var back = -_flat(c.face_dir())
 		var q = ch + back * randf_range(0.3, 0.9) + _side(back) * randf_range(-1.4, 1.4) + UP * randf_range(-0.3, 1.4)
 		_puff(pj, q, 0.22, 1.1, UP * 0.8 + back * 0.3, Color(0.7, 0.95, 1.0), 2))
-	Hud.msg("Chō Mōdo! Kalorilerin yanıyor (25 sn)", Color(0.6, 0.8, 1.0))
+	Hud.msg("Chō Mōdo! Kalorilerin yanıyor", Color(0.6, 0.8, 1.0))
 
 
 ## Karorī Kontorōru: yağ chakraya döner — bedenden fışkıran turuncu kalori buharı (sonra 15 sn ince buhar), ayak altında sıcak
@@ -2155,7 +2161,9 @@ static func jugo_ofke(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var in1 = (is_p and Buffs.has("jugo_senninka")) or (not is_p and c.get("buffs") != null and c.buffs.has("jugo_senninka"))
 	var stage = 2 if in1 else 1
 	pj.busy(c, 0.9)
-	var DUR = 18.0
+	var key = "jugo_senninka" if stage == 1 else "jugo_senninka2"
+	var DUR: float = LazyFx.g("Modes").mode_s(key)
+	var snap: Dictionary = LazyFx.g("Modes").fx_begin(c)
 	var p0 = pj.gp(c.global_position)
 	_decal(pj, p0, 8.0 + stage * 4.0, 3, 0.0, {"col": Color(0.95, 0.5, 0.18) if stage == 1 else Color(0.25, 0.1, 0.08), "grow_t": 0.5})
 	for k in 10:
@@ -2172,12 +2180,15 @@ static func jugo_ofke(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			if is_instance_valid(ov):
 				ov.bulk["LeftUpperArm"] = lerpf(1.0, bk, u)
 				ov.bulk["RightUpperArm"] = lerpf(1.0, bk, u), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		pj.after(DUR, func():
-			if is_instance_valid(m):
-				m.overlay.bulk.erase("LeftUpperArm")
-				m.overlay.bulk.erase("RightUpperArm"))
+	var fxn: Array = LazyFx.g("Modes").fx_new(c, snap)
+	var undo := func():
+		if stage == 1 and is_instance_valid(c) and is_p and Buffs.has("jugo_senninka2"):
+			return   # 2. aşamaya geçildi: beden onun
+		LazyFx.g("Modes").fx_kill(fxn)
+		if is_instance_valid(m) and m.get("overlay") != null:
+			m.overlay.bulk.erase("LeftUpperArm")
+			m.overlay.bulk.erase("RightUpperArm")
 	var mods = {"melee": 1.35, "speed": 1.12, "armor": 0.8} if stage == 1 else {"melee": 1.7, "speed": 1.25, "armor": 0.65}
-	var key = "jugo_senninka" if stage == 1 else "jugo_senninka2"
 	if is_p:
 		Buffs.remove("jugo_senninka")
 		Buffs.add(key, DUR, mods.merged({"_name": "Senninka %d. aşama" % stage, "_desc": "doğa enerjisiyle dönüşmüş beden; öldürme nöbetleri gelebilir"}))
@@ -2185,8 +2196,8 @@ static func jugo_ofke(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		c.add_buff(key, DUR, mods)
 	Combat.popup_text(c.global_position + UP * 2.6, "Senninka %d" % stage, NATURE_O)
 	# öldürme nöbetleri: ara ara kontrol gider, en yakındakine saldırırsın
-	pj.every(DUR, 3.0, func(_i, _k):
-		if not pj.live(c) or randf() > (0.25 if stage == 1 else 0.45):
+	LazyFx.g("Modes").watch(c, key, DUR, 3.0, func(_i):
+		if not pj.live(c) or randf() > (0.12 if stage == 1 else 0.25):
 			return
 		var near: Node3D = null
 		var bd = 9.0
@@ -2209,6 +2220,6 @@ static func jugo_ofke(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 				if pj.live(near) and pj.live(c):
 					pj.anim(c, "cross", 1.6)
 					near.take_hit(pj.inf(c, "jugo_ofke", 0.9, {"knock": 12.0, "kind": "heavy", "melee": true, "attacker": c}))
-					_crush(pj, near.global_position + UP * 1.1, _flat(near.global_position - c.global_position), 0.9, true)), Callable())
+					_crush(pj, near.global_position + UP * 1.1, _flat(near.global_position - c.global_position), 0.9, true)), undo)
 	pj.shake(0.8)
 	Sfx.play("roar", c.global_position, 0.7)

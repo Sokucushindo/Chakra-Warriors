@@ -1530,6 +1530,35 @@ static func _make_og_q() -> PhysicsShapeQueryParameters3D:
 
 
 ## avoid: [[harita merkezi Vector2, yarıçap], ...] — bu dairelere düşen noktalar dolu sayılır (arena / akademi sahası düz ve boş olduğu için seçiliyordu)
+## Görev noktası / eşyası uzakta kurulurken oradaki kayalar, kayalık sütunlar henüz yüklenmemiş olur (çarpışma yok):
+## open_ground boş sanıp kayanın içine koyuyordu (Kiri devriye noktası, Kayıp Kunai). Oyuncu 110 m'ye girince (bölge yüklü)
+## nokta ve eşyalar bir kez daha denetlenir; dolu yerdekiler en yakın açık zemine taşınır.
+func _resettle(s: Dictionary, pl: Node3D) -> void:
+	if s.get("_settled", false) or not s.has("at") or pl == null:
+		return
+	var c: Vector3 = _w(s["at"])
+	if Vector2(pl.global_position.x - c.x, pl.global_position.z - c.z).length() > 110.0:
+		return
+	s["_settled"] = true
+	var space = Game.world.get_world_3d().direct_space_state if Game.world and Game.world.is_inside_tree() else null
+	if space == null:
+		return
+	if String(s.get("kind", "")) in ["goto", "collect"] and not _og_ok(c, space):
+		var q := open_ground(c, 20.0)
+		var mq = Game.to_map(q)
+		s["at"] = [mq.x, mq.y]
+		if String(s.get("kind", "")) == "goto":
+			target_marker = q
+	for n in step_nodes:
+		if is_instance_valid(n) and (n is Pickup or (n is Node3D and n.has_meta("it"))):   # toplanacak eşya / iş nesnesi
+			var np: Vector3 = (n as Node3D).global_position
+			if not _og_ok(np, space):
+				var q2 := open_ground(np, 12.0)
+				(n as Node3D).global_position = q2 + (Vector3.UP * (np.y - Game.ground_height(np.x, np.z)) if n is Pickup else Vector3.ZERO)
+				if n.has_meta("it"):
+					n.get_meta("it")["pos"] = q2 + Vector3.UP * 0.2
+
+
 static func open_ground(p: Vector3, max_r := 60.0, avoid := []) -> Vector3:
 	p = Game.out_of_wall(p)
 	var space = Game.world.get_world_3d().direct_space_state if Game.world and Game.world.is_inside_tree() else null
@@ -1549,6 +1578,53 @@ static func open_ground(p: Vector3, max_r := 60.0, avoid := []) -> Vector3:
 		r += 1.5
 	p.y = Game.ground_height(p.x, p.z)
 	return p
+
+
+## Tören / sahne alanı (düğün, klan töreni, festival, düello, okul ziyareti — 2026-12-07 kullanıcı: düğün Hokage kayalığına
+## kurulmuştu, harita değişince eski yer seçimi kayaya / binaya / suya düşüyordu): alanın TAMAMI (yarı genişlik half) denetlenir —
+## düz (yükseklik farkı <= 1.2 m), her ızgara noktası açık zemin (bina / çatı / duvar / kaya / ağaç gövdesi yok), su yok.
+## Yükseklik farkı döner (engel / su varsa INF).
+static func site_score(q: Vector3, half := 12.0) -> float:
+	var lo := 1e9
+	var hi := -1e9
+	var space = Game.world.get_world_3d().direct_space_state if Game.world and Game.world.is_inside_tree() else null
+	var n := 3
+	for ix in range(-n, n + 1):
+		for iz in range(-n, n + 1):
+			var x: float = q.x + half * float(ix) / n
+			var z: float = q.z + half * float(iz) / n
+			var h = Game.ground_height(x, z)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+			if hi - lo > 3.0:
+				return INF
+			if Game.water_level(x, z, h) > h - 0.05:
+				return INF
+			if not _og_ok(Vector3(x, h, z), space):
+				return INF
+	return hi - lo
+
+
+## base çevresinde halka halka ilk düz, boş alan; yoksa (Ame gölü gibi) max_r içinde en düz boş alan
+static func ceremony_site(base: Vector3, half := 12.0, max_r := 600.0) -> Vector3:
+	var r := 0.0
+	var best := Vector3.INF
+	var best_s := INF
+	while r <= max_r:
+		var n := 1 if r == 0.0 else clampi(int(r / 9.0), 14, 40)
+		for i in n:
+			var a := TAU * float(i) / float(n)
+			var q = open_ground(base + Vector3(cos(a) * r, 0, sin(a) * r), 6.0)
+			if q.distance_to(base) > r + 12.0:
+				continue
+			var sc := site_score(q, half)
+			if sc <= 1.2:
+				return q
+			if sc < best_s:
+				best_s = sc
+				best = q
+		r += 12.0
+	return best if best != Vector3.INF else open_ground(base, 60.0)
 
 
 static func _in_avoid(q: Vector3, avoid: Array) -> bool:
@@ -2951,6 +3027,7 @@ func _process_steps(dt: float) -> void:
 		return
 	var pl = Game.player
 	st["t"] = float(st.get("t", 0.0)) + dt
+	_resettle(s, pl)
 	match s["kind"]:
 		"goto":
 			var tp = _w(s["at"])
@@ -3925,7 +4002,7 @@ func open_bingo_dialog() -> void:
 		if e["status"] != "alive":
 			continue
 		opts.append({"label": "[%s] «%s» %s — %d Ryō%s" % [e["rank"], e["alias"], e["name"], int(e["bounty"]), "  ◎takipte" if e["tracked"] else ""],
-			"cb": _bingo_detail.bind(int(e["id"])), "tip": ", ".join(e["crimes"])})
+			"cb": _bingo_detail.bind(int(e["id"])), "tip": ", ".join(WorldPeople.rank_crimes(e["crimes"]))})
 	var dead = bingo_entries().filter(func(x): return x["status"] != "alive").size()
 	Hud.dialog("BINGO KİTABI — Aranıyor", "Ödüllü kaçak ninjalar ve suçlular. Yakalanan: %d" % dead, opts)
 
@@ -3935,7 +4012,7 @@ func _bingo_detail(id: int) -> void:
 		if int(e["id"]) != id:
 			continue
 		var txt = "Takma ad: «%s»\nKöy: %s (kaçak)\nTehlike: %s-rank  •  Güç ~%d\nElement: %s\nSuçları: %s\nSon görüldüğü yer: %s (~%d m alan)\nÖdül: %d Ryō%s" % [
-			e["alias"], e["village_name"], e["rank"], int(e["level"]), e["element"], ", ".join(e["crimes"]), e["region"], int(e["known"]), int(e["bounty"]),
+			e["alias"], e["village_name"], e["rank"], int(e["level"]), e["element"], ", ".join(WorldPeople.rank_crimes(e["crimes"])), e["region"], int(e["known"]), int(e["bounty"]),
 			"\nDİKKAT: Yenilmek üzereyken kaçmaya çalışır." if e["rank"] in ["B", "A", "S"] else ""]
 		var cost = maxi(50, int(int(e["bounty"]) * 0.05))
 		if e.get("org", false) or e.get("self", false):

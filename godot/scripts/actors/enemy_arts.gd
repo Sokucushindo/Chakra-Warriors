@@ -39,13 +39,13 @@ static func tick(e: Enemy, dt: float) -> void:
 		e.set_meta("kamui_retreat_next", Game.now() + KS.RETREAT_CD)
 		ms_open(e)
 		if kind == 4:
-			_ms_strain(e, 0.06)
+			_ms_strain(e, 0.015)
 		KS.retreat(e)
 		return
 	if kind == 4 and e.has_meta("ea_susanoo") and is_instance_valid(e.get_meta("ea_susanoo")):
-		_ms_strain(e, dt * 0.004)   # açık Susanoo düşmanın da gözünü yorar (oyuncuyla aynı kural)
+		_ms_strain(e, dt * 0.001)   # açık Susanoo düşmanın da gözünü yorar (oyuncuyla aynı kural)
 	elif kind == 4 and e.get_meta("ms_open", false):
-		_ms_strain(e, dt * 0.0012)   # açık Mangekyō da yorar (oyuncuyla aynı oran)
+		_ms_strain(e, dt * 0.0003)   # açık Mangekyō da yorar (oyuncuyla aynı oran)
 	# Mangekyō: can yarıya inince Susanoo (kör Mangekyō açamaz)
 	# güce takmış kişi beklemez: dövüş ısınınca (can %85) açar. Rinnegan yalnız Ebedi Mangekyō'dan uyandıysa Susanoo verir
 	# (kanon: Madara evet, Nagato hayır; oyuncuyla aynı kural Susanoo.max_tier: çift Rinnegan Susanoo açamaz — 2026-12-02 bug)
@@ -66,7 +66,7 @@ static func tick(e: Enemy, dt: float) -> void:
 		sn.rotation.y = e.facing
 		var sc = float(e.get_meta("ea_sus_cd", 2.5)) - dt
 		e.set_meta("ea_sus_cd", sc)
-		if sc <= 0.0 and d < Susanoo.TIER_HEIGHT[sn.tier] * 0.8:
+		if sc <= 0.0 and sn.tier >= 2 and d < Susanoo.TIER_HEIGHT[sn.tier] * 0.8:   # kaburga: kendi silahıyla dövüşür (oyuncuyla aynı)
 			e.set_meta("ea_sus_cd", randf_range(2.5, 4.0))
 			var dir = (t.global_position - e.global_position)
 			dir.y = 0
@@ -103,7 +103,7 @@ static func tick(e: Enemy, dt: float) -> void:
 				return
 			ms_open(e)
 			if kind == 4:
-				_ms_strain(e, 0.12)
+				_ms_strain(e, 0.03)
 			# göz teknikleri Mangekyō tarzına göre (oyuncuyla aynı Eyes.MS_STYLES; 2026-11-27, kullanıcı: "NPC hem Amaterasu hem Kamui
 			# kullanıyor"): Kamui tarzı (Obito / Kakashi) Amaterasu / Tsukuyomi kullanmaz; Amaterasu Itachi + Sasuke, Tsukuyomi Itachi
 			var sty = ms_style(e)
@@ -278,7 +278,7 @@ static func kamui_phase(e: Enemy) -> bool:
 	ms_open(e)
 	e.set_meta("kamui_until", now + 2500)
 	e.set_meta("kamui_next", now + 8500)
-	_ms_strain(e, 0.05)
+	_ms_strain(e, 0.012)
 	Combat.popup_text(e.global_position + Vector3.UP * 2.6, "Kamui!", Color(0.75, 0.6, 0.9))
 	MsArts.kamui_ripple(e)
 	if e.model:

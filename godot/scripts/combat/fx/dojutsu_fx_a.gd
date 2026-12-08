@@ -561,8 +561,25 @@ static func chibaku_tensei(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 						e.remove_meta("chibaku_hold")
 						L.chips(pj, e.global_position + Vector3.UP, 20, 0.8, 12.0, Vector3.UP, 180.0)
 						Combat.popup_text(e.global_position + Vector3.UP * 2.6, "Canavar gücüyle kayaları parçaladı!", Color(1, 0.6, 0.3)))
+			# 2026-12-08 Discord: "düşman kara küreye yapışmıyor, çekilip sekiyor" — tween konumu çekip bırakıyordu, kendi fiziği
+			# (yerçekimi + biriken düşüş hızı) her karede geri çekiyordu. Fizik karesinde konumu kürenin içine sabitler, hızı sıfırlar;
+			# tutma süresi bitince ya da canavar gücüyle kurtulunca (chibaku_hold kalkar) bırakır.
+			var spot: Vector3 = at + Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
+			var p0: Vector3 = e.global_position
 			var etw = e.create_tween()
-			etw.tween_property(e, "global_position", at + Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)), 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			etw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+			etw.tween_method(func(u: float):
+				if not is_instance_valid(e) or e.is_dead() or not e.has_meta("chibaku_hold"):
+					return
+				if u > 1.6 and not e.has_status("bind"):   # bağ çözüldü (güçlü hedef: ortak güç oranı kuralı): kayaları kırıp düşer
+					e.remove_meta("chibaku_hold")
+					L.chips(pj, e.global_position + Vector3.UP, 20, 0.8, 12.0, Vector3.UP, 180.0)
+					Combat.popup_text(e.global_position + Vector3.UP * 2.6, LazyFx.g("Lang").t("Kayaları kırıp kurtuldu!"), Color(1, 0.75, 0.4))
+					return
+				var k = clampf(u / 1.6, 0.0, 1.0)
+				e.global_position = p0.lerp(spot, k * k)
+				if "velocity" in e:
+					e.velocity = Vector3.ZERO, 0.0, hold, hold)
 		pass)
 	# 3) dev kaya ay: kabuk tamamlanınca yavaşça döner, içindekiler ezilir
 	pj.after(3.6, func():

@@ -46,10 +46,11 @@ const LANDMARKS := {
 	"invest_site": ["Köy yatırımı", "◆", Color(1, 0.82, 0.35)],
 	"rogue_hideout": ["Sığınak", "⌂", Color(0.85, 0.45, 0.35)],
 	"gamble": ["Kumarhane", "賭", Color(1.0, 0.78, 0.3)],
+	"anbu": ["ANBU Karargâhı / Görevler", "暗", Color(0.75, 0.8, 0.9)],
 	"aka_gate": ["Mühürlü kaya", "禁", Color(0.85, 0.15, 0.18)], "aka_tag": ["Mühür etiketi", "禁", Color(0.95, 0.55, 0.3)],
 }
 ## Haritanın yan listesinde uzaklığa bakılmadan hep üstte gösterilen köy yerleri
-const IMPORTANT := ["academy", "hokage", "kage", "mission_board", "hospital", "training", "trainer", "home_player", "chunin_exam", "contract_keeper", "contract_hall", "bounty_board", "inn", "inn_sleep", "gamble"]
+const IMPORTANT := ["academy", "hokage", "kage", "mission_board", "hospital", "training", "trainer", "home_player", "chunin_exam", "contract_keeper", "contract_hall", "bounty_board", "inn", "inn_sleep", "gamble", "anbu"]
 ## İngilizce oyunda harfler İngilizce adlardan (Ç / Ö gibi Türkçe harfler kalıyordu: Tea House "Ç", Training "Ö")
 const GLYPH_EN := {"weapon_shop": "W", "shop_weapons": "W", "pharmacy": "M", "shop_items": "M", "tailor": "O", "scrolls": "S",
 	"shop_scrolls": "S", "bbq": "Y", "ramen": "R", "teahouse": "T", "inn": "I", "inn_sleep": "I", "graveyard": "C",
@@ -70,6 +71,10 @@ func landmarks(center: Vector3, radius: float) -> Array:
 		if it.get("interior", false) or (it.has("home_of") and String(it["home_of"]) != Progress.home()):
 			continue
 		var key = String(it.get("room", "")) if it.get("kind", "") == "enter" else String(it.get("kind", ""))
+		if key == "secret_hq" and String(it.get("alias", "")) == "anbu":   # ANBU olunca karargâh (görev yeri) haritada / listede (Discord 23shot)
+			if int(Game.profile.get("rank", 0)) < 4 or String(it.get("vid", "")) != Progress.home():
+				continue
+			key = "anbu"
 		if not LANDMARKS.has(key):
 			continue
 		var p: Vector3 = it["pos"]

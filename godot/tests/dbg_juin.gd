@@ -1,40 +1,64 @@
 extends Node
-## Lanetli mühür II: dört form (kanat, boynuz, kaya, örümcek) — kemiğe bağlı parçalar + ten rengi
+## Rikudō güçlendirme (2026-12-08): uçuş (havada Space), düşmanlık algısı (marked), toplar sırtta modelle döner, Altı Yol teknik kilidi
 var main: Node
+func _w(t: float) -> void:
+	await get_tree().create_timer(t, true, false, true).timeout
+func _shot(n: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("../_tmp/rp_%s.jpg" % n, 0.85)
+func _key(act: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = act
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _w(0.05)
+	var ev2 := InputEventAction.new()
+	ev2.action = act
+	ev2.pressed = false
+	Input.parse_input_event(ev2)
 func _ready() -> void:
 	await get_tree().process_frame
-	main.creator_state = {"slot": 3, "name": "Test", "gender": "m", "clan": "none", "element": "katon", "hair_style": "diken", "hair": Color(0.1, 0.1, 0.12), "top": Color(0.3, 0.3, 0.35), "pants": Color(0.15, 0.15, 0.17), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.2, 0.2)}
+	main.creator_state = {"slot": 95, "name": "Test", "gender": "m", "clan": "none", "element": "katon", "village": "konoha", "hair_style": "diken", "hair": Color(0.9, 0.75, 0.2), "top": Color(0.9, 0.45, 0.1), "pants": Color(0.15, 0.15, 0.17), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.4, 0.9)}
 	main._start_new_game()
-	await get_tree().create_timer(2.0).timeout
+	await _w(6.0)
+	while main.loading != null:
+		await _w(0.5)
+	Hud.close_dialog()
+	for i in 10:
+		if Interiors.inst.inside == "" and not Interiors.inst.busy:
+			break
+		if Interiors.inst.inside != "" and not Interiors.inst.busy:
+			Interiors.inst.exit()
+		await _w(1.5)
 	var pl = main.player
-	var v = Game.village("suna")
-	pl.respawn(Game.from_map(Vector2(v["x"], v["y"] + float(v["r"]) + 500)))
-	await get_tree().create_timer(2.0).timeout
-	Hud.show_game_hud(true)
-	var cam = Camera3D.new()
-	main.add_child(cam)
-	cam.fov = 45
-	cam.current = true
-	for f in ["kanat", "boynuz", "kaya", "orumcek"]:
-		Game.profile["juin_form"] = f
-		pl.max_hp = 9999.0
-		pl.hp = 9999.0
-		PathJutsu.get_pinst().p_juin_ni_no_dankai(pl, null)
-		await get_tree().create_timer(1.2).timeout
-		pl.set_process(false)
-		var fw = pl.face_dir()
-		var c0 = pl.global_position + Vector3.UP * 1.3
-		cam.global_position = c0 - fw * 3.2 + fw.cross(Vector3.UP) * 1.6 + Vector3(0, 0.4, 0)
-		cam.look_at(c0)
-		await get_tree().create_timer(0.2).timeout
-		await main.shot("juin_%s_a" % f)
-		cam.global_position = c0 + fw * 3.2 + fw.cross(Vector3.UP) * 1.2 + Vector3(0, 0.6, 0)
-		cam.look_at(c0)
-		await get_tree().create_timer(0.2).timeout
-		await main.shot("juin_%s_b" % f)
-		pl.set_process(true)
-		if pl.has_method("stop_flight"):
-			pl.stop_flight()
-		get_tree().call_group("juin_dbg", "queue_free")
-		await get_tree().create_timer(19.0).timeout
+	var fl := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(400, 2, 400)
+	cs.shape = bx
+	fl.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = bx.size
+	mi.mesh = bm
+	fl.add_child(mi)
+	get_tree().current_scene.add_child(fl)
+	fl.global_position = pl.global_position + Vector3(0, 400, 0)
+	pl.respawn(fl.global_position + Vector3(0, 1.5, 0))
+	await _w(1.0)
+	var a = Enemy.archetype("rogue", 0)
+	a["respawn"] = false
+	var e = Enemy.new()
+	e.setup(a)
+	get_tree().current_scene.add_child(e)
+	e.global_position = pl.global_position + Vector3(30, 0.5, 0)
+	e.queue_free()
+	var pj = LazyFx.g("PathJutsu").get_pinst()
+	LazyFx.g("FinalFX1").juin_ni_no_dankai(pj, pl, null)
+	await _w(3.0)
+	print("JU acik=%s ch=%.0f" % [str(Buffs.has("juin2")), pl.chakra])
+	Buffs.remove("juin2")
+	await _w(2.5)
+	print("JU kapandi bitkin=%s ch=%.0f" % [str(Buffs.has("juin_bitkin")), pl.chakra])
+	Game.delete_slot(95); Game.profile = {}
 	get_tree().quit()

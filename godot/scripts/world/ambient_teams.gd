@@ -38,6 +38,12 @@ func _process(dt: float) -> void:
 					n.queue_free()
 			teams.erase(tm)
 			continue
+		# üyelerden biri düelloda: takım yerinde bekler (2026-12-08 Discord: gizlenen hoca takımla yürümeye devam ediyor,
+		# düello bedeniyle birlikte "aynı adlı iki jōnin" görünüyordu)
+		if ns.any(func(x): return x.has_meta("sparring")):
+			for x in ns:
+				x.goal = x.global_position
+			continue
 		var lead = ns[0]
 		# yol boyunca: sıradaki yol noktasına yürür, varınca bir sonrakine geçer (eskiden kırdan dümdüz kesip geçiyorlardı)
 		var path: Array = tm.get("path", [])
@@ -287,9 +293,15 @@ func _talk(n: Node) -> void:
 			if not tm3.is_empty():
 				_team_attack(tm3, true)},
 		{"label": "Kendini tanıt", "cb": func():
-			var lk = LazyFx.g("Friends").look_of({"look": person["look"], "rank": person["rank"]})
+			# yoldaki kişinin kendisi tanıdık olur (Discord Cottos: konuşunca aynı adla, başka görünüşte bir kopyası doğuyordu):
+			# görünüş yürüyen modelinkiyle aynı (köy yeleği dahil), takım yolda olduğu sürece köyde ayrıca doğmaz
+			var lk: Dictionary = (n.look as Dictionary).duplicate(true) if n.get("look") is Dictionary else LazyFx.g("Friends").look_of({"look": person["look"], "rank": person["rank"]})
 			lk["gender"] = String(lk.get("gender", "m"))
-			var id = LazyFx.g("Friends").add_person(nm, lk, int(person["rank"]), "patrol", String(vt[0]), n.global_position, "%s takımı" % String(ros[int(vt[1])]["people"][0]["name"]))
+			var hv := String(vt[0])
+			var hvp: Vector3 = Game.from_map(Vector2(float(Game.village(hv).get("x", 0)), float(Game.village(hv).get("y", 0))))
+			hvp.y = Game.ground_height(hvp.x, hvp.z)
+			var id = LazyFx.g("Friends").add_person(nm, lk, int(person["rank"]), "patrol", hv, hvp, "%s takımı" % String(ros[int(vt[1])]["people"][0]["name"]))
+			LazyFx.g("Friends").all()[id]["away"] = Time.get_unix_time_from_system() + 600.0   # görevde: yolda
 			person["fid"] = id
 			Hud.dialog(nm, "Ben %s, %s. Takımımla göreve gidiyoruz — köyde görürsen selam ver!" % [nm, LazyFx.g("Friends").RANKS[clampi(int(person["rank"]), 0, 3)]], [])},
 		{"label": "Kolay gelsin.", "cb": func(): pass}])
@@ -364,6 +376,8 @@ func _spar(n: Node, person: Dictionary, vid: String) -> void:
 	a["look"] = (n.look as Dictionary).duplicate()
 	var at: Vector3 = n.global_position
 	n.visible = false
+	if n.get("model") != null and is_instance_valid(n.model):
+		n.model.visible = false
 	n.set_meta("sparring", true)
 	var e := Enemy.new()
 	e.setup(a)
@@ -384,6 +398,8 @@ func _spar(n: Node, person: Dictionary, vid: String) -> void:
 	t.on_yield = func(won: bool):
 		if is_instance_valid(n):
 			n.visible = true
+			if n.get("model") != null and is_instance_valid(n.model):
+				n.model.visible = true
 			n.remove_meta("sparring")
 			n.global_position = e.global_position if is_instance_valid(e) else at
 		if won:

@@ -425,7 +425,8 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 		velocity.z += _cpush_v.z * minf(1.0, dt * 10.0)
 	# duran kişi (tezgâhtar, oturan, nöbetçi, bekleyen dövüşçü): hız sıfır, yerde ve tam zemin hizasındaysa çarpışma hareketi
 	# atlanır (profil: duranların her fizik karesindeki boş move_and_slide). İtilen / vurulan / yürüyen normal yoldan geçer.
-	if wish == Vector3.ZERO and grounded and velocity.y <= 0.0 and absf(velocity.x) + absf(velocity.z) < 0.02 and state not in ["hitstun", "knockdown", "dead"]:
+	var fly_h := float(get_meta("fly_h", 0.0)) if state not in ["hitstun", "knockdown", "dead"] else 0.0   # uçan NPC (Rikudō): oyuncunun havada Space uçuşu gibi
+	if fly_h <= 0.0 and wish == Vector3.ZERO and grounded and velocity.y <= 0.0 and absf(velocity.x) + absf(velocity.z) < 0.02 and state not in ["hitstun", "knockdown", "dead"]:
 		if absf(global_position.y - _ground_here()) < 0.002:
 			velocity = Vector3.ZERO
 			if model.rotation.y != facing:
@@ -438,7 +439,17 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 	else:
 		hv = hv.lerp(wish * slow * buff_mod("speed"), minf(1.0, dt * 10.0))
 	velocity.x = hv.x; velocity.z = hv.z
-	velocity.y -= 32.0 * dt
+	if fly_h > 0.0:
+		# hedefin hizasına süzülür (yerden en az fly_h m), yerçekimi yok
+		var tgo = get("target")
+		var want_y: float = Game.ground_height(global_position.x, global_position.z) + fly_h
+		if tgo is Node3D and is_instance_valid(tgo):
+			var tp: Vector3 = (tgo as Node3D).global_position
+			want_y = tp.y + 0.1 if Vector2(tp.x - global_position.x, tp.z - global_position.z).length() < 8.0 else maxf(want_y, tp.y + 0.6)   # yakın dövüşte hedefin hizasına iner
+		velocity.y = clampf((want_y - global_position.y) * 3.0, -9.0, 9.0)
+		grounded = false
+	else:
+		velocity.y -= 32.0 * dt
 	var pre: Vector3 = global_position
 	# kalabalık yükü (2026-11-27, 30 kişilik savaş ölçümü: hareket adımı saniyede 160 ms): zemin zaten arazi yüksekliğinden
 	# alınıyor, çarpışma çözümü yalnız duvar / yapı için. Yavaş giderken (< 12 m/sn) her iki fizik karesinden birinde düz
@@ -543,6 +554,7 @@ func tick_status(dt: float) -> void:
 		buffs[k]["t"] -= dt
 		if buffs[k]["t"] <= 0.0:
 			buffs.erase(k)
+			LazyFx.g("Modes").npc_buff_ended(self, String(k))   # mod bitince bitkinlik (oyuncuyla aynı)
 	if has_status("poison"):
 		load("res://scripts/combat/fx/doku_fx.gd").tick(self, dt)
 		if hp <= 0.0 and not dead:

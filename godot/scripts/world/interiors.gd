@@ -2056,7 +2056,8 @@ func _konoha_tower(vid: String) -> void:
 		for q in 2 + k:
 			mb.add_bevel(bp + Vector3(0, q * 0.012, 0), Vector3(0.3, 0.01, 0.4), 0.002, Color(0.95, 0.94, 0.88).darkened(0.03 * (q % 3)), Basis(Vector3.UP, a5 + randf_range(-0.15, 0.15)))
 	mb.add_bevel(L(-6.4, 1.15, 10.6), Vector3(0.22, 0.1, 0.16), 0.015, red.darkened(0.2), Basis(Vector3.UP, 0.4))
-	wall_sign(-8.3, 1.75, 5.9, 50.0, "受付", Color(0.92, 0.86, 0.7), red.darkened(0.2), 0.2)
+	var a6 := deg_to_rad(225.5)   # tezgâhın üstünde, sekreterin önünde (2026-12-07 Discord konoha.PNG: sol merdivenin basamaklarında duruyordu)
+	wall_sign(cos(a6) * 8.6, 1.32, C + sin(a6) * 8.6, 50.0, "受付", Color(0.92, 0.86, 0.7), red.darkened(0.2), 0.2)
 	F.chair(mb, fxf(-6.9, 0.0, 8.1, 60.0), wood, red.darkened(0.2))
 	seat(-6.9, 0.0 + 0.22, 8.1, 0.46, 0.44, 0.46)   # oturak katı: oturan ışınla buna oturur
 	person("keeper", -6.9, 8.1, 60.0, "Kule Sekreteri", ["Hokage-sama ile görüşmek mi? Önce adını yazdır.", "Görev mi istiyorsun? Arkadaki görev salonuna geç.", "Yukarı yalnız izinle çıkılır."], {"look_extra": _whole(LazyFx.g("KageOffice")._civ_look("medic", vid, true))})

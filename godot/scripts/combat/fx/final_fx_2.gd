@@ -1108,7 +1108,7 @@ static func _motes(pj: PathJutsu, at: Vector3, r: float, n: int, dur: float, col
 
 
 ## Ten rengi (gerçek beden), süre sonunda geri
-static func _tint_for(pj: PathJutsu, c: Node3D, col: Color, k: float, dur: float) -> void:
+static func _tint_for(pj: PathJutsu, c: Node3D, col: Color, k: float, dur: float, buff := "") -> void:
 	var m = c.get("model")
 	if m == null or not is_instance_valid(m) or not m.has_method("set_skin_tint"):
 		return
@@ -1118,15 +1118,19 @@ static func _tint_for(pj: PathJutsu, c: Node3D, col: Color, k: float, dur: float
 	tw.tween_method(func(x: float):
 		if is_instance_valid(m):
 			m.set_skin_tint(col, x), 0.0, k, 0.3)
-	pj.get_tree().create_timer(dur).timeout.connect(func():
+	var off := func():
 		if not is_instance_valid(c) or not is_instance_valid(m):
 			return
-		if int(c.get_meta("ffx2_tint_until", 0)) > Time.get_ticks_msec() + 50:
+		if buff == "" and int(c.get_meta("ffx2_tint_until", 0)) > Time.get_ticks_msec() + 50:
 			return
 		var tw2 = m.create_tween()
 		tw2.tween_method(func(x: float):
 			if is_instance_valid(m):
-				m.set_skin_tint(col, x), k, 0.0, 0.5))
+				m.set_skin_tint(col, x), k, 0.0, 0.5)
+	if buff != "":   # mod: kapanınca ten geri
+		LazyFx.g("Modes").watch(c, buff, dur, 0.5, Callable(), off)
+	else:
+		pj.get_tree().create_timer(dur).timeout.connect(off)
 
 
 static func _pi(m: ShaderMaterial, key: String) -> int:
@@ -1135,7 +1139,7 @@ static func _pi(m: ShaderMaterial, key: String) -> int:
 
 
 ## Tene çizilen desen (toon sage_marks = kind; yüz parametresi): bitince önceki desene döner
-static func _skin_marks(pj: PathJutsu, c: Node3D, kind: int, face_param: String, dur: float) -> void:
+static func _skin_marks(pj: PathJutsu, c: Node3D, kind: int, face_param: String, dur: float, buff := "") -> void:
 	var m = c.get("model")
 	if m == null or not is_instance_valid(m):
 		return
@@ -1150,15 +1154,21 @@ static func _skin_marks(pj: PathJutsu, c: Node3D, kind: int, face_param: String,
 	var fmat = m.get("face_skin_mat")
 	if fmat is ShaderMaterial and face_param != "":
 		fmat.set_shader_parameter(face_param, 1.0)
-	pj.get_tree().create_timer(dur).timeout.connect(func():
+	var clr := func():
+		if buff == "juin1" and is_instance_valid(c) and c is Player and Buffs.has("juin2"):
+			return   # 2. aşamaya geçildi: desenler onun
 		if smat is ShaderMaterial and is_instance_valid(smat) and _pi(smat, "sage_marks") == kind:
 			smat.set_shader_parameter("sage_marks", prev)
 		if fmat is ShaderMaterial and is_instance_valid(fmat) and face_param != "":
-			fmat.set_shader_parameter(face_param, 0.0))
+			fmat.set_shader_parameter(face_param, 0.0)
+	if buff != "":
+		LazyFx.g("Modes").watch(c, buff, dur, 0.5, Callable(), clr)
+	else:
+		pj.get_tree().create_timer(dur).timeout.connect(clr)
 
 
 ## Bilge yüzü (CharacterModel.set_sage: 1 kurbağa, 2 yılan): göz + ten izi; gerçek bilge modu açıksa dokunulmaz
-static func _sage_face(pj: PathJutsu, c: Node3D, kind: int, dur: float) -> void:
+static func _sage_face(pj: PathJutsu, c: Node3D, kind: int, dur: float, buff := "") -> void:
 	var m = c.get("model")
 	if m == null or not is_instance_valid(m) or not m.has_method("set_sage"):
 		return
@@ -1168,13 +1178,17 @@ static func _sage_face(pj: PathJutsu, c: Node3D, kind: int, dur: float) -> void:
 	if em is ShaderMaterial and _pi(em, "sage_eyes") > 0:
 		return
 	m.set_sage(kind)
-	pj.get_tree().create_timer(dur).timeout.connect(func():
+	var off := func():
 		if not is_instance_valid(m) or (is_instance_valid(c) and c is Player and Buffs.has("sage")):
 			return
 		if em is ShaderMaterial and is_instance_valid(em) and _pi(em, "sage_eyes") == kind:
 			em.set_shader_parameter("sage_eyes", 0)
 		if smat is ShaderMaterial and is_instance_valid(smat) and _pi(smat, "sage_marks") == kind:
-			smat.set_shader_parameter("sage_marks", 0))
+			smat.set_shader_parameter("sage_marks", 0)
+	if buff != "":
+		LazyFx.g("Modes").watch(c, buff, dur, 0.5, Callable(), off)
+	else:
+		pj.get_tree().create_timer(dur).timeout.connect(off)
 
 
 ## Mürekkep halkası patlaması (küçük): çağırma / geri dönüş anı — duman yerine fırça halkası + damlalar
@@ -1593,19 +1607,19 @@ static func ten_no_juin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if c is Player:
 			Hud.msg("Lanet mührü Fūja Hōin ile bastırılmış — şimdilik uyanmıyor.", Color(0.85, 0.3, 0.3))
 		return
-	var dur = 22.0
-	_skin_marks(pj, c, 5, "juin_marks", dur)
+	var dur: float = LazyFx.g("Modes").mode_s("juin1")
+	_skin_marks(pj, c, 5, "juin_marks", dur, "juin1")
 	var bones = ["Neck", "UpperChest", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "Head", "LeftUpperLeg", "RightUpperLeg"]
 	for k in bones.size():
 		_curse_lick(pj, c, bones[k], k * 0.06, 0.8)
 	_ripple(pj, c.global_position + Vector3.UP * 0.08, Vector3.UP, 0.4, 4.5, 0.5, CURSE, Color(0.08, 0.02, 0.1), 0.7, false, 2.0)
 	Sfx.play("genjutsu", c.global_position, 0.5)
 	if c is Player:
-		Buffs.add("juin1", dur, {"melee": 1.15, "jutsu": 1.12, "speed": 1.07, "_desc": "her sn canın %1'i erir"})
+		Buffs.add("juin1", dur, {"melee": 1.15, "jutsu": 1.12, "speed": 1.07, "_desc": "her sn canın %0.2'si erir"})
 		Hud.msg("Lanetli mühür uyandı: güç akıyor... ama bedel ağır.", Color(0.8, 0.55, 0.95))
-	pj.every(dur, 1.0, func(_i, _k):
+	LazyFx.g("Modes").watch(c, "juin1", dur, 1.0, func(_i):
 		if is_instance_valid(c) and c.hp > c.max_hp * 0.15 and (not c is Player or Buffs.has("juin1")):
-			c.hp -= c.max_hp * 0.01
+			c.hp -= c.max_hp * 0.002
 			for q in 2:
 				_curse_lick(pj, c, bones[randi() % bones.size()], q * 0.3, 0.6)
 		elif c is Player:
@@ -2012,23 +2026,42 @@ static func _rasen_land(pj: PathJutsu, b: Node3D, land: Vector3, delay: float) -
 ## tikte bedenden beyaz pul kıymıkları dökülür; en yakın düşmana oyunun gerçek yılan gövdesiyle beyaz yılan atılır, ısırır
 ## (mor zehir damlaları).
 static func hakuja_sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
-	var dur = 30.0
-	_tint_for(pj, c, SNAKE_W, 0.38, dur)
-	_sage_face(pj, c, 2, dur)
+	var dur: float = LazyFx.g("Modes").mode_s("hakuja")
+	_tint_for(pj, c, SNAKE_W, 0.38, dur, "hakuja")
+	_sage_face(pj, c, 2, dur, "hakuja")
 	_gather(pj, c.global_position + Vector3.UP * 1.0, 3.5, 50, 1.0, Color(0.85, 0.82, 1.0), Color.WHITE)
 	_ripple(pj, c.global_position + Vector3.UP * 0.2, Vector3.UP, 0.5, 14.0, 0.9, Color(0.9, 0.9, 1.0), Color.WHITE, 0.92, false, 3.0)
 	Sfx.play("heal", c.global_position, 0.7)
+	# kanon (Kabuto, Hakuja Sennin): Bilge Modu gücü + Muki Tensei (deri değiştirme): ölümcül yarada bir kez eski deriyi
+	# bırakıp kurtulur. NPC de aynı
+	var hmods := {"melee": 1.45, "speed": 1.15, "armor": 0.92, "jutsu": 1.3}
 	if c is Player:
-		Buffs.add("hakuja", dur, {"melee": 1.12, "armor": 0.92, "jutsu": 1.08})
+		Buffs.add("hakuja", dur, hmods)
+	elif c.has_method("add_buff"):
+		c.add_buff("hakuja", dur, hmods)
+	var shed := {"used": false}
+	LazyFx.g("Modes").watch(c, "hakuja", dur, 0.2, func(_i):
+		if shed["used"] or not pj.live(c) or c.get("hp") == null:
+			return
+		if float(c.hp) < float(c.max_hp) * 0.3:
+			shed["used"] = true
+			c.hp = minf(float(c.max_hp), float(c.hp) + float(c.max_hp) * 0.3)
+			if c.get("invuln") != null:
+				c.invuln = maxf(float(c.invuln), 1.0)
+			Combat.popup_text(c.global_position + Vector3.UP * 2.3, "Muki Tensei!", Color(0.92, 0.92, 1.0))
+			_ripple(pj, c.global_position + Vector3.UP * 0.1, Vector3.UP, 0.3, 1.6, 0.6, Color(0.92, 0.92, 1.0), Color.WHITE, 0.8, true, 2.0))
 	for e in pj.enemies_near(c, c.global_position, 34.0):
 		pj.st(e, "marked", dur)
 		_ripple(pj, e.global_position + Vector3.UP * 0.1, Vector3.UP, 0.3, 1.4, 0.6, Color(0.92, 0.92, 1.0), Color.WHITE, 0.8, true, 2.0)
 		Combat.popup_text(e.global_position + Vector3.UP * (e.height + 0.8), "Sezildi", Color(0.9, 0.9, 1.0))
-	pj.every(dur, 1.4, func(i, _k):
+	# süre 5 dk (kanon: Kabuto dövüş boyu): iyileşme ve yılan sıklığı süreye göre seyreltildi
+	LazyFx.g("Modes").watch(c, "hakuja", dur, 1.4, func(i):
 		if not is_instance_valid(c) or (c is Player and not Buffs.has("hakuja")):
 			return
 		if i % 2 == 0:
-			pj.heal(c, c.max_hp * 0.03)
+			pj.heal(c, c.max_hp * 0.01)
+		if i % 2 == 1:
+			return
 		_scale_flakes(pj, c, 3)
 		var near = pj.enemies_near(c, c.global_position, 13.0)
 		if near.is_empty():

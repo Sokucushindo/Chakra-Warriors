@@ -950,10 +950,13 @@ static func _eye(pj, c: Node3D, jogan: bool, dur: float, big := 1.0) -> void:
 ## sekiz altın top döner, yakına gelen mermiyi altın parıltıyla siler.
 static func tenseigan_chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.9)
-	_eye(pj, c, false, 20.0)
+	var MD = LazyFx.g("Modes")
+	var D: float = MD.mode_s("tenseigan_modo")
+	var snap: Dictionary = MD.fx_begin(c)
+	_eye(pj, c, false, D)
 	var host = _host(pj)
 	_cloak_burst(pj, host, pj.gp(c.global_position))
-	_body_cloak(pj, c, 20.0)
+	_body_cloak(pj, c, D)
 	var orbit = Node3D.new()
 	c.add_child(orbit)
 	orbit.position = Vector3(0, 1.4, 0)
@@ -964,17 +967,21 @@ static func tenseigan_chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void
 		o.position = Vector3(cos(a) * 1.2, sin(a * 2.0) * 0.2, sin(a) * 1.2)
 		o.scale = Vector3.ONE * 0.01
 		o.create_tween().tween_property(o, "scale", Vector3.ONE, 0.25).set_delay(0.35 + k * 0.05).set_trans(Tween.TRANS_BACK)
-	var spin = orbit.create_tween().set_loops(40)
+	var spin = Game.safe_loops(orbit.create_tween(), int(D) + 1)
 	spin.tween_property(orbit, "rotation:y", TAU, 1.0).as_relative()
+	var fxn: Array = MD.fx_new(c, snap)
 	if c is Player:
-		Buffs.add("tenseigan_modo", 20.0, {"melee": 1.3, "speed": 1.15, "armor": 0.75, "jutsu": 1.1, "_name": "Tenseigan Chakra Modu", "_desc": "altın örtü, toplar mermileri siler"})
-	pj.every(20.0, 0.1, func(_i, _k):
+		Buffs.add("tenseigan_modo", D, {"melee": 1.3, "speed": 1.15, "armor": 0.75, "jutsu": 1.1, "_name": "Tenseigan Chakra Modu", "_desc": "altın örtü, toplar mermileri siler"})
+	elif c.has_method("add_buff"):
+		c.add_buff("tenseigan_modo", D, {"melee": 1.3, "speed": 1.15, "armor": 0.75, "jutsu": 1.1})
+	MD.watch(c, "tenseigan_modo", D, 0.1, func(_i):
 		if not pj.live(c):
 			return
 		for pr in pj.get_tree().get_nodes_in_group("projectiles"):
 			if pr.get("shooter") != c and pr.global_position.distance_to(c.global_position + Vector3.UP) < 2.5:
 				_gold_pop(host, pr.global_position)
 				pr.queue_free(), func():
+		MD.fx_kill(fxn)
 		if is_instance_valid(orbit):
 			orbit.queue_free())
 	Sfx.play("chakra", c.global_position, 0.7)
@@ -1096,6 +1103,10 @@ static func _body_cloak(pj, c: Node3D, dur: float) -> void:
 				e[0].material_overlay = e[2]
 		if is_instance_valid(keep):
 			keep.queue_free()
+	keep.tree_exiting.connect(func():   # mod erken kapandı (örtü düğümü silindi): kaplama geri
+		for e in meshes:
+			if is_instance_valid(e[0]) and e[0].material_overlay == e[1]:
+				e[0].material_overlay = e[2])
 	var tw = keep.create_tween()
 	tw.set_parallel(true)
 	tw.tween_method(upd, 0.0, 1.0, dur)

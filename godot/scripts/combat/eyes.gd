@@ -355,7 +355,9 @@ func handle_input(e: InputEvent) -> bool:
 			else:
 				toggle()
 		return true
-	if susanoo and is_instance_valid(susanoo_node):
+	# Kaburga aşamasında (kanon: Sasuke kaburganın içinden Kusanagi ile dövüşür) sol / sağ tık normal silah kombosu ve
+	# kenjutsu olarak kalır; dev Susanoo savuruşu iskelet aşamasından başlar (Discord 23shot)
+	if susanoo and is_instance_valid(susanoo_node) and susanoo_node.tier >= 2:
 		# Susanoo vuruşları ağır ve yavaş: her savuruş arası bekleme + chakra (eskiden tıkladıkça seri vuruyordu: her şeyi kesiyordu)
 		var now = Time.get_ticks_msec()
 		var tr = susanoo_node.tier
@@ -519,10 +521,10 @@ func _eye_buff() -> void:
 			desc.append("ağır saldırı ve jutsularda yarı şans")
 	if r == 2 or l == 2:
 		mods["melee"] = 1.0   # Jūken bonusu melee_bonus() ile uygulanır; açıklamada yazılır
-		desc.append("Jūken yakın dövüş +%25, 360° görüş, düşman chakrası görünür")
+		desc.append("Jūken: vuruşlar chakrayı söndürür, 8 vuruşta tenketsu kapanır; 360° görüş, düşman chakrası görünür")
 	if r == 6 or l == 6:
 		mods["jutsu"] = float(mods.get("jutsu", 1.0)) * 1.08
-		desc.append("Altı Yol teknikleri açık")
+		desc.append("Altı Yol teknikleri açık, genjutsu tutmaz")
 	if k in [3, 7, 8]:
 		mods["jutsu"] = float(mods.get("jutsu", 1.0)) * 1.04
 	if float(mods.get("melee", 0.0)) == 1.0:
@@ -713,7 +715,7 @@ func use_skill(side: String) -> void:
 			else:
 				Jutsu.execute(p, mj, t)   # tarzın göz tekniği (Kamui, Enton, Kotoamatsukami...)
 			if k == 4:
-				add_blind(0.035)
+				add_blind(0.009)   # 2026-12-07 kullanıcı: "skill denerken kör oldum" — kanon Itachi yıllarca kullandı (~110 teknik)
 		6:   # Tendō: jutsu ile aynı çekirdek ve aynı 5 sn dolum
 			if right:
 				Jutsu.j_shinra_tensei(p, t)
@@ -988,7 +990,7 @@ func _steal(f: Node3D) -> void:
 var _copy_warned := {}   # kopyalanamayan teknik uyarısı jutsu başına bir kez
 func _on_jutsu_cast(caster: Node, id: String) -> void:
 	if caster == p and ms_tracked(id) and not _ems():
-		add_blind(0.03)   # Mangekyō tarzının jutsuları da gözü yıpratır
+		add_blind(0.007)   # Mangekyō tarzının jutsuları da gözü yıpratır
 	if not active or caster == p or not is_instance_valid(caster):
 		return
 	# Sharingan yalnız gördüğünü kopyalar: atan kişi önünde olmalı (arkandaki mühürleri okuyamazsın)
@@ -1242,19 +1244,74 @@ func dodge_chance() -> float:
 	return best
 
 
+## Saldıran belliyse güç farkıyla (read_chance); oyuncunun göz becerisi eklenir
+func read_vs(attacker) -> float:
+	if not active:
+		return 0.0
+	var best = 0.0
+	for s in ["sag", "sol"]:
+		var k = _kind(s)
+		if k in [1, 4, 5]:
+			best = maxf(best, read_chance(k, _lvl(s), p, attacker) + LazyFx.g("Stats").skill(Game.profile, "eye_dodge") * 0.5)
+	return minf(best, 0.85)
+
+
 ## Göz okuması ile kaçma şansı (oyuncu + düşman aynı tablo). 2026-11-25 kullanıcı: "animede EMS baya kaçıyor, 15 az":
 ## Sharingan tomoe başına %4, Mangekyō %20, Ebedi %28 (eskiden Mangekyō ile Ebedi aynıydı ~%15).
 static func dodge_for(kind: int, lvl: int) -> float:
+	# 2026-12-08 kanon güç ("animede ne kadar güçlüyse"): eşit güçte rakibe karşı taban; read_chance güç farkıyla ölçekler
 	match kind:
-		1: return 0.04 * clampi(lvl, 1, 3)
-		4: return 0.20
-		5: return 0.28
+		1: return [0.0, 0.10, 0.17, 0.24][clampi(lvl, 1, 3)]
+		4: return 0.36
+		5: return 0.45
 	return 0.0
+
+
+## Sharingan okuması (kanon: göz hamleyi görür, ama beden yetişmeli): taban x güç oranı. Zayıf rakibin taijutsusu neredeyse
+## hep okunur (Sasuke - Lee), güçlününki zor. Oyuncu ve NPC aynı hesap; üst sınır %80
+static func read_chance(kind: int, lvl: int, reader: Node, attacker) -> float:
+	var b := dodge_for(kind, lvl)
+	if b <= 0.0:
+		return 0.0
+	var k := 1.0
+	if attacker is Node and is_instance_valid(attacker) and attacker != reader:
+		var pa := maxf(1.0, float(Combat.power_of(attacker)))
+		k = clampf(float(Combat.power_of(reader)) / pa, 0.4, 2.2)
+	return clampf(b * k, 0.0, 0.8)
 
 
 ## Ağır saldırıyı tam şansla okur mu: yalnız Ebedi Mangekyō; diğerleri ağırda yarı şans
 func heavy_read() -> bool:
 	return active and (_kind("sag") == 5 or _kind("sol") == 5)
+
+
+## Byakugan açık mı (oyuncu: göz açık + Byakugan; NPC: Byakugan gözü kalıcı açık sayılır)
+static func byakugan_on(n) -> bool:
+	if not (n is Node) or not is_instance_valid(n):
+		return false
+	if n is Player:
+		var ey = n.combat.modes.eyes if n.get("combat") and n.combat.get("modes") and n.combat.modes.get("eyes") else null
+		return ey != null and ey.active and (ey._kind("sag") == 2 or ey._kind("sol") == 2)
+	var em = n.get_meta("eyes") if n.has_meta("eyes") else null
+	return em is Dictionary and int(em.get("kind", 0)) == 2
+
+
+## Jūken (kanon, Hyūga): Byakugan tenketsuları görür; her yakın dövüş vuruşu chakra akışını keser (chakra söner), 8 vuruşta
+## chakra noktaları kapanır: hedef 4 sn jutsu yapamaz + yavaşlar. Oyuncu ve NPC aynı (Combat.hit_sphere melee)
+static func juken_hit(attacker: Node, f: Node) -> void:
+	if not byakugan_on(attacker) or f == null or not is_instance_valid(f):
+		return
+	var mc = f.get("max_chakra")
+	if mc != null and f.get("chakra") != null:
+		f.set("chakra", maxf(0.0, float(f.get("chakra")) - float(mc) * 0.05))
+	var n := int(f.get_meta("tenketsu_n", 0)) + 1
+	if n >= 8:
+		n = 0
+		if f.has_method("apply_status"):
+			f.apply_status("sealed", 4.0)
+			f.apply_status("slow", 2.0)
+		Combat.popup_text((f as Node3D).global_position + Vector3.UP * 2.3, "Tenketsu kapandı!", Color(0.6, 0.8, 1.0))
+	f.set_meta("tenketsu_n", n)
 
 
 ## Byakugan yakın dövüş (Jūken) bonusu
@@ -1397,14 +1454,18 @@ func add_blind(amount: float) -> void:
 var _blind_vis := -1.0
 func _blind_tick(dt: float) -> void:
 	var pr = Game.profile
+	if not pr.get("ms_blind_v2", false):
+		# 2026-12-07 körlük hızı dörtte bire indi: eski hızla biriken körlük de aynı oranda çevrilir
+		pr["ms_blind_v2"] = true
+		pr["ms_blind"] = float(pr.get("ms_blind", 0.0)) * 0.25
 	# Ebedi Mangekyō: körlük iyileşir
 	if _ems() and blind() > 0.0:
 		pr["ms_blind"] = 0.0
 		Hud.banner("EBEDİ MANGEKYŌ", "Karanlık dağıldı: gözlerin bir daha kararmayacak", Color(0.9, 0.2, 0.25))
 	if susanoo and is_instance_valid(susanoo_node) and not _ems():
-		add_blind(dt * 0.0025)   # açık Susanoo da gözü yorar (~6-7 dk sürekli kullanım = körlük)
+		add_blind(dt * 0.0006)   # açık Susanoo da gözü yorar (~28 dk sürekli kullanım = körlük)
 	elif active and ms_on and not _ems():
-		add_blind(dt * 0.0012)   # kanon: Mangekyō açık kaldıkça göz yorulur (~14 dk sürekli açık = körlük); kapatınca durur
+		add_blind(dt * 0.0003)   # kanon: Mangekyō açık kaldıkça göz yorulur (~55 dk sürekli açık = körlük); kapatınca durur
 		if blind() >= 1.0:
 			ms_on = false
 			_eye_buff()
@@ -1510,6 +1571,8 @@ static func genjutsu_resist(t: Node) -> float:
 			var ey = pl.combat.modes.eyes
 			var best = 0
 			for s in ["sag", "sol"]:
+				if ey._kind(s) == 6:
+					return 0.0   # kanon: Rinnegan genjutsuyu görür (Sonsuz Tsukuyomi'yi bile yansıttı)
 				if ey._kind(s) in [1, 4, 5]:
 					best = maxi(best, ey._lvl(s) + (2 if ey._kind(s) >= 4 else 0))
 			if best >= 3:
@@ -1517,6 +1580,8 @@ static func genjutsu_resist(t: Node) -> float:
 			if best > 0:
 				return 0.5 * _gen_mastery_resist()
 		return _gen_mastery_resist()
+	if t.has_meta("eyes") and int(t.get_meta("eyes").get("kind", 0)) == 6:
+		return 0.0
 	if t.has_meta("eyes") and int(t.get_meta("eyes").get("kind", 0)) in [1, 4, 5]:
 		return 0.0 if int(t.get_meta("eyes").get("lvl", 1)) >= 3 or int(t.get_meta("eyes").get("kind", 0)) >= 4 else 0.5
 	return 1.0
@@ -1630,7 +1695,7 @@ func _kamui_warp(t: Node3D) -> void:
 	var KS = preload("res://scripts/world/kamui_space.gd")
 	LazyFx.g("MsArts").kamui_vortex(KS.eye_point(p), 1.8, 0.75, {"pull": 0.55})
 	KS.twist_into(p, KS.eye_point(p), 0.38)   # sağ göze doğru burgaca akar (dönmez)
-	add_blind(0.02 * minf(2.0, from.distance_to(dest) / 15.0))
+	add_blind(0.005 * minf(2.0, from.distance_to(dest) / 15.0))
 	if p.combat:
 		p.combat.invuln = maxf(p.combat.invuln, 0.5)
 	Sfx.play("kamui_in", from, 1.0)
@@ -1714,7 +1779,7 @@ func _phase_tick(dt: float) -> void:
 	if p.combat:
 		p.combat.invuln = maxf(p.combat.invuln, 0.12)
 	p.chakra -= 9.0 * dt * _transplant_mult()
-	add_blind(0.006 * dt)
+	add_blind(0.0015 * dt)
 	if phase_t >= PHASE_MAX or p.chakra <= 0.0 or not active or blind() >= 1.0:
 		_phase_end()
 

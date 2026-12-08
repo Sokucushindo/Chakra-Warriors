@@ -601,6 +601,8 @@ func _route(e: InputEvent) -> void:
 		_toggle_panel(func(): Menus.ninja_menu(self, "jutsu"))
 	elif e.is_action_pressed("map"):
 		_toggle_panel(func(): Menus.region_map(self))
+	elif e.is_action_pressed("notify_log") and not Game.paused:
+		LazyFx.g("NotifyLog").toggle()   # bildirim kutusu: büyüt (fare açılır, kaydır, ◀ ▶ süz)
 	elif e.is_action_pressed("track_next") and not Game.paused:
 		Missions.cycle_track()   # harita işaretçisi: görev / dost / aranan / hedef arasında geç
 	elif Game.paused:

@@ -244,7 +244,7 @@ static func _duel_set(h: String, pid: String) -> void:
 	var me := Game.to_map(Game.player.global_position)
 	var dir := (me - c).normalized() if me.distance_to(c) > 1.0 else Vector2(0, 1)
 	var at: Vector3 = Game.from_map(c + dir * (float(v["r"]) + 70.0))
-	at = Missions.open_ground(at, 25.0)
+	at = Missions.ceremony_site(at, 10.0, 250.0)
 	at.y = Game.ground_height(at.x, at.z)
 	pr()["last_duel"] = {"pid": pid, "heir": h, "at": [at.x, at.y, at.z]}
 	Game.profile["waypoint"] = [at.x, at.y, at.z, "Son düello: %s" % String(q["name"])]

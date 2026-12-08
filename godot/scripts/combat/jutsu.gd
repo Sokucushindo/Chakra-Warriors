@@ -195,6 +195,8 @@ func _execute_impl(caster: Node3D, id: String, target: Node3D) -> void:
 	var g = LazyFx.g("JutsuEngine").grand(caster, jd.merged({"id": id}))
 	var tier = int(jd.get("tier", 2))
 	var shp = String(jd.get("shape", ""))
+	if shp == "heal" or String(Data.jutsu.get(own_id, {}).get("shape", "")) == "heal":
+		LazyFx.g("HealChannel").start.call_deferred(caster, own_id, Data.jutsu.get(own_id, jd))   # basılı tuttukça dolar (HealChannel)
 	if tier < 3 and LazyFx.g("JutsuEngine").SIGNATURE_SCALE.has(id):
 		tier = 3   # imza element jutsuları B gibi sahnelenir
 	var calm = shp in ["transform", "stealth", "sensor", "utility", "heal", "revive", "teleport", "clone", "counter"] or String(jd.get("category", "")) == "medical" or String(jd.get("learn", "")) == "path:kagit"   # kâğıt sanatı da sessiz; tıbbi teknikler sessiz: ayakta toz/şok yok
@@ -729,11 +731,20 @@ func j_raiton_armor(c: Node3D, _t: Node3D) -> void:
 	arcs.radius = 1.1
 	c.add_child(arcs)
 	arcs.position = Vector3(0, 1, 0)
+	var MD = LazyFx.g("Modes")
+	var D: float = MD.mode_s("raiton_armor")
 	if c is Player:
-		Buffs.add("raiton_armor", 20.0, {"speed": 1.18, "melee": 1.2, "armor": 0.8})
-	get_tree().create_timer(20.0).timeout.connect(func():
-		a.emitting = false
-		arcs.queue_free())
+		Buffs.add("raiton_armor", D, {"speed": 1.18, "melee": 1.2, "armor": 0.8})
+	elif c.has_method("add_buff"):
+		c.add_buff("raiton_armor", D, {"speed": 1.18, "melee": 1.2, "armor": 0.8})
+	c.set_meta("rai_reflex", 0.35)   # kanon: sinir hızlanması -> refleks kaçış + dokunanı çarpar (RaitonFXC.reflex)
+	MD.watch(c, "raiton_armor", D, 0.5, Callable(), func():
+		if is_instance_valid(c):
+			c.remove_meta("rai_reflex")
+		if is_instance_valid(a):
+			a.emitting = false
+		if is_instance_valid(arcs):
+			arcs.queue_free())
 	Sfx.play("chidori", c.global_position, 0.8)
 
 

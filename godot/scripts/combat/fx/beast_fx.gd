@@ -714,6 +714,27 @@ static func cloak_pulse(pos: Vector3, col: Color, size: float) -> void:
 	_parts(_ground(pos), _tongue_mesh(col), int(clampf(size * 1.5, 8, 30)), 0.7, size * 0.2, size * 0.5, Vector3.UP, 30.0, Vector3.ZERO, size * 0.05, size * 0.1, size * 0.3, true)
 
 
+## Açılış patlamasının dünyaya etkisi (oyuncu ve NPC ortak): yapılar hasar alır / ağaçlar eğilir, düşmanlar savrulur, kamera sarsılır
+static func mode_erupt_hit(owner: Node3D, R: float, col: Color) -> void:
+	if owner == null or not is_instance_valid(owner):
+		return
+	var at: Vector3 = owner.global_position
+	if col.a < 0.05:   # tabloda "chakra rengi" (alfa 0): Kurama turuncusu
+		col = Color(1.0, 0.5, 0.15)
+	LazyFx.g("ModeEruptFX").burst(owner, R, col, R >= 12.0)   # görüntü kendi dosyasında, kaynaktan (Dört Kuyruk açılışı)
+	# yapılar: 1-3 kuyruk sarsar (kiremit / toz), 4. kuyruktan itibaren yanındaki binaları çökertir (WorldDamage._hit_houses güç >= 46)
+	if R >= 12.0:
+		WorldDamage.impact(at, R, {"dmg": R * 8.0, "kind": "heavy", "element": "fuuton"})
+	else:
+		WorldDamage.impact(at, R, {"dmg": R * 2.0, "kind": "light", "element": "fuuton"})
+	if R >= 6.0:
+		Combat.hit_sphere(owner, at + Vector3.UP, R * 0.8, {"dmg": R * 1.2, "knock": 8.0 + R * 1.2, "launch": 3.0 + R * 0.25, "kind": "heavy", "no_combo": true})
+	if Game.world and Game.player and Game.player.global_position.distance_to(at) < R * 6.0:
+		Game.world.env.add_shake(clampf(0.25 + R * 0.045, 0.25, 1.6))
+		if R >= 12.0:
+			Game.world.env.flash_tint(Color(col.r, col.g, col.b, 0.22), 0.35)
+
+
 ## Pelerinli dev kombo yere vuruşu: ışınsal yarıklar
 static func slam_cracks(c: Vector3, size: float) -> void:
 	GroundFX.add(c, "cracked", size * 0.6, 4.0)

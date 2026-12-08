@@ -208,8 +208,10 @@ static func yoton_chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 				if is_instance_valid(cm):
 					cm.queue_free())
 	if c is Player:
-		Buffs.add("yoton_chakura", 20.0, {"melee": 1.35, "armor": 0.75, "_name": "Lav Çakra Modu", "_desc": "lav örtüsü: dokunan yanar, güç artar"})
-	pj.every(20.0, 0.5, func(i, _k):
+		Buffs.add("yoton_chakura", LazyFx.g("Modes").mode_s("yoton_chakura"), {"melee": 1.35, "armor": 0.75, "_name": "Lav Çakra Modu", "_desc": "lav örtüsü: dokunan yanar, güç artar"})
+	elif c.has_method("add_buff"):
+		c.add_buff("yoton_chakura", LazyFx.g("Modes").mode_s("yoton_chakura"), {"melee": 1.35, "armor": 0.75})
+	LazyFx.g("Modes").watch(c, "yoton_chakura", LazyFx.g("Modes").mode_s("yoton_chakura"), 0.5, func(i):
 		if not pj.live(c):
 			return
 		# bedenden yükselen buhar, damlayan lav, adım yerinde soğuyan lav lekesi

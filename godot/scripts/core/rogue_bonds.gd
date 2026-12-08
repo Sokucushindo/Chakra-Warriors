@@ -126,11 +126,15 @@ static func spare(e: Enemy) -> void:
 	if "»" in nm:
 		nm = nm.split("» ")[-1]
 	nm = nm.split(" — ")[0].split("  ")[0]
-	for pre in ["Kaçak Ninja ", "Kaçak "]:   # unvan değil gerçek ad
-		if nm.begins_with(pre):
-			nm = nm.substr(pre.length())
-	if nm == "" or nm == "Kaçak Ninja" or not " " in nm or RogueBonds.generic_name(nm):
-		nm = "%s %s" % [Missions.BB_FAMILY.pick_random(), nm if nm != "" and nm != "Kaçak Ninja" else (ClanWorld.GIVEN_F if String((e.look as Dictionary).get("gender", "m")) == "f" else ClanWorld.GIVEN_M).pick_random()]
+	# unvan değil gerçek ad: "Kaçak Ninja", "Shimura Kaçak Ninja", "Kaçak Ninja Arakawa" → unvan sözcükleri atılır (2026-12-08:
+	# "Arakawa Ninja" / "Kojima Shimura Kaçak Ninja" çıkıyordu). Kalan tek sözcük soyadıysa yanına ad, değilse önüne soyadı.
+	var words: Array = Array(nm.split(" ", false)).filter(func(w): return not String(w) in ["Kaçak", "Ninja", "Rogue", "Ninjası"])
+	nm = " ".join(PackedStringArray(words))
+	var given = (ClanWorld.GIVEN_F if String((e.look as Dictionary).get("gender", "m")) == "f" else ClanWorld.GIVEN_M).pick_random()
+	if nm == "" or RogueBonds.generic_name(nm):
+		nm = "%s %s" % [Missions.BB_FAMILY.pick_random(), given]
+	elif not " " in nm:
+		nm = ("%s %s" % [nm, given]) if nm in Missions.BB_FAMILY else ("%s %s" % [Missions.BB_FAMILY.pick_random(), nm])
 	var lk: Dictionary = (e.look as Dictionary).duplicate() if e.look is Dictionary else {}
 	lk.erase("age")
 	var lair = Missions._lair_site(e.global_position + Vector3(randf_range(-120, 120), 0, randf_range(-120, 120)))

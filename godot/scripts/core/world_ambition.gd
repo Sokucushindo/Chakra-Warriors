@@ -38,7 +38,7 @@ static func _crime(p: Dictionary, text: String) -> void:
 	WorldPeople.log_event(p, text)
 	var cr: Array = p.get("crimes", [])
 	cr.append(text)
-	p["crimes"] = cr.slice(maxi(0, cr.size() - 5))
+	p["crimes"] = WorldPeople.rank_crimes(cr)
 	_sync(p)
 
 

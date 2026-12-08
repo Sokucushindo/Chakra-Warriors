@@ -732,7 +732,7 @@ static func _jugo_skin(pj: PathJutsu, c: Node3D, dur: float) -> void:
 
 ## Bilge gözü + yüz izi (CharacterModel.set_sage: 1 kurbağa turuncu pigment + yatay göz bebeği). eyes_only: yalnız göz.
 ## Gerçek bilge modu (Buffs "sage") açıksa ona dokunulmaz.
-static func _sage_face(pj: PathJutsu, c: Node3D, kind: int, dur: float, eyes_only := false) -> void:
+static func _sage_face(pj: PathJutsu, c: Node3D, kind: int, dur: float, eyes_only := false, buff := "") -> void:
 	var m = c.get("model")
 	if m == null or not is_instance_valid(m) or not m.has_method("set_sage"):
 		return
@@ -746,13 +746,17 @@ static func _sage_face(pj: PathJutsu, c: Node3D, kind: int, dur: float, eyes_onl
 			em.set_shader_parameter("sage_eyes", kind)
 	else:
 		m.set_sage(kind)
-	pj.get_tree().create_timer(dur).timeout.connect(func():
+	var off := func():
 		if not is_instance_valid(m) or (is_instance_valid(c) and c is Player and Buffs.has("sage")):
 			return
 		if em is ShaderMaterial and is_instance_valid(em) and _pi(em, "sage_eyes") == kind:
 			em.set_shader_parameter("sage_eyes", 0)
 		if not eyes_only and smat is ShaderMaterial and is_instance_valid(smat) and _pi(smat, "sage_marks") == kind:
-			smat.set_shader_parameter("sage_marks", 0))
+			smat.set_shader_parameter("sage_marks", 0)
+	if buff != "":   # mod: kapanınca yüz / göz geri
+		LazyFx.g("Modes").watch(c, buff, dur, 0.5, Callable(), off)
+	else:
+		pj.get_tree().create_timer(dur).timeout.connect(off)
 
 
 ## Düz toz eteği: yerde genişleyen yumuşak kenarlı halka (duman bulutu değil; zemine yapışık)
@@ -1137,10 +1141,6 @@ static func chi_no_juin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if pj.live(c):
 			_tint_for(pj, c, Color(0.42, 0.33, 0.28), 0.6, 14.5))
 	var base = pj.gp(c.global_position)
-	for k in 9:
-		var a = k * TAU / 9.0 + randf() * 0.3
-		_flame_tongue(pj, base + Vector3(cos(a), 0, sin(a)) * randf_range(0.35, 0.8), randf_range(1.6, 2.4), 0.55,
-			Color(0.32, 0.2, 0.12), Color(0.62, 0.46, 0.3), 0.9 + randf() * 0.3, false)
 	_cracks(pj, base, 3.0, 7, Color(0.1, 0.07, 0.05, 0.9), 6.0)
 	GroundFX.add(base, "cracked", 1.8, 5.0)   # eski zemin yarığının oyun tarafı
 	var orbit = Node3D.new()
@@ -1274,8 +1274,8 @@ static func kawazu_kumite(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 				var tip = hp + f * 0.9
 				_ripple(pj, tip, f, 0.12, 0.75, 0.22, NAT, NAT_HI, 0.6)
 				_ripple(pj, tip + f * 0.25, f, 0.08, 0.45, 0.18, NAT_HI, Color.WHITE, 0.7)
-			elif randf() < 0.5:
-				_flame_tongue(pj, hp + Vector3.UP * 0.03, 0.35, 0.12, NAT, NAT_HI, 0.45, true), Callable())
+			else:
+				pass, Callable())
 	Sfx.play("seal", c.global_position, 0.8)
 
 
@@ -1413,8 +1413,6 @@ static func orochimaru_no_juinjutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 					var p = mark.create_tween()
 					p.tween_property(mark, "scale", Vector3.ONE * 0.26, 0.1)
 					p.tween_property(mark, "scale", Vector3.ONE * 0.2, 0.3)
-				for k in 2:
-					_flame_tongue(pj, Vector3(randf_range(-0.12, 0.12), h * 0.82, randf_range(-0.12, 0.12)), 0.5, 0.16, Color(0.35, 0.08, 0.45), Color(0.06, 0.02, 0.08), 0.6, false, tt)
 				tt.take_hit(pj.inf(c, "orochimaru_no_juinjutsu", 0.2, {"knock": 0.0, "kind": "light", "poison": 2.0})), Callable())
 		Combat.popup_text(tt.global_position + Vector3.UP * 2.6, "Lanetlendi!", Color(0.7, 0.3, 0.8)))
 	Sfx.play("seal", c.global_position, 0.8)
@@ -1643,7 +1641,7 @@ static func sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	_inflow(pj, _chest_of(c), 4.5, 40, 0.85, NAT, NAT_HI, 1.1, 4.0)
 	pj.after(0.45, func():
 		if pj.live(c):
-			_sage_face(pj, c, 1, 20.6))
+			_sage_face(pj, c, 1, LazyFx.g("Modes").mode_s("sennin_modo") + 0.6, false, "sennin_modo"))
 	pj.after(0.9, func():
 		if not pj.live(c):
 			return
@@ -1654,8 +1652,19 @@ static func sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		_ripple(pj, g + Vector3.UP * 0.08, Vector3.UP, 0.8, 6.0, 0.5, NAT, NAT_HI, 0.92)
 		_debris(pj, g + Vector3.UP * 0.1, 12, 4.0, EARTHC, 0.08, 0.85, Vector3.ZERO, 1.0)
 		_inflow(pj, _chest_of(c), 2.2, 8, 19.0, NAT, NAT_HI, 0.8, 1.6)
+		# kanon güç (Naruto - Pain): kurbağa dövüşü (doğa enerjisi yumruğu uzatır: görünmez menzil), ağır güç, algı. NPC de aynı
+		var sdur: float = LazyFx.g("Modes").mode_s("sennin_modo")
+		var smods := {"melee": 1.6, "speed": 1.2, "reach": 1.5, "armor": 0.7}
 		if c is Player:
-			Buffs.add("sennin_modo", 20.0, {"melee": 1.4, "speed": 1.15, "armor": 0.7, "_name": "Bilge Modu", "_desc": "doğa enerjisi: güç, hız, algı"}))
+			smods["_name"] = "Bilge Modu"
+			smods["_desc"] = "doğa enerjisi: güç, hız, kurbağa dövüşü (görünmez menzil), algı"
+			Buffs.add("sennin_modo", sdur, smods)
+		elif c.has_method("add_buff"):
+			c.add_buff("sennin_modo", sdur, smods)
+		LazyFx.g("Modes").watch(c, "sennin_modo", sdur, 1.0, func(_i):
+			if pj.live(c):   # algı: 60 m içindeki düşmanlar görünür işaretlenir (doğa enerjisiyle chakra hissi)
+				for e in pj.enemies_near(c, c.global_position, 60.0):
+					pj.st(e, "marked", 1.3)))
 	Sfx.play("chakra", c.global_position, 0.6)
 
 
@@ -1665,7 +1674,7 @@ static func sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 static func senninka(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var d: Dictionary = Data.jutsu.get("senninka", {})
 	var tier = int(d.get("tier", 2))
-	var dur = 10.0 + tier * 3.0
+	var dur: float = LazyFx.g("Modes").mode_s("senninka") + tier * 10.0
 	_inflow(pj, _chest_of(c), 3.5, 30, 0.55, NAT, NAT_HI, 1.4, 4.5)
 	pj.after(0.35, func():
 		if not pj.live(c):
@@ -1681,8 +1690,12 @@ static func senninka(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		_cracks(pj, g, 2.0, 6, Color(0.1, 0.08, 0.06, 0.85), 3.0)
 		_dust_skirt(pj, g, 0.5, 3.0, 0.45, Color(0.6, 0.55, 0.48, 0.45)))
 	# oynanış: senjutsu dönüşüm güçlenmesi (genel motorun senjutsu kipi sayıları)
+	# kanon (Jūgo): beden silaha döner (kol balta / top olur) -> erim + ağır güç; NPC de aynı
+	var nmods := {"melee": 1.3 + 0.08 * tier, "reach": 1.35, "armor": 0.85, "jutsu": 1.15 + 0.05 * tier}
+	if not c is Player and c.has_method("add_buff"):
+		c.add_buff("senninka", dur, nmods)
 	if c is Player:
-		Buffs.add("senninka", dur, {"melee": 1.2 + 0.06 * tier, "armor": 0.85, "jutsu": 1.15 + 0.05 * tier})
+		Buffs.add("senninka", dur, nmods)
 		Hud.msg("%s: %d sn" % [String(d.get("name", "Senninka")).split(" (")[0], int(dur)], JUGO_SKIN.lightened(0.3))
 	Sfx.play("seal", c.global_position, 0.8)
 
@@ -1693,27 +1706,43 @@ static func senninka(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 ## çöküşü), düzenli aralıkla hedefe atılır (kara iz; çarpınca kara halka + kırık parçalar).
 static func rikudo_sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.8)
+	_shape_nunoboko(c)
 	_rikudo_flash(pj, c)
-	_sage_face(pj, c, 1, 20.0, true)
+	_sage_face(pj, c, 1, LazyFx.g("Modes").mode_s("rikudo_sennin"), true, "rikudo_sennin")
 	var orbit = Node3D.new()
-	c.add_child(orbit)
+	# sırtta: dönen modele bağlı (gövde dönmez; eskiden karakter dönünce toplar yerinde kalıyordu — 2026-12-08 kullanıcı)
+	var omdl = c.get("model")
+	(omdl if omdl is Node3D and is_instance_valid(omdl) else c).add_child(orbit)
 	orbit.position = Vector3(0, 1.6, -0.5)
 	for k in 9:
 		var bb = _seeker_orb(0.3)
 		orbit.add_child(bb)
 		var an = k * TAU / 9.0
 		bb.position = Vector3(cos(an) * 1.0, sin(an) * 1.0, 0)
-	var spin = orbit.create_tween().set_loops(40)
+	var spin = Game.safe_loops(orbit.create_tween(), int(LazyFx.g("Modes").mode_s("rikudo_sennin") / 2.0) + 1)
 	spin.tween_property(orbit, "rotation:z", TAU, 2.0).as_relative()
+	# mod süresince kıyafet: altın chakra bedeni + Altı Yol cübbesi (NPC de aynı), bitince eski giysi
+	var look_st: Dictionary = LazyFx.g("CloakLook").rikudo_look(c.get("model")) if c.get("model") != null else {}
+	if not c is Player:   # NPC de uçar (oyuncuyla aynı: chakra yemez, kanat / duman yok)
+		c.set_meta("fly_h", 3.0)
+	if c is Player:   # kıyafet değişince cübbe yeni modele kurulur, arayış topları yeni modele taşınır
+		c.add_look_hook("rikudo_sennin", func(nm, _om):
+			LazyFx.g("CloakLook").clear(look_st)
+			look_st.merge(LazyFx.g("CloakLook").rikudo_look(nm), true)
+			if is_instance_valid(orbit):
+				orbit.reparent(nm, false))
 	if c is Player:
-		Buffs.add("rikudo_sennin", 20.0, {"melee": 1.35, "speed": 1.2, "armor": 0.75, "_name": "Altı Yol Bilge Modu", "_desc": "arayış topları mermileri siler, düşmana ateş eder"})
-	pj.every(20.0, 0.15, func(i, _k):
+		Buffs.add("rikudo_sennin", LazyFx.g("Modes").mode_s("rikudo_sennin"), {"melee": 1.7, "speed": 1.4, "jutsu": 1.4, "armor": 0.75, "_name": "Altı Yol Bilge Modu", "_desc": "uçuş (havada Space), arayış topları yakına gelen jutsuyu siler ve düşmana atılır, düşmanlık algısı"})
+	LazyFx.g("Modes").watch(c, "rikudo_sennin", LazyFx.g("Modes").mode_s("rikudo_sennin"), 0.15, func(i):
 		if not (pj.live(c) and is_instance_valid(orbit)):
 			return
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
-			if p.get("shooter") != c and p.global_position.distance_to(c.global_position + Vector3.UP) < 3.0:
+			if p.get("shooter") != c and p.global_position.distance_to(c.global_position + Vector3.UP) < 5.0:
 				_orb_swallow(pj, p.global_position)
 				p.queue_free()
+		if int(i) % 7 == 0:   # düşmanlık algısı (kanon): yakındaki düşmanlar görünür işaretlenir
+			for e in pj.enemies_near(c, c.global_position, 80.0):
+				pj.st(e, "marked", 1.3)
 		if int(i) % 10 == 5:
 			var tt = pj.tg(c, null, 24.0)
 			if tt and pj.live(tt):
@@ -1722,9 +1751,28 @@ static func rikudo_sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 					_orb_hit(pj, pp))
 				if pr:
 					_orb_trail(pj, pr), func():
+		LazyFx.g("CloakLook").clear(look_st)
+		if is_instance_valid(c) and not c is Player and c.has_meta("fly_h"):
+			c.remove_meta("fly_h")   # mod bitti: NPC yere iner
+		if c is Player and is_instance_valid(c):
+			c.remove_look_hook("rikudo_sennin")
+		if c is Player and is_instance_valid(c) and c.flight_source() == "rikudo" and not Buffs.has("rikudo_senjutsu"):
+			c.stop_flight()   # mod bitti: uçuş da biter
 		if is_instance_valid(orbit):
 			orbit.queue_free())
 	Sfx.play("chakra", c.global_position, 0.6)
+
+
+## Kanon (Obito, Hagoromo): Altı Yol gücü arayış toplarını silaha biçimler — Altı Yol gücünü ilk açan Nunoboko no Ken'i
+## kendi toplarından şekillendirir (On Kuyruk'u bedenine almak dışında ikinci yol; parayla satılmaz)
+static func _shape_nunoboko(c: Node3D) -> void:
+	if not (c is Player) or Game.profile.is_empty():
+		return
+	var pr: Dictionary = Game.profile
+	if (pr.get("gear", []) as Array).any(func(g): return String(g.get("id", "")) == "nunoboko"):
+		return
+	Gear.grant(pr, "nunoboko")
+	Hud.banner("NUNOBOKO NO KEN", Lang.t("Arayış toplarından Altı Yol kılıcını şekillendirdin (envanterde)."), Color(1.0, 0.85, 0.4))
 
 
 ## Soluk altın ışın çizgileri bedenden yatay dışa + yerde altın halka
@@ -1813,11 +1861,9 @@ static func _orb_trail(pj: PathJutsu, pr: Node3D) -> void:
 ## kaynayan Altı Yol örtüsüne bürünür (bedenin kendi derili örgüsü: önde kara şeritler, kol ağzı ve etekte kara bant), yakada
 ## dokuz kara magatama halkası, sırtta yay biçiminde altı arayış topu hafifçe süzülür; süre boyunca omuzlardan altın dil tüter.
 static func rikudo_senjutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
+	_shape_nunoboko(c)
 	pj.busy(c, 0.9)
 	var g = pj.gp(c.global_position)
-	for k in 14:
-		var a = TAU * k / 14.0
-		_flame_tongue(pj, g + Vector3(cos(a), 0, sin(a)) * 0.9, randf_range(2.0, 3.0), 0.5, GOLD, Color(1.0, 0.97, 0.8), 0.8, true)
 	_inflow(pj, _chest_of(c), 6.0, 30, 0.6, GOLD, Color(1.0, 0.97, 0.8), 0.8, 7.0, true)
 	_ripple(pj, g + Vector3.UP * 0.07, Vector3.UP, 0.8, 8.0, 0.6, GOLD, Color(1.0, 0.95, 0.7), 0.85)
 	var cloak = _rikudo_cloak(c)
@@ -1826,27 +1872,40 @@ static func rikudo_senjutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	if mr:
 		parts.append(mr)
 	var balls = Node3D.new()
-	c.add_child(balls)
+	var bmdl = c.get("model")
+	(bmdl if bmdl is Node3D and is_instance_valid(bmdl) else c).add_child(balls)   # sırtta, modelle döner
 	for k in 6:
 		var bb = _seeker_orb(0.32)
 		balls.add_child(bb)
 		var an = PI + (k - 2.5) * 0.45
 		bb.position = Vector3(sin(an) * 1.1, 1.9 + cos(k * 1.3) * 0.15, cos(an) * 0.6)
-		var bob = bb.create_tween().set_loops(20)
+		var bob = Game.safe_loops(bb.create_tween(), int(LazyFx.g("Modes").mode_s("rikudo_senjutsu")) + 1)
 		bob.tween_property(bb, "position:y", 0.08, 0.5 + k * 0.05).as_relative().set_trans(Tween.TRANS_SINE)
 		bob.tween_property(bb, "position:y", -0.08, 0.5 + k * 0.05).as_relative().set_trans(Tween.TRANS_SINE)
 	if c is Player:
-		Buffs.add("rikudo_senjutsu", 20.0, {"melee": 1.5, "speed": 1.25, "armor": 0.8, "_name": "Altı Yol Senjutsu", "_desc": "altın örtü + arayış topları"})
-	pj.every(20.0, 0.3, func(_i, _k):
+		Buffs.add("rikudo_senjutsu", LazyFx.g("Modes").mode_s("rikudo_senjutsu"), {"melee": 1.75, "speed": 1.35, "jutsu": 1.45, "armor": 0.8, "_name": "Altı Yol Senjutsu", "_desc": "uçuş (havada Space), arayış topları, düşmanlık algısı"})
+	if not c is Player:   # NPC de uçar (oyuncuyla aynı)
+		c.set_meta("fly_h", 3.0)
+	LazyFx.g("Modes").watch(c, "rikudo_senjutsu", LazyFx.g("Modes").mode_s("rikudo_senjutsu"), 0.3, func(i):
 		if pj.live(c):
-			var sx = 1.0 if randf() < 0.5 else -1.0
-			var sh = c.global_position + Vector3.UP * 1.45 + c.face_dir().cross(Vector3.UP) * sx * 0.2 - c.face_dir() * 0.05
-			_flame_tongue(pj, sh, 0.55, 0.18, GOLD, Color(1.0, 0.97, 0.8), 0.5, true), func():
+			# arayış topları yakına gelen jutsuyu siler (Rikudō Sennin Modu ile aynı kural), düşmanlık algısı
+			for p in pj.get_tree().get_nodes_in_group("projectiles"):
+				if p.get("shooter") != c and p.global_position.distance_to(c.global_position + Vector3.UP) < 5.0:
+					_orb_swallow(pj, p.global_position)
+					p.queue_free()
+			if int(i) % 4 == 0:
+				for e in pj.enemies_near(c, c.global_position, 80.0):
+					pj.st(e, "marked", 1.3)
+			pass, func():
 		for pp in parts:
 			if is_instance_valid(pp):
 				pp.queue_free()
 		if is_instance_valid(balls):
 			balls.queue_free()
+		if is_instance_valid(c) and not c is Player and c.has_meta("fly_h"):
+			c.remove_meta("fly_h")
+		if c is Player and is_instance_valid(c) and c.flight_source() == "rikudo" and not Buffs.has("rikudo_sennin"):
+			c.stop_flight()   # mod bitti: uçuş da biter
 		if is_instance_valid(cloak):
 			_fade(cloak, cloak.material_override, 0.0, 0.5))
 	pj.shake(0.6)

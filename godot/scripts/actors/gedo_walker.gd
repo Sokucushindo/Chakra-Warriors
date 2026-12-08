@@ -69,6 +69,13 @@ static func ride_toggle(pl) -> bool:
 		return true
 	if w.delay > 0.0 or w.owner_f != pl:
 		return false
+	# dokuz göz açıkken F diriltir (Discord: binme 75 m, diriltme 60 m; F hep binip diriltme hiç tetiklenmiyordu)
+	var rev = w.g.get_meta("revive", {})
+	if rev is Dictionary and not (rev as Dictionary).is_empty() and Interact.items.has(rev):
+		var rd: Vector3 = pl.global_position - (rev["pos"] as Vector3)
+		rd.y = 0.0
+		if rd.length() <= float(rev["radius"]):
+			return false
 	var d: Vector3 = pl.global_position - w.g.global_position
 	d.y = 0.0
 	if d.length() > RIDE_REACH:

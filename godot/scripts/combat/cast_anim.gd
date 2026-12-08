@@ -347,9 +347,19 @@ func _process(dt: float) -> void:
 		var k = clampf((t - release_t) / 0.08, 0.0, 1.0)
 		pose = _blend(_style_pose("wind"), _style_pose("rel"), k)
 		if t >= total_t:
-			finish()
-			return
+			if _channeling():
+				t = total_t   # iyileştirme kanalı sürüyor (tuş basılı): eller hastaya / yaraya dönük kalır (Shōsen tek basım gibi görünüyordu)
+			else:
+				finish()
+				return
 	model.overlay.cast_pose = pose
+
+
+func _channeling() -> bool:
+	for n in f.get_tree().get_nodes_in_group("heal_channel"):
+		if n.c == f and n.jid == jid:
+			return true
+	return false
 
 
 func finish() -> void:

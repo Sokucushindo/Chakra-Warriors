@@ -632,7 +632,9 @@ static func _wake() -> int:
 ## "içine mühürlememesine rağmen kuyrukluları kuchiyose olarak toplasa bile Gedō Mazō ile On Kuyruk çağırabilsin")
 static func gathered() -> Array:
 	var out: Array = []
-	for id in (TailedBeasts.jarred() + (Game.profile.get("beast_ms", []) as Array)):
+	# 2026-12-08 kullanıcı: "Mangekyō ile kontrol ya da mühür fark etmez, dokuzunu topladıysa Gedō'da yapabilsin": kendi içine
+	# mühürlediklerin de sayılır (diriltince bedeninden heykele çekilir)
+	for id in (TailedBeasts.jarred() + (Game.profile.get("beast_ms", []) as Array) + TailedBeasts.held()):
 		var sid := String(id)
 		if sid in NINE and not sid in out and String(TailedBeasts.beasts().get(sid, {}).get("state", "")) != "dead":
 			out.append(sid)
@@ -646,14 +648,29 @@ static func can_revive() -> bool:
 ## Gedō Mazō dokuz gözü açıkken: heykel On Kuyruk'a dönüşür (oyuncunun emrinde)
 static func player_revive(it: Dictionary) -> void:
 	if not can_revive():
-		Hud.msg("Diriliş için Rinnegan ve dokuz canavar gerekli (mühür kabında ya da Mangekyō ile boyun eğdirilmiş).", Color(1.0, 0.6, 0.5))
+		Hud.msg("Diriliş için Rinnegan ve dokuz canavar gerekli (mühür kabında, kendi içinde ya da Mangekyō ile boyun eğdirilmiş).", Color(1.0, 0.6, 0.5))
 		return
 	var d = D()
 	var statue = it.get("statue")
 	var at: Vector3 = it["pos"]
 	if Game.profile.has("learned") and not "jubi_keitai_henka" in Game.profile["learned"]:
 		Game.profile["learned"].append("jubi_keitai_henka")   # emrindeki On Kuyruk'un formunu büyütme
-	for id in gathered():
+	var got: Array = gathered()
+	# içindeki canavarlar heykele çekilir: jinchūriki durumu kalkar (pelerin kapanır)
+	var pr: Dictionary = Game.profile
+	var hl0: Array = TailedBeasts.held().duplicate()
+	if hl0.any(func(x): return x in got):
+		pr["jinchuriki"] = ""
+		var hl: Array = TailedBeasts.held()
+		for id in got:
+			hl.erase(id)
+		pr["jinchuriki"] = String(hl[0]) if not hl.is_empty() else ""
+		if hl.is_empty():
+			(pr["skills"] as Array).erase("jinchuriki")
+		if Game.player and Game.player.combat and Game.player.combat.modes and Game.player.combat.modes.cloak:
+			Game.player.combat.modes.cloak.deactivate()
+		TailedBeasts.jinchuriki_changed.emit(String(pr["jinchuriki"]))
+	for id in got:
 		TailedBeasts.beasts()[id]["state"] = "jubi_mine"
 		var sp = TailedBeasts.spawned.get(id)
 		if sp != null and is_instance_valid(sp):

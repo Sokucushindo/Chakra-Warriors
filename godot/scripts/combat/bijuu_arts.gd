@@ -75,6 +75,8 @@ const TECHS := {
 	"jubi": [
 		{"key": "jubi_bijudama", "name": "Jūbi Bijūdama", "desc": "Ağzında uzun uzun toplanan dev Kuyruklu Canavar Topu: düştüğü yeri siler", "cd": 16.0, "cost": 80.0},
 		{"key": "biju_hoko", "name": "Bijū Hōkō: Kükreme", "desc": "Koni şok dalgası: savurur, sersemletir, ağaçları yatırır", "cd": 9.0, "cost": 20.0},
+		{"key": "shinju_ne", "name": "Shinju no Ne", "desc": "Yerden Shinju kökleri fışkırır: yakındaki düşmanları sarıp bağlar, chakralarını emer", "cd": 12.0, "cost": 40.0},
+		{"key": "jubi_gowan", "name": "Jūbi Gōwan", "desc": "On Kuyruk'un dev kolu gökten iner: yumruk yeri çökertir, çevresini savurur", "cd": 10.0, "cost": 32.0},
 		{"key": "tenpenchii", "name": "Tenpenchii", "desc": "Doğal afetler: gök kararır, yıldırımlar düşer, hortumlar gezer, yer sarsılıp yarılır", "cd": 30.0, "cost": 120.0, "epic": true},
 		{"key": "bijudama_rendan", "name": "Bijūdama Rendan", "desc": "Art arda üç dev Kuyruklu Canavar Topu", "cd": 28.0, "cost": 90.0, "epic": true},
 	],
@@ -144,6 +146,8 @@ static func use(user: Node3D, id: String, key: String, ctx: Dictionary) -> void:
 		"renkudan": _renkudan(user, c)
 		"jubi_bijudama": _jubi_bijudama(user, c)
 		"tenpenchii": _tenpenchii(user, c)
+		"shinju_ne": _shinju_ne(user, c)
+		"jubi_gowan": _jubi_gowan(user, c)
 		"sabaku_taiso": _sabaku_taiso(user, c)
 		"suna_tate": _suna_tate(user, c)
 		"neko_pounce": _neko_pounce(user, c)
@@ -1320,10 +1324,6 @@ class Flight extends Node:
 			_end()
 			return
 		t += dt
-		for i in wings.size():
-			var w: Node3D = wings[i]
-			if is_instance_valid(w):
-				w.rotation.z = (0.35 + sin(t * 26.0 + i) * 0.45) * (1.0 if i % 2 == 0 else -1.0)
 		if not p.grounded:
 			if Input.is_action_pressed("jump"):
 				p.velocity.y = minf(p.velocity.y + 40.0 * dt, 10.0)
@@ -1345,17 +1345,8 @@ static func _hane_flight(user: Node3D, c: Dictionary) -> void:
 		var fl = Flight.new()
 		fl.p = user
 		_scene().add_child(fl)
-		var mat = _glass(Color(0.55, 0.85, 1.0), 0.45, 0.6)
-		for k in 4:
-			var piv = Node3D.new()
-			user.add_child(piv)
-			piv.position = Vector3(0, 1.35 - (k / 2) * 0.25, 0.18)
-			var wing = _mi(_sph(0.5, 10, 5), mat)
-			var sx = -1.0 if k % 2 == 0 else 1.0
-			wing.position = Vector3(sx * 0.9, 0.15, 0.15)
-			wing.scale = Vector3(1.7, 0.05, 0.6) * (1.0 - (k / 2) * 0.25) * minf(s, 2.0)
-			piv.add_child(wing)
-			fl.wings.append(piv)
+		# kanatlar modelin göğüs kemiğinde: karakter dönünce onunla döner (çırpış gölgelendiricide)
+		fl.wings = LazyFx.g("BijuChomeiFX").flight_wings(user.model, minf(s, 2.0))
 		user.velocity.y = 12.0
 		Buffs.add("hane", 7.0, {"speed": 1.35})
 		Sfx.play("wind", user.global_position, 1.5)
@@ -1493,13 +1484,12 @@ static func _tako_ude(user: Node3D, c: Dictionary) -> void:
 	var slam = func(g: Node3D) -> void:
 			if not is_instance_valid(user):
 				return
-			# Lariat: yakalananı yere çarp
+			# dokunaç yakalananı yere çarpar (Lariat B'nin kol tekniği, burada yazısı yok — 2026-12-08 kullanıcı)
 			var p = user.global_position + _fwd(user) * 2.5 * s
 			if g and is_instance_valid(g):
 				p = g.global_position
 			LazyFx.g("BijuGyukiFX").slam(_gp(p), s * 1.1)
 			_hit(user, p + Vector3.UP * s, 3.5 * s, {"dmg": dmg * 0.5, "element": "raiton", "knock": 26.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.12})
-			Combat.popup_text(p + Vector3.UP * 3.0 * s, "LARIAT!", Color(0.9, 0.6, 1.0))
 			Sfx.play("hit_heavy", p, 0.7)
 			_shake(0.7)
 	_reach(user, base_fn, tgt, tip_to, 0.55 * s, _toon(TENTACLE), grab, slam, 0)
@@ -1606,10 +1596,14 @@ static func _bijudama_rasengan(user: Node3D, c: Dictionary) -> void:
 	var col: Color = c.get("col", FOX)
 	# Bijūdama'nın koyu topu + çevresinde canavar chakrası renginde dönen Rasengan halkası (Naruto: Bijūdama Rasengan)
 	var vis = BijudamaFX.ball(1.6 * s)
-	var ring = LazyFx.g("BijuKuramaFX").rasen_ring(2.3 * s, col.lightened(0.2))
-	ring.scale = Vector3(1.0, 0.35, 1.0)
-	vis.add_child(ring)
-	Sfx.play("rasengan", from, 0.5)
+	# ring=false: yalnız canavarın Bijūdama'sı (Rasengan öğrenmemiş jinchūriki'nin dövüş tarzı — 2026-12-08 kullanıcı)
+	if c.get("ring", true):
+		var ring = LazyFx.g("BijuKuramaFX").rasen_ring(2.3 * s, col.lightened(0.2))
+		ring.scale = Vector3(1.0, 0.35, 1.0)
+		vis.add_child(ring)
+		Sfx.play("rasengan", from, 0.5)
+	else:
+		Sfx.play("roar", from, 1.3, 0.5)
 	BijudamaFX.gather(from, 1.6 * s, 0.35)
 	var boom = func(pos: Vector3, _t: Node3D) -> void:
 			var R = 9.0 * s
@@ -2047,6 +2041,64 @@ static func _jubi_bijudama(user: Node3D, c: Dictionary) -> void:
 		BijudamaFX.launch(from + dir * 2.0 * s, dir, size, prb)
 		Sfx.play("roar", from, 0.6)
 		_shake(0.8))
+
+
+## Shinju no Ne (kanon: Shinju'nun kökleri savaş alanına yayılıp ninjaları sarar, chakralarını emer). Kökler kullanıcının
+## dibinden fışkırır, en yakın 4 düşmana yay çizerek uzanır, sarar (bağ), her yarım saniyede chakra emer ve kullanıcıya verir.
+static func _shinju_ne(user: Node3D, c: Dictionary) -> void:
+	var s: float = c["s"]
+	var rng := 22.0 * maxf(1.0, s)
+	var base := _gp(user.global_position)
+	var foes := _foes(user, user.global_position, rng)
+	foes.sort_custom(func(a, b): return a.global_position.distance_to(base) < b.global_position.distance_to(base))
+	if foes.is_empty():   # hedef yoksa önündeki yeri kökler deler
+		var fw := _fwd(user)
+		for k in 3:
+			var to := _gp(base + fw.rotated(Vector3.UP, (k - 1) * 0.4) * 8.0 * maxf(1.0, s)) + Vector3.UP
+			LazyFx.g("BijuJubiFX").root(base + fw * 0.8, to, 0.22 * maxf(1.0, s), 0.35, 0.6)
+	Sfx.play("earth", base, 0.7)
+	_shake(0.4)
+	for f in foes.slice(0, 4):
+		var tgt: Node3D = f
+		var to := tgt.global_position + Vector3.UP * minf(1.0, float(tgt.height) * 0.5)
+		var from := base + (tgt.global_position - base).normalized() * 0.8
+		var dist := from.distance_to(to)
+		var gt := clampf(dist / 30.0, 0.2, 0.6)
+		LazyFx.g("BijuJubiFX").root(from, to, 0.22 * maxf(1.0, s), gt, 2.0)
+		_later(gt, user, func():
+			if not is_instance_valid(tgt) or tgt.is_dead():
+				return
+			_hit(user, to, 1.2, {"dmg": float(c["dmg"]) * 0.9, "knock": 0.0, "kind": "heavy", "attacker": user})
+			_bind(tgt, 2.0)
+			for k in 4:   # emme: 4 x yarım saniye
+				_later(0.5 * (k + 1), user, func():
+					if not is_instance_valid(tgt) or tgt.is_dead():
+						return
+					var take: float = minf(float(tgt.get("chakra") if tgt.get("chakra") != null else 0.0), float(tgt.get("max_chakra") if tgt.get("max_chakra") != null else 100.0) * 0.07)
+					if take > 0.0:
+						tgt.set("chakra", float(tgt.get("chakra")) - take)
+						if user.get("chakra") != null and user.get("max_chakra") != null:
+							user.set("chakra", minf(float(user.get("max_chakra")), float(user.get("chakra")) + take))
+						Combat.popup_text(tgt.global_position + Vector3.UP * (float(tgt.height) + 0.6), "-%d chakra" % int(take), Color(0.75, 0.85, 1.0))))
+
+
+## Jūbi Gōwan (kanon: On Kuyruk dev kollarıyla yeri ezer, müttefik ordusunu savurur): hedefin üstünde gölge belirir (kaçılabilir),
+## kol gökten iner, yumruk yere çakılınca yer çöker, çevre savrulur
+static func _jubi_gowan(user: Node3D, c: Dictionary) -> void:
+	var s: float = c["s"]
+	var at := _center(user, c, 45.0 * maxf(1.0, s))
+	var R := 6.0 * maxf(1.0, s)
+	var ks := maxf(0.38, s * 0.4)
+	var warn := 0.55
+	LazyFx.g("BijuJubiFX").pre_strike(at, maxf(1.0, s))
+	LazyFx.g("BijuJubiFX").arm(at, ks, warn, 0.45)
+	_later(warn, user, func():
+		LazyFx.g("BijuJubiFX").crater(at, R)
+		LazyFx.g("BijuJubiFX").quake(at, maxf(1.0, s))
+		_hit(user, at + Vector3.UP, R, {"dmg": float(c["dmg"]) * 1.6, "knock": 24.0, "launch": 9.0, "kind": "heavy", "attacker": user})
+		_shake(1.0)
+		Sfx.play("boom", at, 0.7))
+
 
 
 ## Tenpenchii (kanon, ref refs/jubi/Ten-Tails__Tenpenchii_Anime_1): gök kararır, mavi-beyaz yıldırımlar art arda düşer, hortum

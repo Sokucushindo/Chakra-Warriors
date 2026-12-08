@@ -581,7 +581,9 @@ func _org_guards(mouth: Vector3, fz: Vector3, fx: Vector3) -> void:
 		e.global_position = q
 		e.home = q
 		e.wander_to = q
-		e.team = "neutral"
+		# 2026-12-08 Discord: "nöbetçiler dışarıda duruyor ama düşmana girmiyor, kaçırılmamı izlediler" — tarafsızdı (kimseyi
+		# hedef almaz). Liderin (senin) tarafında: sığınağa / sana saldıran düşmanı görünce kapıdan çıkıp dövüşür, sonra nöbet yerine döner.
+		e.team = "player"
 		e.set_meta("porg_guard", String(p["id"]))
 		e.set_meta("post", true)   # gezinmez: nöbet yerinde durur
 		e.rotation.y = atan2(fz.x, fz.z)   # dışarıya, yaklaşanlara bakar

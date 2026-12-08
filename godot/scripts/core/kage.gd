@@ -828,7 +828,7 @@ func _real_member(r: int, used: Array) -> Dictionary:
 	var x: Array = cands.pick_random()
 	used.append("%s|%s" % [x[0], x[1]["id"]])
 	var rk: String = {1: "Genin", 2: "Chūnin", 3: "Jōnin"}[r]
-	var pw: int = {1: 15, 2: 30, 3: 55}[r] + clampi(int((CF.level_of(x[1]) - 30) / 5), -5, 10) + randi_range(-3, 4)   # eski takım ölçeği (görev zorlukları buna göre)
+	var pw: int = {1: 15, 2: 30, 3: 55}[r] + clampi(int((CF.level_of(x[1]) - 30) / 5), -5, 10) + randi_range(-3, 4) + int(st()["upg"].get("akademi", 0)) * 4   # akademi: daha iyi yetişmiş mezunlar (eskiden yalnız uydurma üyelere işliyordu); eski takım ölçeği (görev zorlukları buna göre)
 	return {"name": CF.pname(x[1], x[0]), "rank": rk, "pow": pw, "cid": x[0], "pid": String(x[1]["id"])}
 
 

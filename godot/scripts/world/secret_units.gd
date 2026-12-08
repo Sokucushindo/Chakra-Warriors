@@ -42,6 +42,11 @@ static func of(vid: String) -> Dictionary:
 static func look(vid: String, i := 0) -> Dictionary:
 	var u = of(vid)
 	var L = Outfits.roll("anbu", vid)   # gerçek ANBU takımı (Outfits.anbu_wear); köyün maskesi aşağıda
+	# 2026-12-08 Discord: "ANBU kıyafeti aynı değil" — nöbetçiler köyün takımlarından rastgele birini giyiyordu (aynı kapıda iki ayrı
+	# takım, komutan bazen Kasumi). Birlik üniformalı: erler köyün ana ANBU takımı, komutan (i == 2) kaptan takımı.
+	var sid := uniform(Outfits.annexed_by(vid), i == 2)
+	if sid != "":
+		L = Outfits.wear_set(L, sid)
 	if not L.has("set_id"):
 		L["top"] = u["cloth"]; L["top2"] = u["cloth"]; L["pants"] = u["cloth"]
 		L["vest"] = u["vest"]
@@ -51,6 +56,16 @@ static func look(vid: String, i := 0) -> Dictionary:
 		L["headgear"] = u["head"][1]
 		L["band_style"] = "none"
 	return L
+
+
+## Birliğin üniforması: erler köyün ana ANBU takımı, komutan kaptan takımı (yoksa ana takım)
+static func uniform(vid: String, captain := false) -> String:
+	if vid == "konoha":
+		return "set_anbu_kaptan" if captain else "set_anbu_konoha"
+	var base := "set_anbu_%s" % vid
+	if captain and not Gear.item(base + "_3").is_empty():
+		return base + "_3"
+	return base if not Gear.item(base).is_empty() else ""
 
 
 ## Karargâh: köy mimarisinde iki katlı ana bina + avlu duvarı + kapı direkleri + kanji tabela + meşaleler + antrenman avlusu.

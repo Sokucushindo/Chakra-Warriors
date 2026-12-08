@@ -7,6 +7,40 @@ render_mode unshaded, cull_back, depth_draw_opaque;
 uniform vec4 eye_color : source_color = vec4(0.3, 0.5, 0.9, 1.0);
 uniform int dojutsu = 0;
 uniform int sage_eyes = 0;
+uniform int beast_eyes = 0;   // canavar gözü (BeastEyes): 1 dikey yarık (tilki/kedi) 2 yatay çubuk (at/öküz) 3 küçük yuvarlak (kaplumbağa/sümüklü)
+                              // 4 Shukaku (yıldız bebek + dört nokta) 5 böcek peteği 6 On Kuyruk (halkalar + tomoe) 7 Baryon (yarık + koyu kızıl)
+uniform vec4 beast_iris : source_color = vec4(1.0, 0.55, 0.1, 1.0);
+vec3 beast_eye_col(vec2 q, float r, int k, vec3 ic) {
+	vec3 col = mix(ic * 1.15, ic * 0.55, smoothstep(0.35, 1.0, r));
+	col = mix(col, ic * 0.35, smoothstep(0.86, 1.0, r));
+	bool pup = false;
+	if (k == 1 || k == 7) pup = abs(q.x) < 0.14 * (1.0 - q.y * q.y * 0.85) && abs(q.y) < 0.8;
+	else if (k == 2) pup = abs(q.y) < 0.13 && abs(q.x) < 0.6;
+	else if (k == 3) pup = r < 0.24;
+	else if (k == 8) pup = (abs(q.x) < 0.11 && abs(q.y) < 0.5) || (abs(q.y) < 0.11 && abs(q.x) < 0.5);   // Altı Yol: artı biçimli bebek
+	else if (k == 4) {
+		float a = atan(q.y, q.x);
+		pup = r < 0.2 + 0.12 * pow(abs(cos(a * 2.0)), 6.0);
+		for (int i = 0; i < 4; i++) {
+			float b = float(i) * 1.5708 + 0.785;
+			if (length(q - vec2(cos(b), sin(b)) * 0.55) < 0.1) pup = true;
+		}
+	} else if (k == 5) {
+		vec2 h = fract(q * 3.2) - 0.5;
+		col = mix(col, col * 0.55, step(0.36, length(h)));
+		pup = r < 0.16;
+	} else if (k == 6) {
+		float ring = abs(fract(r * 3.0) - 0.5);
+		col = mix(col, vec3(0.08, 0.02, 0.03), step(ring, 0.06) * step(0.3, r));
+		for (int i = 0; i < 3; i++) {
+			float b = float(i) * 2.094 + 0.5;
+			if (length(q - vec2(cos(b), sin(b)) * 0.5) < 0.09) pup = true;
+		}
+		pup = pup || r < 0.13;
+	}
+	if (k == 7) col = mix(col, vec3(0.55, 0.05, 0.03), 0.35);
+	return pup ? vec3(0.02) : col;
+}
 uniform int tomoe = 3;
 uniform int dojutsu_l = 0;
 uniform int tomoe_l = 3;
@@ -141,7 +175,7 @@ void fragment() {
 	// iris
 	float ir = iris_p.x * 1.12;
 	// dōjutsu: desen okunabilsin diye iris daha iri (dar gözde kapaklar yine keser)
-	if ((left ? dojutsu_l : dojutsu) > 0 || sage_eyes > 0) ir = max(ir * 1.22, 0.105);
+	if ((left ? dojutsu_l : dojutsu) > 0 || sage_eyes > 0 || beast_eyes > 0) ir = max(ir * 1.22, 0.105);
 	vec2 iq = vec2(p.x * eye_side, -(p.y - iris_p.y)) / ir;   // desen uzayı: vroid_eye ile aynı (x model yönü, y aşağı)
 	float rr = length(iq);
 	if (rr < 1.0 + aa / ir) {
@@ -160,6 +194,13 @@ void fragment() {
 				bool pupil = sage_eyes == 1 ? (abs(sq.y) < 0.16 && abs(sq.x) < 0.62) : (sage_eyes == 2 ? (abs(sq.x) < 0.12 && abs(sq.y) < 0.75) : sr < 0.22);
 				if (pupil) scol = vec3(0.03);
 				c = vec4(mix(scol, c.rgb, smoothstep(0.92, 1.0, sr) * 0.5), 1.0);
+			}
+		}
+		if (beast_eyes > 0 && dk == 0) {
+			float br = length(iq);
+			if (br < 1.0) {
+				vec3 bc = beast_eye_col(iq, br, beast_eyes, beast_iris.rgb);
+				c = vec4(mix(bc, c.rgb, smoothstep(0.93, 1.0, br) * 0.5), 1.0);
 			}
 		}
 		int tm = eye_side > 0.0 ? tomoe_l : tomoe;

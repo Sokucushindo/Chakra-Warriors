@@ -4,7 +4,7 @@ const OccGuard = preload("res://scripts/world/occ_guard.gd")
 ## Köyleri önceden pişirme: köy ilk kurulduğunda sahne ağacı (.scn) + köyün dünyaya kaydettiği veriler (.dat) diske yazılır;
 ## sonraki açılışlarda saniyede yüklenir (Konoha ~15 sn -> ~1-2 sn, hızlı seyahat anında).
 ## Anahtar: dünya kodu + dünya verisinin içerik özeti (dev) ya da build.json "world" alanı (exe). Kod değişirse önbellek yenilenir.
-## Pişirilmeyenler: WorldDamage ev kayıtları (Konoha'da birleştirme sonrası zaten geçersizdi).
+## WorldDamage ev kayıtları da pişer (2026-12-08): çarpışma parçalarına "wd_h", MultiMesh'lere "wd_i" etiketi, temel veri .dat "wd".
 
 const DIR := "user://bake"
 const VL = preload("res://scripts/world/village_life.gd")
@@ -93,6 +93,7 @@ static func save(root: Node3D, vid: String, snap: Dictionary) -> void:
 		push_warning("VillageBake: %s pişirilmedi (headless ya da boş MultiMesh)" % vid)
 		return
 	var t0 = Time.get_ticks_msec()
+	var wd_base: Array = _tag_houses(root)   # yıkılabilir evler (bölmeden önce: şekiller taşınsa da etiket kalır)
 	# çok şekilli gövdeler KAYITTAN ÖNCE bölünür: Konoha'nın peyzaj gövdesi (~16 bin şekil) bölünmeden kaydediliyor,
 	# her açılışta yüklemede bölünüyordu (Konoha yüklemesi 7 sn -> 40 sn + binlerce "owner" uyarısı)
 	split_bodies(root)
@@ -113,6 +114,7 @@ static func save(root: Node3D, vid: String, snap: Dictionary) -> void:
 		"sites": VL.sites.get(vid, []), "doors": VL.doors.get(vid, []),
 		"roofs": Builder.roof_points.get(lk, []),
 		"lots": CityInfill.lots_by.get(vid, []), "lots_done": CityInfill.done.has(vid),
+		"wd": wd_base,
 	}
 	# betikli düğümler (Hokage taş kafaları: CharacterModel) durağan: betik çıkar, iskelet pozu ve meshler kalsın
 	for n in root.find_children("*", "", true, false):
@@ -129,6 +131,68 @@ static func save(root: Node3D, vid: String, snap: Dictionary) -> void:
 	var f = FileAccess.open(_path(vid, "dat"), FileAccess.WRITE)
 	f.store_var(data)
 	print("Pişirildi %s: %d ms" % [vid, Time.get_ticks_msec() - t0])
+
+
+## Köyün WorldDamage ev kayıtlarını sahneye etiketle (kayıt nesne tutar, pişmez): ev numarası çarpışma parçasında
+## ve MultiMesh örneğinde; temel veri (konum, yön, şablon, renk) .dat'a
+static func _tag_houses(root: Node3D) -> Array:
+	var out: Array = []
+	var WD = root.get_node_or_null("/root/WorldDamage")
+	if WD == null:
+		return out
+	WD._drain()
+	var mmi_of := {}
+	for mi in root.find_children("*", "MultiMeshInstance3D", true, false):
+		if mi.multimesh != null:
+			mmi_of[mi.multimesh] = mi
+	for k in WD.hgrid:
+		for rec in WD.hgrid[k]:
+			var shp: Array = rec.get("shapes", [])
+			if shp.is_empty() or not is_instance_valid(shp[0]) or not root.is_ancestor_of(shp[0]):
+				continue
+			var r := out.size()
+			out.append({"pos": rec["pos"], "basis": rec["basis"], "ti": rec["ti"], "scale": rec["scale"], "wall": rec["wall"], "roof": rec["roof"]})
+			for sh in shp:
+				if is_instance_valid(sh):
+					sh.set_meta("wd_h", r)
+			for e in rec["mm"]:
+				var mi = mmi_of.get(e[0])
+				if mi == null:
+					continue
+				var l: Array = mi.get_meta("wd_i", [])
+				l.append([int(e[1]), r, String(e[2])])
+				mi.set_meta("wd_i", l)
+	return out
+
+
+static func _untag_houses(root: Node3D, base: Array) -> void:
+	if base.is_empty():
+		return
+	var recs: Array = []
+	for b in base:
+		var rec: Dictionary = (b as Dictionary).duplicate()
+		rec["mm"] = []
+		rec["shapes"] = []
+		rec["body"] = null
+		rec["resolved"] = true   # örnekler etiketten bağlı (şablon eşleme gerekmez)
+		recs.append(rec)
+	for cs in root.find_children("*", "CollisionShape3D", true, false):
+		if cs.has_meta("wd_h"):
+			var i := int(cs.get_meta("wd_h"))
+			if i >= 0 and i < recs.size():
+				recs[i]["shapes"].append(cs)
+				if recs[i]["body"] == null:
+					recs[i]["body"] = cs.get_parent()
+	for mi in root.find_children("*", "MultiMeshInstance3D", true, false):
+		if mi.has_meta("wd_i") and mi.multimesh != null:
+			var mm: MultiMesh = mi.multimesh
+			for e in mi.get_meta("wd_i"):
+				var i := int(e[1])
+				if i >= 0 and i < recs.size() and int(e[0]) < mm.instance_count:
+					recs[i]["mm"].append([mm, int(e[0]), String(e[2]), mm.get_instance_transform(int(e[0]))])
+	var WD = Engine.get_main_loop().root.get_node_or_null("WorldDamage")
+	if WD != null:
+		WD.register_houses(recs.filter(func(r): return r["body"] != null))
 
 
 ## Çok şekilli statik gövdeleri parçala: Jolt bir gövdedeki alt şekil kimlik bitlerini aşınca gövdeyi HİÇ kurmuyor
@@ -232,6 +296,7 @@ static func try_load(parent: Node3D, vid: String) -> Node3D:
 		DirAccess.remove_absolute(dp)
 		return null
 	OccGuard.scan.call_deferred(root)   # gizleyici kutular: kamera içlerine düşmesin (etraf kayboluyordu)
+	_untag_houses(root, data.get("wd", []))   # yıkılabilir evler (pişmiş köyde de bina yıkılır)
 	split_bodies(root)   # çarpışma: tek gövdede binlerce şekil Jolt'ta kurulamıyordu ("Compound hierarchy is too deep") -> duvarlardan geçiliyordu
 	parent.add_child(root)
 	# aynı nokta ikinci kez eklenmez (Kusa meclis kapısı listede iki kez çıkıyordu: köy yeniden yüklenince kopya kalıyordu)

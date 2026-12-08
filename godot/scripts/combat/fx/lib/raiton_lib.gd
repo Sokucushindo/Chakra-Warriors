@@ -742,7 +742,8 @@ static func crackle(center, radius: float, dur: float, col := RAI, count := 4, w
 
 
 ## Gövde arkları: hedefin kapsülü üzerinde sürünen kısa şimşekler (felç / yanık hissi)
-static func body_arcs(t: Node3D, dur: float, col := RAI, count := 4, w := 0.04) -> Pulse:
+## life: {"end": true} yapılınca erken söner (mod kapandı)
+static func body_arcs(t: Node3D, dur: float, col := RAI, count := 4, w := 0.04, life := {}) -> Pulse:
 	if not alive(t):
 		return null
 	var m = arc_mat(col)
@@ -752,7 +753,7 @@ static func body_arcs(t: Node3D, dur: float, col := RAI, count := 4, w := 0.04) 
 	var stt = {"next": 0.0, "polys": []}
 	return host(func(im, _n, _dt, age) -> bool:
 		var tt = tw.get_ref()
-		if age > dur or tt == null or not is_instance_valid(tt) or not tt.is_inside_tree():
+		if age > dur or tt == null or not is_instance_valid(tt) or not tt.is_inside_tree() or life.get("end", false):
 			return false
 		var base: Vector3 = tt.global_position
 		if age >= float(stt["next"]):

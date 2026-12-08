@@ -442,6 +442,8 @@ static func full_bond() -> void:
 	mark()
 	for id in TailedBeasts.held():
 		TailedBeasts.add_trust(100.0, id)
+		if TailedBeasts.beasts().has(id):
+			TailedBeasts.beasts()[id]["unbound"] = true   # chakrası da alınmış sayılır: Chakra / Bağ / Baryon modları açılır
 	Hud.msg("Taşıdığın canavarlarla bağın tam.", Color(1, 0.7, 0.4))
 
 
@@ -722,10 +724,10 @@ static func build_tab(body: Control, lw: float, pick: Callable, redraw: Callable
 			var fr = TailedBeasts.free_beasts()
 			if not fr.is_empty():
 				become_jinchuriki(fr[_i("beast", fr.size())])
-		_btn_row(b, lw, "Jinchūriki ol", "Seçili canavar içine mühürlenir: [X] chakra pelerini, [X] basılı zihin dünyası, canavarın teknikleri.",
+		_btn_row(b, lw, "Jinchūriki ol", "Seçili canavar içine mühürlenir: [B] chakra pelerini (Tab > Modlar), mod kapalıyken [B] basılı zihin dünyası, canavarın teknikleri.",
 			[["Uygula", "flame", again.call(do_jin)]])
 	if not held.is_empty():
-		_btn_row(b, lw, "Tam bağ", "Taşıdığın canavarlarla güven tam olur: pelerin kademeleri açılır, canavar kontrolden çıkmaz.", [["Uygula", "heart", again.call(func(): full_bond())]])
+		_btn_row(b, lw, "Tam bağ", "Taşıdığın canavarlarla güven tam olur ve chakraları alınmış sayılır: Chakra / Bağ / Baryon modları açılır, canavar kontrolden çıkmaz.", [["Uygula", "heart", again.call(func(): full_bond())]])
 	# ---- eşya
 	var it = Menus._set_section(body, "bag", "Eşya Ver")
 	var ci := _i("cat", ITEM_CATS.size())

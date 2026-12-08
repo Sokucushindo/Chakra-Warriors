@@ -519,12 +519,9 @@ static func _rogue_life(p: Dictionary, r: float) -> void:
 		LazyFx.g("WorldNews").on_crime(p, ci, near, crime)
 		var cr: Array = p.get("crimes", [])
 		cr.append(crime)
-		p["crimes"] = cr.slice(maxi(0, cr.size() - 5))
+		p["crimes"] = rank_crimes(cr)
 		var e = bingo_of(p)
 		if not e.is_empty():
-			(e["crimes"] as Array).append(crime)
-			if (e["crimes"] as Array).size() > 5:
-				(e["crimes"] as Array).pop_front()
 			_sync_bingo(p, e)
 	elif r < 0.47 and (_try_path(p) or _kinjutsu(p)):
 		var e3 = bingo_of(p)
@@ -587,7 +584,7 @@ static func _try_path(p: Dictionary) -> bool:
 	if is_rogue(p):
 		var cr: Array = p.get("crimes", [])
 		cr.append("%s öğrendi" % String(PATHS[k]["name"]))
-		p["crimes"] = cr.slice(maxi(0, cr.size() - 5))
+		p["crimes"] = rank_crimes(cr)
 	return true
 
 
@@ -605,7 +602,7 @@ static func _kinjutsu(p: Dictionary) -> bool:
 	log_event(p, "Yasak bir parşömenden %s öğrendi" % nm)
 	var cr: Array = p.get("crimes", [])
 	cr.append("Yasak jutsu kullanıyor: %s" % nm)
-	p["crimes"] = cr.slice(maxi(0, cr.size() - 5))
+	p["crimes"] = rank_crimes(cr)
 	return true
 
 
@@ -722,6 +719,9 @@ static func _sync_bingo(p: Dictionary, e: Dictionary) -> void:
 		var rd: Array = Missions.BB_RANKS[rk]
 		e["bounty"] = int(randi_range(int(rd[0]), int(rd[1])) / 50) * 50
 	e["jutsu"] = (p["jutsu"] as Array).duplicate()
+	var all_cr: Array = (e.get("crimes", []) as Array).duplicate()
+	all_cr.append_array(p.get("crimes", []))
+	e["crimes"] = rank_crimes(all_cr)   # kişinin dünyadaki suçları Bingo kaydına da (eskiden köy saldırısı kayda hiç geçmiyordu)
 	if (p.get("nat", []) as Array).size() > 0:
 		e["nat"] = (p["nat"] as Array).duplicate()
 	if String(p["clan"]) != "":
@@ -729,6 +729,30 @@ static func _sync_bingo(p: Dictionary, e: Dictionary) -> void:
 	var eye: Array = p.get("eye", [0, 0])
 	if int(eye[0]) > 0:
 		e["eye"] = int(eye[0])
+
+
+## Suç ağırlığı (Bingo / sabıka sırası): köy silme > Kage öldürme > köy saldırısı > cinayet > yasak teknik > kaçış > soygun
+static func crime_weight(t: String) -> int:
+	var s := t.to_lower()
+	for kw in [["haritadan sildi", 100], ["yerle bir", 95], ["kage'yi öldürdü", 90], ["binaları yıktı", 85], ["saldırdı", 80], ["kuyruklu canavar", 75],
+			["öldürdü", 60], ["feda etti", 60], ["yasak", 50], ["ateşe verdi", 45], ["çaldı", 40], ["kaçtı", 30], ["soydu", 20], ["kervan", 20], ["izini sürdü", 15]]:
+		if s.find(String(kw[0])) >= 0:
+			return int(kw[1])
+	return 35
+
+
+## Tekrarsız, en ağır önde; en fazla 6 suç (en hafifler düşer, en yeniler değil)
+static func rank_crimes(arr: Array) -> Array:
+	var seen := {}
+	var out: Array = []
+	for i in range(arr.size() - 1, -1, -1):   # aynı ağırlıkta yeni olan önde
+		var t := String(arr[i])
+		if t == "" or seen.has(t):
+			continue
+		seen[t] = true
+		out.append(t)
+	out.sort_custom(func(a, b): return crime_weight(String(a)) > crime_weight(String(b)))
+	return out.slice(0, 6)
 
 
 static func bingo_of(p: Dictionary) -> Dictionary:

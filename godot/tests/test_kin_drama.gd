@@ -48,6 +48,16 @@ func _film(nm: String, step: float, max_n: int, dist := 3.0, focus = null) -> vo
 		await get_tree().create_timer(0.25).timeout
 
 
+func _autopay() -> void:
+	for i in 200:
+		await get_tree().create_timer(0.25).timeout
+		for o in Hud.last_options:
+			if String(o.get("label", "")).begins_with("Fidyeyi"):
+				print("KD paying: ", o["label"], " ryo=", Game.profile.get("ryo"))
+				o["cb"].call()
+				return
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	var mode = OS.get_environment("KD") if OS.get_environment("KD") != "" else "safe"
@@ -74,7 +84,12 @@ func _ready() -> void:
 		var base = Missions.open_ground(pl.global_position + Vector3(6, 0, 6), 30.0)
 		pl.global_position = base + Vector3(0, 0.3, 0)
 		await get_tree().create_timer(0.8).timeout
-		print("KD begin=", KinDrama.begin(id), " d=", KinDrama.d(), " where=", Friends.where_text(id), " avail=", Friends.available(f))
+		if OS.get_environment("KRYO") != "":
+			pr["ryo"] = int(OS.get_environment("KRYO"))
+		print("KD motives=", KinDrama.motives(), " info=", KinDrama._why_info)
+		if OS.get_environment("KPAY") != "":
+			_autopay()
+		print("KD begin=", KinDrama.begin(id, OS.get_environment("KM")), " d=", KinDrama.d(), " where=", Friends.where_text(id), " avail=", Friends.available(f))
 		var e = KinDrama.entry()
 		print("KD foe=", e.get("alias"), " ", e.get("name"), " rank=", e.get("rank"), " lv=", e.get("level"), " crimes=", e.get("crimes"), " hide=", e.get("hide"))
 		await get_tree().create_timer(1.0).timeout

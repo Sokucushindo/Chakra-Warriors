@@ -9,7 +9,7 @@ extends ScenePoser
 ## · Hastane: yaralı yakının köy hastanesinde yatar; başucunda oturursun (daha çabuk toparlanır)
 ## · Mezar: mezarlıkta başında oturursun; katili öldürdüysen bandını mezarına bırakırsın
 
-const GAP := [1800.0, 3000.0]   # iki olay arası (oyun süresi, sn)
+const GAP := [5400.0, 9000.0]   # iki DENEME arası (oyun süresi, sn); 2026-12-07 kullanıcı: "her gün biri kaçırılıyor" (eski 1800-3000)
 const T_SAFE := 720.0
 const T_HURT := 1200.0
 const T_LOST := 2400.0
@@ -83,6 +83,81 @@ static func victims() -> Array:
 	return soft if not soft.is_empty() else o   # jōnin baban ancak başka kimse yoksa
 
 
+## Kaçırmanın gerçek sebebi (2026-12-07 kullanıcı: "düşman olmayan adam niye kaçırsın"): sebep yoksa kimse kaçırılmaz.
+## Ağırlıklar dünyadaki durumdan: para (zenginsen fidye için), öç (arası kötü olduğun kişiler, yakınını kaçırıp kaçan eski kaçaklar,
+## işlediğin suçlar), savaş (köyünle savaştaki köy koz olarak), göz / kan (yakınında gözbebeği / kan soyu gücü varsa ve köyüne düşman bir
+## köy varsa: kanon Kumo'nun Hinata'yı kaçırması). Dönen: {sebep: ağırlık}; ayrıntılar _why_info'da
+static var _why_info := {}
+
+
+static func _home_vid() -> String:
+	return String(pr().get("village", "konoha"))
+
+
+static func _hostile_vils() -> Array:
+	var home := _home_vid()
+	var o: Array = []
+	for v in WorldRelations.GREAT:
+		if v != home and (WorldRelations.at_war(home, v) or WorldRelations.rel(home, v) <= -40):
+			o.append(v)
+	return o
+
+
+static func _kg_victims(kind: String) -> Array:
+	var o: Array = []
+	for fid in victims():
+		var info: Dictionary = Data.clans.get(String(Friends.all()[fid].get("clan", "")), {})
+		if kind == "göz" and String(info.get("dojutsu", "")) != "":
+			o.append(fid)
+		elif kind == "kan" and String(info.get("dojutsu", "")) == "" and not (info.get("kg_natures", []) as Array).is_empty():
+			o.append(fid)
+	return o
+
+
+static func motives() -> Dictionary:
+	var m := {}
+	_why_info = {}
+	var ryo := float(pr().get("ryo", 0))
+	if ryo > 30000.0:
+		m["para"] = clampf((ryo - 30000.0) / 150000.0, 0.05, 0.6)
+	var foes: Array = []
+	for fid in Friends.all():
+		var f: Dictionary = Friends.all()[fid]
+		if int(f.get("bond", 0)) <= -40 and String(f.get("status", "")) == "" and not is_family(fid):
+			foes.append(String(f["name"]))
+	var old := 0
+	for e in Missions._bingo()["list"]:
+		if e.has("kin_victim") and String(e.get("status", "")) == "alive":
+			old += 1
+	var oc: float = foes.size() * 0.12 + old * 0.25 + minf(0.25, LazyFx.g("Crime").heat() * 0.01)
+	if oc > 0.0:
+		m["öç"] = minf(oc, 0.6)
+		if not foes.is_empty():
+			_why_info["foe"] = foes.pick_random()
+	var hv := _hostile_vils()
+	if not hv.is_empty():
+		_why_info["vil"] = hv.pick_random()
+		if WorldRelations.at_war(_home_vid(), String(_why_info["vil"])):
+			m["savaş"] = 0.2
+		if not _kg_victims("göz").is_empty():
+			m["göz"] = 0.2
+		if not _kg_victims("kan").is_empty():
+			m["kan"] = 0.15
+	return m
+
+
+static func _pick_motive(m: Dictionary) -> String:
+	var tot := 0.0
+	for k in m:
+		tot += float(m[k])
+	var r := randf() * tot
+	for k in m:
+		r -= float(m[k])
+		if r <= 0.0:
+			return String(k)
+	return String(m.keys()[0]) if not m.is_empty() else ""
+
+
 static func can_start() -> bool:
 	var pl = Game.player
 	if pl == null or Orgs.is_rogue() or Missions.quiet() or is_instance_valid(cur) or is_instance_valid(KinScene.cur):
@@ -101,7 +176,15 @@ static func tick(dt: float) -> void:
 			pr()["kd_wait"] = randf_range(GAP[0], GAP[1]) * 1.4
 		pr()["kd_wait"] = float(pr()["kd_wait"]) - dt
 		if float(pr()["kd_wait"]) <= 0.0 and can_start():
-			begin("")
+			# sebep yoksa olay yok; sebep varsa ağırlığı kadar olasılık (hepsi toplansa da en çok %80)
+			var mo := motives()
+			var tot := 0.0
+			for k in mo:
+				tot += float(mo[k])
+			if mo.is_empty() or randf() >= minf(0.8, tot):
+				pr()["kd_wait"] = randf_range(GAP[0], GAP[1])
+				return
+			begin("", _pick_motive(mo))
 		return
 	dd["el"] = float(dd.get("el", 0.0)) + dt
 	if is_instance_valid(cur):
@@ -151,7 +234,16 @@ static func _spawn(k: String, fid: String) -> KinDrama:
 
 
 ## Kaçırılma başlar (fid boşsa yakınlardan biri)
-static func begin(fid: String) -> bool:
+static func begin(fid: String, motive := "") -> bool:
+	if motive == "":
+		var mo := motives()
+		motive = _pick_motive(mo) if not mo.is_empty() else "öç"
+	if fid == "" and motive in ["göz", "kan"]:
+		var kv := _kg_victims(motive)
+		if not kv.is_empty():
+			fid = String(kv.pick_random())
+		else:
+			motive = "öç"
 	if fid == "":
 		var vs = victims()
 		if vs.is_empty():
@@ -165,13 +257,29 @@ static func begin(fid: String) -> bool:
 	e["area"] = [hide[0], hide[1]]
 	e["known"] = 20.0
 	e["kin_victim"] = fid
-	var clan = String(f.get("clan", ""))
-	var info: Dictionary = Data.clans.get(clan, {})
-	var motive = "öç"
-	if String(info.get("dojutsu", "")) != "":
-		motive = "göz"
-	elif not (info.get("kg_natures", []) as Array).is_empty():
-		motive = "kan"
+	# sebebe göre kaçıran: savaş / göz / kan -> düşman köyün ninjası; öç -> arası kötü olanın tuttuğu adam; para -> fidyeci kaçak
+	var why := "Seninle bir hesabı varmış!"
+	var vn := ""
+	if _why_info.has("vil"):
+		vn = LazyFx.g("WorldPeople").vname(String(_why_info["vil"]))
+		if motive in ["savaş", "göz", "kan"]:
+			e["village"] = String(_why_info["vil"])
+	match motive:
+		"para":
+			var ransom := clampi(int(float(pr().get("ryo", 0)) * 0.15 / 1000.0) * 1000, 5000, 80000)
+			e["ransom"] = ransom
+			why = "Zengin olduğunu biliyorlar: fidye istiyorlar, %d ryō!" % ransom
+		"savaş":
+			why = "%s ninjaları! Savaşta onu koz olarak kullanacaklar!" % vn
+		"göz":
+			why = "%s için çalışıyorlar — gözlerinin peşindeler!" % vn
+		"kan":
+			why = "%s için çalışıyorlar — kanındaki gücün peşindeler!" % vn
+		_:
+			if _why_info.has("foe"):
+				why = "%s tutmuş onları — seninle arası kötüymüş!" % String(_why_info["foe"])
+			elif LazyFx.g("Crime").heat() > 0:
+				why = "Bir zamanlar canını yaktığın birinin yakını — öç alıyor!"
 	(e["crimes"] as Array).insert(0, "Kaçırdığı kişi: %s" % String(f["name"]))
 	for x in Missions._bingo()["list"]:
 		x["tracked"] = false
@@ -180,9 +288,43 @@ static func begin(fid: String) -> bool:
 	f["away"] = Time.get_unix_time_from_system() + 86400.0 * 7.0
 	f["abducted"] = true
 	f["party"] = false
-	pr()["kin_drama"] = {"id": fid, "eid": int(e["id"]), "el": 0.0, "motive": motive}
+	pr()["kin_drama"] = {"id": fid, "eid": int(e["id"]), "el": 0.0, "motive": motive, "why": why, "ransom": int(e.get("ransom", 0))}
 	Friends.log_event(f, "«%s» %s tarafından kaçırıldı" % [e["alias"], e["name"]])
 	_spawn("news", fid)
+	return true
+
+
+## Fidye: öde (yakının hemen döner, kaçak parayla Bingo Kitabı'nda kalır) ya da kurtarmaya git. 30 sn seçmezsen kurtarmaya.
+func _ransom_choice(fid: String, v: Node3D) -> bool:
+	var ransom := int(d().get("ransom", 0))
+	var ch := {"v": ""}
+	var ryo := int(pr().get("ryo", 0))
+	var opts: Array = []
+	if ryo >= ransom:
+		opts.append({"label": "Fidyeyi öde (%d ryō)" % ransom, "cb": func(): ch["v"] = "pay"})
+	opts.append({"label": "Kurtarmaya git", "cb": func(): ch["v"] = "go"})
+	Hud.dialog("Fidye", "Kaçıranlar %d ryō istiyor. Öde, yakının hemen sağ salim dönsün — ya da kendin git, kurtar." % ransom, opts)
+	var w := 0.0
+	while String(ch["v"]) == "" and w < 30.0:
+		await _wait(0.25)
+		w += 0.25
+	Hud.close_dialog()
+	if String(ch["v"]) != "pay" or int(pr().get("ryo", 0)) < ransom:
+		return false
+	pr()["ryo"] = int(pr()["ryo"]) - ransom
+	var e = entry()
+	if not e.is_empty():
+		e.erase("kin_victim")   # kaçak parasını aldı: yakının üzerinden öç sebebi sayılmaz, ama Bingo Kitabı'nda aranmaya devam eder
+		e["tracked"] = false
+	var f: Dictionary = Friends.all().get(fid, {})
+	if is_instance_valid(v):
+		_say(v, "Haberi götürüyorum: para teslim edilince bırakacaklar.", 3.5)
+	Hud.msg("Fidyeyi ödedin (−%d ryō). %s eve dönüyor." % [ransom, short(fid)], Color(1.0, 0.85, 0.5), 6.0)
+	if not f.is_empty():
+		Friends.log_event(f, "Fidyesi ödendi, eve döndü")
+		Journal.add("%s için %d ryō fidye ödedim. Eve döndü." % [String(f["name"]), ransom], "milestone")
+	_close(fid)
+	await _wait(2.0)
 	return true
 
 
@@ -581,27 +723,32 @@ func _news(lost: bool) -> void:
 		await _wait(2.6)
 		_clear_pose(v)
 		v.model.play("talk", 0.2)
-		var why = {"göz": "Gözlerinin peşindeler!", "kan": "Kanındaki gücün peşindeler!", "öç": "Seninle bir hesabı varmış!"}[String(d().get("motive", "öç"))]
+		var why = String(d().get("why", "Seninle bir hesabı varmış!"))
 		_say(v, "%s %s kaçırıldı! Yapan «%s» — Bingo Kitabı'ndaki kaçak. %s" % [rel_word(id), short(id), String(e.get("alias", "?")), why], 5.5)
-		await _wait(1.2)
-		pl.model.play("hit", 0.1, 0.8, true)
-		await _wait(0.9)
-		pl.model.play("idle", 0.3)
-		await _tell("Ne?! Hangi yöne gittiler?", 2.6)
-		var hp = Game.from_map(Vector2(e["hide"][0], e["hide"][1]))
-		var dv = hp - v.global_position
-		dv.y = 0
-		dv = dv.normalized()
-		_face(v, atan2(-dv.x, -dv.z))
-		_pose(v, "point", {"anim": "idle", "dir": dv})
-		_look_at(pl, pl.global_position + dv * 5.0)
-		_say(v, "İzler şu yöne gidiyor. Uzaklaşmadan yetiş — geciktikçe sağ bulma şansın azalır!", 4.5)
-		_mark()
-		d()["stage"] = "hunt"
-		await _wait(3.6)
-		_clear_pose(v)
-		Hud.msg("%s kaçırıldı. Saklandıkları yer haritada işaretli — çabuk ol." % short(id), Color(1.0, 0.7, 0.5), 7.0)
-		Journal.add("%s kaçırıldı. Yapan: «%s». Peşlerine düştüm." % [String(f["name"]), String(e.get("alias", "?"))], "milestone")
+		var paid := false
+		if String(d().get("motive", "")) == "para" and int(d().get("ransom", 0)) > 0:
+			await _wait(1.0)
+			paid = await _ransom_choice(id, v)
+		if not paid:
+			await _wait(1.2)
+			pl.model.play("hit", 0.1, 0.8, true)
+			await _wait(0.9)
+			pl.model.play("idle", 0.3)
+			await _tell("Ne?! Hangi yöne gittiler?", 2.6)
+			var hp = Game.from_map(Vector2(e["hide"][0], e["hide"][1]))
+			var dv = hp - v.global_position
+			dv.y = 0
+			dv = dv.normalized()
+			_face(v, atan2(-dv.x, -dv.z))
+			_pose(v, "point", {"anim": "idle", "dir": dv})
+			_look_at(pl, pl.global_position + dv * 5.0)
+			_say(v, "İzler şu yöne gidiyor. Uzaklaşmadan yetiş — geciktikçe sağ bulma şansın azalır!", 4.5)
+			_mark()
+			d()["stage"] = "hunt"
+			await _wait(3.6)
+			_clear_pose(v)
+			Hud.msg("%s kaçırıldı. Saklandıkları yer haritada işaretli — çabuk ol." % short(id), Color(1.0, 0.7, 0.5), 7.0)
+			Journal.add("%s kaçırıldı. Yapan: «%s». Peşlerine düştüm." % [String(f["name"]), String(e.get("alias", "?"))], "milestone")
 	_release_player()
 	# ulak köye koşar
 	var away = v.global_position + (v.global_position - pl.global_position).normalized() * 30.0
@@ -672,7 +819,7 @@ func _camp() -> void:
 		var pd = pl.global_position.distance_to(cp)
 		if not spoke and pd < 24.0 and not gone:
 			spoke = true
-			_foe_say({"göz": "O gözler artık benim. Sen de sıranı bekle.", "kan": "Bu kanın alıcısı çok. Çekil yolumdan.", "öç": "Geldin demek. Önce onu, sonra seni."}[String(dd.get("motive", "öç"))])
+			_foe_say({"göz": "O gözler artık benim. Sen de sıranı bekle.", "kan": "Bu kanın alıcısı çok. Çekil yolumdan.", "öç": "Geldin demek. Önce onu, sonra seni.", "para": "Para yerine kendin mi geldin? Kötü pazarlık.", "savaş": "Savaşta acıma yok. Çekil."}.get(String(dd.get("motive", "öç")), "Geldin demek. Önce onu, sonra seni."))
 			_say(v, ("...%s..." if hurt else "%s! Dikkat et, çok güçlü!") % me_word(id).capitalize(), 3.0)
 		if gone and pd < 30.0 and pl.hp > 0.0 and not pl.get("scene_hold"):
 			break
@@ -816,7 +963,7 @@ func _late(cp: Vector3, away: Vector3) -> void:
 	if foe.get("facing") != null:
 		var tf = pl.global_position - foe.global_position
 		foe.set("facing", atan2(-tf.x, -tf.z))
-	_foe_say({"göz": "Geç kaldın. Gözler bende. Bir gün seninkiler için de gelirim.", "kan": "Geç kaldın. İstediğimi aldım.", "öç": "Şimdi ödeştik. Bu acıyla yaşa."}[String(d().get("motive", "öç"))])
+	_foe_say({"göz": "Geç kaldın. Gözler bende. Bir gün seninkiler için de gelirim.", "kan": "Geç kaldın. İstediğimi aldım.", "öç": "Şimdi ödeştik. Bu acıyla yaşa.", "para": "Fidye gelmedi. Pazarlık bitti.", "savaş": "Savaşın bedeli bu."}.get(String(d().get("motive", "öç")), "Şimdi ödeştik. Bu acıyla yaşa."))
 	await _wait(3.0)
 	# kaçak sıçrayıp kaybolur; Bingo Kitabı'nda yeni saklanma yeri
 	var p0 = foe.global_position

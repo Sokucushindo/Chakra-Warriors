@@ -68,6 +68,7 @@ func _ready() -> void:
 	_build_minimap()
 	_build_boss()
 	_build_compass()
+	LazyFx.g("NotifyLog").attach(game_hud)
 	_build_crosshair()
 	dialog_layer = Control.new()
 	dialog_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -771,6 +772,7 @@ func doom(text: String) -> void:
 
 func msg(text: String, col := Color(1, 1, 1), dur := 3.5) -> void:
 	msg_lbl.text = Keys.fix(text)
+	LazyFx.g("NotifyLog").add(Keys.fix(text), col)   # kalıcı bildirim kutusu (sol alt, [X] büyütür)
 	msg_lbl.modulate = col
 	msg_t = dur
 
@@ -792,6 +794,7 @@ func float_text(text: String, col: Color) -> void:
 
 ## Sinematik afiş: ince altın çizgiler arasında büyük başlık, yumuşak kararma
 func banner(title: String, sub: String, col: Color) -> void:
+	LazyFx.g("NotifyLog").add(("%s — %s" % [LazyFx.g("Lang").t(title), LazyFx.g("Lang").t(sub)]) if sub != "" else LazyFx.g("Lang").t(title), col, "important")
 	for c in banner_box.get_children():
 		c.queue_free()
 	var root = Control.new()
@@ -1233,6 +1236,9 @@ func _ui_watchdog(dt: float) -> void:
 		if not c.is_queued_for_deletion():
 			open = true
 			break
+	var nlg = LazyFx.g("NotifyLog").inst
+	if nlg != null and is_instance_valid(nlg) and nlg.expanded:
+		open = true   # bildirim kutusu büyütülmüş: fare açık, takılma değil
 	# duraklama menüsü / sınav kartı da bu katmanda: katman boşken oyun duraklamış kalmışsa (kartı başka bir pencere silip
 	# devam ettirmeden bıraktıysa) ekranda hiçbir şey yokken oyun donuk kalıyordu
 	var bad = not open and (Game.paused or Game.ui_open or get_tree().paused or (not Game.mouse_cap and DisplayServer.window_is_focused()))

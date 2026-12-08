@@ -534,11 +534,19 @@ func learn(jid: String, announce := true) -> bool:
 		return false
 	pr["learned"].append(jid)
 	var slots: Array = pr["slots"]
+	var is_mode: bool = LazyFx.g("Modes").is_mode_jutsu(jid)
 	for i in slots.size():
+		if is_mode:
+			if String(pr.get("mode_sel", "")) == "":
+				pr["mode_sel"] = jid
+			break   # mod yuvaya takılmaz: Tab > Modlar, B ile açılır
 		if slots[i] == "" or slots[i] == null:
 			slots[i] = jid
 			break
-	if announce:
+	if announce and is_mode:
+		Hud.banner("YENİ MOD", "%s  —  Tab > Modlar, [B] ile aç" % Data.jutsu[jid]["name"], Color(1.0, 0.8, 0.4))
+		Sfx.play("levelup", null, 0.8)
+	elif announce:
 		Hud.banner("YENİ JUTSU", Data.jutsu[jid]["name"], Color(0.5, 0.85, 1.0))
 		Sfx.play("levelup", null, 0.8)
 	Game.save_game()
@@ -672,6 +680,7 @@ func on_enemy_killed(e: Node) -> void:
 	Orgs.on_enemy_killed(e)
 	LazyFx.g("Friends").on_kill()
 	LazyFx.g("Journal").on_enemy_killed(e)
+	TailedBeasts.on_kill(e)
 
 
 ## Öldürme XP'si: düşmanın seviyesiyle büyür ama oyuncunun seviyesine göre sınırlıdır.
@@ -861,9 +870,27 @@ func on_player_died() -> void:
 	DeathScene.start(wake, title)
 
 
+## Ölüm bütün modları kapatır (2026-12-08 kullanıcı: "mod açıkken ölünce modla doğuyorsun hastanede"): pelerin / tam dönüşüm,
+## canavar Chakra / Bağ / Baryon, teknikten açılan modlar (buff'ları düşünce kendi izleyicileri görünüşü siler), göz, kapılar, uçuş.
+func _modes_off_after_death() -> void:
+	var pl = Game.player
+	if pl == null or not is_instance_valid(pl):
+		return
+	if pl.flight_source() != "":
+		pl.stop_flight()
+	LazyFx.g("BijuModes").stop()
+	if pl.combat and pl.combat.modes:
+		pl.combat.modes.close_all("")
+		if pl.combat.modes.cloak != null:
+			pl.combat.modes.cloak.set_meta("link", false)
+	for b in LazyFx.g("Modes").BUFF_OF.values():
+		Buffs.remove(String(b))
+
+
 ## Baygınken saatler geçer: seni kovalayanlar peşini bırakır, uyanacağın yerin başındaki düşmanlar çekip gider.
 ## Geçici gelenler dağılır, kalıcı olanlar evine (evi buradaysa uzağa) döner; aynı düşmanın içinde tekrar tekrar doğulmaz.
 func _calm_after_death(pos: Vector3) -> void:
+	_modes_off_after_death()
 	if Game.world:
 		Game.world.env.time_of_day = fposmod(Game.world.env.time_of_day + 0.25, 1.0)
 	for f in get_tree().get_nodes_in_group("fighters"):

@@ -72,7 +72,7 @@ const STYLES := {
 	"jubi": {"name": "Jūbi no Jinchūriki — On Kuyruk", "key": "style_jubi", "src": "jubi:host", "range": "orta", "stop": 5.0,
 		"desc": "On Kuyruk jinchūrikisi: sırtındaki dokuz kara Gudōdama küresi savaşır — fırlayan küreler, elde şakujō asasına uzayan küre, önde kalkana yayılıp iten küre, yerden fışkıran asa; bitiriş dokuz kürenin rakibin çevresinde içe çökmesi. Kanon: küreler ninjutsuyu siler, isabet alan rakip kısa süre jutsu kullanamaz."},
 	"jin_kurama": {"name": "Kurama — Tilki Örtüsü", "key": "style_jin_kurama", "src": "jin:kurama", "range": "yakın-orta", "stop": 2.4,
-		"desc": "Dokuz Kuyruk'un jinchūriki'si: turuncu chakra örtüsünde tilki ateşi pençeleri, örtüden uzanıp kavrayan ve yere çarpan chakra kolu, Bijū Hōkō kükreme dalgası, iki chakra kolu birden; bitiriş Bijūdama Rasengan."},
+		"desc": "Dokuz Kuyruk'un jinchūriki'si: turuncu chakra örtüsünde tilki ateşi pençeleri, örtüden uzanıp kavrayan ve yere çarpan chakra kolu, Bijū Hōkō kükreme dalgası, iki chakra kolu birden; bitiriş küçük Bijūdama."},
 	"rinnegan": {"name": "Rikudō — Rinnegan", "key": "style_rinnegan", "src": "eye:rinnegan", "range": "yakın-orta", "stop": 3.0,
 		"desc": "Altı Yolun dövüşü (Pain–Nagato): yenden çıkan kara chakra alıcısıyla saplama (chakra akışı bozulur), Banshō Ten'in ile rakibi çekip çubuğa saplama, Asura Yolu'nun roket kolu, kısa Shinra Tensei itişi, Gakidō avucuyla chakra emme; bitiriş büyük Shinra Tensei."},
 	"kagit": {"name": "Shikigami no Mai — Kâğıt", "key": "style_kagit", "src": "path:kagit", "range": "orta", "stop": 6.0,
@@ -184,6 +184,9 @@ static func wakes(src: String, level: int) -> bool:
 static func available(p: Dictionary) -> Array:
 	var out = [""]
 	for id in STYLES:
+		var src0 := String(STYLES[id]["src"])
+		if src0.begins_with("jin:") or src0 == "jubi:host":
+			continue   # canavar tarzı seçilmez: yalnız dönüşüm (pelerin / chakra modu) açıkken kendiliğinden gelir (Modes.player_style) — 2026-12-08 kullanıcı
 		if _has_src(p, String(STYLES[id]["src"])) and wakes(String(STYLES[id]["src"]), int(p.get("level", 1))):
 			if STYLES[id].has("need_item") and not String(STYLES[id]["need_item"]) in Gear.owned_ids(p):
 				continue   # kanon silahı olmadan bu tarz olmaz (Jashin = üç bıçaklı tırpan)

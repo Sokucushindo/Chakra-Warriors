@@ -1333,7 +1333,7 @@ static func barion_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var hb = pj.bone_attach(c, "Head")
 	if hb:
 		for sx in [-1.0, 1.0]:
-			_flame_petal(hb, Vector3(sx * 0.14, 0.3, 0.0), Vector3(sx * 0.3, 1.0, 0.05), 0.45, 0.09, Vector3(sx * 0.15, 0, 0))
+			_flame_petal(hb, Vector3(sx * 0.08, 0.11, -0.01), Vector3(sx * 0.3, 1.0, 0.05), 0.42, 0.09, Vector3(sx * 0.12, 0, 0))   # dip saçın içinde (eskisi tepenin üstünde havada duruyordu)
 		parts.append(hb)
 	var host: Node3D = c.model if c.get("model") else c
 	var cloak = Node3D.new()
@@ -1354,12 +1354,14 @@ static func barion_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	parts.append(cloak)
 	parts.append(_embers(cloak, BARYON_RED))
 	if c is Player:
-		Buffs.add("barion", 12.0, {"melee": 1.6, "speed": 1.2, "armor": 0.8, "_name": "Baryon Modu", "_desc": "yaşam gücü yanıyor: vuruşlar hedefin ömrünü yakar; can erir"})
-	var tick = func(_i, _k):
+		Buffs.add("barion", LazyFx.g("Modes").mode_s("barion"), {"melee": 1.6, "speed": 1.2, "armor": 0.8, "_name": "Baryon Modu", "_desc": "yaşam gücü yanıyor: vuruşlar hedefin ömrünü yakar; can erir"})
+	elif c.has_method("add_buff"):
+		c.add_buff("barion", LazyFx.g("Modes").mode_s("barion"), {"melee": 1.6, "speed": 1.2, "armor": 0.8})
+	var tick = func(_i):
 		if not pj.live(c):
 			return
 		if c is Player:
-			c.hp = maxf(1.0, c.hp - c.max_hp * 0.01)
+			c.hp = maxf(1.0, c.hp - c.max_hp * 0.0015)   # 3 dk (kanon: Isshiki dövüşü boyu): ~%54 can
 		for e in pj.enemies_near(c, c.global_position, 3.0):
 			if not pj.live(e):
 				continue
@@ -1374,7 +1376,14 @@ static func barion_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 					tw.tween_callback(pp.queue_free)
 				else:
 					pp.queue_free()
-	pj.every(12.0, 0.5, tick, done)
+	# Baryon bitince canavar bitkin (2026-12-08 kullanıcı: ölmesin, bekleme girsin) — oyuncuda Modes._baryon_watch, NPC'de burada
+	var done2 = func():
+		done.call()
+		if not (c is Player) and is_instance_valid(c) and c is Enemy and String(c.arch.get("beast", "")) == "kurama":
+			LazyFx.g("EnemyJin").clear_cloak(c)
+			c.set_meta("jin_rest", Time.get_ticks_msec() + 180000)   # 3 dk pelerin / mod yok (oyuncudaki bitkinlikle aynı)
+			Combat.popup_text(c.global_position + Vector3.UP * 2.6, "Kurama bitkin", Color(1, 0.5, 0.3))
+	LazyFx.g("Modes").watch(c, "barion", LazyFx.g("Modes").mode_s("barion"), 0.5, tick, done2)
 	pj.shake(0.8)
 	Sfx.play("roar", c.global_position, 1.0)
 

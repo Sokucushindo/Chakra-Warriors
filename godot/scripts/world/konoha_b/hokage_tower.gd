@@ -243,6 +243,18 @@ static func _rev(c: Dictionary, ctr: Vector3, prof: Array, col: Color, seg := 16
 	LazyFx.g("Furni").revolve(_m(c, ctr, mx), Transform3D((c.T as Transform3D).basis, _wp(c, ctr)), pr, col, seg)
 
 
+## Pahlı kaide çarpışması: r'de -3..0 dik, 0..bev arası 45° içe eğim (yürüyerek çıkılır); görünen _rev profiliyle aynı
+static func _col_bevel(c: Dictionary, ctr: Vector3, r: float, bev: float, seg: int) -> void:
+	var pts: Array = []
+	for q in seg:
+		var t := TAU * q / seg
+		var d := Vector3(cos(t), 0.0, sin(t))
+		pts.append(ctr + d * r + Vector3(0, -3.0, 0))
+		pts.append(ctr + d * r)
+		pts.append(ctr + d * (r - bev) + Vector3(0, bev, 0))
+	_col_pts(c, pts)
+
+
 ## Görünen n-gen ile birebir silindir çarpışması (a = 0'dan başlayan seg köşe, Furni.revolve ile aynı açılar)
 static func _col_cyl(c: Dictionary, ctr: Vector3, r: float, y0: float, y1: float, seg: int) -> void:
 	var pts: Array = []
@@ -365,9 +377,11 @@ static func _awning(c: Dictionary, cen: Vector3, r: float, a: float, y: float, w
 # ------------------------------------------------------------------ ana kule (r 35 / 31 / 27, çatı terası y 60, 火)
 static func _main_tower(c: Dictionary) -> void:
 	# taş kaide (3 m gömülü: zemin eğiminde havada kalmasın)
-	_rev(c, MAIN + Vector3(0, -3.0, 0), [Vector2(0.0, 0.0), Vector2(39.0, 0.0), Vector2(39.0, 3.42), Vector2(38.8, 3.6), Vector2(0.0, 3.6)], STONE, 72)
-	_col_cyl(c, MAIN, 39.0, -3.0, 0.6, 72)
-	_sweep(c, MAIN, -180.0, 180.0, _rect(38.95, 39.12, 0.1, 0.45), [STONE.darkened(0.12)], [0, 3], false)   # kaide derz şeridi
+	# üst kenar 45° pahlı (2026-12-07 Discord konohaoh.png: meydandan çim kaideye 0.5 m dik kenar görünmez engel gibi duruyordu,
+	# zıplamadan geçilmiyordu); görünüş ve çarpışma aynı profil
+	_rev(c, MAIN + Vector3(0, -3.0, 0), [Vector2(0.0, 0.0), Vector2(39.0, 0.0), Vector2(39.0, 3.0), Vector2(38.4, 3.6), Vector2(0.0, 3.6)], STONE, 72)
+	_col_bevel(c, MAIN, 39.0, 0.6, 72)
+	_sweep(c, MAIN, -180.0, 180.0, _rect(38.95, 39.1, -0.32, -0.04), [STONE.darkened(0.12)], [0, 3], false)   # kaide derz şeridi
 	# katlar: her biri üstteki eteğin içine biter
 	_drum(c, MAIN, 35.0, 0.6, 21.0, 1.4)
 	_drum(c, MAIN, 31.0, 21.0, 42.4)
@@ -446,8 +460,12 @@ static func _porch(c: Dictionary) -> void:
 	for i in 2:
 		var yy := 0.15 + i * 0.2
 		_bev(c, Vector3(0, yy, 39.6 + (1 - i) * 0.7), Vector3(12.0, 0.3 + i * 0.4, 1.4), 0.06, STONE.lightened(0.05))
-	_col(c, Vector3(0, 0.15, 40.3), Vector3(12.0, 0.3, 1.4))
-	_col(c, Vector3(0, 0.35, 39.6), Vector3(12.0, 0.7, 1.4))
+	# basamak çarpışması tek yumuşak rampa (2026-12-08 kullanıcı: düz yürüyerek / koşarak girilmiyor, zıplamak gerekiyordu): ölçüm (dbg_hokage_entry)
+	# meydan zemini 0.9, alt basamak 0.3 (çukur), üst 0.7, basamakla kaide pahı arası 0.06 oyuk -> meydandan kaide üstüne (0.6) kesintisiz eğim
+	var rp: Array = []
+	for sx in [-6.5, 6.5]:
+		rp.append_array([Vector3(sx, 0.9, 43.5), Vector3(sx, 0.6, 38.2), Vector3(sx, -1.5, 43.5), Vector3(sx, -1.5, 38.2)])
+	_col_pts(c, rp)
 	# dikmeler + taş ayaklar
 	for sx in [-1.0, 1.0]:
 		_rev(c, Vector3(sx * 5.6, 0.6, 39.6), [Vector2(0.55, 0.0), Vector2(0.55, 7.2)], RED, 12)
@@ -486,8 +504,8 @@ static func _bl(c: Dictionary, p: Vector3) -> Vector3:   # Builder yereli (kanji
 
 # ------------------------------------------------------------------ batı ikinci davul (ref: soldaki daha küçük, çatısı yazısız)
 static func _west_tower(c: Dictionary) -> void:
-	_rev(c, WEST + Vector3(0, -3.0, 0), [Vector2(0.0, 0.0), Vector2(21.0, 0.0), Vector2(21.0, 3.42), Vector2(20.8, 3.6), Vector2(0.0, 3.6)], STONE, 48)
-	_col_cyl(c, WEST, 21.0, -3.0, 0.6, 48)
+	_rev(c, WEST + Vector3(0, -3.0, 0), [Vector2(0.0, 0.0), Vector2(21.0, 0.0), Vector2(21.0, 3.0), Vector2(20.4, 3.6), Vector2(0.0, 3.6)], STONE, 48)
+	_col_bevel(c, WEST, 21.0, 0.6, 48)
 	_drum(c, WEST, 19.0, 0.6, 17.3, 1.2)
 	_drum(c, WEST, 16.0, 17.3, 32.6)
 	_skirt(c, WEST, 15.8, 19.0, 23.0, 16.1, 0.5, 3.0)

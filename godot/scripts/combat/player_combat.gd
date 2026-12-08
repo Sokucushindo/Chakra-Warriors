@@ -792,6 +792,9 @@ func _combo_base(i: int) -> Dictionary:
 		wid = LazyFx.g("Gear").visual_id(String(gq.get("id", "")))   # özel silah tabanıyla (Uchiha Gunbai = gunbai kombosu)
 	if wid == "" or not drawn_ok or not LazyFx.g("Gear").item(String(gq.get("id", ""))).has("weapon"):
 		var sk = LazyFx.g("FightingStyles").player_key(Game.profile)   # silahsız: seçili dövüş tarzı
+		var mk = LazyFx.g("Modes").player_style()   # açık modun kendi kombosu (pelerin, Kapılar, Sennin...) seçili tarzın önüne geçer
+		if mk != "" and KEYED.has(mk):
+			sk = mk
 		if sk != "":
 			wid = sk
 		elif Combat.storm and wid == "":
@@ -1461,10 +1464,16 @@ func begin_cast(jid: String) -> void:
 			return
 	# moda bağlı teknikler: animedeki gibi yalnız sennin modunda / kuyruklu canavar modunda atılır
 	var need = String(j.get("need", ""))
-	if need == "sage" and not (modes and modes.sage) and not Game.profile.get("jubi_jinchuriki", false):   # On Kuyruk jinchūrikisi: Altı Yol senjutsusu hep açık
+	var sage_on: bool = (modes and modes.sage) or Buffs.has("sennin_modo") or Buffs.has("hakuja") or Buffs.has("rikudo_sennin") or Buffs.has("rikudo_senjutsu")   # teknikten açılan Bilge / Altı Yol modu da sayılır
+	if need == "rikudo_mode" and not (Buffs.has("rikudo_sennin") or Buffs.has("rikudo_senjutsu") or Game.profile.get("jubi_jinchuriki", false)):
+		Hud.msg("%s yalnız Altı Yol modunda (Rikudō Sennin Modu / Rikudō Senjutsu) kullanılır." % String(j["name"]), Color(1, 0.8, 0.4))
+		return
+	if need == "sage" and not sage_on and not Game.profile.get("jubi_jinchuriki", false):   # On Kuyruk jinchūrikisi: Altı Yol senjutsusu hep açık
 		Hud.msg("%s sadece sennin modunda atılabilir." % String(j["name"]), Color(1, 0.7, 0.4))
 		return
-	var in_beast = modes and (modes.beast or (modes.cloak != null and modes.cloak.level > 0))
+	# canavar modu: pelerin kademesi ya da canavarın chakra / bağ / Baryon modu (tech_level) — 2026-12-08 kullanıcı: tam dönüşüm
+	# olmadan Bijūdama atılamıyordu (Chakra / Bağ modunda pelerin kademesi 0 kalıyor). Kanon: Bağ Modu Naruto, Sürüm 2 Bee küçük top atar.
+	var in_beast = modes and (modes.beast or (modes.cloak != null and (modes.cloak.level > 0 or modes.cloak.tech_level() > 0)))
 	if need == "beast" and not in_beast:
 		Hud.msg("%s sadece kuyruklu canavar modunda atılabilir." % String(j["name"]), Color(1, 0.55, 0.3))
 		return
@@ -1479,6 +1488,12 @@ func begin_cast(jid: String) -> void:
 		Hud.msg("Yakında su yok — suyu kendi chakrandan üretiyorsun: yarı güç.", Color(0.6, 0.8, 1.0))
 	if not LazyFx.g("PathJutsu").gate_ok(p, jid):
 		Hud.msg("%s için en az %d. kapı açık olmalı — Hachimon Tonkō ile kapıları aç." % [String(j["name"]), int(LazyFx.g("PathJutsu").GATE_REQ[jid])], Color(1, 0.6, 0.45))
+		return
+	if need == "kurama_bound" and not TailedBeasts.bound("kurama"):   # kanon: Kyūbi Chakra Modu Kurama'nın chakrasını iç dövüşte çekip alan jinchūriki'nin
+		Hud.msg("%s yalnız Kurama'nın chakrasını zihin dünyasında savaşarak ele geçiren jinchūriki kullanabilir." % String(j["name"]), Color(1, 0.75, 0.3))
+		return
+	if need == "rikudo" and not LazyFx.g("Modes").rikudo_ok():   # kanon: Altı Yol gücü (On Kuyruk jinchūriki'si ya da canavarıyla tek olmuş Sennin)
+		Hud.msg("%s için Altı Yol gücü gerekir: On Kuyruk'un jinchūriki'si ol ya da canavarının chakrasını alıp Sennin Modunu öğren." % String(j["name"]), Color(1, 0.75, 0.3))
 		return
 	if need == "jin:any" and TailedBeasts.player_jinchuriki() == "":
 		Hud.msg("%s yalnız bir jinchūriki kullanabilir." % String(j["name"]), Color(1, 0.6, 0.45))

@@ -529,6 +529,8 @@ uniform vec4 gold : source_color = vec4(1.0, 0.86, 0.36, 1.0);
 uniform vec4 edge : source_color = vec4(1.0, 0.5, 0.1, 1.0);
 uniform vec4 ink : source_color = vec4(0.08, 0.05, 0.03, 1.0);
 uniform float grow = 0.012;
+uniform int link = 0;   // 1: Kurama Bağ Modu desenleri (ref refs/fx/kurama_link)
+uniform float marks_on = 1.0;   // derisiz parçalar (yüz, boynuz): yerel uzayda desen yanlış yere düşer
 %s
 varying vec3 rp;
 varying float camd;
@@ -544,7 +546,27 @@ float spiral(vec2 p, float rmax) {
 	float s = fract(r / (rmax * 0.34) - a);
 	return step(abs(s - 0.5), 0.17);
 }
+// Kurama Bağ Modu: yakada magatama halkası, köprücükten bacak uçlarına inen iki kara çizgi, karında kalın halka + iç halka,
+// omuzlarda kara halka, kol boyunca çizgi (ref: Naruto's Kurama Mode / NTCM and SPSM)
+float link_marks(vec3 p) {
+	float ax = abs(p.x);
+	float m = 0.0;
+	if (p.z > 0.02) {
+		for (int i = 0; i < 4; i++) {
+			float fx = 0.03 + float(i) * 0.035;
+			vec2 q = vec2(ax, p.y) - vec2(fx, 1.39 - fx * 0.4);
+			if (length(q) < 0.013) m = 1.0;
+		}
+		if (p.y < 1.37 && p.y > 0.06 && abs(ax - 0.07) < 0.008 && !(p.y < 1.08 && p.y > 0.9)) m = 1.0;
+		float rr = length(vec2(p.x, p.y - 0.99));
+		if (abs(rr - 0.085) < 0.012) m = 1.0;
+		if (abs(rr - 0.035) < 0.007) m = 1.0;
+	}
+	if (ax > 0.17 && p.y > 1.28 && abs(length(vec2(ax - 0.21, p.y - 1.36)) - 0.045) < 0.009) m = 1.0;
+	return m;
+}
 float marks(vec3 p) {
+	if (link == 1) return link_marks(p);
 	if (p.z < 0.02) return 0.0;
 	float m = 0.0;
 	float ax = abs(p.x);
@@ -568,7 +590,7 @@ float marks(vec3 p) {
 	return m;
 }
 void vertex() {
-	rp = CUSTOM0.xyz;
+	rp = length(CUSTOM0.xyz) > 0.001 ? CUSTOM0.xyz : VERTEX;   // kıyafet örgüsünde dinlenme konumu yok: model uzayı
 	VERTEX += NORMAL * grow;
 	camd = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
@@ -579,11 +601,11 @@ void fragment() {
 	float fl = vnoise(vec2(rp.x * 9.0 + rp.z * 6.0, rp.y * 7.0 - TIME * 3.0));
 	vec3 c = mix(gold.rgb, vec3(1.0, 0.97, 0.75), fl * 0.35);
 	c = mix(c, edge.rgb, smoothstep(0.55, 0.9, rimv));
-	float mk = marks(rp);
+	float mk = marks(rp) * marks_on;
 	c = mix(c, ink.rgb, mk);
 	float head = smoothstep(1.5, 1.62, rp.y);
-	float a = mix(0.6 + rimv * 0.32, 0.95, mk);
-	a *= mix(1.0, 0.42, head * (1.0 - mk));
+	float a = mix(0.84 + rimv * 0.14, 0.97, mk);   // anime: parlak, neredeyse opak altın beden
+	a *= mix(1.0, 0.8, head * (1.0 - mk));   // 2026-12-08 kullanıcı: "KCM yüzü kaplamıyor" — baş da altın (yüz hatları seçilir)
 	c = mix(c, vec3(1.0, 1.0, 0.9), (1.0 - smoothstep(0.0, 0.08, reveal - d)) * step(reveal, 1.9));
 	ALBEDO = c;
 	ALPHA = clamp(a * amount, 0.0, 1.0) * smoothstep(0.35, 1.1, camd);
@@ -595,12 +617,12 @@ const KCM_FLAME_SH := """
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, blend_mix, shadows_disabled;
 uniform float amount = 0.0;
-uniform float grow = 0.07;
+uniform float grow = 0.026;
 %s
 varying vec3 rp;
 varying float camd;
 void vertex() {
-	rp = CUSTOM0.xyz;
+	rp = length(CUSTOM0.xyz) > 0.001 ? CUSTOM0.xyz : VERTEX;   // kıyafet örgüsünde dinlenme konumu yok: model uzayı
 	float lk = vnoise(vec2(rp.x * 6.0 + rp.z * 4.0, rp.y * 3.0 - TIME * 3.5));
 	vec3 up = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 	VERTEX += NORMAL * grow * (0.5 + lk * 1.2) + up * grow * lk * 1.6;
@@ -1809,15 +1831,46 @@ static func kyubi_chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.9)
 	_kcm_ignite(pj, c)
 	var parts = _kcm_shroud(pj, c)
+	# kanon (Naruto KCM): ışık hızına yakın hareket, chakra kolları (erim), düşmanlık algısı, dostlara chakra paylaşımı (Dördüncü Savaş)
+	var kdur: float = LazyFx.g("Modes").mode_s("kyubi_chakura")
+	var kmods := {"melee": 1.5, "speed": 1.45, "reach": 1.4, "armor": 0.75}
 	if c is Player:
-		Buffs.add("kyubi_chakura", 20.0, {"melee": 1.4, "speed": 1.25, "armor": 0.75, "_name": "Dokuz Kuyruk Çakra Modu", "_desc": "altın çakra örtüsü: hız, güç, dayanıklılık"})
+		kmods["_name"] = "Dokuz Kuyruk Çakra Modu"
+		kmods["_desc"] = "altın chakra örtüsü: büyük hız, chakra kolları (erim), düşmanlık algısı, yakındaki dostlara chakra paylaşır"
+		Buffs.add("kyubi_chakura", kdur, kmods)
+	elif c.has_method("add_buff"):
+		c.add_buff("kyubi_chakura", kdur, kmods)
+	LazyFx.g("Modes").watch(c, "kyubi_chakura", kdur, 1.0, func(i):
+		if not pj.live(c):
+			return
+		for e in pj.enemies_near(c, c.global_position, 60.0):   # olumsuz duyguyu (düşmanlığı) hisseder
+			pj.st(e, "marked", 1.3)
+		if int(i) % 4 == 0:   # chakra paylaşımı: 25 m içindeki dostlara chakra + kısa güç
+			for f in pj.get_tree().get_nodes_in_group("fighters"):
+				if f == c or not is_instance_valid(f) or f.is_dead() or Combat.hostile(c, f) or f.global_position.distance_to(c.global_position) > 25.0:
+					continue
+				if f.get("chakra") != null and f.get("max_chakra") != null:
+					f.set("chakra", minf(float(f.get("max_chakra")), float(f.get("chakra")) + float(f.get("max_chakra")) * 0.15))
+				if f is Player:
+					Buffs.add("kyubi_pay", 6.0, {"melee": 1.15, "speed": 1.1, "_name": "Kyūbi chakrası", "_desc": "dostun Kyūbi chakrasını paylaştı"})
+				elif f.has_method("add_buff"):
+					f.add_buff("kyubi_pay", 6.0, {"melee": 1.15, "speed": 1.1}))
 	var em = _spray(pj, c.global_position + Vector3.UP, {"one_shot": false, "n": 26, "life": 0.8, "box": Vector3(0.35, 0.8, 0.25), "dir": Vector3.UP,
 		"spread": 20.0, "vmin": 1.2, "vmax": 2.8, "grav": Vector3(0, 1.5, 0), "smin": 0.05, "smax": 0.13, "grow": [1.0, 0.2], "add": true,
 		"cols": [Color(1, 0.92, 0.5, 1), Color(1, 0.55, 0.12, 0.8), Color(1, 0.3, 0.05, 0)]}, c)
 	em.position = Vector3.UP * 1.0
 	parts.append(em)
-	pj.every(20.0, 0.25, func(_i, _k):
-		pass, func():
+	var fin := {"on": false}
+	if c is Player:
+		c.add_look_hook("kcm", func(_nm, _om):
+			if not fin["on"]:
+				parts.append_array(_kcm_shroud(pj, c)))
+	var end := func():
+		if fin["on"]:
+			return
+		fin["on"] = true
+		if c is Player and is_instance_valid(c):
+			c.remove_look_hook("kcm")
 		for pp in parts:
 			if not is_instance_valid(pp):
 				continue
@@ -1827,7 +1880,9 @@ static func kyubi_chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			elif pp is MeshInstance3D and pp.material_override is ShaderMaterial:
 				_fade(pp, pp.material_override, 0.0, 0.6)
 			else:
-				_shrink(pp, 0.0, 0.3))
+				_shrink(pp, 0.0, 0.3)
+	# mod erken kapatılınca (B basılı / chakra bitti) örtü, alev boynuzlar ve kıvılcımlar da hemen söner (20 sn beklemiyordu)
+	LazyFx.g("Modes").watch(c, "kyubi_chakura", LazyFx.g("Modes").mode_s("kyubi_chakura"), 0.25, Callable(), end)
 	pj.shake(0.6)
 	Sfx.play("roar", c.global_position, 1.1)
 
@@ -1880,14 +1935,44 @@ static func _kcm_shroud(pj: PathJutsu, c: Node3D) -> Array:
 		out.append(sk)
 	_param(out[0], cm, "reveal", 0.0, 2.2, 0.55)
 	_param(out[1], fm, "amount", 0.0, 1.0, 0.5, 0.3)
+	# anime: Kyūbi Chakra Modu bedeni baştan ayağa saran altın örtü (2026-12-07 kullanıcı: "bizde niye yok" — örtü yalnız çıplak bedene
+	# giydiriliyordu, kıyafet üstünü kapatıp görünmez yapıyordu): kıyafetin derili örgülerine de aynı iki katman; mühür deseni
+	# kıyafette dinlenme konumu yoksa model uzayı konumundan çizilir (KCM_SH)
+	for ch in m.skel.get_children():
+		if ch is MeshInstance3D and ch != m.body_mesh and (ch as MeshInstance3D).skin != null and ch.visible and (ch as MeshInstance3D).mesh != null and not ch in out:
+			for mat in [cm, fm]:
+				var sk2 = MeshInstance3D.new()
+				sk2.mesh = ch.mesh
+				m.skel.add_child(sk2)
+				sk2.skin = ch.skin
+				sk2.skeleton = sk2.get_path_to(m.skel)
+				sk2.material_override = mat
+				sk2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				out.append(sk2)
+	# yüz ayrı (derisiz) parça: altın örtü yüzü de kaplar
+	var plain: ShaderMaterial = cm.duplicate()
+	plain.set_shader_parameter("marks_on", 0.0)
+	plain.set_shader_parameter("reveal", 3.0)
+	var fmi = m.get("face_mi")
+	if fmi is MeshInstance3D and is_instance_valid(fmi) and (fmi as MeshInstance3D).mesh != null:
+		var fo = MeshInstance3D.new()
+		fo.mesh = fmi.mesh
+		fmi.add_child(fo)
+		fo.material_override = plain
+		fo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(fo)
+	# alev boynuzlar (saçtan yükselen iki tutam): bedenle aynı altın + alev kenar; dibi saçın içinde (2026-12-08 "kulakları kesik":
+	# delik delik sönen enerji malzemesi kenarı kesik gösteriyordu, kök saçın üstünde havada kalıyordu)
 	var hd = pj.bone_attach(c, "Head")
 	if hd:
 		for sx in [-1.0, 1.0]:
-			var hn = _mi(_tongue_mesh(), energy(FLAME, Color(1.0, 0.9, 0.45), false, 5.0, 1.0, 1.0))
+			var hn = _mi(_tongue_mesh(), plain)
 			hd.add_child(hn)
-			hn.position = Vector3(0.07 * sx, 0.2, -0.02)
+			var hf = _mi(_tongue_mesh(), fm)
+			hn.add_child(hf)
+			hn.position = Vector3(0.065 * sx, 0.16, -0.02)
 			hn.rotation = Vector3(-0.35, 0, -0.35 * sx)
-			_pop_in(hn, Vector3(0.35, 0.42, 0.35), 0.35)
+			_pop_in(hn, Vector3(0.26, 0.26, 0.26), 0.35)
 		out.append(hd)
 	return out
 

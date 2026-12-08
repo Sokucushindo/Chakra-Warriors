@@ -28,6 +28,10 @@ func _ready() -> void:
 			var o = OS.get_environment("VOFF").split(",")
 			c += Vector3(float(o[0]), 0, float(o[1]))
 			c.y = Game.terrain_height(c.x, c.z)
+		if OS.get_environment("VAT") != "":   # mutlak dünya noktası (x,z)
+			var o2 = OS.get_environment("VAT").split(",")
+			c = Vector3(float(o2[0]), 0, float(o2[1]))
+			c.y = Game.terrain_height(c.x, c.z)
 		if OS.get_environment("VR") != "":
 			R = float(OS.get_environment("VR"))
 		pl.respawn(c)

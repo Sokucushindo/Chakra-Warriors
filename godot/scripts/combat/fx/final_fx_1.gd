@@ -1339,8 +1339,9 @@ static func juin_ni_no_dankai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if c is Player:
 			Hud.msg("Lanet mührü Fūja Hōin ile bastırılmış — şimdilik uyanmıyor.", Color(0.85, 0.3, 0.3))
 		return
-	var dur = 18.0
-	pj.skin_marks(c, 5, "juin_marks", dur)
+	var dur: float = LazyFx.g("Modes").mode_s("juin2")
+	var snap: Dictionary = LazyFx.g("Modes").fx_begin(c)
+	pj.skin_marks(c, 5, "juin_marks", dur, "juin2")
 	var aura = _curse_aura(pj, c, dur)
 	_slowmo(pj, 0.4, 0.5)
 	pj.shake(0.8)
@@ -1376,9 +1377,28 @@ static func juin_ni_no_dankai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if form == "kanat":
 			c.start_flight("juin", {"drain": 0.0, "speed": 18.0, "dur": dur})
 		Hud.msg("İkinci aşama — %s! %s. Canın hızla eriyor!" % [F["name"], F["desc"]], Color(0.85, 0.55, 1.0))
-	pj.every(dur, 1.0, func(_i, _k):
+	LazyFx.g("Modes").watch(c, "juin2", dur, 1.0, func(i):
 		if is_instance_valid(c) and c.hp > c.max_hp * 0.1:
-			c.hp -= c.max_hp * 0.03, func():
+			c.hp -= c.max_hp * 0.004
+		# kanon bedeli (2026-12-08): uzun kullanımda mühür bedeni ele geçirmeye başlar — sürenin %60'ından sonra her sn artan
+		# ihtimalle 2.5 sn kasılma (kıpırdayamaz, can yanar). Oyuncu ve NPC aynı.
+		var el := float(i)
+		if is_instance_valid(c) and el > dur * 0.6 and not c.is_dead() and randf() < 0.04 + 0.12 * (el - dur * 0.6) / maxf(1.0, dur * 0.4):
+			c.apply_status("stun", 2.5)
+			c.hp = maxf(1.0, c.hp - c.max_hp * 0.03)
+			Combat.popup_text(c.global_position + Vector3.UP * 2.4, "Mühür bedenini ele geçiriyor!", Color(0.75, 0.3, 0.95))
+			if c is Player:
+				Hud.msg("Lanetli mühür bilincini yutuyor — kasılıp kalıyorsun!", Color(0.8, 0.4, 1.0), 2.5), func():
+		# bittiğinde beden bitkin düşer (kanon: Sasuke ikinci aşamadan sonra ayakta duramadı)
+		if is_instance_valid(c) and not c.is_dead():
+			if c is Player:
+				Buffs.add("juin_bitkin", 40.0, {"speed": 0.7, "melee": 0.75, "jutsu": 0.75, "_name": "Mühür Bitkinliği", "_desc": "ikinci aşamanın bedeli: beden ve chakra tükendi"})
+				Hud.msg("Mühür geri çekildi: bedenin bitkin, chakran tükendi.", Color(0.75, 0.55, 0.9), 4.0)
+			else:
+				c.apply_status("slow", 12.0)
+			if "chakra" in c:
+				c.chakra = float(c.chakra) * 0.4
+		LazyFx.g("Modes").fx_kill(LazyFx.g("Modes").fx_new(c, snap))
 		for a in aura:
 			_stop_free(pj, a, 0.8)
 		for sm in skin_mats:

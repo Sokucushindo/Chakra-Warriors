@@ -911,7 +911,7 @@ static func tenrai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 ## (Kaynak: Dördüncü Raikage'nin şimşek chakra modu; zırhın parlak kabuğundan farklı) Bedenden yukarı alev gibi
 ## yükselen keskin manga zikzakları: başta uzun, saç gibi dikilen dikenler, omuz / ön kol / göğüs / kalçada daha kısa
 ## yükselen dilleri (gerçek kemiklere bağlı, her 0.05 sn yeniden çakar); ateşlemede göğüste çakma, toz halkası, yer arkları.
-static func _mantle(pj: PathJutsu, c: Node3D, dur: float) -> void:
+static func _mantle(pj: PathJutsu, c: Node3D, dur: float, life := {}) -> void:
 	var anchors = []
 	for q in [["Head", Vector3(0, 1.65, 0), 1.7], ["LeftShoulder", Vector3(-0.22, 1.42, 0), 1.2], ["RightShoulder", Vector3(0.22, 1.42, 0), 1.2],
 			["LeftUpperArm", Vector3(-0.3, 1.3, 0), 1.0], ["RightUpperArm", Vector3(0.3, 1.3, 0), 1.0],
@@ -933,7 +933,7 @@ static func _mantle(pj: PathJutsu, c: Node3D, dur: float) -> void:
 	var stt = {"next": 0.0, "g": [], "w": []}
 	L.host(func(im, _n, _dt, age) -> bool:
 		var x = cw.get_ref()
-		if age > dur or x == null or not is_instance_valid(x) or not x.is_inside_tree() or (x.has_method("is_dead") and x.is_dead()):
+		if age > dur or life.get("end", false) or x == null or not is_instance_valid(x) or not x.is_inside_tree() or (x.has_method("is_dead") and x.is_dead()):
 			return false
 		if age >= float(stt["next"]):
 			stt["next"] = age + 0.05
@@ -983,10 +983,11 @@ void fragment() {
 const MODE_GLOW := "render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;"
 
 
-static func _body_glow(c: Node3D, dur: float) -> void:
+## Dönüş: erken söndürme (mod kapandı)
+static func _body_glow(c: Node3D, dur: float) -> Callable:
 	var mdl = c.get("model")
 	if mdl == null or not is_instance_valid(mdl):
-		return
+		return Callable()
 	var m = _smat("glow", MODE_GLOW, SH_GLOW, {"glow": RAIKAGE, "power": 0.0})
 	var mine = []
 	for mi in (mdl as Node).find_children("*", "MeshInstance3D", true, false):
@@ -997,34 +998,85 @@ static func _body_glow(c: Node3D, dur: float) -> void:
 	tw.tween_property(m, "shader_parameter/power", 1.0, 0.25)
 	tw.tween_interval(maxf(dur - 0.65, 0.1))
 	tw.tween_property(m, "shader_parameter/power", 0.0, 0.4)
-	tw.tween_callback(func():
+	var stop := func():
+		if tw.is_valid():
+			tw.kill()
 		for w in mine:
 			var x = w.get_ref()
 			if x != null and is_instance_valid(x) and x.material_overlay == m:
-				x.material_overlay = null)
+				x.material_overlay = null
+	tw.tween_callback(stop)
+	return stop
+
+
+## Kanon (Ay / Darui, Raiton no Yoroi): şimşek sinirleri uyarır -> tepki hızı. Gelen darbeye refleksle şimşek
+## sıçramasıyla yana kaçar (Ay, Amaterasu'dan böyle kaçtı); çıplak elle dokunan saldırgan çarpılır. Oyuncu ve NPC aynı
+## (Combat.speed_dodge / Combat.hit_sphere melee). Meta rai_reflex = kaçış şansı.
+static func reflex(f: Node3D, info: Dictionary) -> bool:
+	if info.get("sure", false) or randf() >= float(f.get_meta("rai_reflex", 0.0)):
+		return false
+	if float(f.get_meta("rai_reflex_t", 0.0)) > Game.now():
+		return false
+	f.set_meta("rai_reflex_t", Game.now() + 0.6)   # art arda değil: bir sıçrama sonrası kısa ara
+	var atk = info.get("attacker")
+	var from: Vector3 = (atk as Node3D).global_position if atk is Node3D and is_instance_valid(atk) else f.global_position - Vector3.FORWARD
+	var v: Vector3 = f.global_position - from
+	v.y = 0.0
+	var side := Vector3(-v.z, 0, v.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
+	if side.length() < 0.1:
+		side = Vector3.RIGHT
+	var p0: Vector3 = f.global_position
+	var p1: Vector3 = p0 + side * 2.6 - v.normalized() * 0.6
+	p1.y = Game.ground_height(p1.x, p1.z)
+	f.global_position = PlayerCombat.safe_dest(f, p0, p1)
+	L.bolt(p0 + Vector3.UP, f.global_position + Vector3.UP, RAIKAGE, 0.09, 0.18, 2)
+	L.bolt(p0 + Vector3.UP * 0.4, f.global_position + Vector3.UP * 0.4, RAI, 0.05, 0.14, 1)
+	L.flash(p0 + Vector3.UP, 1.2, RAI, 0.1, 7.0)
+	Sfx.play("chidori", p0, 0.35)
+	return true
+
+
+static func contact_shock(f: Node3D, atk: Node3D) -> void:
+	if not is_instance_valid(atk) or not atk.has_method("take_hit") or float(f.get_meta("rai_shock_t", 0.0)) > Game.now():
+		return
+	f.set_meta("rai_shock_t", Game.now() + 0.4)
+	L.bolt(f.global_position + Vector3.UP, atk.global_position + Vector3.UP, RAIKAGE, 0.07, 0.15, 2)
+	atk.take_hit({"dmg": 5.0, "knock": 1.0, "kind": "light", "element": "raiton", "stun": 0.25, "attacker": f, "dir": (atk.global_position - f.global_position).normalized()})
 
 
 static func chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.6)
 	L.converge(L.follow_fn(c, Vector3.UP), 1.6, 0.3, RAI, 16)
-	_mantle(pj, c, 15.0)
-	_body_glow(c, 15.0)
-	L.body_arcs(c, 15.0, RAI, 4, 0.04)
+	var MD = LazyFx.g("Modes")
+	var D: float = MD.mode_s("raiton_chakura_modo")
+	var life := {}
+	var snap: Dictionary = MD.fx_begin(c)
+	_mantle(pj, c, D, life)
+	var glow_stop: Callable = _body_glow(c, D)
+	L.body_arcs(c, D, RAI, 4, 0.04, life)
+	var fxn: Array = MD.fx_new(c, snap)
 	var g = pj.gp(c.global_position)
 	L.flash(c.global_position + Vector3.UP * 1.1, 2.6, RAIKAGE, 0.2, 10.0)
 	L.dust_ring(g, 0.4, 3.0, 0.6)
 	L.ground_arcs(g, 2.0, 0.6, RAIKAGE, 8)
 	if c is Player:
-		Buffs.add("raiton_chakura_modo", 15.0, {"speed": 1.3, "melee": 1.25, "armor": 0.9})
+		Buffs.add("raiton_chakura_modo", D, {"speed": 1.3, "melee": 1.25, "armor": 0.9})
 	elif c.has_method("add_buff"):
-		c.add_buff("raiton_chakura_modo", 15.0, {"speed": 1.3, "melee": 1.25, "armor": 0.9})
-	pj.every(15.0, 0.25, func(_i, _k):
+		c.add_buff("raiton_chakura_modo", D, {"speed": 1.3, "melee": 1.25, "armor": 0.9})
+	c.set_meta("rai_reflex", 0.3)
+	MD.watch(c, "raiton_chakura_modo", D, 0.25, func(_i):
 		if not pj.live(c):
 			return
 		for e in pj.enemies_near(c, c.global_position, 2.2):
 			if pj.live(e):
 				L.bolt(c.global_position + Vector3.UP, e.global_position + Vector3.UP, RAI, 0.12, 0.12, 1)
-				pj.hit(c, e.global_position + Vector3.UP, e.radius + 0.3, pj.inf(c, "raiton_chakura_modo", 0.12, {"knock": 2.0, "kind": "light", "element": "raiton", "stun": 0.4})), Callable())
+				pj.hit(c, e.global_position + Vector3.UP, e.radius + 0.3, pj.inf(c, "raiton_chakura_modo", 0.12, {"knock": 2.0, "kind": "light", "element": "raiton", "stun": 0.4})), func():
+		life["end"] = true
+		if is_instance_valid(c):
+			c.remove_meta("rai_reflex")
+		if glow_stop.is_valid():
+			glow_stop.call()
+		MD.fx_kill(fxn))
 	L.light(c.global_position + Vector3.UP, RAI, 8.0, 14.0, 0.3)
 	Sfx.play("chidori", c.global_position, 0.7)
 

@@ -118,9 +118,9 @@ static func add(vid: String, c0: String, kind: String, sub: String) -> void:
 	if kind == "protesto":
 		var op = LazyFx.g("ClanIssues").office_pos(vid)
 		p = (op as Vector3) if op != null else district(vid, c0)
-		p = Missions.open_ground(p + Vector3(9, 0, 9), 20.0)
+		p = Missions.ceremony_site(p + Vector3(9, 0, 9), 9.0, 200.0)
 	else:
-		p = Missions.open_ground(district(vid, c0), 30.0)
+		p = Missions.ceremony_site(district(vid, c0), 10.0, 250.0)
 	var mp := Game.to_map(p)
 	var r := {"id": randi(), "vid": vid, "c": c0, "kind": kind, "sub": sub, "mp": [mp.x, mp.y], "until": Aging.clock() + float(WAIT.get(kind, 90.0)), "done": false}
 	D().append(r)
@@ -141,7 +141,7 @@ static func add_village(vid: String, kind: String, sub: String) -> void:
 	cs.sort_custom(func(a, b): return CP().pop(vid, a) > CP().pop(vid, b))
 	var v: Dictionary = Game.village(vid)
 	var c := Game.from_map(Vector2(float(v["x"]), float(v["y"])))
-	var p: Vector3 = Missions.open_ground(c, 40.0)
+	var p: Vector3 = Missions.ceremony_site(c, 12.0, 300.0)
 	var mp := Game.to_map(p)
 	var r := {"id": randi(), "vid": vid, "c": String(cs[0]), "kind": kind, "sub": sub, "mp": [mp.x, mp.y], "until": Aging.clock() + float(WAIT.get(kind, 90.0)) * 1.5, "done": false, "koy": true}
 	D().append(r)

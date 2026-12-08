@@ -148,3 +148,89 @@ static func bug(size: float) -> Node3D:
 ## Böcek ısırığı: küçük yeşil pul saçılması
 static func bite(pos: Vector3) -> void:
 	BeastFX._parts(pos, _flake(), 8, 0.5, 2.0, 5.0, Vector3.UP, 180.0, Vector3(0, -4, 0), 0.15, 0.3, 0.2)
+
+
+# ------------------------------------------------------------------ Hane uçuş kanatları (2026-12-08 kullanıcı: "kanatlar animedeki gibi
+# olsun, karakterle dönsün"). Ref _tmp/ref/cloak/fu_b0.jpg (Fū uçarken): kürek kemiklerinden yelpaze gibi açılan ALTI uzun, ince,
+# turuncu-kahve yarı saydam kanat; her yanda üç (yukarı-dışa, yana, aşağı-dışa); kökleri soluk ışıltılı, çırpış o kadar hızlı ki
+# kanat bulanık görünür (iki kat: keskin kanat + arkasında bulanık iz). Kanat yerel +X boyunca uzanır, kök orijinde.
+const _WING := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform float phase = 0.0;
+uniform float blur = 0.0;     // 1: bulanık iz katmanı
+uniform float len = 1.0;
+varying float u;
+void vertex() {
+	u = clamp(VERTEX.x / len, 0.0, 1.0);
+	float ang = sin(TIME * 38.0 + phase) * (0.32 + blur * 0.2);
+	VERTEX.z += sin(ang) * VERTEX.x;
+	VERTEX.x *= 1.0 - (1.0 - cos(ang)) * 0.5;
+}
+void fragment() {
+	float edge = abs(UV.y * 2.0 - 1.0);
+	vec3 rootc = vec3(1.0, 0.92, 0.7);
+	vec3 body = vec3(0.86, 0.5, 0.2);
+	vec3 rim = vec3(0.55, 0.28, 0.1);
+	vec3 c = mix(rootc, body, smoothstep(0.0, 0.3, u));
+	c = mix(c, rim, smoothstep(0.55, 1.0, edge) * 0.8);
+	float vein = (1.0 - smoothstep(0.0, 0.08, abs(UV.y - 0.5))) * (1.0 - u) * 0.5;
+	c = mix(c, vec3(1.0, 0.85, 0.6), vein);
+	ALBEDO = c;
+	ALPHA = (blur > 0.5 ? 0.22 : 0.62) * (1.0 - smoothstep(0.85, 1.0, edge)) * (1.0 - smoothstep(0.92, 1.0, u) * 0.6);
+}
+"""
+
+
+## Uzun ince kanat yaprağı: kökte dar, ortadan sonra dolgun, ucu yuvarlak
+static func _wing_mesh(L: float, W: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 16
+	for i in n:
+		var a := float(i) / n
+		var b := float(i + 1) / n
+		var wa := W * pow(sin(minf(1.0, a * 1.05) * PI * 0.92), 0.7) * (0.45 + 0.55 * a)
+		var wb := W * pow(sin(minf(1.0, b * 1.05) * PI * 0.92), 0.7) * (0.45 + 0.55 * b)
+		var q := [[Vector3(a * L, -wa, 0), Vector2(a, 0)], [Vector3(b * L, -wb, 0), Vector2(b, 0)], [Vector3(b * L, wb, 0), Vector2(b, 1)], [Vector3(a * L, wa, 0), Vector2(a, 1)]]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(q[k][1])
+			st.add_vertex(q[k][0])
+	return st.commit()
+
+
+## Kanatları modele (göğüs kemiğine) tak; döner: silinecek düğümler (BoneAttachment kökleri)
+static func flight_wings(m, s := 1.0) -> Array:
+	var out: Array = []
+	if m == null or not is_instance_valid(m) or m.skel == null:
+		return out
+	var bi: int = m.skel.find_bone("UpperChest")
+	if bi < 0:
+		return out
+	var uc: Vector3 = m._grest(bi).origin
+	var root := uc + Vector3(0, 0.02, -0.16)   # kürek kemikleri arası (model arkası -Z)
+	# [yön (yan çarpanı sx ile), boy, en]
+	var defs := [[Vector3(0.75, 0.62, -0.25), 1.15, 0.13], [Vector3(1.0, 0.05, -0.3), 1.3, 0.14], [Vector3(0.8, -0.55, -0.25), 1.0, 0.12]]
+	for sx in [-1.0, 1.0]:
+		for k in defs.size():
+			var d: Vector3 = (defs[k][0] as Vector3) * Vector3(sx, 1, 1)
+			var L: float = float(defs[k][1]) * s
+			var mesh := _wing_mesh(L, float(defs[k][2]) * s)
+			var x := d.normalized()
+			var z: Vector3 = x.cross(Vector3.UP).normalized() * (-sx)
+			if z.length() < 0.5:
+				z = Vector3.BACK
+			var y: Vector3 = z.cross(x).normalized()
+			var b := Basis(x, y, z)
+			for layer in 2:
+				var mat := ShaderMaterial.new()
+				mat.shader = BeastFX._shader("chomei_wing", _WING)
+				mat.set_shader_parameter("phase", k * 1.9 + (0.0 if sx < 0 else 0.6) + layer * 0.9)
+				mat.set_shader_parameter("blur", float(layer))
+				mat.set_shader_parameter("len", L)
+				var mi: MeshInstance3D = m._mesh_on("UpperChest", mesh, Transform3D(b, root + Vector3(0.05 * sx, 0, 0)))
+				mi.material_override = mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var att: Node = mi.get_parent().get_parent() if mi.get_parent() and mi.get_parent().get_parent() is BoneAttachment3D else mi
+				out.append(att)
+	return out

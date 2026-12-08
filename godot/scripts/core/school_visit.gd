@@ -37,7 +37,7 @@ static func tick() -> void:
 	if not near:
 		return
 	var s = SchoolVisit.new()
-	s.c = Missions.open_ground(ac, 30.0)
+	s.c = Missions.ceremony_site(ac, 8.0, 150.0)
 	cur = s
 	Friends.inst().get_parent().add_child(s)
 

@@ -3843,8 +3843,17 @@ static func _style_start(id: String, i: int, who: Node3D) -> void:
 			ov.fist = {"Right": -0.8, "Left": -0.8}
 		"style_jin_chomei":
 			ov.fist = {"Right": -0.8, "Left": -0.8}
-			if i in [0, 1, 4, 5]:   # sırttan şeffaf böcek kanatları açılır
-				_bug_wings(who, (0.5 if i < 2 else 0.85) / speed(id))
+			if i in [0, 1, 4, 5]:   # sırttan böcek kanatları açılır: uçuştaki Chōmei kanatlarının aynısı (2026-12-08 kullanıcı: eski kanatlar kalksın)
+				var wm = who.get("model")
+				if wm != null and is_instance_valid(wm) and not wm.has_meta("chomei_wings"):
+					var ws: Array = LazyFx.g("BijuChomeiFX").flight_wings(wm, 0.6)
+					wm.set_meta("chomei_wings", true)
+					who.get_tree().create_timer((0.5 if i < 2 else 0.85) / speed(id)).timeout.connect(func():
+						for w in ws:
+							if is_instance_valid(w):
+								w.queue_free()
+						if is_instance_valid(wm):
+							wm.remove_meta("chomei_wings"))
 			if i == 4 and who is CharacterBody3D:   # kanatla sıçra
 				who.velocity.y = 8.0
 		"style_jin_gyuki":
@@ -3853,8 +3862,8 @@ static func _style_start(id: String, i: int, who: Node3D) -> void:
 		"style_jin_kurama":
 			ov.fist = {"Right": -0.4, "Left": -0.4}
 			FX.aura(who, Color(1.0, 0.55, 0.15), 1.1, Vector3(0, 0.9, 0), 0.6 / speed(id))   # Kurama'nın turuncu chakra örtüsü
-			if i == 5:
-				_rasen_hand(who, 0.68 / speed(id))
+			if i == 5:   # bitiriş pençe çaprazı: iki el açık tilki pençesi (2026-12-08 kullanıcı: Kyūbi kombosunda Rasengan YOK)
+				ov.fist = {"Right": -0.9, "Left": -0.9}
 		"style_jashin":
 			ov.fist = {"Right": 1.0, "Left": -0.5}
 			if i in [1, 4, 5]:   # elde kara mızrak (geri çekilebilir)
@@ -5274,16 +5283,20 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 			var aim = tg.global_position if tg else who.global_position + f * 8.0
 			var purple = Color(0.65, 0.35, 0.75)
 			match i:
-				0, 1:   # örtüden chakra kolu darbesi
-					LazyFx.g("BijuuArts")._chakra_kaina(who, {"s": 0.35, "aim": aim, "dmg": dmg * 1.4, "tgt": tg, "col": purple})
+				0, 1:   # örtüden fırlayan tek dokunaç kamçısı (2026-12-08 kullanıcı: chakra kolu savuruşu lariat gibiydi)
+					LazyFx.g("BijuuArts")._tako_ude(who, {"s": 0.38, "dmg": dmg * 1.3, "aim": aim + side * (0.6 if i == 0 else -0.6), "tgt": tg, "base_h": 1.5})
 				2:   # iki dokunaç kavrayıp çarpar
 					for k in 2:
 						var off = f.cross(Vector3.UP) * (k - 0.5) * 1.2
 						who.get_tree().create_timer(k * 0.1).timeout.connect(func():
 							if is_instance_valid(who):
 								LazyFx.g("BijuuArts")._tako_ude(who, {"s": 0.5, "dmg": dmg * 1.0, "aim": aim + off, "tgt": tg, "base_h": 1.7 + k * 0.15}))
-				3:   # Tako Bunshin: mürekkep bulutu, ahtapot klonları, geri kaçış
-					LazyFx.g("BijuuArts")._tako_bunshin(who, {"s": 0.3})
+				3:   # Ran Taijutsu ritmi: üç dokunaç sırayla iki yandan kamçılar (düz vuruşta klon yok — 2026-12-08 kullanıcı)
+					for k in 3:
+						var sd = side * (1.0 if k % 2 == 0 else -1.0) * 1.1
+						who.get_tree().create_timer(k * 0.09).timeout.connect(func():
+							if is_instance_valid(who):
+								LazyFx.g("BijuuArts")._tako_ude(who, {"s": 0.34, "dmg": dmg * 0.6, "aim": aim + sd, "tgt": tg if k == 2 else null, "base_h": 1.4 + k * 0.12}))
 				4:   # dokunaç süpürmesi
 					for k in 3:
 						var a = TAU * k / 3.0
@@ -5292,7 +5305,7 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 							if is_instance_valid(who):
 								LazyFx.g("BijuuArts")._tako_ude(who, {"s": 0.4, "dmg": dmg * 0.7, "aim": q, "tgt": null, "base_h": 1.6}))
 				5:   # küçük Bijūdama
-					LazyFx.g("BijuuArts")._bijudama_rasengan(who, {"s": 0.3, "from": who.global_position + Vector3.UP * 1.5 + f * 0.8, "aim": aim + Vector3.UP, "dmg": dmg * 2.6, "col": purple})
+					LazyFx.g("BijuuArts")._bijudama_rasengan(who, {"s": 0.3, "from": who.global_position + Vector3.UP * 1.5 + f * 0.8, "aim": aim + Vector3.UP, "dmg": dmg * 2.6, "col": purple, "ring": false})
 					_shake(who, 0.4)
 		"style_jin_kurama":
 			var tg = _near_foe(who, 16.0)
@@ -5312,8 +5325,11 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 						who.get_tree().create_timer(k * 0.08).timeout.connect(func():
 							if is_instance_valid(who):
 								LazyFx.g("BijuuArts")._chakra_kaina(who, {"s": 0.3, "aim": aim + off, "dmg": dmg * 0.9, "tgt": tg if k == 0 else null, "col": fox}))
-				5:   # Bijūdama Rasengan (küçük)
-					LazyFx.g("BijuuArts")._bijudama_rasengan(who, {"s": 0.3, "from": who.global_position + Vector3.UP * 1.3 + f * 0.9, "aim": aim + Vector3.UP, "dmg": dmg * 2.6, "col": fox})
+				5:   # bitiriş: iki chakra pençesi çaprazlama iner + yere çarpan tilki kolu (2026-12-08 kullanıcı: düz komboda küre/Rasengan istemiyor)
+					_cat_claw(who, who.global_position + Vector3.UP * 1.3, f, true, 3.2, Color(1.0, 0.5, 0.12, 0.9))
+					_cat_claw(who, who.global_position + Vector3.UP * 1.3, f, false, 3.2, Color(1.0, 0.5, 0.12, 0.9))
+					LazyFx.g("BijuuArts")._chakra_kaina(who, {"s": 0.42, "aim": aim, "dmg": dmg * 1.6, "tgt": tg, "col": fox})
+					Combat.hit_zone(who, who.global_position, f, 4.0, 70.0, 2.8, _kinfo(dmg, 1.4, {"element": "katon", "knock": 12.0, "launch": 4.0, "kind": "heavy", "melee": true, "burn": 2.0}))
 					_shake(who, 0.5)
 		"style_jin_saiken":
 			var tg = _near_foe(who, 18.0)

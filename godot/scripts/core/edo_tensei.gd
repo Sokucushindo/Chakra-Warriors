@@ -119,6 +119,19 @@ static func destroy(id: int) -> void:
 			recall(i)
 
 
+## DNA'yı arşivden tamamen sil (Discord 23shot): beden çözülür, tabut boşalır, kayıt gider (yer açılır)
+static func forget(id: int) -> void:
+	destroy(id)
+	var d := data()
+	for i in SLOTS:
+		if slot_id(i) == id:
+			d["slots"].erase(str(i))
+	var dna: Array = d["dna"]
+	for j in range(dna.size() - 1, -1, -1):
+		if int(dna[j]["id"]) == id:
+			dna.remove_at(j)
+
+
 static func assigned() -> Array:
 	var o := []
 	for i in SLOTS:

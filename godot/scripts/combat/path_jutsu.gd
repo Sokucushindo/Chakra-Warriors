@@ -1824,7 +1824,8 @@ func p_sen_ei_ranjashu(c: Node3D, t: Node3D) -> void:
 
 
 ## Tene çizilen desen (shader): beden toon sage_marks=kind, yüz vroid param=1; dur sonra temizlenir
-func skin_marks(c: Node3D, kind: int, face_param: String, dur: float) -> void:
+## buff verilirse desen mod kapanınca kalkar (Modes.watch); yoksa dur sonra
+func skin_marks(c: Node3D, kind: int, face_param: String, dur: float, buff := "") -> void:
 	var m = c.get("model")
 	if m == null:
 		return
@@ -1835,11 +1836,15 @@ func skin_marks(c: Node3D, kind: int, face_param: String, dur: float) -> void:
 	var fmat = m.get("face_skin_mat")
 	if fmat is ShaderMaterial and face_param != "":
 		fmat.set_shader_parameter(face_param, 1.0)
-	after(dur, func():
+	var clr := func():
 		if smat is ShaderMaterial and is_instance_valid(smat) and int(smat.get_shader_parameter("sage_marks")) == kind:
 			smat.set_shader_parameter("sage_marks", 0)
 		if fmat is ShaderMaterial and is_instance_valid(fmat) and face_param != "":
-			fmat.set_shader_parameter(face_param, 0.0))
+			fmat.set_shader_parameter(face_param, 0.0)
+	if buff != "":
+		LazyFx.g("Modes").watch(c, buff, dur, 0.5, Callable(), clr)
+	else:
+		after(dur, clr)
 
 
 ## Lanetli mühür desenleri: boyun mühüründen bedene yayılan kara alev dilleri
@@ -6698,7 +6703,7 @@ func _soul_ghost() -> Node3D:
 	return n
 
 
-## Dokuz Kuyruk Çakra Modu: bedeni altın alev örtüsü sarar, kara mühür çizgileri, karnında spiral — 20 sn hız, güç, çakra kolları
+## Dokuz Kuyruk Çakra Modu: bedeni altın alev örtüsü sarar, kara mühür çizgileri, karnında spiral — hız, güç, çakra kolları
 func p_kyubi_chakura_modo(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("NinjutsuFXC").kyubi_chakura_modo(self, c, _t)
 
@@ -6980,7 +6985,7 @@ func p_satetsu_kaiho(c: Node3D, t: Node3D) -> void:
 	Sfx.play("blade", c.global_position, 0.5)
 
 
-## Bilge Modu: hareketsiz oturup doğa enerjisi toplanır, göz çevresinde turuncu pigment belirir — 20 sn güç, hız ve algı
+## Bilge Modu: hareketsiz oturup doğa enerjisi toplanır, göz çevresinde turuncu pigment belirir — güç, hız ve algı
 func p_sennin_modo(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("SenjutsuFXA").sennin_modo(self, c, _t)
 
@@ -7620,7 +7625,7 @@ func p_chodan_bakugeki(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("AkijugoFXA").chodan_bakugeki(self, c, t)
 
 
-## Kelebek Modu: damarlı mavi kelebek kanatları, mavi aura (25 sn), her saniye kalori yanar
+## Kelebek Modu: damarlı mavi kelebek kanatları, mavi aura, her saniye kalori yanar
 func p_cho_modo(c: Node3D, _t: Node3D) -> void:
 	LazyFx.g("AkijugoFXA").cho_modo(self, c, _t)
 
@@ -8535,11 +8540,16 @@ func p_raiton_nagashi(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("RaitonFXD").raiton_nagashi(self, c, t)
 
 
-## Şimşek Çakra Modu: Raikage şimşek zırhı (20 sn)
+## Şimşek Çakra Modu: Raikage şimşek zırhı (süre Modes.MODE_S; kapanınca örtü de söner)
 func p_raiton_armor(c: Node3D, t: Node3D) -> void:
+	var MD = LazyFx.g("Modes")
+	var D: float = MD.mode_s("raiton_armor")
+	var snap: Dictionary = MD.fx_begin(c)
 	Jutsu.j_raiton_armor(c, t)
-	_rai_cloak(c, 20.0)
-	_body_cloak(c, Color(0.55, 0.8, 1.0), 20.0, 0.06)   # ref (Raikage): bedeni saran parlak mavi şimşek zırhı
+	_rai_cloak(c, D)
+	_body_cloak(c, Color(0.55, 0.8, 1.0), D, 0.06)
+	var fxn: Array = MD.fx_new(c, snap)
+	MD.watch(c, "raiton_armor", D, 0.5, Callable(), func(): MD.fx_kill(fxn))   # ref (Raikage): bedeni saran parlak mavi şimşek zırhı
 
 
 ## Bedeni saran parlak chakra örtüsü (jinchūriki pelerin shader'ı, kulak/kuyruk yok): Raiton no Yoroi, Yōton Chakra Modu...

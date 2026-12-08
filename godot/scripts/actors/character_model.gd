@@ -13922,6 +13922,15 @@ func set_eye_color(c: Color) -> void:
 		eye_mat.set_shader_parameter("eye_color", c)
 
 
+## Canavar gözü (jinchūriki pelerini / chakra modları; BijuModes.eyes_tick): 0 kapalı; desen anime_eye / vroid_eye beast_eyes
+func set_beast_eyes(kind: int, col: Color, face := -1) -> void:
+	if eye_mat:
+		eye_mat.set_shader_parameter("beast_eyes", kind)
+		eye_mat.set_shader_parameter("beast_iris", col)
+	if face_skin_mat:
+		face_skin_mat.set_shader_parameter("beast_face", face if face >= 0 else (1 if kind > 0 else 0))
+
+
 ## Sağ/sol göz ayrı desen (sağ göz = karakterin sağı = model -X)
 ## Sennin modu görünümü: 0 yok, 1 kurbağa, 2 yılan, 3 sümüklüböcek (göz bebeği + yüz izleri)
 func set_sage(kind: int) -> void:
@@ -14126,7 +14135,7 @@ func set_dojutsu(kind: int, tomoe := 3) -> void:
 ## Uzun ağızlı silahlar (Samehada, Kubikiribōchō, Kiba...) beklerken elin ekseninde kalınca başın önünden geçip yüzü kapatıyordu:
 ## duruştayken ağız omzun üstünden başın arkasına yatırılır; saldırıda kolla aynı hizaya döner
 ## Bekleme yönü model uzayında: [ağız yönü (+Z ön, +X karakterin solu), kalınlık ekseni ipucu]
-const REST_DIR := {"ei_yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "ei_yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "amagasa": [Vector3(0.04, 1.0, 0.1), Vector3(1, 0, 0)], "sasumata": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "sapan_catal": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "arbalet": [Vector3(0.12, -0.2, 0.97), Vector3(1, 0, 0)], "fukiya": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kubikiribocho": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "shakujo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kama": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "savas_cekici": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "natato": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kuwa": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)]}   # Shakujō: dik, baş yukarıda, geniş yüzü önde
+const REST_DIR := {"nunoboko": [Vector3(-0.35, 1.0, 0.1), Vector3(1, 0, 0)], "ei_yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "ei_yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "amagasa": [Vector3(0.04, 1.0, 0.1), Vector3(1, 0, 0)], "sasumata": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "sapan_catal": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "arbalet": [Vector3(0.12, -0.2, 0.97), Vector3(1, 0, 0)], "fukiya": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kubikiribocho": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "shakujo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kama": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "savas_cekici": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "natato": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kuwa": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)]}   # Shakujō: dik, baş yukarıda, geniş yüzü önde
 static var REST_TILT_OF := {"cift_tirpan": Vector3(0, 0, -164), "samehada": Vector3(0, 0, 0), "gunbai": Vector3(0, 0, 0), "uc_tirpan": Vector3(0, 0, -164), "shibuki": Vector3(0, 0, 171.6), "kabutowari": Vector3(0, 0, 112.1)}   # tırpan: yalnız sap ekseni etrafında (bıçaklar sırtın arkasında aşağı sarkar), sap yönü kol pozundan   # gunbai: silah yumruğun içinden düz geçer; yönü kol pozu verir (w_gunbai)   # silaha özel bekleme eğimi (kafanın içinden geçmesin)
 const REST_TILT := Vector3(-25.0, -55.0, 0.0)
 const IDLE_GRIP := {"samehada": 0.3}
@@ -14497,7 +14506,7 @@ func react(world_dir: Vector3, amp: float, head := false, up := 0.0, heavy := 0.
 
 
 const SHOULDER_CARRY := []   # 2026-12-06: omza yaslı taşıma kaldırıldı (el sırttan dolanıyordu); uzun saplılar asa gibi dik (w_shakujo)   # yalnız taşıma pozu omuzda; savaş duruşu ailenin gövde mekaniği
-const STANCE_ID := {"kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hasshaki": "w_arbalet", "cift_tirpan": "w_tirpan", "amagasa": "w_shakujo", "sasumata": "w_shakujo", "yumi": "w_yumi", "sapan": "w_yumi", "arbalet": "w_arbalet", "fukiya": "w_shakujo", "shakujo": "w_shakujo", "samehada": "w_samehada", "gunbai": "w_gunbai", "raijin": "w_raijin", "uc_tirpan": "w_tirpan", "shibuki": "w_shibuki", "kabutowari": "w_kabuto", "ruzgar_bicak": "w_ruzgar", "kusanagi": "w_kusa", "kusarigama": "w_kgama", "kubikiribocho": "w_kubi", "nanato": "w_nanato", "kokuto": "w_kokuto", "kama": "w_shakujo", "savas_cekici": "w_shakujo", "natato": "w_shakujo", "kuwa": "w_shakujo"}   # uzun saplı ağır silahlar: omza yaslı taşıma (sapın dibinden tek elle yatay / kafanın yanında dik tutuluyordu, 2026-12-06)
+const STANCE_ID := {"nunoboko": "w_shakujo", "kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hasshaki": "w_arbalet", "cift_tirpan": "w_tirpan", "amagasa": "w_shakujo", "sasumata": "w_shakujo", "yumi": "w_yumi", "sapan": "w_yumi", "arbalet": "w_arbalet", "fukiya": "w_shakujo", "shakujo": "w_shakujo", "samehada": "w_samehada", "gunbai": "w_gunbai", "raijin": "w_raijin", "uc_tirpan": "w_tirpan", "shibuki": "w_shibuki", "kabutowari": "w_kabuto", "ruzgar_bicak": "w_ruzgar", "kusanagi": "w_kusa", "kusarigama": "w_kgama", "kubikiribocho": "w_kubi", "nanato": "w_nanato", "kokuto": "w_kokuto", "kama": "w_shakujo", "savas_cekici": "w_shakujo", "natato": "w_shakujo", "kuwa": "w_shakujo"}   # uzun saplı ağır silahlar: omza yaslı taşıma (sapın dibinden tek elle yatay / kafanın yanında dik tutuluyordu, 2026-12-06)
 ## bekleme duruşunda iki elle tutulan silahlar: sol el IK ile kabzaya, sağ elin altına (kabza ekseninde -Z)
 static var TWO_HAND_IDLE := {"kunai_hasshaki": 0.26, "arbalet": 0.3, "raijin": -0.1, "shibuki": 0.2}   # shibuki: sağ el sapın arka ucunda, sol el 0.2 önde (taramada sapa 4 mm oturdu)   # silaha özel duruş
 const STANCE_OF := {"blade": "w_blade", "dual": "w_dual", "sickle": "w_dual", "claw": "w_dual", "sword": "w_sword", "heavy": "w_shoulder", "staff": "w_shoulder", "chain": "w_dual", "fan": "w_fan"}   # kusarigama alçak tek el (omuzda bıçak kafaya değmesin)
@@ -14815,6 +14824,14 @@ func _process(dt: float) -> void:
 		elif fon:
 			overlay.fstance_id = fstyle if overlay.FSTANCE.has(fstyle) else "temel"
 		overlay.set_pose("fstance", 1.0 if fon else 0.0)
+		# Sürüm 2 canavar duruşunda hareket: dört ayak tırıs (PoseOverlay._quad_run), faz = koşu klibinin adımı
+		# Shift (ninja koşusu) da dört ayak: daha hızlı dörtnala (2026-12-08 kullanıcı: "shift ile koşma da olmalı, elleriyle koşmalı")
+		var sprint: bool = bool(get_meta("quad_sprint", false))
+		var quad: bool = fight_on and fstyle == "jin_v2" and not armed and current in ["walk", "jog", "run", "sprint"] and overlay.key_t < 0.0 and overlay.weights.get("cast", 0.0) < 0.3
+		if quad:
+			# kendi saati: kollar her zaman adım atar (klip konumu bazı kliplerde ilerlemiyordu -> eller duruyordu)
+			overlay.quad_ph = fmod(overlay.quad_ph + dt * TAU * (2.4 if sprint else (1.1 if current == "walk" else 1.7)), TAU)
+		overlay.set_pose("quad_run", 1.0 if quad else 0.0)
 	if stance != "" and overlay:
 		var on = drawn and not _stowed and overlay.key_t < 0.0 and current in ["idle", "walk", "jog", "run", "air", "fall", "sword_idle"] and overlay.weights.get("ninja_run", 0.0) < 0.5 and overlay.weights.get("leap", 0.0) < 0.3 and _wbm == ""
 		# silah duruşu (Hafif / Ağır) kendi bekleme pozunu getirir; duruş değişince eskisi yumuşakça kapanır

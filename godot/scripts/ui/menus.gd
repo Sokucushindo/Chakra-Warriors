@@ -154,7 +154,7 @@ static func _tab_beasts(main: Node, body: Control) -> void:
 		v.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Hiç kuyruklu canavarın yok. Bir canavarı yenip [%s] ile mühürle: içine (Jinchūriki) ya da mühür kabına.") % Keys.name("interact"), 17, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 		return
 	var act = TailedBeasts.player_jinchuriki()
-	v.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("İÇİNDEKİLER  (aktif olan: %s pelerin / dönüşüm / zihin dünyası)") % Keys.name("beast"), 18, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+	v.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("İÇİNDEKİLER  (aktif olan: %s pelerin / dönüşüm / zihin dünyası)") % Keys.name("gates"), 18, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
 	for id in held:
 		v.add_child(_beast_row(main, id, "held", id == act))
 	if not jar.is_empty():
@@ -328,6 +328,13 @@ static func _edo_card(main: Node, v: Control) -> void:
 			st.add_child(LazyFx.g("UI").button("Bedeni yok et", func():
 				ET.destroy(bid)
 				ninja_menu(main, "summons"), 200))
+		var bnm: String = String(ET.body(bid).get("name", ""))
+		st.add_child(LazyFx.g("UI").button("DNA'yı sil", func():
+			Hud.dialog("Edo Tensei", L.t("%s'in DNA'sı arşivden tamamen silinsin mi? Bu bedeni bir daha çağıramazsın.") % bnm, [
+				{"label": "Sil", "cb": func():
+					ET.forget(bid)
+					ninja_menu(main, "summons")},
+				{"label": "Vazgeç", "cb": func(): ninja_menu(main, "summons")}]), 180))
 	if ET.count_out() > 0:
 		ev.add_child(LazyFx.g("UI").button("Tabutlara geri gönder", func():
 			ET.recall_all()
@@ -1173,7 +1180,7 @@ static func _tab_relations(main: Node, body: Control) -> void:
 		var av = LazyFx.g("UI").vbox(6)
 		ac.add_child(av)
 		av.add_child(LazyFx.g("UI").icon_label("heart", "AİLEN", 15, Color(1, 0.65, 0.78)))
-		av.add_child(_family_row("▶ Soy ağacını aç (Aile sekmesi)", func(): ninja_menu(main, "family")))
+		av.add_child(_family_row("▶ Soy ağacını aç", func(): ninja_menu(main, "family")))
 		# her aile üyesi tıklanır: dost kaydı olanlar (eş, mezun çocuk) arkadaş kartında açılır + haritada işaretlenir;
 		# küçük çocuklar evinde yaşar, evin işaretlenir
 		var fids = fs.keys()
@@ -1346,7 +1353,9 @@ static func _friends_card(main: Node, left: Control) -> void:
 		fv.add_child(fl)
 	var lg: Array = f.get("log", [])
 	if not lg.is_empty():
-		var ll = LazyFx.g("UI").label("Son olaylar: " + "  •  ".join(lg.slice(maxi(0, lg.size() - 3))), 12, Color(0.85, 0.85, 0.7))
+		# her olay kendi başına çevrilir (birleşik satırda şablon eşleşmiyordu: "Antrenman alanında idman yaptınız (you won)")
+		var evs: Array = lg.slice(maxi(0, lg.size() - 3)).map(func(x): return _ev_tr(String(x)))
+		var ll = LazyFx.g("UI").label(Lang.t("Son olaylar: ") + "  •  ".join(evs), 12, Color(0.85, 0.85, 0.7))
 		ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ll.custom_minimum_size = Vector2(700, 0)
 		fv.add_child(ll)
@@ -1384,6 +1393,20 @@ static func _friends_card(main: Node, left: Control) -> void:
 				LazyFx.g("Friends").forget(id)
 				ninja_menu(main, "relations")},
 			{"label": "Vazgeç", "cb": func(): pass}]), 260, "person"))
+
+
+## İlişki olayı çevirisi: "Metin (ek)" biçiminde ek ayrı çevrilir
+static func _ev_tr(s: String) -> String:
+	var full := Lang.t(s)
+	if full != s or not s.ends_with(")") or not "(" in s:
+		return full
+	var i := s.rfind("(")
+	var head := s.substr(0, i).strip_edges()
+	var arg := s.substr(i + 1, s.length() - i - 2)
+	var tmpl := Lang.t(head + " (%s)")
+	if tmpl != head + " (%s)":
+		return tmpl % Lang.t(arg)
+	return Lang.t(head) + " (" + Lang.t(arg) + ")"
 
 
 ## Başlık + ◀ Ad (n/N) ▶ satırı; on_pick(yeni_indeks). Seçenekler hep böyle oklarla gezilir, tek tek dizilmez
@@ -2448,8 +2471,8 @@ static func settings(back: Callable) -> void:
 
 # ================================================================== ninja menüsü [Tab]
 const TABS := [["inv", "bag", "Envanter"], ["wardrobe", "armor", "Ekipman"], ["eyes", "eye", "Gözler"], ["jutsu", "scroll", "Jutsular"], ["skills", "star", "Ustalık"],
-	["beasts", "flame", "Canavarlar"], ["summons", "seal", "Kuchiyose"], ["relations", "heart", "İlişkiler"], ["family", "tree", "Aile"], ["missions", "mission", "Görevler"], ["paths", "book", "Yollar"], ["map", "map", "Harita"]]
-const TAB_TITLES := {"beasts": "KUYRUKLU CANAVARLAR", "summons": "KUCHİYOSE SÖZLEŞMELERİ", "inv": "ENVANTER", "wardrobe": "EKİPMAN", "jutsu": "JUTSULAR", "skills": "USTALIK (YAPTIKÇA GELİŞME)", "missions": "GÖREVLER", "relations": "İLİŞKİLER", "family": "AİLE — SOY AĞACI", "eyes": "GÖZLER (DŌJUTSU)", "paths": "EFSANE YOLLARI"}
+	["beasts", "flame", "Canavarlar"], ["summons", "seal", "Kuchiyose"], ["relations", "heart", "İlişkiler"], ["modes", "chakra", "Modlar"], ["missions", "mission", "Görevler"], ["paths", "book", "Yollar"], ["map", "map", "Harita"]]
+const TAB_TITLES := {"beasts": "KUYRUKLU CANAVARLAR", "summons": "KUCHİYOSE SÖZLEŞMELERİ", "inv": "ENVANTER", "wardrobe": "EKİPMAN", "jutsu": "JUTSULAR", "skills": "USTALIK (YAPTIKÇA GELİŞME)", "missions": "GÖREVLER", "relations": "İLİŞKİLER", "family": "AİLE — SOY AĞACI", "modes": "MODLAR", "eyes": "GÖZLER (DŌJUTSU)", "paths": "EFSANE YOLLARI"}
 const SWATCHES := [Color(0.15, 0.2, 0.33), Color(0.12, 0.12, 0.14), Color(0.45, 0.15, 0.15), Color(0.95, 0.5, 0.12), Color(0.2, 0.38, 0.22),
 	Color(0.35, 0.25, 0.45), Color(0.85, 0.82, 0.75), Color(0.15, 0.4, 0.45), Color(0.55, 0.42, 0.3), Color(0.75, 0.2, 0.25),
 	# genişletilmiş renkler: açık / koyu tonlar, ninja kıyafetinin sık renkleri (çivit, haki, bordo, kül, mor, altın)
@@ -2576,6 +2599,8 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 			_tab_relations(main, body)
 		"family":
 			LazyFx.g("FamilyTab").build(main, body)
+		"modes":
+			LazyFx.g("ModesTab").build(main, body)
 		"eyes":
 			_tab_eyes(main, body)
 		"paths":
@@ -3555,7 +3580,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		Sfx.play("click")
 		refresh_j.call()
 	var accepts = func(_at, data) -> bool:
-		return data is Dictionary and data.has("jutsu") and String(data["jutsu"]) in learned
+		return data is Dictionary and data.has("jutsu") and String(data["jutsu"]) in learned and not LazyFx.g("Modes").is_mode_jutsu(String(data["jutsu"]))
 	for i in 9:
 		var cur = pr["slots"][i] if i < pr["slots"].size() else ""
 		var j: Dictionary = Data.jutsu.get(cur, {}) if cur != null and cur != "" else {}
@@ -3837,7 +3862,7 @@ static func _tab_skills(_main: Node, body: Control) -> void:
 	var cur = String(pr.get("fight_style", ""))
 	var ci = maxi(0, styles.find(cur))
 	var sdesc = func(id: String) -> String:
-		return (LazyFx.g("Lang").t("Silahsız temel yumruk-tekme kombosu. Klanın, yolun ya da bijūn yeni tarzlar açar.") if id == "" or not LazyFx.g("FightingStyles").STYLES.has(id) else LazyFx.g("Lang").t("Menzil: %s.") % LazyFx.g("Lang").t(String(LazyFx.g("FightingStyles").STYLES[id].get("range", "yakın"))) + "  " + LazyFx.g("Lang").t(String(LazyFx.g("FightingStyles").STYLES[id]["desc"]))) + "  " + LazyFx.g("Lang").t("(Silah kuşanınca silahın kendi kombosu geçerli.)")
+		return (LazyFx.g("Lang").t("Silahsız temel yumruk-tekme kombosu. Klanın ya da yolun yeni tarzlar açar; canavarının tarzı yalnız dönüşünce (pelerin, chakra modu) kendiliğinden gelir.") if id == "" or not LazyFx.g("FightingStyles").STYLES.has(id) else LazyFx.g("Lang").t("Menzil: %s.") % LazyFx.g("Lang").t(String(LazyFx.g("FightingStyles").STYLES[id].get("range", "yakın"))) + "  " + LazyFx.g("Lang").t(String(LazyFx.g("FightingStyles").STYLES[id]["desc"]))) + "  " + LazyFx.g("Lang").t("(Silah kuşanınca silahın kendi kombosu geçerli.)")
 	var sdl = LazyFx.g("UI").label(sdesc.call(cur), 14, LazyFx.g("UI").MUTED)
 	sdl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sdl.custom_minimum_size = Vector2(1200, 0)
@@ -4527,7 +4552,7 @@ static func bingo_book(main: Node = null) -> void:
 		v.add_child(r)
 	v.add_child(mk.call("SUÇLARI", 14, red, true))
 	var cr = mk.call("• " + "
-• ".join(PackedStringArray((e.get("crimes", []) as Array).map(func(x): return Lang.t(String(x))))), 16, ink)   # her suç ayrı çevrilir
+• ".join(PackedStringArray((WorldPeople.rank_crimes(e.get("crimes", [])) as Array).map(func(x): return Lang.t(String(x))))), 16, ink)   # her suç ayrı çevrilir
 	cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cr.custom_minimum_size = Vector2(490, 0)
 	v.add_child(cr)
@@ -4873,6 +4898,14 @@ static func region_map(main: Node) -> void:
 	var to_px = func(wp: Vector3) -> Vector2:
 		return Vector2((wp.x - r.x) / r.z, (wp.z - r.y) / r.z) * sz
 	var lms = Interact.landmarks(Game.player.global_position, r.z * 0.7)
+	# bağışladığın kaçak dostların gizli kampları (2026-12-08 Discord: "kampı haritada işaretli" deniyordu ama haritada yoktu;
+	# yalnız İlişkiler > Haritada göster ile çıkıyordu). Hep önemli yerlerde, bölgedeyse haritada da işaretli.
+	for fid in LazyFx.g("Friends").all():
+		var ff: Dictionary = LazyFx.g("Friends").all()[fid]
+		if String(ff.get("status", "")) == "kaçak" and ff.has("lair"):
+			var cp: Vector3 = LazyFx.g("Friends").where(String(fid))
+			if cp != Vector3.INF:
+				lms.append({"pos": cp, "name": LazyFx.g("Lang").t("Kaçak kampı: %s") % String(ff["name"]), "glyph": "▲", "col": Color(0.75, 0.9, 0.7), "important": true})
 	for lm in lms:
 		var q: Vector2 = to_px.call(lm["pos"])
 		if q.x < 0 or q.y < 0 or q.x > sz.x or q.y > sz.y:
@@ -5046,6 +5079,13 @@ static func world_map(main: Node) -> void:
 		var al = LazyFx.g("UI").label("· " + LazyFx.g("Lang").t("Akatsuki Mağarası"), 12, Color(0.7, 0.1, 0.12), HORIZONTAL_ALIGNMENT_LEFT, true)
 		al.position = to_px.call(am.x, am.y) - Vector2(4, 8)
 		tr.add_child(al)
+	# bağışladığın kaçak dostların gizli kampları (bölge haritasıyla aynı)
+	for fid in LazyFx.g("Friends").all():
+		var ff: Dictionary = LazyFx.g("Friends").all()[fid]
+		if String(ff.get("status", "")) == "kaçak" and ff.has("lair"):
+			var cl = LazyFx.g("UI").label("▲ " + LazyFx.g("Lang").t("Kaçak kampı: %s") % String(ff["name"]), 12, Color(0.2, 0.42, 0.18), HORIZONTAL_ALIGNMENT_LEFT, true)
+			cl.position = to_px.call(float(ff["lair"][0]), float(ff["lair"][1])) - Vector2(6, 8)
+			tr.add_child(cl)
 	if Game.player:
 		var pm = Game.to_map(Game.player.global_position)
 		var me = Control.new()

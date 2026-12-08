@@ -217,6 +217,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("jump") and not grounded and wall_n == Vector3.ZERO and has_meta("wing_flight"):
 		start_flight("susanoo", get_meta("wing_flight"))
 		return
+	# Altı Yol gücü (kanon: Naruto, Sasuke, Obito, Madara modda süzülür): havada Space → uçuş; bedel modun kendisi, chakra yemez
+	if e.is_action_pressed("jump") and not grounded and wall_n == Vector3.ZERO and (Buffs.has("rikudo_sennin") or Buffs.has("rikudo_senjutsu")):
+		start_flight("rikudo", {"drain": 0.0, "speed": 22.0, "lift": 9.0, "name": "Altı Yol uçuşu"})
+		return
 	if (e.is_action_pressed("leap") or (e.is_action_released("leap") and leap_charge >= 0.0)) and in_fight():
 		# savaşta süper zıplama / duvar atılımı yok (kaçmak çok kolaydı): kaçış = çift Space + yön
 		leap_charge = -1.0
@@ -276,9 +280,12 @@ func _wall_dodge() -> void:
 	wall_dodge_t = 0.28
 
 
+var forced_wish := Vector3.ZERO   # öfke krizi: canavar bedeni yönetir (BeastCloak._rampage_drive)
+
+
 func wish_dir() -> Vector3:
 	if input_locked > 0.0:
-		return Vector3.ZERO
+		return forced_wish
 	var v = Input.get_vector("left", "right", "back", "forward")
 	if v.length() < 0.1:
 		return Vector3.ZERO
@@ -385,8 +392,21 @@ func _fstance_tick(dt: float) -> void:
 		return
 	_fs_t = 0.3
 	var k = String(LazyFx.g("FightingStyles").player_key(Game.profile)) if not Game.profile.is_empty() else ""
+	# açık modun tarzı (pelerin, Kapılar, Sennin...): kombosuyla aynı duruş; canavar pelerini savaş dışında da canavar duruşu
+	var mk = String(LazyFx.g("Modes").player_style()) if not Game.profile.is_empty() else ""
+	var cl = combat.modes.cloak if combat and combat.modes else null
+	var clv: int = cl.level if cl != null else 0
+	if mk != "":
+		k = mk
 	model.fstyle = k.substr(6) if k.begins_with("style_") else "temel"
-	model.fight_on = in_fight() and not is_dead()
+	if model.fstyle == "jin_kurama" and ((cl != null and bool(cl.get_meta("link", false))) or Buffs.has("kyubi_chakura") or Buffs.has("barion") or LazyFx.g("BijuModes").tier > 0):
+		model.fstyle = "jin_link"   # kontrollü Kurama modu: dik duruş (tilki çömelişi yalnız kontrolsüz pelerinde)
+	# Sürüm 2 canavar duruşu (dört ayak) YALNIZ kontrolü kaybedilmiş canavar pelerininde (2026-12-08 kullanıcı: "kontrolü kaybeden,
+	# canavarımsı modlar sürünecek sadece; Kurama Bağ Modu sürünmemeli"): Bağ Modu (aynı seviye + link) ve canavarını evcilleştirmiş
+	# (zihin dünyasında chakrasını almış, sızıntı yok) jinchūriki'nin pelerini dik duruşta kalır
+	if clv == 5 and cl.beast_id() != "shukaku" and not bool(cl.get_meta("link", false)) and (cl.leak_lvl > 0 or not TailedBeasts.bound(cl.beast_id())):
+		model.fstyle = "jin_v2"   # Sürüm 2: dört ayağa yakın canavar duruşu
+	model.fight_on = (in_fight() or (clv >= 1 and clv <= 5)) and not is_dead()
 
 
 func in_fight() -> bool:
@@ -889,7 +909,7 @@ func start_flight(src: String, cfg := {}) -> void:
 		_leave_wall()
 	grounded = false
 	velocity.y = maxf(velocity.y, 6.0)
-	if not String(src) in ["kami", "hiko_tsubasa", "yuki_ita"]:   # kâğıt kanat havalanışı dumansız (kâğıt savrulur)
+	if not String(src) in ["kami", "hiko_tsubasa", "yuki_ita", "rikudo"]:   # kâğıt kanat havalanışı dumansız (kâğıt savrulur); Altı Yol sessiz süzülür
 		FX.smoke_puff(global_position + Vector3.UP * 0.3, 0.8, 10)
 	Hud.msg("%s: Space yüksel, Ctrl alçal, Shift hızlan" % String(cfg.get("name", "Uçuş")), Color(0.8, 0.9, 1.0), 2.5)
 
@@ -906,7 +926,7 @@ func stop_flight() -> void:
 		tw.tween_callback(v.queue_free)
 	fly_vis = null
 	model.overlay.set_pose("leap", 0.0)
-	if not was_src in ["hiko_tsubasa", "yuki_ita"]:
+	if not was_src in ["hiko_tsubasa", "yuki_ita", "rikudo"]:
 		FX.smoke_puff(global_position + Vector3.UP * 0.3, 0.6, 8)
 
 
@@ -1564,7 +1584,9 @@ func _animate(sp: float, sprint: bool) -> void:
 	if sp > 0.6:
 		var run_anim = "run" if sp > 8.0 else ("walk" if sp < 3.5 else "jog")
 		model.play(run_anim, 0.15, clampf(sp / 2.4, 0.7, 1.3) if run_anim == "walk" else clampf(sp / (16.0 if sprint else 10.0), 0.7, 1.6))
-		ov.set_pose("ninja_run", 1.0 if sprint else 0.0)
+		# dört ayak canavar duruşunda Shift = dörtnala (dik ninja koşusu değil)
+		ov.set_pose("ninja_run", 1.0 if sprint and model.fstyle != "jin_v2" else 0.0)
+		model.set_meta("quad_sprint", sprint)
 	else:
 		model.play("idle", 0.2)
 		ov.set_pose("ninja_run", 0.0)
@@ -1586,6 +1608,7 @@ func _update_camera(dt: float) -> void:
 	var want = cam_dist * _cam_cast_k
 	var space = get_world_3d().direct_space_state
 	var q = PhysicsRayQueryParameters3D.create(cam_pivot.global_position, cam_pivot.global_position + back * cam_dist, 1)
+	q.exclude = _cam_giant_rids()
 	var hit = {} if cam_giant else space.intersect_ray(q)
 	if not hit.is_empty():
 		want = minf(want, maxf(0.8, cam_pivot.global_position.distance_to(hit["position"]) - 0.3))
@@ -1600,7 +1623,7 @@ func _update_camera(dt: float) -> void:
 			_cam_sq.collision_mask = 1
 		_cam_sq.transform = Transform3D(Basis.IDENTITY, cam_pivot.global_position)
 		_cam_sq.motion = back * cam_dist
-		_cam_sq.exclude = [get_rid()]
+		_cam_sq.exclude = [get_rid()] + _cam_giant_rids()
 		var cm = space.cast_motion(_cam_sq)
 		if cm.size() == 2 and cm[0] > 0.0 and cm[0] < 1.0:
 			want = minf(want, maxf(0.8, cam_dist * cm[0]))
@@ -1710,6 +1733,24 @@ func take_hit(info: Dictionary) -> void:
 
 
 var statuses = {}  # element durumları: burn, wet, frozen, chilled, shocked, mud, stun, bind, slow
+
+
+## Dev canavarların tırmanılabilir gövde parçaları (katman 1) kamerayı oyuncunun ensesine itiyordu: dibine giren dev
+## canavar / dev elli düşman kamerayı bozuyordu (2026-12-08). Kamera bu gövdeleri yok sayar; 0.5 sn'de bir yenilenir.
+var _cgr: Array[RID] = []
+var _cgr_t := 0.0
+func _cam_giant_rids() -> Array[RID]:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _cgr_t < 0.5:
+		return _cgr
+	_cgr_t = now
+	_cgr.clear()
+	for tb in get_tree().get_nodes_in_group("tailed_beasts"):
+		if not is_instance_valid(tb) or (tb as Node3D).global_position.distance_to(global_position) > 160.0:
+			continue
+		for b in tb.find_children("*", "CollisionObject3D", true, false):
+			_cgr.append((b as CollisionObject3D).get_rid())
+	return _cgr
 
 
 func apply_status(n: String, d: float) -> void:
@@ -1839,6 +1880,17 @@ func _fit_capsule() -> void:
 	Combat.fit_body(self)   # içte dar fizik kapsülü + dışta hurtbox alanı
 
 
+## Açık modların görünüşü (pelerin, chakra modu, KCM, Sennin, Rikudō...) modele bağlı: model yeniden kurulunca
+## (kıyafet değişimi) her mod kendi görünüşünü yeni modele yeniden kurar. cb(yeni_model, eski_model)
+var look_hooks := {}
+func add_look_hook(key: String, cb: Callable) -> void:
+	look_hooks[key] = cb
+
+
+func remove_look_hook(key: String) -> void:
+	look_hooks.erase(key)
+
+
 func rebuild_model() -> void:
 	var old = model
 	model = CharacterModel.new()
@@ -1847,6 +1899,16 @@ func rebuild_model() -> void:
 	model.setup(_look_with_age())
 	_fit_capsule()
 	model.rotation.y = facing
+	# 2026-12-08 kullanıcı: "mod açıkken kıyafet değişirsen modun efekti gidiyor"
+	if combat and combat.modes and combat.modes.cloak and combat.modes.cloak.level > 0 and combat.modes.cloak.level < 6:
+		var cl = combat.modes.cloak
+		LazyFx.g("CloakLook").apply(model, cl.look_st, cl.beast_id(), cl.level, bool(cl.get_meta("link", false)))
+	for k in look_hooks.keys():
+		var cb: Callable = look_hooks[k]
+		if cb.is_valid():
+			cb.call(model, old)
+		else:
+			look_hooks.erase(k)
 	old.queue_free()
 	if not scene_hold:   # törende / sahnede kıyafet değişimi dumansız (rütbe yeleği, şapka, bant)
 		FX.smoke_puff(global_position + Vector3.UP, 0.8, 10)

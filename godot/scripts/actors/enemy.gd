@@ -580,6 +580,10 @@ func _physics_process(dt: float) -> void:
 		var kid0 = _keyed_id0() if not dead else ""
 		var bare = (look.get("weapon_r") if look is Dictionary else null) in [null, ""]
 		model.fstyle = kid0.substr(6) if kid0.begins_with("style_") else ("temel" if bare else "")
+		if arch.has("beast") and int(get_meta("jin_lvl", 0)) == 5 and String(arch["beast"]) != "shukaku":
+			model.fstyle = "jin_v2"   # oyuncuyla aynı: Sürüm 2 canavar duruşu
+		if model.fstyle == "jin_kurama" and (buffs.has("kyubi_chakura") or buffs.has("barion") or has_meta("biju_mode") or bool(get_meta("jin_link", false))):
+			model.fstyle = "jin_link"   # oyuncuyla aynı: kontrollü Kurama modu dik duruş
 		model.fight_on = not dead and team == "enemy" and target != null and is_instance_valid(target)
 		_ws_think(0.4)
 	if Game.paused or dead:
@@ -1016,6 +1020,7 @@ func _chase(dt: float) -> void:
 				return nd.substr(4) in (arch.get("owns", []) as Array)
 			return true)
 		ready = ready.filter(func(id): return String(Data.jutsu.get(id, {}).get("need", "")) != "raiton_modo" or buffs.has("raiton_chakura_modo"))
+		ready = ready.filter(func(id): return int(LazyFx.g("Modes").POWER_NEED.get(id, 0)) <= level)   # modların Güç şartı oyuncuyla aynı
 		# İzanagi / Izanami (kanon: her kullanım bir Sharingan gözünü karartır): ışığı kalan Sharingan / Mangekyō gözü şart,
 		# açık İzanagi varken yeniden açılmaz — eskiden göz kararsa da bekleme bitince tekrar tekrar açılıyordu (oyuncu gözünü harcar)
 		# Mangekyō teknikleri yalnız Mangekyō'lu ve kendi tarzındakiler (oyuncudaki Eyes.ms_allowed ile aynı tablo): Kamui tarzı
@@ -1377,6 +1382,9 @@ func _keyed_id1() -> String:
 func _keyed_id0() -> String:
 	var wid = look.get("weapon_r") if look is Dictionary else null
 	if (wid == null or String(wid) == "") and model != null and arch is Dictionary:
+		var mk = LazyFx.g("Modes").npc_style(self)   # açık modun kendi kombosu (oyuncuyla aynı tablo)
+		if mk != "" and KEYED.has(mk):
+			return mk
 		if int(arch.get("level", 99)) < LazyFx.g("FightingStyles").WAKE_POWER:
 			return ""   # oyuncuyla aynı kural: klan / kan soyu tarzı Güç 10'da uyanır (zayıf genin temel taijutsu dövüşür)
 		var ck = LazyFx.g("FightingStyles").npc_key(String(arch.get("clan", "")), arch.get("jutsu", []) if arch.get("jutsu") is Array else [])   # silahsız klanlı düşman: klanın dövüş tarzı (oyuncuyla aynı kombo)
@@ -1551,6 +1559,8 @@ func _attack(dt: float) -> void:
 func _attack_keyed() -> void:
 	# ek darbeler (Samehada rendesi vb.): oyuncuyla aynı — çevrede hafif, savurmasız
 	var xh: Array = key_step.get("extra", [])
+	if not key_step.has("extra_done"):
+		key_step["extra_done"] = 0
 	while int(key_step["extra_done"]) < xh.size() and state_t >= float(xh[int(key_step["extra_done"])]):
 		key_step["extra_done"] = int(key_step["extra_done"]) + 1
 		var w0 = LazyFx.g("Gear").weapon_of(self)
@@ -1806,15 +1816,22 @@ func take_hit(info: Dictionary) -> void:
 		var em = get_meta("eyes")
 		var ek = int(em.get("kind", 0)) if em is Dictionary else 0
 		if ek in [1, 4, 5]:
-			var ech = Eyes.dodge_for(ek, int(em.get("lvl", 3)))
+			var eatk = info.get("attacker")
+			var ech = Eyes.read_chance(ek, int(em.get("lvl", 3)), self, eatk)   # güç farkıyla (oyuncuyla aynı)
 			if info.get("kind", "light") == "heavy":
 				ech = ech if ek == 5 else ech * 0.5   # oyuncuyla aynı (PlayerModes.on_player_hit)
-			var eatk = info.get("attacker")
 			if ech > 0.0 and randf() < ech and not Combat.caught(self, eatk):
 				global_position += global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0) * 1.6
 				global_position.y = maxf(global_position.y, _floor_y(global_position.x, global_position.z))
 				Combat.popup_text(global_position + Vector3.UP * 2.2, "Okundu!", Color(1, 0.4, 0.4))
 				sub_inv = 0.3
+				# kanon: okunan yakın dövüş hamlesinin boşluğuna karşı vuruş (oyuncunun Sharingan karşı vuruşuyla aynı oran)
+				if info.get("melee", false) and randf() < 0.5 and eatk is Node3D and is_instance_valid(eatk) and eatk.has_method("take_hit") 						and global_position.distance_to((eatk as Node3D).global_position) < 4.0:
+					var cd := ((eatk as Node3D).global_position - global_position)
+					cd.y = 0.0
+					facing = atan2(-cd.x, -cd.z)
+					model.play("cross", 0.05, 2.4, true)
+					eatk.take_hit({"dmg": 22.0 * power * buff_mod("melee"), "knock": 10.0, "kind": "heavy", "dir": cd.normalized(), "element": "", "attacker": self, "melee": true})
 				return
 	if not dead and load("res://scripts/combat/style_gaara.gd").sand_shield(self, info):   # Gaara tarzı kum kalkanı (oyuncuyla aynı)
 		return

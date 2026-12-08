@@ -1596,7 +1596,7 @@ static func kuchiyose_gedo_mazo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	if senju_uchiha:
 		c.hp = maxf(1.0, c.hp - c.max_hp * 0.05)   # kan sunusu
 		Combat.popup_text(c.global_position + Vector3.UP * 2.4, "Kan sunusu", Color(0.8, 0.2, 0.25))
-	var eyes = TailedBeasts.jarred().size() if c is Player else int(c.get_meta("gedo_eyes", 0))
+	var eyes = WorldJubi.gathered().size() if c is Player else int(c.get_meta("gedo_eyes", 0))
 	# yükseliş: zemin yarılır, toz perdesi, heykel dimdik çıkar
 	var g = GedoMazo.spawn(host, at - Vector3.UP * GedoMazo.H * 0.75, yaw, eyes)
 	g.add_to_group("gedo_mazo")
@@ -1738,6 +1738,7 @@ static func kuchiyose_gedo_mazo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	if c is Player and WorldJubi.can_revive():
 		rev = {"pos": at, "radius": 60.0, "kind": "jubi_revive", "label": "Dirilt: Jūbi", "statue": g}
 		Interact.add(rev)
+		g.set_meta("revive", rev)   # F binmeden önce diriltir (GedoWalker.ride_toggle)
 		Hud.msg("Gedō Mazō'nun dokuz gözü de açık. Heykelin dibinde [F]: On Kuyruk'u dirilt.", Color(0.85, 0.7, 1.0), 6.0)
 	proc.timeout.connect(func():
 		if not rev.is_empty() and is_instance_valid(g):
@@ -2247,6 +2248,12 @@ static func tsukuyomi_core(c: Node3D, t: Node3D) -> void:
 		n.apply_status("stun", 5.0 * gm)
 		n.apply_status("fear", 7.0 * gm)
 		n.take_hit(Jutsu._inf(c, "tsukuyomi", 2.2 * gm, {"knock": 0.0, "attacker": c, "dir": Vector3.ZERO}))
+		# kanon: 72 saatlik işkence zihni çökertir (Kakashi günlerce yatağa düştü) — beden yarası değil: savunma / kalkan aşılır,
+		# öldürmez; canın %25'i (direnen Sharingan'da gm ile azalır). Oyuncu ve NPC aynı.
+		if not n.is_dead():
+			n.hp = maxf(1.0, float(n.hp) - float(n.max_hp) * 0.25 * gm)
+			if "chakra" in n:
+				n.chakra = maxf(0.0, float(n.chakra) - float(n.get("max_chakra") if n.get("max_chakra") != null else 100.0) * 0.3 * gm)
 		if n.get("model"):
 			n.model.play("crouch", 0.1, 0.8)
 		Combat.popup_text(n.global_position + Vector3.UP * 2.4, "Zihni çöktü", Color(0.9, 0.3, 0.35)))

@@ -1793,6 +1793,7 @@ static func suiton_mizukagami_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> v
 		var tm = tt.get("model")
 		r.look = (tm.look.duplicate() if tm and is_instance_valid(tm) else c.model.look.duplicate())
 		r.life = 1.6
+		r.timed = true
 		pj.get_tree().current_scene.add_child(r)
 		r.team = c.get("team")
 		r.global_position = at
@@ -1889,10 +1890,19 @@ static func hoshigaki_gyojin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		tw.tween_property(tail, "rotation", base_rot + Vector3(0, 0.35, 0), 0.4).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(tail, "rotation", base_rot - Vector3(0, 0.35, 0), 0.4).set_trans(Tween.TRANS_SINE)
 	if c is Player:
-		Buffs.add("gyojin", 20.0, {"melee": 1.4, "speed": 1.18, "armor": 0.7, "lifesteal": 0.15, "_name": "Samehada Yūgō", "_desc": "köpekbalığı-insan: ısırık can çalar"})
+		Buffs.add("gyojin", LazyFx.g("Modes").mode_s("gyojin"), {"melee": 1.4, "speed": 1.18, "armor": 0.7, "lifesteal": 0.15, "_name": "Samehada Yūgō", "_desc": "köpekbalığı-insan: ısırık can çalar"})
 	elif c.has_method("add_buff"):
-		c.add_buff("gyojin", 20.0, {"melee": 1.4, "speed": 1.18, "armor": 0.7})
-	pj.after(20.0, func():
+		c.add_buff("gyojin", LazyFx.g("Modes").mode_s("gyojin"), {"melee": 1.4, "speed": 1.18, "armor": 0.7})
+	c.set_meta("gyojin", true)   # Combat.hit_sphere: Samehada ısırığı chakra emer (oyuncu + NPC)
+	LazyFx.g("Modes").watch(c, "gyojin", LazyFx.g("Modes").mode_s("gyojin"), 0.5, func(_i):
+		# kanon: suda köpekbalığı hızı (Kisame, Suirō Same Odori içinde)
+		if is_instance_valid(c) and (c.get("swimming") == true or Game.terrain_height(c.global_position.x, c.global_position.z) < -0.3):
+			if c is Player:
+				Buffs.add("gyojin_su", 0.7, {"speed": 1.6, "melee": 1.2, "_name": "Köpekbalığı hızı", "_desc": "suda çok hızlı"})
+			elif c.has_method("add_buff"):
+				c.add_buff("gyojin_su", 0.7, {"speed": 1.6, "melee": 1.2}), func():
+		if is_instance_valid(c):
+			c.remove_meta("gyojin")
 		for pp in parts:
 			if is_instance_valid(pp):
 				pp.queue_free()

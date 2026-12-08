@@ -1352,6 +1352,7 @@ static func hachimon_tonko_no_jin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		return
 	if cur > 0:   # kapı yükseltme: kısa bekleme, aynı akış devam eder
 		c.set_meta("gates", nxt)
+		_gate_buff(c, nxt, maxf(float(c.get_meta("gates_until", 0.0)), Game.now() + (14.0 if nxt == 8 else 10.0)) - Game.now())
 		c.set_meta("gates_until", maxf(float(c.get_meta("gates_until", 0.0)), Game.now() + (14.0 if nxt == 8 else 10.0)))
 		_gate_burst(pj, c, nxt)
 		if c is Player:
@@ -1386,8 +1387,7 @@ static func hachimon_tonko_no_jin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			if sm is ShaderMaterial and sm.get_shader_parameter("tint") == ratio:
 				skin_mats.append(sm)
 				sm.set_shader_parameter("tint", ratio * Color(1.15, 0.78, 0.72))   # kapılar açıkken ten kızarır
-	if c is Player:
-		Buffs.add("hachimon", 25.0, {"melee": 1.55, "speed": 1.25, "_name": "Sekiz Kapı Açık", "_desc": "her sn canın %1.5'i erir"})
+	_gate_buff(c, nxt, 25.0)
 	var drain = func(_i, _k):
 		if pj.live(c):
 			var gl = PathJutsu.gate_level(c)
@@ -1400,7 +1400,28 @@ static func hachimon_tonko_no_jin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if mdl and is_instance_valid(mdl):
 			for sm in skin_mats:
 				sm.set_shader_parameter("tint", mdl._skin_ratio())
+		# kanon (Lee, Ura Renge sonrası): kapılar kapanınca kaslar yırtılmış, beden kımıldayamaz; yüksek kapı = uzun bitkinlik
+		if pj.live(c):
+			var gl2 := int(c.get_meta("gates", 0))
+			if gl2 >= 1:   # Modlar'daki kapı bitkinliğiyle aynı kayıt ve formül
+				var ex := 4.0 + 1.5 * gl2
+				var MD = LazyFx.g("Modes")
+				if c is Player:
+					Buffs.add("mode_tired", ex, MD.TIRED_MODS)
+				elif c.has_method("add_buff"):
+					c.add_buff("mode_tired", ex, MD.TIRED_MODS)
 	pj.every(25.0, 0.4, drain, restore)
+
+
+## Kapı gücü (oyuncu + NPC aynı): her açık kapı hızı ve vuruşu artırır (kanon: 8. kapı Madara'yı yenecek güç)
+static func _gate_buff(c: Node3D, g: int, dur: float) -> void:
+	var mods := {"melee": 1.25 + 0.1 * g + (0.6 if g >= 8 else 0.0), "speed": 1.1 + 0.06 * g + (0.3 if g >= 8 else 0.0)}
+	if c is Player:
+		mods["_name"] = "Sekiz Kapı Açık (%d)" % g
+		mods["_desc"] = "açık kapı başına güç ve hız; can erir, kapanınca beden bitkin düşer"
+		Buffs.add("hachimon", dur, mods)
+	elif c.has_method("add_buff"):
+		c.add_buff("hachimon", dur, mods)
 
 
 # ================================================================== 3) Asakujaku

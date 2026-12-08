@@ -256,6 +256,7 @@ static func _abstract(p: Dictionary, pl: Dictionary, bonus: float, zone: Diction
 	if wipe:
 		D()["ruins"].erase(zone)   # kısmi yıkıntı bölgesi kalkar: tüm köyü tek "tam yıkım" bölgesi kaplar (ikisi üst üste binince binalar ayakta kalıyordu)
 		LazyFx.g("VillageFall").destroy(vid, nm)
+		WorldAmbition._crime(p, "%s'i haritadan sildi" % vn)
 		txt = "%s, %s'i haritadan sildi. Kage ve köyü savunan %d ninja öldü; sağ kalanlar başka köylere sığındı." % [nm, vn, fallen.size()]
 		_announce(vid, "%s YOK OLDU" % vn.to_upper(), txt)
 		D()["next"] = Aging.clock() + GAP * randf_range(0.8, 1.4)

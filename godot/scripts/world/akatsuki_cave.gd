@@ -171,7 +171,7 @@ static func _guards(b: Builder, g: Callable, fire_w: Vector3) -> void:
 		e.global_position = q
 		e.home = q
 		e.wander_to = q
-		e.team = "neutral"
+		e.team = "player" if WorldAkatsuki.player_in() else "neutral"   # üyeysen yanında dövüşür (sana saldıranı görünce), değilsen tarafsız
 		e.set_meta("akatsuki", String(WorldPeople.get_p(ids[i]).get("name", "")))
 		e.set_meta("aka_guard", true)
 		e.set_meta("post", true)   # gezinmez: nöbet yerinde durur

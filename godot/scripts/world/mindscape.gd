@@ -9,6 +9,57 @@ var exit_item := {}
 var rig: BeastRig
 
 
+## Kontrol dövüşü için zihnin derinliği: kafessiz, ufku sisle kaybolan geniş su düzlüğü (2026-12-08 kullanıcı: "demirleri kaldır,
+## arena büyük olsun, kaçabileyim"). Koridordan çok uzakta kurulur; canavar gerçek boyunda (On Kuyruk 150 m) içine sığar.
+const ARENA_R := 300.0
+const ARENA_Z := 5000.0
+var _arena: Node3D = null
+
+
+func arena_center() -> Vector3:
+	return global_position + Vector3(0, 0, ARENA_Z)
+
+
+func build_arena() -> Vector3:
+	if _arena != null:
+		return arena_center()
+	_arena = Node3D.new()
+	_arena.name = "MindArena"
+	add_child(_arena)
+	_arena.position = Vector3(0, 0, ARENA_Z)
+	var b := StaticBody3D.new()
+	b.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(ARENA_R * 16.0, 40.0, ARENA_R * 16.0)   # düşülecek kenar yok: sisin ardında kilometrelerce sürer
+	cs.shape = bx
+	b.add_child(cs)
+	b.position = Vector3(0, -20.0, 0)   # kalın: dev savuruşlar oyuncuyu zeminin içinden geçirmesin
+	_arena.add_child(b)
+	var w := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(ARENA_R * 16.0, ARENA_R * 16.0)
+	w.mesh = pm
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.06, 0.14, 0.14)
+	wm.metallic = 0.0
+	wm.roughness = 0.85   # parlak su ışıkları dikey sütun gibi yansıtıyordu
+	w.material_override = wm
+	w.position = Vector3(0, 0.02, 0)
+	_arena.add_child(w)
+	var ch: Color = BeastModels.INFO.get(beast_id, {}).get("chakra", Color(1, 0.4, 0.1))
+	for i in 5:
+		var l := OmniLight3D.new()
+		var a := TAU * i / 5.0
+		l.light_color = Color(0.5, 0.75, 0.7) if i % 2 == 0 else ch
+		l.light_energy = 2.2
+		l.omni_range = ARENA_R * 0.9
+		l.omni_attenuation = 0.6
+		l.position = Vector3(cos(a) * ARENA_R * 0.45, 70.0, sin(a) * ARENA_R * 0.45)
+		_arena.add_child(l)
+	return arena_center()
+
+
 func spawn_point() -> Vector3:
 	return global_position + Vector3(0, 1.0, 40.0)
 

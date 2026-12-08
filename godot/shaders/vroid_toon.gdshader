@@ -15,6 +15,7 @@ uniform float shade_floor = 0.5;   // karakter gölgesi (dünyadan biraz açık:
 // Byakugan: gözlerin çevresinde, şakaklara uzanan kabarık damarlar (yüz derisi)
 uniform float byakugan_veins = 0.0;
 uniform float seal_marks = 0.0;
+uniform int beast_face = 0;   // canavar modu yüzü: 1 yanaklarda kalın üç kara çizgi (jinchūriki), 2 + gözlerin çevresinde koyu halka (Baryon)
 uniform vec4 eye_flat = vec4(0.0);   // çizilmiş göz: (düz ten UV, yarıçap m, açık) — göz çevresindeki boyalı kapak gölgeleri silinir
 uniform float age_lines = 0.0;    // yaş çizgileri 0..1: önce burun-ağız çizgisi, sonra göz altı, alın, göz kenarı
 uniform float juin_marks = 0.0;   // lanet mührü: yüze yayılan kara alev lekeleri   // Byakugō / Sōzō Saisei: alında elmas + yanaklarda kara mühür çizgileri
@@ -97,6 +98,19 @@ void fragment() {
 			if (aax > 0.050 && aax < 0.063 && abs(ay) < 0.013) ln = max(ln, k4 * (1.0 - smoothstep(0.07, 0.14, abs(fract((ay - (aax - 0.050) * 0.6 * sign(ay)) * 105.0) - 0.5))));
 		}
 		c = mix(c, c * vec3(0.6, 0.47, 0.45), ln * 0.75);
+	}
+	if (beast_face > 0) {
+		vec3 eb = (eye_c_r + eye_c_l) * 0.5;
+		float bx = abs(lp.x - eb.x);
+		float by = lp.y - eb.y;
+		if (lp.z > eb.z - 0.05) {
+			for (int k = 0; k < 3; k++) {
+				float y0 = -0.021 - float(k) * 0.0085 - (bx - 0.03) * (float(k) - 1.0) * 0.22;
+				float th = (beast_face == 2 ? 0.0027 : 0.0021) * (1.0 - smoothstep(0.03, 0.066, bx) * 0.6);
+				if (bx > 0.03 && bx < 0.066 && abs(by - y0) < th) c = mix(c, vec3(0.08, 0.05, 0.05), 0.9);
+			}
+			// Baryon: göz çevresi halkası denendi; göz merkezi her yüz örgüsünde doğru gelmediği için kaldırıldı (yalnız kalın çizgiler)
+		}
 	}
 	if (seal_marks > 0.0) {
 		vec3 ec = (eye_c_r + eye_c_l) * 0.5;

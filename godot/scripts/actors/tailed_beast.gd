@@ -237,6 +237,9 @@ func _physics_process(dt: float) -> void:
 				Hud.msg("Chakran tükendi: On Kuyruk eksik formuna döndü.", Color(1.0, 0.6, 0.5))
 	if ally_owner != null:
 		ally_life -= dt
+		if jin_host != null and is_instance_valid(jin_host) and (hp < max_hp * 0.15 or ally_life <= 0.0):
+			LazyFx.g("EnemyJin").form_broken(self, hp < max_hp * 0.15)   # tam kontrollü jinchūriki dönüşümü: form dağılır, jinchūriki geri gelir
+			return
 		if ally_life <= 0.0 or not is_instance_valid(ally_owner) or hp < max_hp * 0.15:
 			dead = true
 			LazyFx.g("BeastFX").vanish(global_position + Vector3.UP * height * 0.5, height, info["chakra"])
@@ -244,6 +247,8 @@ func _physics_process(dt: float) -> void:
 			queue_free()
 			return
 	var pl = _foe()
+	if jin_host != null and ally_owner != null:
+		ally_life = minf(ally_life, 8.0) if pl == null else 9999.0   # tam kontrollü dönüşüm: düşman kalmayınca birkaç saniye sonra insan hâline döner
 	if pl == null:
 		if ally_owner != null and is_instance_valid(ally_owner):
 			if ally_owner is Player and Summon.command_of(ally_owner) == "bekle" and hold_pos != Vector3.INF:
@@ -285,6 +290,7 @@ func _physics_process(dt: float) -> void:
 		_end_fight()
 		return
 	rig.aggro = true
+	_keep_out(pl, to, dist, dt)
 	rig.look_yaw = wrapf(atan2(-to.x, -to.z) - facing, -PI, PI)
 	# yöne dön
 	var want = atan2(-to.x, -to.z)
@@ -384,6 +390,39 @@ func _jubi_grow(k: float) -> void:
 	Sfx.play("roar", global_position, 1.0, 0.4)
 
 
+## Dev gövde hedefin dibine girmez (2026-12-08 kullanıcı: "kocaman elleri var, dibimize girip kamerayı bozmasın"): gövde kutularının
+## hedefe en yakın noktası KEEP_GAP'ten yakınsa canavar geri kayar. Hedef canavarın üstündeyse (tırmanma) dokunulmaz.
+const KEEP_GAP := 7.0
+func _keep_out(pl: Node3D, to: Vector3, dist: float, dt: float) -> void:
+	if pl == null or atk == "leap" or rig == null:
+		return
+	if pl.global_position.y - Game.ground_height(pl.global_position.x, pl.global_position.z) > 2.5:
+		return
+	var gap := body_gap(pl.global_position + Vector3.UP)
+	if gap >= KEEP_GAP:
+		return
+	var away: Vector3 = -to.normalized() if dist > 0.1 else -face_dir()
+	global_position += away * minf(KEEP_GAP - gap, maxf(18.0, height * 0.4) * dt)
+	global_position.y = Game.ground_height(global_position.x, global_position.z)
+
+
+## Gövde çarpışma kutularının bir noktaya en yakın uzaklığı
+func body_gap(p: Vector3) -> float:
+	var best := 1e9
+	for c in rig.colliders:
+		var body = c.get_meta("body") if c.has_meta("body") else null
+		if not (body is Node3D) or body.get_child_count() == 0 or not (body.get_child(0) is CollisionShape3D):
+			continue
+		var sh = body.get_child(0).shape
+		if not (sh is BoxShape3D):
+			continue
+		var l: Vector3 = body.global_transform.affine_inverse() * p
+		var h: Vector3 = sh.size * 0.5
+		var q := Vector3(clampf(l.x, -h.x, h.x), clampf(l.y, -h.y, h.y), clampf(l.z, -h.z, h.z))
+		best = minf(best, (body.global_transform * q).distance_to(p))
+	return best
+
+
 func _walk_to(p: Vector3, dt: float, mul: float) -> void:
 	var d = p - global_position
 	d.y = 0
@@ -436,7 +475,9 @@ func _begin(a: String, dur: float) -> void:
 			var tgt = pl0.global_position if pl0 else global_position + face_dir() * height
 			var dv = tgt - global_position
 			dv.y = 0
-			leap_to = global_position + dv.normalized() * maxf(dv.length() - height * 0.5, 0.0)
+			# iniş: gövdenin öne uzanan kısmı hedefe KEEP_GAP kalacak yere (dibine düşmez)
+			var reach := maxf(height * 0.5, Vector2(dv.x, dv.z).length() - body_gap(tgt + Vector3.UP) + KEEP_GAP)
+			leap_to = global_position + dv.normalized() * maxf(dv.length() - reach, 0.0)
 			Sfx.play("whoosh", global_position, 0.35)
 		"tail":
 			d = 2.0; rig.play_action("tail", d)
@@ -751,6 +792,8 @@ func _minions() -> void:
 
 # ------------------------------------------------------------------ boyun eğme / mühürleme
 func _subdue() -> void:
+	if rig:
+		rig.show_weak(true)   # mühür noktaları: boyun eğen canavarda belirir
 	subdued = true
 	subdued_t = 30.0 * (1.0 + LazyFx.g("Stats").skill(Game.profile, "fuin")) * load("res://scripts/combat/fx/shodai_kubikazari_fx.gd").hold_mult()
 	atk = ""
@@ -765,6 +808,8 @@ func _subdue() -> void:
 
 func _recover() -> void:
 	subdued = false
+	if rig:
+		rig.show_weak(false)
 	Interact.items.erase(seal_item)
 	seal_item = {}
 	hp = max_hp * 0.35

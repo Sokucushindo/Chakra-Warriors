@@ -54,7 +54,7 @@ static func refresh(pr: Dictionary) -> Array:
 			var t: Dictionary = tl[i]
 			Data.jutsu[id] = {"name": String(t["name"]), "cost": int(t.get("cost", 0)), "cd": float(t.get("cd", 6.0)), "element": "",
 				"category": "bijuu", "canon_rank": "S", "seals": [], "virtual": "bijuu:%d" % i,
-				"desc": "%s tekniği. Jinchūriki pelerini (%s) en az %s iken slottan kullanılır." % [String(BeastModels.INFO.get(bid, {}).get("name", bid)).split(" — ")[0], Keys.name("beast"), BeastCloak.level_name(BeastCloak.tech_need(i, BeastCloak.beast_tails(bid)))]}
+				"desc": "%s tekniği. Jinchūriki pelerini (%s) en az %s iken slottan kullanılır." % [String(BeastModels.INFO.get(bid, {}).get("name", bid)).split(" — ")[0], Keys.name("gates"), BeastCloak.level_name(BeastCloak.tech_need(i, BeastCloak.beast_tails(bid)))]}
 			out.append(id)
 		else:
 			Data.jutsu.erase(id)
@@ -172,7 +172,7 @@ static func cast(p: Player, jid: String) -> bool:
 		p.chakra -= KS.SELF_COST
 		p.combat.cooldowns[jid] = KS.SELF_CD
 		if not ek._ems():
-			ek.add_blind(0.03)   # Mangekyō bedeli (göz tekniğiyle aynı)
+			ek.add_blind(0.008)   # Mangekyō bedeli (göz tekniğiyle aynı)
 		Combat.popup_text(p.global_position + Vector3.UP * 2.4, "Kamui Kūkan", Color(0.75, 0.6, 0.95))
 		ks.enter_player("self")
 		return true
@@ -200,7 +200,7 @@ static func cast(p: Player, jid: String) -> bool:
 		p.chakra -= KAMUI_OUT_COST
 		p.combat.cooldowns[jid] = KAMUI_OUT_CD
 		if not eo._ems():
-			eo.add_blind(0.02)
+			eo.add_blind(0.005)
 		if p.combat:
 			p.combat.action = ""
 		return true
@@ -252,8 +252,8 @@ static func cast(p: Player, jid: String) -> bool:
 	if v.begins_with("bijuu:"):
 		var cl: BeastCloak = m.cloak
 		var i = int(v.substr(6))
-		if cl == null or cl.level <= 0:
-			Hud.msg("%s için önce chakra pelerinini aç (X)." % String(j["name"]), Color(1, 0.7, 0.4))
+		if cl == null or cl.tech_level() <= 0:
+			Hud.msg("%s için önce chakra pelerinini ya da canavarın chakra modunu aç (Tab > Modlar, [B])." % String(j["name"]), Color(1, 0.7, 0.4))
 			return true
 		cl._tech(i)
 		return true

@@ -65,8 +65,52 @@ func beasts() -> Dictionary:
 # ------------------------------------------------------------------ dinamik jinchūriki (köy taşıyıcıları, kaçaklar)
 func _new_host(id: String, vid: String, rogue := false) -> Dictionary:
 	var lv = randi_range(100, 140)   # kullanıcı: jinchūriki aşırı zayıftı (32-55) -> en az Güç 100
-	return {"name": "%s %s" % [HOST_FAMILY.pick_random(), HOST_GIVEN.pick_random()], "village": vid, "rogue": rogue, "level": lv,
-		"gender": ["m", "f"].pick_random()}
+	var h := {"name": "%s %s" % [HOST_FAMILY.pick_random(), HOST_GIVEN.pick_random()], "village": vid, "rogue": rogue, "level": lv,
+		"gender": ["m", "f"].pick_random(), "will": randf(), "since": Aging.clock(), "ctl_v": 2}
+	h["control"] = randf() < _control_chance(id, lv, float(h["will"]))
+	return h
+
+
+## Kontrol TAŞIYICININ başarısı, canavarın değil (2026-12-07 kullanıcı: "Bee'nin iyi olması diğer ninjaların Gyūki'yi kontrol
+## edebileceği anlamına gelmez" — kanon: Bee'den önceki Gyūki taşıyıcıları kontrolü kaybetti). Belirleyen: taşıyıcının gücü, kendi
+## iradesi (kişiye özgü "will" 0..1) ve canavarla geçirdiği yıllar (zamanla kontrolü kazanabilir: _host_train). Canavarın huyundan yalnız
+## kanonda insana açıkça düşman olan ikisi (Kurama, Shukaku) biraz zorlaştırır.
+const HOSTILE := {"kurama": 0.1, "shukaku": 0.1}
+
+
+func _control_chance(id: String, lv: int, will := 0.5) -> float:
+	return clampf(0.15 + (lv - 100) * 0.006 + will * 0.35 - float(HOSTILE.get(id, 0.0)), 0.03, 0.9)
+
+
+## Kontrolsüz taşıyıcı canavarıyla geçen her oyun yılında kontrolü kazanmayı dener (iradesi ve gücüyle)
+func _host_train() -> void:
+	for id in beasts():
+		var h: Dictionary = host_of(id)
+		if h.is_empty() or bool(h.get("control", false)):
+			continue
+		if not h.has("since"):
+			h["since"] = Aging.clock()
+		var yrs: float = (Aging.clock() - float(h.get("since_try", h["since"]))) / Aging.YEAR
+		if yrs < 1.0:
+			continue
+		h["since_try"] = Aging.clock()
+		var w: float = float(h.get("will", 0.5))
+		if randf() < 0.03 + w * 0.07 + (int(h.get("level", 100)) - 100) * 0.002 - float(HOSTILE.get(id, 0.0)) * 0.3:
+			h["control"] = true
+
+
+## Taşıyıcı canavarını tam kontrol ediyor mu (eski kayıtta alan yoksa addan sabit türetilir: her açılışta aynı)
+func host_controls(id: String, h: Dictionary) -> bool:
+	if h.is_empty():
+		return false
+	if not h.has("control") or int(h.get("ctl_v", 1)) < 2:
+		# eski kayıt (kontrol canavara göre atılmıştı): taşıyıcının kendisine göre bir kez yeniden belirlenir, addan sabit
+		var r := float(absi(hash(String(h.get("name", "")) + id)) % 1000) / 1000.0
+		if not h.has("will"):
+			h["will"] = float(absi(hash(String(h.get("name", "")) + "#will")) % 1000) / 1000.0
+		h["control"] = r < _control_chance(id, int(h.get("level", 100)), float(h["will"]))
+		h["ctl_v"] = 2
+	return bool(h["control"])
 
 
 ## Yeni ya da eski kayıt: inde duran canavarların bir kısmı köylerin taşıyıcılarına geçer (Kurama hep inde başlar — en büyük av)
@@ -183,8 +227,8 @@ func _host_events() -> void:
 		bs[id]["state"] = "wild"
 		bs[id].erase("host")
 		_news("SÖYLENTİ", "Kaçak jinchūriki %s avcı ninjalarca öldürüldü; %s serbest kalıp inine döndü." % [h["name"], _bname(id)])
-	elif not village_h.is_empty() and randf() < 0.08:   # kontrol kaybı: çok nadir
-		var id: String = village_h.pick_random()
+	elif not village_h.filter(func(i): return not host_controls(i, bs[i]["host"])).is_empty() and randf() < 0.08:   # kontrol kaybı: çok nadir; tam kontrollü taşıyıcıda olmaz
+		var id: String = village_h.filter(func(i): return not host_controls(i, bs[i]["host"])).pick_random()
 		var h: Dictionary = bs[id]["host"]
 		bs[id]["state"] = "wild"
 		bs[id].erase("host")
@@ -260,6 +304,13 @@ func trust(id := "") -> float:
 	return float(beasts().get(id, {}).get("trust", 0.0))
 
 
+## Oyuncu bu canavarın chakrasını iç dövüşte (zihin dünyası) kazanıp tam kontrolü aldı mı
+func bound(id := "") -> bool:
+	if id == "":
+		id = player_jinchuriki()
+	return id != "" and id == player_jinchuriki() and bool(beasts().get(id, {}).get("unbound", false))
+
+
 func add_trust(amount: float, id := "") -> void:
 	if id == "":
 		id = player_jinchuriki()
@@ -268,8 +319,50 @@ func add_trust(amount: float, id := "") -> void:
 	var b: Dictionary = beasts()[id]
 	var before = int(b["trust"]) / 10
 	b["trust"] = clampf(float(b["trust"]) + amount, 0.0, 100.0)
+	if amount > 0 and int(b["trust"]) >= 90 and before < 9 and bound(id):
+		Hud.banner("KUSURSUZ JINCHŪRIKI", "Canavarınla tam uyum: B basılı (savaşta) doğrudan Tam Dönüşüm, Sürüm 2'de kısmi dönüşüm, zor anda canavarın chakrası", Color(1, 0.75, 0.4))
 	if amount > 0 and int(b["trust"]) / 10 > before:
 		Hud.msg("%s ile bağın güçlendi (güven %d)" % [LazyFx.g("BeastModels").INFO.get(id, {}).get("name", id).split(" — ")[0], int(b["trust"])], Color(1, 0.75, 0.4))
+
+
+## Güven yaşanmışlıktan gelir (2026-12-08 kullanıcı: "konuş geç sistemi istemiyorum"): konuşma küçük ve seyrek; asıl güven pelerinle
+## birlikte savaşmak, canavarın chakrasıyla ölümden dönmek, görevler. Her canavar kendi huyuna göre tartar (kanon: Kurama insanlardan
+## nefret eder, laf onu yumuşatmaz; Shukaku yıkımı sever; Gyūki ve Saiken sohbet eder, Saiken kavgadan hoşlanmaz; Kokuō onurlu iş ister).
+const TASTE := {
+	#          konuşma  pelerinle öldürme  ölümden dönüş  görev
+	"kurama":   [0.3, 1.0, 1.4, 0.4],
+	"shukaku":  [0.4, 1.4, 1.0, 0.3],
+	"matatabi": [1.2, 0.8, 1.0, 1.0],
+	"isobu":    [0.6, 0.7, 1.2, 1.0],
+	"son_goku": [0.9, 1.0, 1.2, 1.2],
+	"kokuo":    [0.9, 0.7, 1.0, 1.4],
+	"saiken":   [1.5, 0.4, 1.0, 1.2],
+	"chomei":   [1.3, 0.9, 1.0, 1.0],
+	"gyuki":    [1.8, 1.0, 1.0, 0.9],
+}
+const LIVED := {"talk": [0, 2.0], "cloak_kill": [1, 0.6], "survive": [2, 3.0], "mission": [3, 0.6]}
+
+
+func lived_trust(ev: String, n := 1.0, id := "") -> void:
+	if id == "":
+		id = player_jinchuriki()
+	if id == "" or not LIVED.has(ev):
+		return
+	var tv: Array = TASTE.get(id, [1.0, 1.0, 1.0, 1.0])
+	add_trust(float(LIVED[ev][1]) * float(tv[int(LIVED[ev][0])]) * n, id)
+
+
+## Pelerin açıkken öldürmek canavarla birlikte savaşmaktır; can %25 altındayken pelerinle kazanmak "onun chakrasıyla hayatta kaldın"
+func on_kill(_e: Node) -> void:
+	var pl = Game.player
+	if pl == null or player_jinchuriki() == "":
+		return
+	var cl = pl.combat.modes.cloak if pl.combat and pl.combat.modes else null
+	if cl == null or int(cl.level) <= 0:
+		return
+	lived_trust("cloak_kill")
+	if pl.hp < pl.max_hp * 0.25:
+		lived_trust("survive")
 
 
 ## Canavarın chakrasından gelen kekkei genkai doğası (Rōshi'nin lavı Son Gokū'dan, Han'ın buharı Kokuō'dan)
@@ -292,8 +385,18 @@ func teach_beast_arts() -> void:
 		var lp = String(j.get("learn", ""))
 		if not lp.begins_with("beast:") or not lp.substr(6) in held() or int(pr["level"]) < int(j.get("level", 1)):
 			continue
+		if String(j.get("need", "")) == "kurama_bound" and not bound(lp.substr(6)):   # Kyūbi Chakra Modu: iç dövüşü kazanınca
+			continue
 		Progress.learn(jid, false)
 		Hud.msg("%s sana öğretti: %s" % [_bname(lp.substr(6)), String(j.get("name", jid))], LazyFx.g("BeastModels").INFO.get(lp.substr(6), {}).get("chakra", Color(1, 0.6, 0.3)))
+	# kanon: canavarının chakrasını ele geçiren jinchūriki Bijūdama'yı canavarından öğrenir (Bee → Naruto); kademe şartı tekniğin
+	# kendisinde ("beast": pelerin / Chakra / Bağ / Baryon modunda atılır — tam dönüşüm şart değil)
+	if Data.jutsu.has("bijudama") and not "bijudama" in pr.get("learned", []):
+		for bid in held():
+			if bid != "raiju" and bound(bid):
+				Progress.learn("bijudama", false)
+				Hud.msg("%s sana öğretti: %s (canavar modundayken yuvadan atılır)" % [_bname(bid), String(Data.jutsu["bijudama"].get("name", "Bijūdama"))], LazyFx.g("BeastModels").INFO.get(bid, {}).get("chakra", Color(1, 0.6, 0.3)))
+				break
 
 
 ## Doğuştan jinchūriki: yeni karakterin %1 ihtimalle bebekken içine bir canavar mühürlenmiştir (kanon: Naruto, Gaara, Yugito).
@@ -343,7 +446,7 @@ func birth_banner(id: String) -> void:
 		return
 	Sfx.play("seal", null, 0.6)
 	Hud.banner("JİNCHŪRİKİ OLARAK DOĞDUN!", "Doğduğun gece %s içine mühürlendi. Köylüler sana uzaktan bakıyor." % LazyFx.g("BeastModels").INFO[id]["name"], LazyFx.g("BeastModels").INFO[id]["chakra"])
-	Hud.msg("[X] chakra pelerini • [X] basılı: zihin dünyası", LazyFx.g("BeastModels").INFO[id]["chakra"], 6.0)
+	Hud.msg("Tab > Modlar: pelerini seç, [B] ile aç • mod kapalıyken [B] basılı: zihin dünyası", LazyFx.g("BeastModels").INFO[id]["chakra"], 6.0)
 
 
 func make_jinchuriki(id: String, quiet := false) -> void:
@@ -357,7 +460,7 @@ func make_jinchuriki(id: String, quiet := false) -> void:
 		pr["skills"].append("jinchuriki")
 	teach_beast_arts()
 	if not quiet:
-		Hud.banner("JİNCHŪRİKİ", "%s artık içinde mühürlü. [X] chakra pelerini • [X] basılı: zihin dünyası%s" % [LazyFx.g("BeastModels").INFO[id]["name"].split(" — ")[0], "  •  Tab > Kuyruklu Canavarlar: aktif olanı seç" if held().size() > 1 else ""], LazyFx.g("BeastModels").INFO[id]["chakra"])
+		Hud.banner("JİNCHŪRİKİ", "%s artık içinde mühürlü. [B] chakra pelerini (Tab > Modlar) • mod kapalıyken [B] basılı: zihin dünyası%s" % [LazyFx.g("BeastModels").INFO[id]["name"].split(" — ")[0], "  •  Tab > Kuyruklu Canavarlar: aktif olanı seç" if held().size() > 1 else ""], LazyFx.g("BeastModels").INFO[id]["chakra"])
 	jinchuriki_changed.emit(id)
 	Game.save_game()
 
@@ -396,6 +499,7 @@ func _process(dt: float) -> void:
 	if host_t <= 0.0:
 		host_t = HOST_EVENT_T * randf_range(0.7, 1.3)
 		_host_events()
+		_host_train()
 	_host_npcs()
 	var pp = Game.to_map(Game.player.global_position)
 	for id in LAIRS:
@@ -419,7 +523,7 @@ func _process(dt: float) -> void:
 	for k in md:
 		tot += int(md[k])
 	if last_missions >= 0 and tot > last_missions:
-		add_trust(2.0 * (tot - last_missions))
+		lived_trust("mission", float(tot - last_missions))
 	last_missions = tot
 
 
@@ -672,6 +776,14 @@ func _mind_guard() -> void:
 			Game.player.respawn(mind_return)   # hâlâ havada düşüyorsa (7000 m) zihne girdiği yere geri konur: dakikalarca düşüş / kilit yok
 		return
 	var lp: Vector3 = pp - mp
+	if mind.get("_arena") != null:   # kontrol dövüşünün geniş arenası (Mindscape.build_arena)
+		var al: Vector3 = pp - mind.arena_center()
+		if Vector2(al.x, al.z).length() < mind.ARENA_R * 8.0:
+			if al.y < -6.0:   # arenada zeminin altına düştü: arenaya geri (koridora değil)
+				var keep_hp: float = Game.player.hp
+				Game.player.respawn(Vector3(pp.x, mind.arena_center().y + 1.0, pp.z))
+				Game.player.hp = keep_hp
+			return
 	if lp.y < -6.0 or absf(lp.x) > 24.0 or lp.z > 68.0 or lp.z < -66.0:
 		Game.player.respawn(mind.spawn_point())
 
@@ -753,12 +865,12 @@ func _mind_dialog() -> void:
 	var b: Dictionary = beasts().get(id, {})
 	var tr = float(b.get("trust", 0.0))
 	var nm = LazyFx.g("BeastModels").INFO.get(id, {}).get("name", id).split(" — ")[0]
-	var slot = int(Time.get_unix_time_from_system() / 120.0)  # gerçek 2 dakikada bir konuşma bağı +10 artırır
+	var slot = int(Time.get_unix_time_from_system() / 1200.0)  # konuşma seyrek ve küçük (gerçek 20 dakikada bir); asıl güven yaşanmışlıktan
 	var opts = []
-	opts.append({"label": "Konuş", "tip": "Her konuşma güveni +10 artırır (2 dakikada bir)", "cb": func():
+	opts.append({"label": "Konuş", "tip": "Konuşmak bağı az güçlendirir. Asıl güven birlikte savaşmaktan, onun chakrasıyla hayatta kalmaktan ve görevlerden gelir.", "cb": func():
 		if int(b.get("last_talk", -1)) != slot:
 			b["last_talk"] = slot
-			add_trust(10.0, id)
+			lived_trust("talk", 1.0, id)
 		else:
 			Hud.msg("%s şimdilik konuşmak istemiyor (biraz sonra tekrar dene)" % nm, Color(0.9, 0.7, 0.5))
 		Hud.dialog(nm, LINES.get(id, LINES["kurama"]).pick_random() + "\n\n(Güven: %d/100)" % int(trust(id)), [])})
@@ -770,10 +882,17 @@ func _mind_dialog() -> void:
 		else:
 			add_trust(-3.0, id)
 			Hud.dialog(nm, "GRRRR! Bana emir veremezsin!", [])})
-	if tr >= 80.0 and not b.get("unbound", false):
-		opts.append({"label": "Mührü birlikte gevşet (tam kontrol)", "cb": func():
-			b["unbound"] = true
-			Hud.banner("TAM UYUM", "%s ile uyum sağlandı: tam dönüşüm artık kontrollü." % nm, Color(1, 0.7, 0.3))})
+	# tam kontrol konuşmayla verilmez (kanon: Naruto Karanlık Naruto'yu yener, Kurama'nın chakrasını kafesten çekip alır)
+	if not b.get("unbound", false):
+		var MB = load("res://scripts/world/mind_battle.gd")
+		var why: String = MB.can_try(id)
+		opts.append({"label": "Kontrol için savaş", "tip": "Kafesin ardındaki canavarla dövüş (Kurama'da önce kılığına girmiş nefretin), sonra chakrasını kafesten çek. Kaybedersen bir süre deneyemezsin.", "cb": func():
+			if why.begins_with("wait:"):
+				Hud.dialog(nm, "Hâlâ yaralısın... (%s dakika sonra tekrar dene)" % why.substr(5), [])
+				return
+			var mbn = MB.new()
+			mind.add_child(mbn)
+			mbn.start(id, mind)})
 	opts.append({"label": "Geri dön", "cb": func(): exit_mindscape()})
 	Hud.dialog(nm, "Kafesin ardından devasa gözler sana bakıyor. (Güven: %d/100)" % int(tr), opts)
 

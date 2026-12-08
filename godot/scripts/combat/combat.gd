@@ -81,6 +81,8 @@ func speed_dodge(target: Node, info: Dictionary) -> bool:
 		return true   # Mugen Kōgai: chakralı vuruş yutuldu
 	if target.has_meta("kuro_uke") and load("res://scripts/combat/fx/kurosawa_fx.gd").parry(target, info):
 		return true   # Kurosawa: Uke-kamae
+	if target.has_meta("rai_reflex") and LazyFx.g("RaitonFXC").reflex(target, info):
+		return true   # Raiton no Yoroi / Raiton Chakra Modu: refleks şimşek sıçraması
 	if not is_instance_valid(target) or int(target.get_meta("mikiri_n", 0)) <= 0 or float(target.get_meta("mikiri_t", 0.0)) < Game.now() or info.get("sure", false):
 		return false
 	target.set_meta("mikiri_n", int(target.get_meta("mikiri_n")) - 1)
@@ -898,7 +900,7 @@ func caught(n: Node, attacker: Node = null) -> bool:
 			return true
 	elif "state" in n and String(n.state) in ["attack", "cast", "throw", "hitstun", "knockdown", "charge"]:
 		return true
-	if attacker is Node3D and is_instance_valid(attacker) and n is Node3D and n.has_method("face_dir"):
+	if attacker is Node3D and is_instance_valid(attacker) and n is Node3D and n.has_method("face_dir") and not Eyes.byakugan_on(n):   # Byakugan 360° görür: arkadan yakalanmaz
 		var to_a: Vector3 = (attacker as Node3D).global_position - (n as Node3D).global_position
 		to_a.y = 0.0
 		if to_a.length() > 0.5 and n.face_dir().dot(to_a.normalized()) < -0.35:   # arkadan (~110°+)
@@ -968,6 +970,9 @@ func hostile(a: Node, b: Node) -> bool:
 func _hostile(a: Node, b: Node) -> bool:
 	if is_instance_valid(Ceremony.cur) and (a == Game.player or b == Game.player):
 		return false   # tören sahnesi sürerken kimse oyuncuyu hedef almaz (af töreninde av ninjaları, nöbetçiler)
+	# öfke krizi (kontrolü kaybeden jinchūriki): canavar herkese saldırır, dostlar dahil; onlar da kendini korur
+	if (a.has_meta("berserk") or b.has_meta("berserk")) and not (a is Prey or b is Prey):
+		return a.get("hp") != null and b.get("hp") != null
 	if a is Prey or b is Prey:   # av hayvanı: yalnız oyuncu (ve klonu / çağrısı) avlar; köy takımları, haydutlar karışmaz
 		var o = b if a is Prey else a
 		return o == Game.player or o is ShadowClone or (o is Summon and o.get("owner_f") == Game.player)
@@ -1054,8 +1059,21 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 			hits.append(f)
 			if inf.get("melee", false):
 				_lion_drain(attacker, f)
+				if attacker.has_meta("biju_mode"):
+					LazyFx.g("BijuModes").on_melee(attacker, f)   # kuyruklu chakra modunun vuruş mekaniği (oyuncu + NPC)
 				if attacker.has_meta("doku_n"):
 					load("res://scripts/combat/fx/doku_fx.gd").on_melee(attacker, f)
+				Eyes.juken_hit(attacker, f)   # Byakugan: tenketsu (oyuncu + NPC)
+				if attacker.has_meta("gyojin"):   # Samehada Yūgō: ısırık chakra emer + NPC can çalar (oyuncunun can çalması buff'ta)
+					var mc2 = f.get("max_chakra")
+					if mc2 != null and f.get("chakra") != null and attacker.get("chakra") != null:
+						var dr: float = minf(float(f.get("chakra")), float(mc2) * 0.06)
+						f.set("chakra", float(f.get("chakra")) - dr)
+						attacker.set("chakra", minf(float(attacker.get("max_chakra")), float(attacker.get("chakra")) + dr))
+					if not attacker is Player and attacker.get("hp") != null:
+						attacker.hp = minf(float(attacker.max_hp), float(attacker.hp) + float(inf.get("dmg", 0.0)) * 0.15)
+				if f.has_meta("rai_reflex"):
+					LazyFx.g("RaitonFXC").contact_shock(f, attacker)   # şimşek zırhına dokunan çarpılır
 	if attacker is Player:
 		for n in get_tree().get_nodes_in_group("ambient_team"):
 			if is_instance_valid(n) and not n.dead and capsule_hit(center, n, radius):

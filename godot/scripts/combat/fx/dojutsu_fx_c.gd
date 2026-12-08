@@ -1763,8 +1763,20 @@ static func tsukuyomi_mode(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 				if float(seen[id]) > 0.0:
 					Combat.popup_text(MsArts._chest(f) + Vector3.UP, "Tsukuyomi", Color(1.0, 0.4, 0.45))
 					_ring(Jutsu._ground(f.global_position) + Vector3.UP * 0.12, Vector3.UP, 0.3, 1.8, 0.6, Color(1.0, 0.75, 0.78), RED, false, 0.3, 0.8, Color(0.25, 0.0, 0.03))
-			if float(seen[id]) > 0.0:
-				f.apply_status("slow", 0.8), 0.0, 1.0, dur)
+			var gmf := float(seen[id])
+			if gmf > 0.0:
+				# 2026-12-08 kullanıcı: "düşmanı stunlamıyor hiçbir şey yapmıyor" — alana giren göz göze gelmeden genjutsuya düşer:
+				# ilk yakalanışta sersemler (zihin Tsukuyomi dünyasında), alanda kaldıkça zihni yıpranır (can + chakra), yavaşlar
+				if not seen.has(-id):
+					seen[-id] = true
+					f.apply_status("stun", 3.0 * gmf)
+					f.apply_status("fear", 4.0 * gmf)
+					if f.get("model"):
+						f.model.play("crouch", 0.1, 0.8)
+				f.apply_status("slow", 0.8)
+				f.hp = maxf(1.0, float(f.hp) - float(f.max_hp) * 0.02 * gmf)
+				if "chakra" in f:
+					f.chakra = maxf(0.0, float(f.chakra) - 2.0 * gmf), 0.0, 1.0, dur)
 	tw.tween_callback(disc.queue_free)
 
 

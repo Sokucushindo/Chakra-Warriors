@@ -806,6 +806,11 @@ func anbu_done(m: Dictionary, ok: bool) -> void:
 		Missions._rep(Progress.home(), 25)
 	Progress.promote(4)
 	LazyFx.g("Gear").grant(p(), "anbu_kurt")
+	var hq = LazyFx.g("Journal").goal_target("anbu")   # karargâhı hemen göster: ok oraya (sonra haritanın yer listesinde hep var)
+	if not hq.is_empty():
+		var hp3: Vector3 = hq["pos"]
+		p()["waypoint"] = [hp3.x, hp3.y, hp3.z, LazyFx.g("Lang").t("ANBU Karargâhı")]
+		p()["track"] = "waypoint"
 	LazyFx.g("Journal").add("ANBU maskesini taktın. Adın artık gölgelerde.", "milestone")
 	var t = "Maskeni tak. Artık bir ANBU'sun. ANBU Karargâhı'ndan özel görevler alabilirsin."
 	if f.get("root_reported", false):

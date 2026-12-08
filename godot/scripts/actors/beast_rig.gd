@@ -342,6 +342,7 @@ func _weak(parent: Node3D, pos: Vector3) -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(mi)
+	n.visible = false   # 2026-12-08 kullanıcı: alındaki sarı halka ne? -> yalnız canavar boyun eğince görünür (TailedBeast._subdue)
 	weak_points.append(n)
 
 

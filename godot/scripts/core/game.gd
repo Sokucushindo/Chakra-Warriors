@@ -2116,6 +2116,7 @@ func _migrate_jutsu_ids() -> void:
 	for i in slots.size():
 		var sj = _alias_end(al, String(slots[i]))
 		slots[i] = sj if Data.jutsu.has(sj) else ""
+	LazyFx.g("Modes").migrate_slots(profile)   # mod jutsuları yuvadan Modlar sekmesine
 	var inv: Dictionary = profile.get("inventory", {})
 	for k in inv.keys():   # klan tekniğine dönüşen jutsuların satılık parşömenleri kalktı
 		if String(k).begins_with("scroll_") and Data.jutsu.has(String(k).substr(7)) and not Data.items.has(k):

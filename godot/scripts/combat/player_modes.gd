@@ -32,6 +32,7 @@ var stone_t = 0.0           # taşa dönüşme süresi
 var sage_marks := {}
 var sage_mark_t = 0.0
 var gather_t = -1.0
+var mode_held := -1.0       # B basılı süresi (Modlar)
 var base_radius = 0.38
 var base_height = 1.8
 
@@ -81,16 +82,18 @@ func handle_input(e: InputEvent) -> bool:
 	if eyes and eyes.handle_input(e):
 		dojutsu = eyes.active
 		return true
-	if e.is_action_pressed("gates"):
-		next_gate()
+	if e.is_action_pressed("gates"):   # B: Modlar sekmesinde seçili mod (dokun: aç / kademe, basılı: kapat)
+		mode_held = 0.0
 		return true
-	if e.is_action_pressed("sage"):
-		toggle_sage()
+	if e.is_action_released("gates") and mode_held >= 0.0:
+		var h := mode_held
+		mode_held = -1.0
+		if h < 0.45:
+			LazyFx.g("Modes").tap()
 		return true
+	# 2026-12-08: X (pelerin) ve Z (Sennin) kalktı — ikisi de B'nin (Modlar) kopyasıydı; kademe atlama B'ye dokunarak,
+	# zihin dünyası / kusursuz jinchūriki doğrudan dönüşümü mod kapalıyken B basılı
 	if cloak and cloak.handle_input(e):
-		return true
-	if e.is_action_pressed("beast"):
-		beast_key()
 		return true
 	return false
 
@@ -439,6 +442,9 @@ func _enter_sage() -> void:
 	_set_aura("sage", fx["col"], 1.2)
 	if p.model.has_method("set_sage"):
 		p.model.set_sage(fx["visual"])
+		p.add_look_hook("sage", func(nm, _om):
+			if sage and nm.has_method("set_sage"):
+				nm.set_sage(fx["visual"]))
 	else:
 		p.model.set_eye_color(fx["col"])
 	Hud.banner(LazyFx.g("Contracts").DEFS.get(sage_kind, {}).get("sage_name", "SENNIN MODU").to_upper(), "%s (süresiz — kapatmak için tekrar bas)" % fx["desc"], fx["col"])
@@ -448,6 +454,7 @@ func _enter_sage() -> void:
 
 func _end_sage() -> void:
 	sage = false
+	p.remove_look_hook("sage")
 	Buffs.remove("sage")
 	_set_aura("sage", null)
 	if p.model.has_method("set_sage"):
@@ -521,7 +528,7 @@ func _train(dt: float) -> void:
 					Game.profile["skills"].append("sage")
 				if Data.jutsu.has("sennin_modo") and not "sennin_modo" in Game.profile["learned"]:
 					Progress.learn("sennin_modo", false)
-				Hud.banner(LazyFx.g("Contracts").DEFS[train_contract]["sage_name"].to_upper() + " AÇILDI", "[Z] ile doğa enerjisini kullan. Bilgeden sennin sanatlarını öğren.", Color(1, 0.75, 0.3))
+				Hud.banner(LazyFx.g("Contracts").DEFS[train_contract]["sage_name"].to_upper() + " AÇILDI", "Tab > Modlar'dan seç, [B] ile doğa enerjisini kullan. Bilgeden sennin sanatlarını öğren.", Color(1, 0.75, 0.3))
 				Sfx.play("levelup")
 				Game.save_game()
 		else:
@@ -548,6 +555,7 @@ func _stone_visual(on: bool) -> void:
 		p.model.anim.play()
 
 
+var _sense_t := 0.0
 func _sage_tick(dt: float) -> void:
 	if gather_t >= 0.0:
 		if p.velocity.length() > 1.0:
@@ -562,6 +570,12 @@ func _sage_tick(dt: float) -> void:
 		return
 	if not sage:
 		return
+	_sense_t -= dt
+	if _sense_t <= 0.0:   # kanon: Bilge Modu algısı, 60 m içindeki düşmanlar işaretlenir
+		_sense_t = 1.0
+		for e in LazyFx.g("PathJutsu").get_pinst().enemies_near(p, p.global_position, 60.0):
+			if e.has_method("apply_status"):
+				e.apply_status("marked", 1.3)
 	p.chakra = minf(p.max_chakra, p.chakra + (14.0 if sage_kind == "sümüklü" else 6.0) * dt)
 	if sage_kind == "yılan":
 		p.hp = minf(p.max_hp, p.hp + 6.0 * dt)
@@ -599,7 +613,7 @@ func beast_key() -> void:
 		Buffs.add("beast", 25.0, {"melee": 1.45, "speed": 1.2, "armor": 0.75, "jutsu": 1.15})
 		_set_aura("beast", Color(0.45, 0.75, 1.0), 1.8)
 		p.model.set_eye_color(Color(0.6, 0.9, 1.0))
-		Hud.banner("KUYRUKLU CANAVAR MODU", "Raijū'nun chakra pelerini! [X] = Canavar Bombası", Color(0.5, 0.8, 1))
+		Hud.banner("KUYRUKLU CANAVAR MODU", "Raijū'nun chakra pelerini!", Color(0.5, 0.8, 1))
 		Sfx.play("roar", p.global_position)
 		FX.ring(p.global_position + Vector3.UP * 0.3, Color(0.5, 0.8, 1.0), 14.0, 0.5)
 		if Game.world:
@@ -709,13 +723,13 @@ func on_player_hit(info: Dictionary) -> bool:
 	var heavy_hit = info.get("kind", "light") == "heavy"
 	# 2026-12-01 ölçüm ("%28 diyor, bir skill bile kaçmadı"): jutsu darbelerinin 2/3'ü ağır, Sharingan / Mangekyō ağırı hiç okumuyordu.
 	# Şimdi ağır darbe / jutsu: Ebedi tam şans, diğerleri yarı şans (düşman da aynı: Enemy.take_hit)
-	if eyes and randf() < (0.6 if predict else eyes.dodge_chance() * (0.5 if heavy_hit and not eyes.heavy_read() else 1.0)):
+	if eyes and randf() < (0.6 if predict else eyes.read_vs(info.get("attacker")) * (0.5 if heavy_hit and not eyes.heavy_read() else 1.0)):
 		var side = p.global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0)
 		p.global_position += side * 1.6
 		Combat.popup_text(p.global_position + Vector3.UP * 2.2, "Okundu!", Color(1, 0.4, 0.4))
 		FX.burst(p.global_position + Vector3.UP, {"amount": 10, "life": 0.3, "tex": FX.tex_spark, "size": 0.8, "vmin": 4, "vmax": 8, "colors": [Color(1, 0.4, 0.4, 0.9), Color(1, 0.2, 0.2, 0)]})
 		c.invuln = 0.3
-		if predict:
+		if predict or (info.get("melee", false) and randf() < 0.5):   # kanon: okunan yumruğun boşluğuna karşı vuruş (öngörüde her zaman)
 			eyes.counter_strike(info)
 		return true
 	return false
@@ -808,6 +822,17 @@ func _process(dt: float) -> void:
 			Hud.msg("Bedenin dayanamıyor! Kapılar kapandı.", Color(1, 0.5, 0.4))
 	_sage_tick(dt)
 	_stack_tick(dt)
+	if mode_held >= 0.0:
+		mode_held += dt
+		var M = LazyFx.g("Modes")
+		if mode_held >= 0.45 and M.any_on():
+			mode_held = -1.0
+			M.hold()
+		elif mode_held >= 1.0:
+			mode_held = -1.0
+			if cloak and cloak.beast_id() != "":
+				cloak.hold_closed()   # mod kapalı + basılı B: savaşta kusursuz jinchūriki tam dönüşüm, savaş dışında zihin dünyası
+	LazyFx.g("Modes").tick(dt)
 	if beast:
 		beast_t -= dt
 		if beast_t <= 0.0:

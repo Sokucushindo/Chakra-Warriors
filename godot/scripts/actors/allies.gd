@@ -1,8 +1,18 @@
 class_name ShadowClone
 extends Fighter
 ## Kage Bunshin: tek darbede kaybolan, en yakın düşmana saldıran klon.
+## 2026-12-08 kullanıcı: "bunshin jutsuları süreli olmasın, chakra yesin, chakra bitince veya düşman vurunca yok olsun; NPC için de,
+## hepsi için". Bütün klon türleri (Kage / element / kâğıt / decoy...) bu sınıftan doğar: süre yok; açık kaldıkça sahibinin
+## chakrasını klon başına saniyede eritir; sahibin chakrası biterse, sahibi ölürse ya da klon vurulursa dağılır.
+## Sahip doğuran kodda verilmediyse doğduğu yerin dibindeki aynı taraftan (klon olmayan) savaşçıdır.
 
-var life = 15.0
+const DRAIN_BASE := 1.2       # klon başına sn'de sabit chakra
+const DRAIN_FRAC := 0.008     # + azami chakranın bu kadarı
+
+var life = 15.0               # yalnız sahibi bulunamayan klonda yedek süre
+var owner_f: Node3D = null
+var timed := false            # klon olmayan kısa kopya (Suiton ayna yansıması): eski süreli davranış
+var _own_looked := false
 var tgt: Node3D = null
 var cd = 0.0
 
@@ -15,6 +25,21 @@ func _ready() -> void:
 	max_hp = 1.0
 	hp = 1.0
 	super._ready()
+
+
+func _find_owner() -> Node3D:
+	if team == "player" and is_instance_valid(Game.player) and Game.player.global_position.distance_to(global_position) < 25.0:
+		return Game.player
+	var best: Node3D = null
+	var bd := 25.0
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f == self or f is ShadowClone or f.get("team") != team or f.get("chakra") == null:
+			continue
+		var d: float = f.global_position.distance_to(global_position)
+		if d < bd:
+			bd = d
+			best = f
+	return best
 
 
 func take_hit(_info: Dictionary) -> void:
@@ -33,11 +58,27 @@ func vanish() -> void:
 func _physics_process(dt: float) -> void:
 	if Game.paused:
 		return
-	life -= dt
 	cd -= dt
-	if life <= 0.0:
-		vanish()
-		return
+	if not _own_looked:
+		_own_looked = true
+		if owner_f == null and not timed:
+			owner_f = _find_owner()
+	if owner_f != null:
+		if not is_instance_valid(owner_f) or (owner_f.has_method("is_dead") and owner_f.is_dead()):
+			vanish()
+			return
+		var ch = owner_f.get("chakra")
+		var mx = owner_f.get("max_chakra")
+		if ch != null and mx != null:
+			owner_f.set("chakra", maxf(0.0, float(ch) - (DRAIN_BASE + float(mx) * DRAIN_FRAC) * dt))
+			if float(owner_f.get("chakra")) <= 0.0:
+				vanish()
+				return
+	else:
+		life -= dt
+		if life <= 0.0:
+			vanish()
+			return
 	if tgt == null or not is_instance_valid(tgt) or tgt.is_dead():
 		tgt = Combat.nearest_enemy(self, 30.0)
 	if tgt:

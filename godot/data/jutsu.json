@@ -15814,7 +15814,8 @@
   "clan": "",
   "level": 28,
   "rank": 3,
-  "learn": "trainer:jonin",
+  "learn": "beast:kurama",
+  "need": "kurama_bound",
   "desc": "Canavar çakrasını tam kontrol ederek altın aura kazanmak.",
   "seals": [],
   "canon_rank": "S",
@@ -17974,6 +17975,7 @@
   "level": 28,
   "rank": 3,
   "learn": "sage:any",
+  "need": "rikudo",
   "desc": "Altı Yol gücüyle gerçek bilge modu; uçma, arayış topları.",
   "seals": [],
   "canon_rank": "S",
@@ -18003,6 +18005,7 @@
   "level": 28,
   "rank": 3,
   "learn": "sage:any",
+  "need": "rikudo",
   "desc": "Altı yol doğa enerjisi.",
   "seals": [],
   "canon_rank": "S",
@@ -18021,6 +18024,7 @@
  },
  "rikudo_no_yo_no_chikara": {
   "id": "rikudo_no_yo_no_chikara",
+  "need": "rikudo_mode",
   "name": "Rikudō no Yō no Chikara",
   "name_en": "Six Paths Yang Power",
   "cost": 60,
@@ -18050,6 +18054,7 @@
  },
  "rikudo_no_in_no_chikara": {
   "id": "rikudo_no_in_no_chikara",
+  "need": "rikudo_mode",
   "name": "Rikudō no In no Chikara",
   "name_en": "Six Paths Yin Power",
   "cost": 72,
@@ -19697,7 +19702,7 @@
   "kinjutsu": false,
   "series": "Naruto Shippūden",
   "meaning": "Arayış Topu",
-  "need": "sage"
+  "need": "rikudo_mode"
  },
  "tsukuyomi": {
   "id": "tsukuyomi",
@@ -22027,7 +22032,7 @@
   "kinjutsu": false,
   "series": "Naruto Shippūden",
   "meaning": "Arayış Şemsiyesi",
-  "need": "sage"
+  "need": "rikudo_mode"
  },
  "suiton_homatsu_rappa": {
   "id": "suiton_homatsu_rappa",
@@ -31429,7 +31434,7 @@
   "dmg_k": 0.32,
   "category": "senjutsu",
   "shape": "projectile",
-  "need": "sage",
+  "need": "rikudo_mode",
   "meaning": "Altı Yol Dev Rasenshuriken"
  },
  "kazanami": {
@@ -38201,7 +38206,7 @@
   "kinjutsu": false,
   "series": "Naruto Shippūden",
   "meaning": "Arayış: Kurtaran Işık",
-  "need": "sage"
+  "need": "rikudo_mode"
  },
  "zangetsu": {
   "id": "zangetsu",

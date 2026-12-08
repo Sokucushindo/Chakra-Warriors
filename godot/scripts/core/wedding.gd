@@ -67,11 +67,22 @@ static func plan(id: String) -> bool:
 			pt = Exams.find_point(["training"], home)
 	if pt == Vector3.ZERO or pt.distance_to(Game.player.global_position) > 2500.0:
 		pt = Game.player.global_position
-	pt = Missions.open_ground(pt + Vector3(22, 0, 22), 60.0)
+	pt = flat_site(pt + Vector3(22, 0, 22))
 	var mp = Game.to_map(pt)
-	pr()["wedding"] = {"id": id, "pos": [mp.x, mp.y]}
+	pr()["wedding"] = {"id": id, "pos": [mp.x, mp.y], "flat": true}
 	mark()
 	return true
+
+
+## Tören alanı (2026-12-07 kullanıcı: düğün Hokage kayalığının eteğine kurulmuş, yol ve konuklar kayaya tırmanıyordu):
+## sahne + yol + konuk sıraları ~18x22 m'nin TAMAMI denetlenir — yalnız orta nokta değil:
+##   düz (yükseklik farkı <= 1.2 m), her ızgara noktası açık zemin (bina / çatı / duvar / kaya / ağaç gövdesi yok), su yok
+static func is_flat(q: Vector3) -> bool:
+	return Missions.site_score(q, 12.0) <= 1.2
+
+
+static func flat_site(base: Vector3) -> Vector3:
+	return Missions.ceremony_site(base, 12.0)
 
 
 static func mark() -> void:
@@ -89,6 +100,15 @@ static func tick(_dt: float) -> void:
 	if Interiors.inst and Interiors.inst.inside != "":
 		return
 	var p = site()
+	if p != Vector3.INF and not bool(pr()["wedding"].get("flat", false)):
+		# eski kayıt: yamaca kurulmuş tören alanı en yakın düz yere taşınır
+		pr()["wedding"]["flat"] = true
+		if not is_flat(p):
+			var q = flat_site(p)
+			var mp = Game.to_map(q)
+			pr()["wedding"]["pos"] = [mp.x, mp.y]
+			mark()
+			return
 	if p == Vector3.INF or p.distance_to(Game.player.global_position) > 130.0:
 		return
 	var w = Wedding.new()
@@ -582,7 +602,7 @@ func _run() -> void:
 	drum_on = true
 	_pose(drummer, "drum", {"anim": "idle"})
 	_say(officiant, "Herkes yerini alsın. Tören başlıyor.", 3.5)
-	Sfx.play("crowd", c, 0.5)
+	# Shinto töreni sessiz başlar: yalnız davul (eskiden kalabalık sesi yarı hızda çalıyordu = böğürme, 2026-12-07 kullanıcı)
 	focus = pl
 	await _go_w(pl, P(0, 12.5), 1.6)
 	await _wait(0.4)
@@ -639,8 +659,7 @@ func _run() -> void:
 	_say(officiant, "%s adına sizi evli ilan ediyorum!" % vname, 4.0)
 	# kutlama: sarılma, alkış, yaprak sağanağı
 	petals.amount = 260
-	Sfx.play("crowd", c, 1.0)
-	Sfx.play("levelup", c, 0.6)
+	Sfx.play("applause", c, 1.0, 1.3)   # konukların alkışı (normal hızda; yarım hız böğürme gibi duyuluyordu)
 	drum_on = true
 	_pose(drummer, "drum", {"anim": "idle"})
 	for i in guests.size():

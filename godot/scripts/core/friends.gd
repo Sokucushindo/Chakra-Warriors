@@ -1174,8 +1174,10 @@ static func arch(f: Dictionary) -> Dictionary:
 		a["medic"] = true
 	a["xp"] = 0
 	a["ryo"] = 0
-	var L: Dictionary = a["look"]
-	L.merge(look_of(f), true)
+	# 2026-12-08 Discord: "chūnin / jōnin takıma girince kıyafet rengi değişiyor" — kayıtlı görünüş arketipin rastgele görünüşünün
+	# üstüne yazılıyordu; kayıtta olmayan parçalar (şapka, atkı, palto, renkler) her çağrıda rastgele kalıyordu. Sokaktaki gibi yalnız kendi kaydı.
+	var L: Dictionary = look_of(f)
+	a["look"] = L
 	L["keep_hair"] = true   # tanıdık: yanındaki saçı portresindeki / ilk tanıştığın saçla aynı (rastgele saç ikamesi yok)
 	var hi = Progress.home_info()
 	L["band"] = hi["band"]

@@ -163,3 +163,131 @@ static func crater(g: Vector3, R: float) -> void:
 static func shock(pt: Vector3, s: float) -> void:
 	BeastFX._parts(pt, _spark(), 14, 0.35, 4.0 * s, 9.0 * s, Vector3.UP, 180.0, Vector3.ZERO, 0.6 * s, 1.2 * s, 0.4 * s, true)
 	BeastFX._light(pt, Color(0.6, 0.8, 1.0), 6.0, 8.0 * s, 0.25)
+
+
+# ------------------------------------------------------------------ Shinju no Ne + Jūbi Gōwan (2026-12-08)
+## Shinju kökü (kanon: Shinju'nun kökleri müttefik ordusunu sarıp chakrasını emer): soluk gri-kahve kabuk, boyuna lif çizgileri,
+## yerden fışkırıp hedefe doğru yay çizerek büyür (grow 0..1 = kökün ne kadarı görünür), sonra kuruyup çöker
+const _ROOT := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float grow = 0.0;
+uniform float wither = 0.0;
+void fragment() {
+	if (UV.y > grow) discard;
+	float fib = 0.5 + 0.5 * sin(UV.x * 6.28318 * 7.0 + sin(UV.y * 40.0) * 0.6);
+	vec3 bark = mix(vec3(0.26, 0.2, 0.15), vec3(0.38, 0.31, 0.24), smoothstep(0.2, 0.9, fib)) * (0.85 + 0.3 * fract(sin(floor(UV.y * 60.0) * 12.9898) * 43758.5));
+	bark = mix(bark, vec3(0.2, 0.17, 0.15), wither);
+	ALBEDO = bark;
+	ROUGHNESS = 0.95;
+}
+"""
+
+
+static func _tube(pts: Array, r0: float, r1: float, ring := 8) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := pts.size()
+	var rows := []
+	for i in n:
+		var t := float(i) / float(n - 1)
+		var a: Vector3 = pts[maxi(0, i - 1)]
+		var b: Vector3 = pts[mini(n - 1, i + 1)]
+		var tg := (b - a).normalized()
+		var nn := tg.cross(Vector3.UP if absf(tg.y) < 0.9 else Vector3.RIGHT).normalized()
+		var bb := tg.cross(nn).normalized()
+		var r := (lerpf(r0, r1, t) + 0.01) * (1.0 + 0.22 * sin(t * 37.0 + r0 * 11.0) * sin(t * 13.0))   # boğumlu
+		var row := []
+		for k in ring + 1:
+			var an := TAU * float(k) / ring
+			var d: Vector3 = nn * cos(an) + bb * sin(an)
+			row.append([pts[i] + d * r, d, Vector2(float(k) / ring, t)])
+		rows.append(row)
+	for i in n - 1:
+		for k in ring:
+			var q = [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]]
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(q[idx][1])
+				st.set_uv(q[idx][2])
+				st.add_vertex(q[idx][0])
+	return st.commit()
+
+
+## from (yer) -> to (hedefin beli) arası kök: yerden kalkar, yay çizer, sonunda hedefin çevresine iki tur sarılır.
+## grow_t sn'de büyür, hold sn durur, sonra kurur. Döner: kök düğümü
+static func root(from: Vector3, to: Vector3, r: float, grow_t: float, hold: float) -> MeshInstance3D:
+	var pts := []
+	var mid := from.lerp(to, 0.5) + Vector3.UP * (from.distance_to(to) * 0.18 + 1.0)
+	var side := (to - from).cross(Vector3.UP).normalized()
+	for i in 17:
+		var u := float(i) / 16.0
+		var p := from.lerp(mid, u).lerp(mid.lerp(to, u), u)
+		p += side * sin(u * PI * 2.0) * 0.6
+		pts.append(p)
+	for i in 1 + 30:   # sarılma: hedef çevresinde aşağıdan yukarı iki tur
+		var u := float(i) / 30.0
+		var an := u * TAU * 2.0
+		pts.append(to + Vector3(cos(an) * 0.55, -0.6 + u * 1.3, sin(an) * 0.55))
+	var mi := MeshInstance3D.new()
+	mi.mesh = _tube(pts, r, r * 0.3, 10)
+	var m := ShaderMaterial.new()
+	m.shader = BeastFX._shader("jubi_root", _ROOT)
+	mi.material_override = m
+	if not BeastFX._add(mi, Vector3.ZERO):
+		return null
+	mi.global_position = Vector3.ZERO
+	var tw := mi.create_tween()
+	tw.tween_method(func(x: float): m.set_shader_parameter("grow", x), 0.0, 1.0, grow_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(hold)
+	tw.tween_method(func(x: float): m.set_shader_parameter("wither", x), 0.0, 1.0, 0.4)
+	tw.tween_method(func(x: float): m.set_shader_parameter("grow", x), 1.0, 0.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
+	# kökün çıktığı yerde toprak kalkar
+	BeastFX._parts(from, _rock(), 4, 0.8, 3.0, 6.0, Vector3.UP, 50.0, Vector3(0, -22, 0), 0.15, 0.3, 0.4, false, [[0.0, 1.0], [0.85, 1.0], [1.0, 0.0]])
+	return mi
+
+
+## On Kuyruk kolu (kanon: dev, soluk gri-mor, kalın ön kol, üç kalın pençe): gökten iner, yumruk yere çakılır
+static func arm(at: Vector3, s: float, fall_t: float, hold: float) -> void:
+	var L := 11.0 * s
+	var pts := []
+	for i in 9:
+		var u := float(i) / 8.0
+		pts.append(Vector3(sin(u * 1.3) * 0.6 * s, L * (1.0 - u), cos(u * 2.0) * 0.4 * s))
+	var root_n := Node3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.62, 0.6, 0.68)
+	mat.roughness = 0.9
+	var fore := MeshInstance3D.new()
+	fore.mesh = _tube(pts, 1.6 * s, 1.0 * s, 12)
+	fore.material_override = mat
+	root_n.add_child(fore)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.18, 0.16, 0.2)
+	for k in 3:   # pençeler: yumruğun altından yere doğru kıvrılan kalın tırnaklar
+		var an := (k - 1) * 0.55
+		var c0 := Vector3(sin(an) * 0.9 * s, 0.3 * s, cos(an) * 0.9 * s)
+		var cp := [c0, c0 + Vector3(sin(an), -0.4, cos(an)) * 0.9 * s, c0 + Vector3(sin(an) * 1.2, -1.4, cos(an) * 1.2) * s]
+		var cl := MeshInstance3D.new()
+		cl.mesh = _tube(cp, 0.45 * s, 0.05 * s, 8)
+		cl.material_override = dark
+		root_n.add_child(cl)
+	# koyu damar çizgileri (On Kuyruk derisinin sırtlarındaki kabarık damarlar)
+	for k in 4:
+		var an2 := TAU * k / 4.0 + 0.4
+		var vp := []
+		for i in 7:
+			var u := float(i) / 6.0
+			vp.append(Vector3(cos(an2 + u * 0.8) * 1.45 * s, L * 0.9 * (1.0 - u) + 0.6 * s, sin(an2 + u * 0.8) * 1.45 * s))
+		var vn := MeshInstance3D.new()
+		vn.mesh = _tube(vp, 0.16 * s, 0.1 * s, 6)
+		vn.material_override = dark
+		root_n.add_child(vn)
+	if not BeastFX._add(root_n, at + Vector3.UP * L * 1.6):
+		return
+	root_n.rotation = Vector3(randf_range(-0.45, -0.3), randf() * TAU, 0.0)   # eğik iner (gökten çapraz yumruk)
+	var tw := root_n.create_tween()
+	tw.tween_property(root_n, "global_position", at, fall_t).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.tween_interval(hold)
+	tw.tween_property(root_n, "global_position", at + Vector3.DOWN * L * 0.9, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(root_n.queue_free)

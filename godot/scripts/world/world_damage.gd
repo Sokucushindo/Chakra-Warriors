@@ -78,7 +78,9 @@ func impact(pos: Vector3, radius: float, info: Dictionary, normal := Vector3.ZER
 		return
 	# ağaçlar devrilmez (oyuncu isteği); ateş yakıp kül eder, rüzgâr eğer
 	_hit_trees(pos, radius, fire, wind, force, dmg)
+	_atk = info.get("attacker")
 	_hit_houses(pos, radius, fire, force, dmg)
+	_atk = null
 	if fire and normal != Vector3.ZERO and absf(normal.y) < 0.6:
 		_wall_scorch(pos, normal, clampf(radius * 1.4, 1.5, 5.0))
 
@@ -467,6 +469,8 @@ func _houses_near(pos: Vector3, reach: float) -> Array:
 					out.append(rec)
 			if alive.size() != lst.size():
 				hgrid[k] = alive
+	if not out.is_empty():
+		HouseKit.ensure()   # pişmiş köyden yüklenince şablonlar kurulmamış olabilir (yıkım görüntüsü şablondan)
 	return out
 
 
@@ -545,11 +549,48 @@ func _hit_houses(pos: Vector3, radius: float, fire: bool, force: float, dmg: flo
 				_ignite_house(rec)
 		elif force >= 46.0 and not _protected(rec):
 			_collapse(rec, pos, false)
+			_blame(rec)
 		elif force >= 20.0:
 			# sarsıntı: toz ve kiremit dökülür
 			var top = rec["pos"] + Vector3.UP * HouseKit.templates[rec["ti"]]["h"] * float(rec["scale"])
 			VFX.debris(top, rec["roof"].darkened(0.2), 6, 6.0, 0.3)
 			FX.dust(Vector3(pos.x, rec["pos"].y, pos.z), 1.2)
+
+
+var _atk = null   # o anki darbenin sahibi (impact -> _hit_houses)
+
+
+## Köyde bina yıkan aranan kişinin (Bingo kaydı) suçu kayda girer, en ağır suç başa (Discord 23shot: köyü iki kez
+## havaya uçuran kaçak "kervan soyar" diye görünüyordu). Aynı köy tek satır, sayaçla.
+func _blame(rec: Dictionary) -> void:
+	var a = _atk
+	if not (a is Node) or not is_instance_valid(a) or not a.has_meta("bingo_id"):
+		return
+	var vid := VillageFall.vid_at(rec["pos"], 1.1)
+	if vid == "":
+		return
+	var key := "%d|%s" % [int(a.get_meta("bingo_id")), vid]
+	if float(_blamed.get(key, -99.0)) > _now - 60.0:
+		return   # aynı saldırının yıktığı her ev ayrı sayılmaz: 60 sn içinde tek olay
+	_blamed[key] = _now
+	for be in Missions._bingo()["list"]:
+		if int(be["id"]) != int(a.get_meta("bingo_id")):
+			continue
+		var vn := String(Game.village(vid).get("name", vid))
+		var n := int(be.get("razed", {}).get(vid, 0)) + 1
+		if not be.has("razed"):
+			be["razed"] = {}
+		be["razed"][vid] = n
+		var cr: Array = be.get("crimes", [])
+		var head := "%s köyünde binaları yıktı" % vn
+		for i in range(cr.size() - 1, -1, -1):
+			if String(cr[i]).begins_with(head):
+				cr.remove_at(i)
+		cr.insert(0, head if n == 1 else "%s köyünde binaları yıktı (%d kez)" % [vn, n])
+		be["crimes"] = cr
+		be["bounty"] = int(be.get("bounty", 0)) + 5000
+		return
+var _blamed := {}
 
 
 ## Dükkân, ev, görev yeri gibi girilebilen/etkileşimli binalar yıkılmaz (yalnız yanar ve kararır)

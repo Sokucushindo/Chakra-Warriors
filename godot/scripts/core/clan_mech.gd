@@ -139,7 +139,8 @@ static func water_near(pos: Vector3, r := 9.0) -> bool:
 			return true
 	for k in 9:
 		var q = pos if k == 8 else pos + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * r
-		if Game.terrain_height(q.x, q.z) < -0.3:
+		var tq: float = Game.terrain_height(q.x, q.z)
+		if tq < -0.3 or Game.water_level(q.x, q.z, tq) > tq + 0.1:
 			return true
 	return false
 
@@ -147,7 +148,9 @@ static func water_near(pos: Vector3, r := 9.0) -> bool:
 ## Hōzuki suyu dolar: suyun içinde/üstünde hızla, yağmurda orta, sırtta matara taşırken yavaş (yudumlar)
 static func su_refill(pos: Vector3, swimming: bool, has_flask: bool) -> float:
 	var r = 0.0
-	if swimming or Game.terrain_height(pos.x, pos.z) < -0.3:
+	var terr: float = Game.terrain_height(pos.x, pos.z)
+	var wl: float = Game.water_level(pos.x, pos.z, terr)   # köy havuzu / kanal / gölet yüzeyleri dahil (yalnız deniz değil)
+	if swimming or terr < -0.3 or (wl > terr + 0.1 and pos.y < wl + 1.2):   # suyun içinde ya da üstünde (su üstü yürüme)
 		r = 25.0
 	elif Game.world and Game.world.env and String(Game.world.env.weather) == "yağmur":
 		r = 6.0
