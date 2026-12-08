@@ -1060,7 +1060,7 @@ static func chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	L.dust_ring(g, 0.4, 3.0, 0.6)
 	L.ground_arcs(g, 2.0, 0.6, RAIKAGE, 8)
 	if c is Player:
-		Buffs.add("raiton_chakura_modo", D, {"speed": 1.3, "melee": 1.25, "armor": 0.9})
+		Buffs.add("raiton_chakura_modo", D, {"speed": 1.3, "melee": 1.25, "armor": 0.9, "_desc": "refleks şimşek kaçışı, sana vuranı çarpar"})
 	elif c.has_method("add_buff"):
 		c.add_buff("raiton_chakura_modo", D, {"speed": 1.3, "melee": 1.25, "armor": 0.9})
 	c.set_meta("rai_reflex", 0.3)

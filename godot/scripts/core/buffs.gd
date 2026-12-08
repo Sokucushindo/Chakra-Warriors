@@ -55,7 +55,7 @@ const NAMES := {"ev_yemegi": "Ev Yemeği", "dinlenmis": "Dinlenmiş", "inochi_ka
 	"yoton_yoroi": "Lav Zırhı", "hane": "Kanat Hızı", "shindenshin_no_jin": "Zihin Ağı", "bubun_baika": "Kısmi Genişleme", "cho_baika": "Süper Genişleme",
 	"karori": "Kalori Kontrolü", "cho_modo": "Kelebek Modu", "shikyaku": "Dört Ayak", "karamatsu": "Kemik Kalkanı", "gosuiwan": "Güçlü Kol",
 	"henge_ash": "Kül Örtüsü", "hien": "Uçan Kırlangıç", "sameodori": "Köpekbalığı Dansı", "suna_no_yoroi": "Kum Zırhı", "sabaku_arashi": "Kum Fırtınası",
-	"kakogan": "Dev Yumruk", "koka": "Sertleşme", "eyes": "Dōjutsu", "susanoo": "Susanoo", "nakil": "Göz Nakli (iyileşme)", "raiton_armor": "Yıldırım Zırhı",
+	"kakogan": "Dev Yumruk", "koka": "Sertleşme", "eyes": "Dōjutsu", "susanoo": "Susanoo", "nakil": "Göz Nakli (iyileşme)", "raiton_armor": "Yıldırım Zırhı", "mode_tired": "Mod bitkinliği", "raiton_chakura_modo": "Raiton Chakra Modu",
 	"henge": "Henge", "baika": "Genişleme", "bone_armor": "Kemik Zırhı", "suika": "Su Beden (Suika)", "kirigakure": "Sis Gizlenmesi", "entenka": "Ateş Kalkanı",
 	"kusanagi": "Kusanagi", "juin1": "Lanetli Mühür I", "juin2": "Lanetli Mühür II", "hakuja": "Ak Yılan Sennin Modu", "yamata": "Sekiz Başlı Yılan",
 	"gates": "Sekiz Kapı", "sage": "Sennin Modu", "susanoo_shield": "Susanoo Kalkanı", "uzmanlik": "Uzmanlık", "pill": "Asker Hapı", "shrine": "Tapınak Lütfu",

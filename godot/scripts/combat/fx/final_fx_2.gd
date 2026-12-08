@@ -2036,7 +2036,9 @@ static func hakuja_sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	# bırakıp kurtulur. NPC de aynı
 	var hmods := {"melee": 1.45, "speed": 1.15, "armor": 0.92, "jutsu": 1.3}
 	if c is Player:
-		Buffs.add("hakuja", dur, hmods)
+		var pm := hmods.duplicate()
+		pm["_desc"] = "canın %30'un altına inince bir kez Muki Tensei ile yenilenirsin"
+		Buffs.add("hakuja", dur, pm)
 	elif c.has_method("add_buff"):
 		c.add_buff("hakuja", dur, hmods)
 	var shed := {"used": false}

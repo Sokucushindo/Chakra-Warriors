@@ -607,6 +607,16 @@ func ensure_rank_outfit() -> void:
 				G.grant(pr, ("set_%s_jonin" % home()) if jon else own, "set" if cur in ["set_chunin", "set_jonin"] else "")
 				if Game.player and is_instance_valid(Game.player):
 					Game.player.rebuild_model()
+	# eski kayıt: Konoha tasarımlı genel ANBU takımı verilmiş başka köy ANBU'su -> köyünün kendi ANBU takımı (giyiliyse değişir)
+	if rk >= 4 and not pr["flags"].has("anbu_village_fix"):
+		pr["flags"]["anbu_village_fix"] = true
+		var G2 = LazyFx.g("Gear")
+		var aset: String = G2.anbu_set_of(home())
+		if aset != "set_anbu" and "set_anbu" in G2.owned_ids(pr) and not aset in G2.owned_ids(pr):
+			var wearing: bool = String(G2.equipped(pr, "set").get("id", "")) == "set_anbu"
+			G2.grant(pr, aset, "set" if wearing else "")
+			if wearing and Game.player and is_instance_valid(Game.player):
+				Game.player.rebuild_model()
 	if rk < 2 or rk > 4 or pr["flags"].has("rank_outfit_%d" % rk):
 		return
 	match rk:
@@ -615,7 +625,7 @@ func ensure_rank_outfit() -> void:
 		3:
 			_rank_set("set_%s_jonin" % home(), _uniform_or("set_jonin"))
 		4:
-			_rank_set("set_anbu", "set_anbu")
+			_rank_set(LazyFx.g("Gear").anbu_set_of(home()), "set_anbu")
 
 
 ## Köye özel rütbe seti yoksa: Konoha genel seti alır, küçük köy kendi üniformasını (Kusa ninjasına Konoha chūnin takımı veriliyordu),
@@ -657,7 +667,7 @@ func promote(rank: int) -> void:
 			_rank_set("set_%s_jonin" % home(), _uniform_or("set_jonin"))
 			PupilSquad.form.call_deferred(true)   # jōnin hoca: köy sana üç genin verir
 		4:
-			_rank_set("set_anbu", "set_anbu")
+			_rank_set(LazyFx.g("Gear").anbu_set_of(home()), "set_anbu")
 		5:
 			Hud.msg("Kage adaylığın resmen ilan edildi.", Color(1, 0.85, 0.5))
 		6:

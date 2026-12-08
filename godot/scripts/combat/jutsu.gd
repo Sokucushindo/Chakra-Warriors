@@ -734,7 +734,7 @@ func j_raiton_armor(c: Node3D, _t: Node3D) -> void:
 	var MD = LazyFx.g("Modes")
 	var D: float = MD.mode_s("raiton_armor")
 	if c is Player:
-		Buffs.add("raiton_armor", D, {"speed": 1.18, "melee": 1.2, "armor": 0.8})
+		Buffs.add("raiton_armor", D, {"speed": 1.18, "melee": 1.2, "armor": 0.8, "_desc": "refleks şimşek kaçışı, sana vuranı çarpar"})
 	elif c.has_method("add_buff"):
 		c.add_buff("raiton_armor", D, {"speed": 1.18, "melee": 1.2, "armor": 0.8})
 	c.set_meta("rai_reflex", 0.35)   # kanon: sinir hızlanması -> refleks kaçış + dokunanı çarpar (RaitonFXC.reflex)

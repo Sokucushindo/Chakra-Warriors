@@ -1890,7 +1890,7 @@ static func hoshigaki_gyojin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		tw.tween_property(tail, "rotation", base_rot + Vector3(0, 0.35, 0), 0.4).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(tail, "rotation", base_rot - Vector3(0, 0.35, 0), 0.4).set_trans(Tween.TRANS_SINE)
 	if c is Player:
-		Buffs.add("gyojin", LazyFx.g("Modes").mode_s("gyojin"), {"melee": 1.4, "speed": 1.18, "armor": 0.7, "lifesteal": 0.15, "_name": "Samehada Yūgō", "_desc": "köpekbalığı-insan: ısırık can çalar"})
+		Buffs.add("gyojin", LazyFx.g("Modes").mode_s("gyojin"), {"melee": 1.4, "speed": 1.18, "armor": 0.7, "lifesteal": 0.15, "_name": "Samehada Yūgō", "_desc": "köpekbalığı-insan: ısırık can ve chakra çalar, suda çok hızlı"})
 	elif c.has_method("add_buff"):
 		c.add_buff("gyojin", LazyFx.g("Modes").mode_s("gyojin"), {"melee": 1.4, "speed": 1.18, "armor": 0.7})
 	c.set_meta("gyojin", true)   # Combat.hit_sphere: Samehada ısırığı chakra emer (oyuncu + NPC)

@@ -9,7 +9,7 @@ extends RefCounted
 ## Kayıt: Game.profile["fall"] = {vid: {kage, kills, down, t, zone, rebuilt, clans: [ad...], founder}}
 
 const NEED := 30            # Kage'den sonra köyde öldürülmesi gereken kişi
-const COST := 50000         # yeniden kurma bedeli (Ryō)
+const COST := 1000000       # yeniden kurma bedeli (Ryō; 2026-12-09 kullanıcı: 1M)
 const REBUILD := 450.0      # yeniden kurulma süresi (dünya saati sn; 450 = 1 yıl)
 const NPC_REGROW := 900.0   # başkasının yok ettiği köy: sen kurmazsan sağ kalanlar 2 yıl sonra kendileri kurmaya başlar (kanon: Konoha)
 const PRE := ["Aka", "Shiro", "Kuro", "Mizu", "Hoshi", "Kaze", "Tsuki", "Yama", "Hana", "Ishi", "Take", "Mori", "Ao", "Kita", "Fuyu", "Asa", "Yoru", "Kawa", "Sora", "Toki"]

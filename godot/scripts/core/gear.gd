@@ -1860,6 +1860,14 @@ static func preview_set_look(L: Dictionary, sid: String) -> void:
 				L["acc"] = c1
 
 
+## Köyün kendi ANBU takımı (Discord Regulus 2026-12-09: Oto ANBU'suna Konoha tasarımı veriliyordu); yoksa genel takım
+static func anbu_set_of(vid: String) -> String:
+	for k in ANBU_VID:
+		if String(ANBU_VID[k]) == vid and String(k).begins_with("set_anbu_") and SETS.has(k):
+			return String(k)
+	return "set_anbu"
+
+
 static func _starter_set(p: Dictionary) -> String:
 	var chosen = String(p.get("look", {}).get("start_set", ""))
 	if chosen != "" and (SETS.has(chosen) or STRIKER.SETS.has(chosen)) and int(p.get("rank", 0)) < 2 and (clan_req(chosen) == "" or clan_req(chosen) == String(p.get("clan", ""))):
@@ -1867,7 +1875,7 @@ static func _starter_set(p: Dictionary) -> String:
 	if String(p.get("clan", "")) == "uchiha":
 		return "set_uchiha"
 	if int(p.get("rank", 0)) >= 4:
-		return "set_anbu"
+		return anbu_set_of(String(p.get("village", "konoha")))
 	var vil = String(p.get("village", "konoha"))
 	var vk = {"suna": "suna_", "kiri": "kiri_", "kumo": "kumo_", "iwa": "iwa_"}.get(vil, "")
 	if int(p.get("rank", 0)) >= 3:
@@ -1959,9 +1967,32 @@ static func _migrate_sets(p: Dictionary) -> bool:
 		p["ryo"] = int(p.get("ryo", 0)) + rr
 		p["_removed_sold"] = [rs, rr]   # main.gd oyuna girince mesajı gösterip siler
 		had = true
+	# 2026-12-09 (Discord Regulus): "Çıkar" her basışta yeni bir set kopyası veriyordu -> eldeki aynı kimlikli, takılı olmayan,
+	# rengi de aynı birebir kopyalar silinir; set yuvası boşsa önce çantadaki başlangıç seti (yoksa herhangi bir set) giydirilir
+	var seen_set := {}
+	for gi in range(gl.size() - 1, -1, -1):
+		var g: Dictionary = gl[gi]
+		if String(item(String(g.get("id", ""))).get("slot", "")) != "set" or int(g.get("uid", -2)) in worn:
+			continue
+		var key := "%s|%s|%s" % [String(g.get("id", "")), String(g.get("c1", "")), String(g.get("c2", ""))]
+		if seen_set.has(key):
+			gl.remove_at(gi)
+			had = true
+		else:
+			seen_set[key] = true
 	if not eq.has("set"):
-		var L: Dictionary = p.get("look", {})
-		grant(p, _starter_set(p), "set", L.get("top", null), L.get("top2", null))
+		var st := _starter_set(p)
+		var pick := -1
+		for g in gl:
+			if String(item(String(g.get("id", ""))).get("slot", "")) == "set" and (pick < 0 or String(g.get("id", "")) == st):
+				pick = int(g.get("uid", -1))
+				if String(g.get("id", "")) == st:
+					break
+		if pick >= 0:
+			eq["set"] = pick
+		else:
+			var L: Dictionary = p.get("look", {})
+			grant(p, st, "set", L.get("top", null), L.get("top2", null))
 		had = true
 	return had
 
