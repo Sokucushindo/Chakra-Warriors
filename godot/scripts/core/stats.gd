@@ -149,7 +149,7 @@ const SINGLE_USE_TOOLS := ["eiyu_mizu", "inochi_kare", "bijugan"]
 ## Sınırsız eşya: pazardan bir kez alınan fırlatma aletleri / tuzaklar (yalnız bekleme süresi var) ve bitmeyen Asker Hapı.
 ## Bunlar sayılmaz, düşmez, istif sınırı yoktur; sahiplik = envanterde 1.
 static func unlimited(id: String) -> bool:
-	if id == "pill":
+	if id == "pill" or id == "salve":   # merhem bekleme süreli, harcanmaz: bir kez sahip olunur (envanterde birikmesin)
 		return true
 	return String(Data.items.get(id, {}).get("kind", "")) == "throw" and not id in SINGLE_USE_TOOLS
 

@@ -131,16 +131,118 @@ static func _done(nm: String, bid: String) -> void:
 
 
 ## Akatsuki taşıyıcıyı yakalayınca: dost ya da kayıtlı köylü gerçekten ölür (WorldAkatsuki.capture çağırır)
-static func on_extracted(h: Dictionary, bn: String) -> void:
+static func on_extracted(h: Dictionary, bn: String, why := "") -> void:
+	if why == "":
+		why = "İçindeki %s Akatsuki tarafından söküldü" % bn
 	if h.has("friend"):
 		var f: Dictionary = LazyFx.g("Friends").all().get(String(h["friend"]), {})
 		if not f.is_empty():
 			f.erase("beast")
-			LazyFx.g("KinDrama").slain_far(String(h["friend"]), "İçindeki %s Akatsuki tarafından söküldü" % bn)
+			LazyFx.g("KinDrama").slain_far(String(h["friend"]), why)
 	elif h.has("folk"):
 		var fk: Array = h["folk"]
 		var CF = LazyFx.g("ClanFolk")
 		var p: Dictionary = CF.rec(String(h["village"]), String(fk[0])).get("m", {}).get(String(fk[1]), {})
 		if not p.is_empty():
 			p.erase("beast")
-			CF.kill_one(String(h["village"]), String(fk[0]), p, "içindeki %s Akatsuki tarafından söküldü" % bn)
+			CF.kill_one(String(h["village"]), String(fk[0]), p, why.to_lower())
+
+
+## Dost gerçekten bu canavarın kayıtlı taşıyıcısı mı (tek doğru kaynak: TailedBeasts kaydı). fid verilmezse kayıt sözlüğü
+## Friends.all() içindekiyle aynı mı diye bakılır. Kayıt başkasını / kabı / dünyayı gösteriyorsa dostun "beast" alanı bayattır.
+static func holds(f: Dictionary, fid := "") -> bool:
+	var bid := String(f.get("beast", ""))
+	if bid == "":
+		return false
+	var h: Dictionary = TB().host_of(bid)
+	if h.is_empty():
+		return false
+	var hf := String(h.get("friend", ""))
+	if hf != "":
+		return hf == fid if fid != "" else (is_same(LazyFx.g("Friends").all().get(hf), f) or String(h.get("name", "")) == String(f.get("name", "")))
+	return String(h.get("name", "")) == String(f.get("jin_name", f.get("name", "")))
+
+
+## Canavar oyuncuya geçer (mirasçı jinchūriki dost oyuncu olunca canavar onunla gelir)
+static func _to_player(bid: String) -> void:
+	var pr: Dictionary = Game.profile
+	var bs: Dictionary = TB().beasts()
+	bs[bid] = {"state": "sealed_player", "trust": float((bs.get(bid, {}) as Dictionary).get("trust", 0.0))}
+	var hl: Array = TB().held()
+	if not bid in hl:
+		hl.append(bid)
+	if String(pr.get("jinchuriki", "")) == "":
+		pr["jinchuriki"] = bid
+	if not pr.has("skills"):
+		pr["skills"] = []
+	if not "jinchuriki" in pr["skills"]:
+		pr["skills"].append("jinchuriki")
+
+
+## Mirasçı (Legacy.inherit): içinde canavar taşıyan çocuk oyuncu olunca canavar dost kaydıyla birlikte kaybolmasın
+static func heir_took(fid: String, cf: Dictionary) -> void:
+	var bid := String(cf.get("beast", ""))
+	if bid != "" and holds(cf, fid):
+		_to_player(bid)
+
+
+## Kayıt yüklenince canavar tek yerde olsun: dünyada serbest, mühür kabında ya da TEK bir taşıyıcıda.
+## Eski sürümde dost taşıyıcının canavarı (kontrol kaybı / yenilgi olayıyla) kayıtta serbest kalıyor ama dostta "beast" kalıyordu:
+## dost pelerinle dövüşüyor, jinchūriki listesinde görünmüyor, canavar ininde doğuyor, yeniden yakalanıp kaba da konabiliyordu.
+## Yaşayan dost canavarı hâlâ taşıyorsa ve canavar serbest / kapta ise kayıt ona bağlanır (kaptan / dünyadan çıkar);
+## kayıt başka bir taşıyıcıyı ya da oyuncuyu gösteriyorsa dostun bayat alanı sessizce silinir (ölüm yok: hata kaynaklı).
+const RESTORABLE := ["wild", "free", "sealed_jar"]
+
+
+static func sweep() -> void:
+	var FR = LazyFx.g("Friends")
+	var bs: Dictionary = TB().beasts()
+	var fs: Dictionary = FR.all()
+	# 1) kayıt -> kişi: dost taşıyıcı öldüyse canavar serbest; kaydı yoksa (mirasçı oyuncu olduysa) oyuncuya geçer
+	for bid in bs.keys():
+		var b: Dictionary = bs[bid]
+		if String(b.get("state", "")) != "host":
+			continue
+		var h: Dictionary = b.get("host", {})
+		var hf := String(h.get("friend", ""))
+		if hf == "":
+			continue
+		var f: Dictionary = fs.get(hf, {})
+		if f.is_empty():
+			if String(h.get("name", "")) == String(Game.profile.get("name", "")):
+				_to_player(String(bid))
+			else:
+				h.erase("friend")   # unutulan dost: kişi dünyada yaşar, köyün sıradan taşıyıcısı olarak kalır
+			continue
+		if String(f.get("status", "")) == "öldü":
+			b["state"] = "wild"
+			b.erase("host")
+			f.erase("beast")
+			continue
+		if String(f.get("beast", "")) == "":
+			f["beast"] = String(bid)
+	# 2) kişi -> kayıt
+	for id in fs.keys():
+		var f: Dictionary = fs[id]
+		var bid := String(f.get("beast", ""))
+		if bid == "":
+			continue
+		if String(f.get("status", "")) == "öldü":
+			f.erase("beast")
+			continue
+		if not bs.has(bid) or holds(f, String(id)):
+			continue
+		var b: Dictionary = bs[bid]
+		if String(b.get("state", "wild")) in RESTORABLE:
+			b["state"] = "host"
+			for k in ["ctrl_by", "seal_end", "seal_by"]:
+				b.erase(k)
+			b["host"] = {"name": String(f.get("jin_name", f.get("name", "?"))), "village": String(f.get("village", Progress.home())), "rogue": FR.is_rogue(f),
+				"level": maxi(100, int(f.get("pupil_lv", 100))), "gender": String((f.get("look", {}) as Dictionary).get("gender", "m")), "friend": String(id)}
+			if TB().spawned.has(bid):
+				if is_instance_valid(TB().spawned[bid]):
+					TB().spawned[bid].queue_free()
+				TB().spawned.erase(bid)
+		else:
+			f.erase("beast")
+			FR.log_event(f, "İçindeki %s artık onda değil" % _bn(bid))

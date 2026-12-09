@@ -219,7 +219,7 @@ func switch_room(kind: String, vid: String) -> void:
 	inside = kind
 	_teleport(origin + Vector3(0, 0.05, -2.4), 0.0)
 	_room_for_cam.call_deferred()
-	title_lbl.text = {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, ((Lang.t("%s Köy Meclisi — Liderin Ofisi") % String(Game.village(vid).get("name", ""))) if Progress.minor_leader(vid) else Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(vid)))
+	title_lbl.text = Lang.t(TITLES[kind]) if kind == "home_player" else {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, ((Lang.t("%s Köy Meclisi — Liderin Ofisi") % String(Game.village(vid).get("name", ""))) if Progress.minor_leader(vid) else Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(vid)))
 	await _view_build()   # pencere manzarası (varsa): ekran kararıkken çekilir
 	await _drain_spawns()   # kişiler ekran kararıkken kurulsun (girişten sonra kare kare takılma: 2026-12-02 kule)
 	await _fade(0.0)
@@ -5440,6 +5440,9 @@ func _bbq() -> void:
 			_smoke(x, 0.9, d)
 			var c1 := rng.randf() < 0.7
 			var c2 := rng.randf() < 0.5
+			if row == 1 and col == 2 and pair_seats.is_empty():   # son masa: hiç boş masa kalmadıysa boş kalır (arkadaş oyuncuyla odanın ortasına / banka gömülüyordu)
+				c1 = false
+				c2 = false
 			if c1:
 				person("customer", x - 0.4, d - 0.95, 0.0, "", [], {"eat_mode": true})
 			if c2:
@@ -5580,7 +5583,7 @@ func _kusa_teahouse() -> void:
 		for yy in [0.12, 1.38]:
 			bx(-3.8, yy, d + 1.15, 3.3, 0.06, 0.08, bamboo.darkened(0.25))
 		bench(3.6, d, 1.9)
-		if rng.randf() < 0.55:
+		if rng.randf() < 0.55 and (k < 2 or not pair_seats.is_empty()):   # son bank: hiç boş bank kalmadıysa boş kalır
 			person("customer", 3.6, d - 0.35, 0.0, "", [], {"eat_mode": true})
 		else:
 			pair_seats.append({"a": L(3.2, 0.05, d - 0.35), "fa": PI, "b": L(4.0, 0.05, d - 0.35), "fb": PI})
@@ -7151,7 +7154,18 @@ func _home_rest(player_home: bool, W: float, D: float, H: float) -> void:
 		act(W * 0.5 - 1.2, 3.0, 1.6, "bed", "[F] Uyu (sabaha kadar, kaydet)")
 		HomeLife.furnish(self, W, D, H)   # eş + ev hayatı sahneleri (mutfak, çift yatak, çocuk futonları)
 		act(-W * 0.5 + 1.2, D - 2.4, 1.4, "home_note", "[F] Masadaki notlara bak")
-		act(-W * 0.5 + 1.2, D - 4.2, 1.2, "org_table", "[F] Örgüt masası")
+		# örgüt masası: görünür yazı masası (harita, parşömen, mühür, duvarda örgüt sancağı) — kullanıcı: "evde neyde olduğu belli değil"
+		var ox = -W * 0.5 + 0.75
+		var oz = D - 4.2
+		bx(ox, 0.72, oz, 0.7, 0.06, 1.3, Color(0.36, 0.24, 0.15), true)
+		for tz in [-0.55, 0.55]:
+			bx(ox, 0.35, oz + tz, 0.6, 0.7, 0.06, Color(0.28, 0.19, 0.12))
+		bx(ox + 0.02, 0.757, oz, 0.5, 0.008, 0.8, Color(0.88, 0.82, 0.64))   # harita
+		bx(ox + 0.05, 0.765, oz - 0.15, 0.06, 0.012, 0.06, Color(0.65, 0.12, 0.1))   # mühür
+		bx(ox + 0.1, 0.77, oz + 0.3, 0.05, 0.05, 0.3, Color(0.9, 0.86, 0.72), false, Vector3(90, 0, 0))   # dürülü parşömen
+		bx(-W * 0.5 + 0.06, 1.75, oz, 0.03, 1.0, 0.7, Color(0.18, 0.16, 0.2))   # duvarda örgüt sancağı
+		bx(-W * 0.5 + 0.08, 1.8, oz, 0.01, 0.3, 0.3, Color(0.8, 0.2, 0.15))
+		act(ox + 0.6, oz, 1.4, "org_table", "[F] Örgüt masası (kur / yönet)")
 		# akademiye başlamamış çocukların evde yaşar (mezun olunca dost kaydına geçip köyde gezerler)
 		var ki = 0
 		for kid in Game.profile.get("children", []):
@@ -7323,7 +7337,14 @@ func _rogue_hideout() -> void:
 		sp(rng.randf_range(-3.5, 3.5), 5.4, rng.randf_range(0.5, 7.5), Vector3(rng.randf_range(1.2, 2.2), 0.8, rng.randf_range(1.2, 2.2)), rock_d, 6)
 	gl("box", 0, 1.8, -0.05, Vector3(4.2, 3.6, 0.05), Color(0.95, 0.9, 0.75))   # dışarıdan gün ışığı
 	act(0, 0.9, 1.8, "exit", "[F] Dışarı çık")
-	act(2.6, 4.0, 1.2, "org_table", "[F] Örgüt masası")
+	# örgüt masası salonun ortasında, görünür masa + harita (eskiden giriş tünelinde görünmez bir noktaydı: kullanıcı "yönetim kısmı yok")
+	bx(0, 0.75, 13.5, 2.4, 0.1, 1.2, wood, true)
+	for tx in [-1.05, 1.05]:
+		for tz in [-0.5, 0.5]:
+			bx(tx, 0.35, 13.5 + tz, 0.1, 0.7, 0.1, wood_d)
+	bx(0, 0.81, 13.5, 1.6, 0.012, 0.9, Color(0.86, 0.8, 0.62))
+	bx(0.3, 0.83, 13.4, 0.08, 0.04, 0.08, Color(0.6, 0.15, 0.12))
+	act(0, 12.6, 1.8, "org_table", "[F] Örgüt masası (yönetim)")
 	# kendi örgütün varsa üyeleri sığınakta (kayıttaki gerçek kişiler)
 	var PO = LazyFx.g("PlayerOrg")
 	if PO.exists():
@@ -7670,7 +7691,7 @@ func _teahouse() -> void:
 		cushion(-3.7, d)
 		cushion(-1.9, d)
 		bench(2.8, d, 1.8)
-		if rng.randf() < 0.6:
+		if rng.randf() < 0.6 and (k < 2 or not pair_seats.is_empty()):   # son bank: hiç boş bank kalmadıysa boş kalır (arkadaşla yemekte oturacak yer hep olsun)
 			person("customer", 2.8, d - 0.35, 0.0, "", [], {"eat_mode": true})
 		else:   # boş bank: yan yana iki yer (arkadaşla çay)
 			pair_seats.append({"a": L(2.4, 0.05, d - 0.35), "fa": PI, "b": L(3.2, 0.05, d - 0.35), "fb": PI})

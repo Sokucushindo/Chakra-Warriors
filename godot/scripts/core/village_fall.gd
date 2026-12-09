@@ -267,8 +267,9 @@ static func resettle(vid: String) -> void:
 	for f in LazyFx.g("Friends").all().values():
 		if not f is Dictionary or String(f.get("village", "")) != vid or bool(f.get("rogue", false)) or String(f.get("status", "")) in ["öldü", "kaçak"]:
 			continue
-		var nv2 = _refuge_pick(vid)
+		var nv2 = refuge_of(vid) if LazyFx.g("Friends")._household(f) else _refuge_pick(vid)   # ev halkı dağılmaz: hep aynı sığınak köy
 		f["village"] = nv2
+		f.erase("home")   # eski köydeki evi
 		f["from_fall"] = vid
 		LazyFx.g("Friends").log_event(f, "%s yok olunca %s köyüne sığındı" % [vn, WorldPeople.vname(nv2)])
 		moved.append("%s (%s)" % [String(f.get("name", "?")), WorldPeople.vname(nv2)])

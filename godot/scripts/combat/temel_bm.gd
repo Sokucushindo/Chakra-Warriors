@@ -43,7 +43,11 @@ static func stance_keys(id: String) -> Array:
 			return idle_keys()
 		"kapi":
 			return _goken_stance()
-	return []
+		"uchiha":
+			return _uchiha_stance()
+		"yilan":
+			return _yilan_stance()
+	return load("res://scripts/combat/tai_styles.gd").stance(id)   # taijutsu tarzları (veri dosyasından)
 
 
 ## Gōken duruşu (Rock Lee / Might Guy, Narutopedia ref refs/goken): sağ kol öne uzanmış açık el (rakibi çağırır), sol el belin
@@ -70,6 +74,55 @@ static func _goken_stance() -> Array:
 		q.erase("lsp"); q.erase("lse"); q.erase("rsp"); q.erase("rse")
 		out.append(q)
 	_cache["st_kapi"] = out
+	return out
+
+
+## Uchiha duruşu (Sasuke / Itachi, refs/uchiha_tai): yan duruş (gövde temelden daha yana dönük, sol omuz rakipte), öndeki
+## sol el göğüs önünde AÇIK (okuyan / savuşturan el), sağ yumruk kaburga hizasında gerili, baş rakipte; biraz daha alçak.
+## Sekme ritmi korunur (ölçülmüş idle_bounce).
+static func _uchiha_stance() -> Array:
+	if _cache.has("st_uchiha"):
+		return _cache["st_uchiha"]
+	var base := idle_keys()
+	var out := []
+	for kk in base:
+		var q: Dictionary = kk.duplicate(true)
+		var ph := TAU * float(q["t"]) / maxf(0.01, float(base[base.size() - 1]["t"]))
+		q["hy"] = float(q.get("hy", -30.0)) - 10.0
+		q["cy"] = float(q.get("cy", -38.0)) - 12.0
+		q["hdy"] = float(q.get("hdy", 0.0)) + 18.0   # gövde yana döndükçe baş rakipte kalır
+		var hp: Vector3 = q.get("hip", Vector3.ZERO)
+		q["hip"] = hp + Vector3(0.0, -0.03, 0.0)
+		q["lh"] = {"c": Vector3(0.09, 0.14 + 0.01 * sin(ph), 0.38)}   # açık el göğüs önünde, öne uzanmış
+		q["rh"] = {"c": Vector3(-0.12, -0.04, 0.12)}   # sağ yumruk kaburgada
+		out.append(q)
+	_cache["st_uchiha"] = out
+	return out
+
+
+## Yılan duruşu (Orochimaru, refs/yilan_tai): alçak, öne sarkık gövde; sağ el açık ve ileri uzanmış (yılan başı gibi), sol el karın
+## önünde; gövde ve baş yavaş S dalgasıyla salınır (kalça -> göğüs -> baş gecikmeli), baş rakipte. Ölçülmüş sekme ritmi korunur.
+static func _yilan_stance() -> Array:
+	if _cache.has("st_yilan"):
+		return _cache["st_yilan"]
+	var base := idle_keys()
+	var out := []
+	for kk in base:
+		var q: Dictionary = kk.duplicate(true)
+		var ph := TAU * float(q["t"]) / maxf(0.01, float(base[base.size() - 1]["t"]))
+		q["hy"] = float(q.get("hy", -30.0)) + 6.0
+		q["cy"] = float(q.get("cy", -38.0)) + 14.0 + 7.0 * sin(ph)
+		q["rl"] = float(q.get("rl", 0.0)) + 5.0 * sin(ph - 1.0)
+		q["ln"] = float(q.get("ln", 7.0)) + 12.0
+		q["hdy"] = float(q.get("hdy", 0.0)) - 16.0 - 5.0 * sin(ph)
+		q["hdp"] = float(q.get("hdp", 0.0)) - 10.0
+		var hp: Vector3 = q.get("hip", Vector3.ZERO)
+		q["hip"] = hp + Vector3(0.0, -0.07, 0.0)
+		q["rh"] = {"r": Vector3(0.12, -0.18 + 0.04 * sin(ph - 2.0), 1.0), "e": 0.86, "em": Vector3(-0.6, -0.75, 0.1)}
+		q["lh"] = {"c": Vector3(0.06, -0.12, 0.2)}
+		q.erase("rsp"); q.erase("rse")
+		out.append(q)
+	_cache["st_yilan"] = out
 	return out
 
 

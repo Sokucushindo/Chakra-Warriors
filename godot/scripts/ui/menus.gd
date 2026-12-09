@@ -554,6 +554,9 @@ static func _eye_panel(main: Node, dv: VBoxContainer, pr: Dictionary) -> void:
 					_eye_destroy(pr, juid)
 					ninja_menu(main, "eyes")},
 				{"label": "Vazgeç", "cb": func(): ninja_menu(main, "eyes")}]), 200, "close"))
+	# takımdaki dosta nakil (tek göz / iki göz): kendi tıbbi ninjutsunla burada, yoksa Kara Cerrah'a götür
+	if not jars.is_empty() and not LazyFx.g("Friends").party_ids().is_empty():
+		dv.add_child(LazyFx.g("UI").button("Takımdaki bir dosta nakil yap", func(): EyeSurgery.friend_offer(), 300, "eye"))
 	if not jars.is_empty() and not EyeSurgery.can_self(pr):
 		dv.add_child(LazyFx.g("UI").label("Kendi naklini yapmak için Shōsen (tıbbi ninjutsu) ve en az 50 Iryō (tıbbi) ustalığı gerekir. Tutma şansı tıbbi ustalığınla artar.", 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	dv.add_child(LazyFx.g("UI").label("Başkasından alınan gözü köy hastanesi takmaz (kanon: klan gözü klanın malıdır). Nakli takımındaki tıbbi ninja sahada yapar (Rin–Kakashi), kendi tıbbi ninjutsunla yaparsın ya da yeraltındaki Kara Cerrah gizlice takar.", 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
@@ -1341,6 +1344,8 @@ static func _friends_card(main: Node, left: Control) -> void:
 		st_txt = (LazyFx.g("Lang").t("  •  Hastanede: %s (~%d dk)") % [LazyFx.g("Lang").t(String(f["injury"])), mins]) if LazyFx.g("Friends").in_hospital(f) else LazyFx.g("Lang").t("  •  Köyde değil (görev)")
 	elif not f.get("party", false):
 		st_txt = "  •  " + LazyFx.g("Lang").t(String(LazyFx.g("Friends").JOB_NAMES.get(LazyFx.g("Friends").job_of(f), "Evde")))
+	if LazyFx.g("BeastTransfer").holds(f, String(id)):
+		st_txt += "  •  " + LazyFx.g("Lang").t("Jinchūriki: %s") % TailedBeasts._bname(String(f["beast"]))
 	var rm = LazyFx.g("Friends").romance_of(id)
 	if rm != "":
 		st_txt += "  •  %s ♥" % LazyFx.g("Lang").t(String({"eş": "Eşin", "sevgili": "Sevgilin", "flört": "Flört"}.get(rm, rm)))
@@ -2588,9 +2593,27 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	info.alignment = BoxContainer.ALIGNMENT_END
 	bg.add_child(info)
 	info.add_child(LazyFx.g("UI").icon_label("person", "%s  •  %s  •  %d yaşında  •  Güç %d" % [pr["name"], Data.RANKS[int(pr["rank"])], int(Aging.player_years()), int(pr["level"])], 16, LazyFx.g("UI").TEXT))
-	var nick: String = LazyFx.g("Epithet").text()
-	if nick != "":
-		info.add_child(LazyFx.g("UI").icon_label("star", LazyFx.g("Lang").t("Lakap: «%s»") % nick, 15, LazyFx.g("UI").ACCENT))
+	# lakap seçici (◀ ▶, 2026-12-09 Discord): kazanılan lakaplardan biri ya da "dünya seçsin"; kilitliler şartıyla görünür, seçilemez
+	var EP = LazyFx.g("Epithet")
+	var ecs: Array = EP.choices()
+	if ecs.size() > 1:
+		info.grow_horizontal = Control.GROW_DIRECTION_BEGIN   # sığmazsa sola doğru büyür (sağdaki Ryō / kapat düğmesi kaymaz)
+		var ei := [EP.choice_index()]
+		var elbl = LazyFx.g("UI").label(EP.choice_label(ecs[ei[0]]), 15, LazyFx.g("UI").ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+		elbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var estep = func(dd: int):
+			ei[0] = (ei[0] + dd + ecs.size()) % ecs.size()
+			var c: Dictionary = ecs[ei[0]]
+			EP.choose(c)
+			elbl.text = EP.choice_label(c)
+			elbl.add_theme_color_override("font_color", LazyFx.g("UI").MUTED if c["lock"] else LazyFx.g("UI").ACCENT)
+		var eb1 = LazyFx.g("UI").button("◀", func(): estep.call(-1), 34)
+		var eb2 = LazyFx.g("UI").button("▶", func(): estep.call(1), 34)
+		eb1.custom_minimum_size.y = 30
+		eb2.custom_minimum_size.y = 30
+		info.add_child(eb1)
+		info.add_child(elbl)
+		info.add_child(eb2)
 	info.add_child(LazyFx.g("UI").icon_label("coin", "%d Ryō" % int(pr["ryo"]), 16, LazyFx.g("UI").GOLD))
 	_close_button(bg, func(): main.resume())
 	# içerik

@@ -471,6 +471,7 @@ func _begin_game(pos: Vector3) -> void:
 	Game.profile["slots"] = sl
 	LazyFx.g("Gear").ensure(Game.profile)
 	LazyFx.g("Stats").normalize_unlimited(Game.profile)   # sınırsız aletler / Asker Hapı sayı taşımaz
+	LazyFx.g("BeastTransfer").sweep()   # canavarı çıkmış ama yaşayan dost taşıyıcı (eski kayıt)
 	LazyFx.g("ClanMech").ensure(Game.profile)
 	Progress.ensure_rank_outfit()   # terfi edip rütbe kıyafeti almamış eski kayıtlar
 	Progress.clan_starter_kit(Game.profile)   # eski Shiranui kayıtlarına bir kez senbon

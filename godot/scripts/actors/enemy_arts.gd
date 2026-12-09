@@ -216,8 +216,7 @@ static func ms_open(e: Enemy) -> void:
 	if not kind in [4, 5]:
 		return
 	e.set_meta("ms_open", true)
-	if e.get("model") and e.model.has_method("set_dojutsu_eyes"):
-		e.model.set_dojutsu_eyes(kind, int(ey.get("lvl", 3)), kind, int(ey.get("lvl", 3)), false)
+	Eyes.npc_eyes_show(e, true)   # göz başına (nakille tek gözü Mangekyō olan dost: yalnız o göz döner)
 	Combat.popup_text(e.global_position + Vector3.UP * 2.7, "Mangekyō!", Color(0.85, 0.05, 0.08))
 
 
@@ -229,8 +228,7 @@ static func _ms_strain(e: Enemy, amount: float) -> void:
 	if b < 1.0 and nb >= 1.0:
 		Combat.popup_text(e.global_position + Vector3.UP * 2.6, "Gözleri karardı!", Color(0.7, 0.2, 0.25))
 		e.set_meta("ms_open", false)
-		if e.get("model") and e.model.has_method("set_dojutsu_eyes"):
-			e.model.set_dojutsu_eyes(1, 3, 1, 3, false)
+		Eyes.npc_eyes_show(e, false)
 		var sn = e.get_meta("ea_susanoo") if e.has_meta("ea_susanoo") else null
 		if sn and is_instance_valid(sn):
 			sn.queue_free()

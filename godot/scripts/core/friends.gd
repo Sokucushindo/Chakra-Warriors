@@ -186,6 +186,7 @@ static func look_of(f: Dictionary) -> Dictionary:
 			var a := {"look": o}
 			WorldAkatsuki.dress(a, wp)
 			o = a["look"]
+	wear_given(o, f)   # senin verdiğin aksesuarlar (sırt / kafa eşyası) her görünüşünde üstünde
 	return o
 
 
@@ -516,6 +517,7 @@ static func _friend_opts(id: String, v: Node) -> Array:
 		opts.append({"label": "Hediye ver...", "cb": func(): _gift_dialog(id)})
 	if b >= 0 and f.get("ninja", true):
 		opts.append({"label": "Silah ver...", "cb": func(): weapon_dialog(String(f["name"]), f, func(): _rearm(id))})
+		opts.append({"label": "Aksesuar ver...", "cb": func(): accessory_dialog(String(f["name"]), f, func(): _rearm(id))})
 	var rogue = f.get("rogue", false) and String(f.get("status", "")) == "kaçak"   # kaçak köye giremez: köy içi etkinlikler yok
 	if b >= 15 and now - float(f.get("last_train", 0.0)) >= TRAIN_CD and not rogue:
 		opts.append({"label": "Antrenman alanına gidip idman yapalım", "cb": func(): begin_activity(id, "train")})
@@ -624,6 +626,125 @@ static func _weapon_back(holder: Dictionary) -> void:
 		holder.erase("weapon")
 	else:
 		holder["weapon"] = prev
+
+
+## Aksesuar ver (silah verme ile aynı akış): çantandaki kuşanılmamış sırt / kafa eşyasını (kabak, küp, parşömen, maske, şapka...)
+## verirsin; üstünde taşır. Altı Yol hazinesi gibi "sahip olunan araç" ise onun tekniğini de kullanır (oyuncuyla aynı şart).
+## Yuva başına bir eşya; aynı yuvaya yenisini verince eskisi çantana döner, istersen geri alırsın.
+const GIVE_ACC_SLOTS := ["sirt", "kafa"]
+
+
+static func acc_slot(gid: String) -> String:
+	for s in GIVE_ACC_SLOTS:
+		if Gear.fits(gid, s):
+			return s
+	return ""
+
+
+static func accessory_dialog(who: String, holder: Dictionary, after: Callable) -> void:
+	var L = LazyFx.g("Lang")
+	var p := pr()
+	var opts := []
+	for g in p.get("gear", []):
+		var gid := String(g.get("id", ""))
+		var sl := acc_slot(gid)
+		if sl == "" or Gear.is_equipped(p, g) or bool(g.get("_tmp", false)):
+			continue
+		var gg: Dictionary = g
+		opts.append({"label": String(Gear.item(gid).get("name", gid)), "cb": func():
+			_acc_back(holder, sl)
+			(p["gear"] as Array).erase(gg)
+			if not holder.has("given_acc"):
+				holder["given_acc"] = {}
+			holder["given_acc"][sl] = gg
+			Hud.msg(L.t("%s artık %s taşıyor.") % [who, L.t(String(Gear.item(String(gg["id"])).get("name", "")))], Color(0.7, 0.95, 0.8))
+			after.call()})
+	var n_back := 0
+	for sl in (holder.get("given_acc", {}) as Dictionary).keys():
+		var ssl := String(sl)
+		n_back += 1
+		opts.append({"label": L.t("Verdiğin eşyayı geri al (%s)") % L.t(String(Gear.item(String(holder["given_acc"][ssl].get("id", ""))).get("name", ""))), "cb": func():
+			_acc_back(holder, ssl)
+			Hud.msg(L.t("Eşyanı geri aldın."), Color(0.8, 0.85, 0.9))
+			after.call()})
+	var txt: String = L.t("Çantandaki sırt ya da kafa eşyalarından birini ver; üstünde taşır. Kuşandığın eşya verilemez.") if opts.size() > n_back else L.t("Çantanda verebileceğin bir aksesuar yok (kuşandığın eşya verilemez).")
+	Hud.dialog(who, txt, opts)
+
+
+## Verilen aksesuar çantana döner
+static func _acc_back(holder: Dictionary, slot: String) -> void:
+	var ga: Dictionary = holder.get("given_acc", {})
+	if not ga.has(slot):
+		return
+	(pr()["gear"] as Array).append(ga[slot])
+	ga.erase(slot)
+	if ga.is_empty():
+		holder.erase("given_acc")
+
+
+## Verilen aksesuarları görünüşe giydirir (oyuncudaki Gear.apply_look ile aynı yuva kuralı: renk, setin kendi başlığı)
+static func wear_given(L: Dictionary, holder: Dictionary) -> void:
+	var ga: Dictionary = holder.get("given_acc", {})
+	for s in ga:
+		var g: Dictionary = ga[s]
+		var it: Dictionary = Gear.item(String(g.get("id", "")))
+		if it.is_empty():
+			continue
+		if String(s) == "kafa" and L.get("set_id") != null and Gear.has_set_head(String(L["set_id"])):
+			continue   # set kendi başlığını getirir: kafa eşyası görünmez (oyuncuyla aynı)
+		var lk: Dictionary = it.get("look", {})
+		var c1 := Color.html(String(g.get("c1", "ffffff")))
+		for k in lk:
+			L[k] = lk[k]
+		match String(it.get("slot", "")):
+			"sirt":
+				L["backc"] = c1
+			"yuz":
+				L["facegear"] = c1
+			"kafa":
+				if String(lk.get("band_style", "none")) != "none":
+					L["band"] = c1
+					L["band_wear"] = "alin"
+				if lk.has("head_style"):
+					L["headgear"] = c1
+					if lk["head_style"] == "bandana":
+						L["band"] = c1
+
+
+## Verilen araç "sahip olunan araç" tekniği taşıyorsa (Kōkinjō, Benihisago, Kohaku no Jōhei) dövüşte onu kullanır:
+## düşmandaki "own:" şartıyla aynı kural (Enemy: arch.owns)
+static func arm_given(a: Dictionary, holder: Dictionary) -> void:
+	var ga: Dictionary = holder.get("given_acc", {})
+	if ga.is_empty():
+		return
+	var owns: Array = (a.get("owns", []) as Array).duplicate()
+	var js: Array = (a.get("jutsu", []) as Array).duplicate()
+	for s in ga:
+		var gid := String(ga[s].get("id", ""))
+		if gid == "" or gid in owns:
+			continue
+		owns.append(gid)
+		for jid in Data.jutsu:
+			if String(Data.jutsu[jid].get("need", "")) == "own:" + gid and not jid in js:
+				js.append(jid)
+	a["owns"] = owns
+	a["jutsu"] = js
+
+
+## Bu eşya bir dostunda / dünya kişisinde mi (verilmiş silah ya da aksesuar)?
+static func given_away(id: String) -> bool:
+	for src in [all(), WorldPeople.all()]:
+		for k in src:
+			var h = src[k]
+			if not h is Dictionary:
+				continue
+			if String((h.get("given_wpn", {}) as Dictionary).get("id", "")) == id:
+				return true
+			var ga: Dictionary = h.get("given_acc", {})
+			for s in ga:
+				if String(ga[s].get("id", "")) == id:
+					return true
+	return false
 
 
 ## Silahı değişen takım arkadaşı yanındaysa yeni silahıyla yeniden kurulur
@@ -880,6 +1001,9 @@ static func wed_done(id: String) -> void:
 	add_bond(id, 15, true)
 
 
+static var _birth_fix_pr = null   # yarım kalmış sancıyı yüklemede bir kez sıfırlamak için (hangi kayıt için bakıldı)
+
+
 ## Doğum vakti: haber gelir, eve koşarsın; sahne evde oynanır (HomeLife._birth_scene). 10 dk gelmezsen sensiz doğar.
 static func _baby_tick() -> void:
 	var due = float(pr().get("baby_due", 0.0))
@@ -890,6 +1014,11 @@ static func _baby_tick() -> void:
 		return
 	var sp: Dictionary = all()[spouse_id()]
 	var wait = float(pr().get("birth_wait", 0.0))
+	if wait > 0.0 and not is_same(_birth_fix_pr, pr()):
+		# kayıt yüklendi ve sancı yarıda kalmış (eski sürümde evdeyken doğum hiç olmuyordu): sancı baştan başlar
+		wait = 0.0
+		pr()["birth_wait"] = 0.0
+	_birth_fix_pr = pr()
 	if wait <= 0.0:
 		var door = HomeLife.door_pos()
 		if door == Vector3.INF or Orgs.is_rogue() or not available(sp):
@@ -898,11 +1027,17 @@ static func _baby_tick() -> void:
 				Hud.banner("BİR %s OLDU!" % ("KIZINIZ" if k0["gender"] == "f" else "OĞLUNUZ"), "%s dünyaya geldi ♥" % k0["name"], Color(1, 0.75, 0.8))
 			return
 		pr()["birth_wait"] = now
+		sp["party"] = false   # takımdaysa doğum için eve döner (takımda kalırsa evde olmaz, doğum sahnesi hiç gelmezdi)
+		if is_instance_valid(HomeLife.cur) and HomeLife.labor_here():
+			Hud.banner("DOĞUM BAŞLADI", "%s sancılandı, ebe geldi!" % sp["name"], Color(1, 0.75, 0.8))
+			return
 		pr()["waypoint"] = [door.x, door.y, door.z, "Evin (doğum!)"]
 		pr()["track"] = "waypoint"
 		Hud.banner("DOĞUM BAŞLADI", "%s sancılandı, ebe evde. Eve koş!" % sp["name"], Color(1, 0.75, 0.8))
 		return
-	if now - wait > 600.0 and not is_instance_valid(HomeLife.cur):
+	if is_instance_valid(HomeLife.cur) and HomeLife.labor_here():
+		return   # evdeydin (bir sahne bitmesini bekliyordu): doğum şimdi evde
+	if now - wait > 600.0 and (not is_instance_valid(HomeLife.cur) or not HomeLife.spouse_home()):
 		var k1 = birth()
 		if not k1.is_empty():
 			Hud.msg("%s sensiz doğdu. %s evde seni bekliyor." % [String(k1["name"]).split(" ")[-1], sp["name"]], Color(1, 0.8, 0.85), 7.0)
@@ -1147,8 +1282,9 @@ static func arch(f: Dictionary) -> Dictionary:
 			a["auto_lv"] = lv
 	a["name"] = "%s (%s)" % [f["name"], rank_label(f)]
 	a["respawn"] = false
-	if f.has("beast") and (not f.has("jin_name") or String(TailedBeasts.host_of(String(f["beast"])).get("name", "")) == String(f["jin_name"])):
-		# içine canavar mühürlenmiş dost: canavarın chakrası ve teknikleriyle dövüşür (köy taşıyıcısı: canavar hâlâ onda ise)
+	if LazyFx.g("BeastTransfer").holds(f):
+		# içine canavar mühürlenmiş dost: canavarın chakrası ve teknikleriyle dövüşür (yalnız kayıt canavarı gerçekten onda gösteriyorsa:
+		# eskiden kayıt serbest / kapta derken de pelerin açıyordu)
 		a["beast"] = String(f["beast"])
 		var hh: Dictionary = TailedBeasts.host_of(String(f["beast"]))
 		lv = maxi(lv, maxi(int(hh.get("level", 100)), 100))
@@ -1165,6 +1301,7 @@ static func arch(f: Dictionary) -> Dictionary:
 				js.push_front(jid)
 		a["jutsu"] = js.slice(0, 5)
 		a.erase("auto_jutsu")
+	LazyFx.g("Epithet").arm_kit(f, a)   # eski sen: kendi öğrendiği teknikler (lakabına göre öğrenmeye devam eder)
 	if f.get("medic", false):   # şifacı dost: Shōsen bilir (yaralanınca kendini iyileştirir)
 		var mj: Array = (a.get("jutsu", []) as Array).duplicate()
 		if not "shousen" in mj:
@@ -1190,6 +1327,8 @@ static func arch(f: Dictionary) -> Dictionary:
 		LazyFx.g("Outfits").village_set(L, Progress.home(), int(f.get("rank", 0)) >= 2)   # kendi seti olan kendi kıyafetinde kalır
 	if String(f.get("weapon", "")) != "":
 		L["weapon_r"] = String(f["weapon"])   # senin verdiğin silah: taşır, çeker, o silahın kombosuyla vurur
+	wear_given(L, f)   # köy forması sırt / kafa eşyasını ezmesin: verdiğin aksesuar en son giyilir
+	arm_given(a, f)
 	return a
 
 
@@ -1379,7 +1518,8 @@ func _party_ok() -> bool:
 		return true
 	if pr().is_empty() or Game.player == null or Exams.cur != "" or int(ChuninExam.stage) != 0:
 		return false
-	return Interiors.inst != null and Interiors.inst.inside.begins_with("lair_")
+	# kaçak sığınağı (örgütün üssü): takım Kara Cerrah'a kadar gelir (dosta göz nakli için yanında olmalı)
+	return Interiors.inst != null and (Interiors.inst.inside.begins_with("lair_") or Interiors.inst.inside == "rogue_hideout")
 
 
 func _despawn(m: Dictionary) -> void:
@@ -1401,10 +1541,10 @@ func _spawn(id: String) -> Node:
 	if e.nameplate:
 		e.nameplate.modulate = Color(0.55, 1.0, 0.75)
 	var c = String(f.get("clan", ""))
+	var ek: Array = f.get("eye", [0, 0])
+	if int(ek[0]) > 0 and (c != "" or f.has("eye_sides")):   # klansız dosta da nakledilen göz (EyeSurgery.friend_*)
+		EyeSurgery.apply_friend_eyes(e, f)
 	if c != "":
-		var ek: Array = f.get("eye", [0, 0])
-		if int(ek[0]) > 0:
-			Eyes.give_enemy_eyes(e, int(ek[0]), maxi(1, int(ek[1])))
 		var tr = ClanTrait.new()
 		tr.name = "ClanTrait"
 		tr.clan = c
@@ -1501,6 +1641,12 @@ func _spawn_npc(id: String, at: Vector3, walk: bool) -> Villager:
 	vg.display_override = String(f["name"])
 	vg.set_meta("friend_id", id)
 	get_parent().add_child(vg)
+	if f.has("eye_sides") and vg.get("model") and vg.model:   # nakille göz başına dōjutsu (tek göz — Kakashi): gündelik hayatta Mangekyō kapalı
+		var sd: Array = f["eye_sides"]
+		var vv = []
+		for s in sd:
+			vv.append([1, 3] if int(s[0]) in [4, 5] else [int(s[0]), int(s[1])])
+		vg.model.set_dojutsu_eyes(int(vv[0][0]), int(vv[0][1]), int(vv[1][0]), int(vv[1][1]), false)
 	var q = at
 	q.y = Game.ground_height(q.x, q.z)
 	vg.global_position = q
@@ -1576,7 +1722,7 @@ static func where_text(id: String) -> String:
 	return LazyFx.g("Lang").t(String(JOB_NAMES.get(job_of(f), "Evde")).to_lower()) + LazyFx.g("Lang").t("  (tıkla: haritada göster)")
 
 
-const JOB_NAMES := {"nöbet": "Kapıda nöbette", "antrenman": "Antrenmanda", "evde": "Evde", "görev": "Görevde (köy dışında)"}
+const JOB_NAMES := {"nöbet": "Kapıda nöbette", "antrenman": "Antrenmanda", "evde": "Evde", "görev": "Görevde (köy dışında)", "hastane": "Hastanede"}
 var present := {}   # id -> köylü düğümü (işinin başında duran dost)
 var fights: Array = []   # [{fid, foes, ally, at, t, title}]
 var _wt := 0.0
@@ -1622,12 +1768,36 @@ static func _job_pos(f: Dictionary) -> Vector3:
 			return Game.from_map(gp)
 		"antrenman":
 			return Game.from_map(c + Vector2(cos(seed_a * TAU), sin(seed_a * TAU)) * r * 0.35)
+		"hastane":   # şifacı lakaplı (Epithet.job_for): köyünün hastanesinin önünde
+			var hq: Vector3 = Exams.find_point(["hospital"], String(f.get("village", Progress.home())))
+			return hq + Vector3(seed_a * 6.0 - 3.0, 0.0, 3.0)
 		"görev":
 			return Vector3.INF
 	var h = f.get("home")
-	if h is Array and h.size() >= 3:
+	if h is Array and h.size() >= 3 and not f.has("from_fall"):   # köyü yıkılıp taşınanın eski evi eski köyde kaldı: yeni köyünde
 		return Vector3(float(h[0]), float(h[1]), float(h[2]))
 	return Game.from_map(c)
+
+
+## Eşin seninle aynı evde yaşar: köyü senin köyündür (tek doğru kaynak). Köyün yıkılınca başka köye sığınan, başka köyden
+## evlendiğin ya da sığınmacı olarak köy değiştirdiğinde geride kalan eş senin (ayakta olan) köyüne taşınır. Eskiden eşin
+## kaydı sığınak köyde kalıp ev sahnesi / gece "evde" yeri eski köyü gösteriyordu: harita işareti iki köy arasında gidip geliyordu.
+static func _spouse_sync() -> void:
+	var sid = spouse_id()
+	if sid == "" or not all().has(sid) or Orgs.is_rogue():
+		return
+	var f: Dictionary = all()[sid]
+	var hv = Progress.home()
+	if String(f.get("village", hv)) == hv or String(f.get("status", "")) != "" or f.get("rogue", false) or String(f.get("kage", "")) != "" \
+			or LazyFx.g("VillageFall").down(hv):
+		return
+	f["village"] = hv
+	f.erase("home")
+	f.erase("from_fall")
+	var vn = WorldPeople.vname(hv)
+	log_event(f, "Seninle aynı evde yaşamak için %s köyüne taşındı" % vn)
+	if Game.player != null:
+		Hud.msg("%s seninle aynı evde yaşamak için %s köyüne taşındı." % [String(f.get("name", "")), vn], Color(1, 0.75, 0.8), 7.0)
 
 
 ## Kaçağın gizli kampı: çadır, kamp ateşi, eşya (kaçak düğümüyle birlikte gelir/gider)
@@ -1688,6 +1858,7 @@ func _world_tick(dt: float) -> void:
 	for cf in all().values():
 		if not cf.has("clan_ck"):
 			fill_clan(cf)
+	_spouse_sync()
 	_funeral_tick()
 	LazyFx.g("RogueBonds").tick()
 	var now = Time.get_unix_time_from_system()
@@ -1705,7 +1876,7 @@ func _world_tick(dt: float) -> void:
 			for jb in JOBS:
 				r -= int(jb[1])
 				if r < 0:
-					f["job"] = jb[0]
+					f["job"] = LazyFx.g("Epithet").job_for(f, String(jb[0]))   # lakabı olan (eski sen) gününü lakabının işiyle geçirir
 					break
 			f["job_until"] = now + randf_range(360.0, 840.0)
 	# işinin başında: yakınındaysan orada durur (sen gidersin; o sana gelmez)
@@ -2299,6 +2470,7 @@ func _act_arrive() -> void:
 			if n.model:
 				n.model.rotation.y = n.facing
 				n.model.play("sit", 0.2)
+				n.model.set_drawn(false, false)   # sofrada silah elde durmaz: kınına / sırtına, kını yoksa gizli
 			Game.player.model.play("sit", 0.2)
 			Game.player.input_locked = 13.0
 			var date = act["kind"] == "date"

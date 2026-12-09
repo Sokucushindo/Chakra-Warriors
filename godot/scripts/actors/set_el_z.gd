@@ -527,9 +527,9 @@ static func _iskirt(k, b: Dictionary, o: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------ Murasaki Kunoichi (ref Shinobi Striker "Ino Outfit"): boyundan bağlı kolsuz mor kısa üst (koyu dik yaka, önde düğmeli pat), açık karın,
 ## düşük belli mor etek (bel bandı + düğme, önde yırtmaç: altında gri-mavi iç panel), koyu gri şort, sağ uylukta beyaz sargı, gri-mor çizgili file dirseklik ve dizlik
 static func _mor_etek(k) -> void:
-	var pu := Color(0.416, 0.165, 0.604)
-	var pd := Color(0.26, 0.1, 0.4)
-	var gp := Color(0.44, 0.5, 0.66)
+	var pu := Color(0.45, 0.24, 0.47)
+	var pd := Color(0.29, 0.14, 0.31)
+	var gp := Color(0.48, 0.48, 0.52)
 	var gs := Color(0.24, 0.24, 0.29)
 	var nt := Color(0.36, 0.37, 0.44)
 	var sg_c := Color(0.62, 0.62, 0.68)
@@ -557,7 +557,7 @@ static func _mor_etek(k) -> void:
 		P._stud(k, e[0], e[1], 0.0044, pd, k.torso_skin(y))
 	# arkada orta dikiş
 	Q._run(k, tk, tff, [Vector2(PI - 0.001, N - 0.0), Vector2(PI - 0.001, C - 0.105)], 0.0016, 0.0025, 0.001, pu.darkened(0.25), tsk, 10)
-	_stand(k, b, 0.05, 0.006, pd)
+	_stand(k, b, 0.07, 0.006, pd)
 	# kollar: ten + file dirseklik
 	for sd in ["Left", "Right"]:
 		var ar: Dictionary = P._limb(k, sd, false)

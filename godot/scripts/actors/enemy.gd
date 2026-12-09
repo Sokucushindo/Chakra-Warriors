@@ -108,7 +108,7 @@ static func archetype(kind: String, i := 0) -> Dictionary:
 				"hair_style": ["kısa", "dağınık", "kase"][i % 3], "hair": Color(0.15, 0.12, 0.1), "mask": "cloth" if i % 2 else null, "sleeves": false}, true)
 		"rogue":
 			L.merge({"top": Color(0.25, 0.25, 0.28), "top2": Color(0.18, 0.18, 0.2), "pants": Color(0.2, 0.2, 0.22), "band": Color(0.2, 0.2, 0.25),
-				"band_style": "slashed", "village": ["kiri", "iwa", "kumo", "konoha"][i % 4], "hair_style": ["uzun", "dağınık"][i % 2]}, true)
+				"band_style": "slashed", "village": rogue_origin(), "origin_auto": true, "hair_style": ["uzun", "dağınık"][i % 2]}, true)   # doğduğu köy dünyadan (eskiden i % 4: çağrıların çoğu i=0 -> her kaçak Kiri kıyafetliydi)
 			base.merge({"hp": 120.0, "level": 8, "power": 1.4, "element": ["suiton", "doton", "raiton", "katon", "fuuton"].pick_random(), "aggr": 0.7,
 				"xp": 70, "ryo": 60, "name": "Kaçak Ninja", "guard": 0.3, "sub": 0.15}, true)
 			base["jutsu"] = {"suiton": ["suiton_suikoudan"], "doton": ["doton_doryuusou"], "raiton": ["raiton_nagashi"], "katon": ["katon_goukakyuu"], "fuuton": ["fuuton_daitoppa"]}[base["element"]]   # element rastgele (eskiden i % 4: çağrıların çoğu i=0 -> hep aynı)
@@ -138,7 +138,7 @@ static func archetype(kind: String, i := 0) -> Dictionary:
 			# içinde kuyruklu canavar taşıyan kaçak ninja: pelerin aurası + canavarın kendi teknikleri (BijuuArts)
 			var bid: String = ["shukaku", "matatabi", "isobu", "son_goku", "kokuo", "saiken", "chomei", "gyuki"][i % 8]
 			L.merge({"top": Color(0.22, 0.2, 0.24), "top2": Color(0.15, 0.14, 0.17), "pants": Color(0.18, 0.18, 0.2), "band": Color(0.2, 0.2, 0.25),
-				"band_style": "slashed", "hair_style": ["uzun", "dağınık", "diken"][i % 3]}, true)
+				"band_style": "slashed", "village": rogue_origin(), "origin_auto": true, "hair_style": ["uzun", "dağınık", "diken"][i % 3]}, true)
 			base.merge({"hp": 900.0, "level": 40, "power": 3.0, "element": LazyFx.g("BeastModels").INFO[bid]["element"], "aggr": 0.8, "xp": 900, "ryo": 400,
 				"name": "Jinchūriki — %s" % String(LazyFx.g("BeastModels").INFO[bid]["name"]).split(" — ")[0], "guard": 0.4, "sub": 0.25, "beast": bid}, true)
 	# kıyafet seti: her arketip kendi havuzundan (haydut, kaçak, köy chūnin/jōnin, samuray...) rastgele giyinir
@@ -163,6 +163,16 @@ static func archetype(kind: String, i := 0) -> Dictionary:
 		base["auto_jutsu"] = base["jutsu"].duplicate()
 		base["auto_lv"] = int(base["level"])
 	return base
+
+
+## Kaçağın doğduğu köy: dünyadaki gerçek köylerden biri (çizik alın bandı ve yıpranmış eski yeleği o köyün)
+static func rogue_origin() -> String:
+	var vs: Array = []
+	for v in Game.world_info.get("villages", []):
+		var id := String(v.get("id", ""))
+		if Outfits.VILLAGE.has(id) and not id in vs:
+			vs.append(id)
+	return String(vs.pick_random()) if not vs.is_empty() else "konoha"
 
 
 ## Görev düşmanı jutsusuz gelmez: haydut / paralı asker de bir doğa ve seviyesine uygun teknik taşır (görevde herkes ninja gibi dövüşür)
@@ -369,6 +379,18 @@ func _maybe_clan(a: Dictionary) -> void:
 		c = String(cands.pick_random())
 	a["clan"] = c
 	a["clan_auto"] = true
+	# kaçak klan ninjası: rastgele köylü kaçak kıyafeti değil, klanının köyünden kaçmış birinin kıyafeti (Akimichi -> Konoha'nın
+	# çizik bandı + klan görünüşü); görev kendi görünüşünü verdiyse (işaret yok) dokunulmaz
+	if k in ["rogue", "jinchuriki"] and look is Dictionary and look.get("origin_auto", false):
+		var cv: Array = Data.clans.get(c, {}).get("villages", [])
+		var home := String(look.get("village", ""))
+		if not cv.is_empty() and not home in cv:
+			home = String(cv.pick_random())
+		if home != "":
+			look.merge(ClanWorld.clan_look(c, "rogue", home, String(look.get("gender", "m")) == "f"), true)
+			look["band_style"] = "slashed"
+	if look is Dictionary:
+		look.erase("origin_auto")
 	var cj = ClanWorld.clan_jutsu(c, int(a["level"]), 2)   # klan teknikleri olduğu gibi (Uchiha katonsa katon kalır)
 	var js: Array = (a.get("jutsu", []) as Array).duplicate()
 	for j in cj:
@@ -596,6 +618,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if not has_meta("shoten_copy"):   # Shōten kopyası: aktarılan pay yenilenmez, bitince teknik çözülür
 		chakra = minf(max_chakra, chakra + 1.5 * (1.0 + LazyFx.g("Stats").npc_chakra_mastery(level) * 0.02) * dt)   # oyuncuyla aynı yenilenme (ustalık x0.02)
+	if has_meta("eye_drain"):   # oyuncuyla aynı kanon (Kakashi): Uchiha olmayan bedende nakil Sharingan kapanmaz, chakrayı emer (göz başına 0.5/sn)
+		chakra = maxf(0.0, chakra - float(get_meta("eye_drain")) * dt)
 	_stam_rest += dt
 	if not (guarding and _wguard()):   # silahla blok tutarken nefes dolmaz (oyuncuyla aynı)
 		stamina = minf(100.0, stamina + (3.0 if _stam_rest < 2.0 else 7.0) * dt)
@@ -1307,11 +1331,22 @@ func _floor_y(x: float, z: float) -> float:
 	return global_position.y if global_position.y - g > 30.0 else g
 
 
+## Kombo temaslı mı (ölçülmüş gövde mekaniği: uzuv rakibe değince isabet) — yaklaşma vuruş boyuna kadar
+func _contact_combo() -> bool:
+	var kid := String(_keyed_id())
+	if kid == "style_temel":
+		return true
+	if kid == "" or not KEYED.has(kid):
+		return false
+	var st: Array = KEYED.steps(kid)
+	return not st.is_empty() and (st[0] as Dictionary).has("eff")
+
+
 ## Atılma saldırısı: orta mesafeden hedefe chakra adımıyla yaklaşıp kombo başlatır
 func _lunge() -> void:
 	var v = target.global_position - global_position
 	v.y = 0
-	var to = target.global_position - v.normalized() * (target.radius + radius + (0.3 if _keyed_id() == "style_temel" or _keyed_id() == "style_kapi" else 1.0))   # temaslı kombo: değeceği yere
+	var to = target.global_position - v.normalized() * (target.radius + radius + (0.3 if _contact_combo() else 1.0))   # temaslı kombo: değeceği yere
 	to.y = _floor_y(to.x, to.z)
 	FX.speed_lines(global_position + Vector3.UP, v.normalized())
 	FX.smoke_puff(global_position + Vector3.UP * 0.3, 0.5, 6)

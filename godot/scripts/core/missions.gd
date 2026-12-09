@@ -268,7 +268,7 @@ func _near_spot(p: Array, dmin: float, dmax: float, outside := false) -> Array:
 
 
 # ------------------------------------------------------------------ görev şablonları
-func _npc(id: String, name: String, kind := "civ") -> Dictionary:
+func _npc(id: String, name: String, kind := "civ", vid := "") -> Dictionary:
 	var tops = [Color(0.6, 0.45, 0.3), Color(0.5, 0.6, 0.45), Color(0.45, 0.4, 0.6), Color(0.7, 0.55, 0.4), Color(0.6, 0.35, 0.35)]
 	var t: Color = tops.pick_random()
 	var lk = {"gender": ["m", "f"].pick_random(), "top": _hex(t), "top2": _hex(t.darkened(0.15)), "pants": _hex(Color(0.32, 0.28, 0.25)),
@@ -288,9 +288,34 @@ func _npc(id: String, name: String, kind := "civ") -> Dictionary:
 			lk.merge({"top": _hex(Color(0.55, 0.12, 0.15)), "top2": _hex(Color(0.85, 0.7, 0.3)), "top_style": "uzun", "pants": _hex(Color(0.2, 0.15, 0.2))}, true)
 		"hostage":
 			lk.merge({"top": _hex(Color(0.75, 0.72, 0.65))}, true)
+	if kind == "ninja" and vid != "":
+		return {"id": id, "name": name, "look": _uniform_hex(lk, vid)}
 	# kıyafet seti (tüccar, yaşlı, çocuk, ninja, soylu, sivil)
 	lk.merge(LazyFx.g("Outfits").roll_hex({"merchant": "merchant", "elder": "elder", "kid": "kid", "ninja": "chunin", "vip": "noble"}.get(kind, "civ"), Progress.home()), true)
 	return {"id": id, "name": name, "look": lk}
+
+
+## Görev yerindeki köyün ninjası: o köyün gerçek üniforma seti (köy ninjalarını giydiren Outfits.village_set); kimliği (cinsiyet,
+## saç, yaş) korunur. Uzushio topraklarında (kendi üniforması yok) Uzumaki'nin Uzushio zırhı. Renkler kayda girsin diye html dizesi.
+func _uniform_hex(lk: Dictionary, vid: String) -> Dictionary:
+	var L := _uniform(lk, vid)
+	for k in L:
+		if L[k] is Color:
+			L[k] = (L[k] as Color).to_html(false)
+	return L
+
+
+## _uniform_hex'in Color'lı hali (sahneye çıkan düşmanın look'u): korucu dövüşünde gelenler korucuyla aynı üniformayı giyer
+func _uniform(lk: Dictionary, vid: String) -> Dictionary:
+	var O = LazyFx.g("Outfits")
+	var L: Dictionary = lk.duplicate()
+	L.merge(O.roll("chunin", vid), true)
+	var av := String(O.annexed_by(vid))
+	if av == "uzushio":
+		L = O.wear_set(L, "set_uzushio")
+	else:
+		O.village_set(L, av)
+	return L
 
 
 func _templates(rank: String, here: String) -> Array:
@@ -1082,6 +1107,8 @@ func abandon() -> void:
 	var m = active()
 	if not m.is_empty():
 		_rep(m.get("village", Progress.home()), -REP_GAIN.get(m.get("rank", "D"), 2))
+	if String(m.get("exam", "")) == "chunin":
+		ChuninExam.withdraw()   # sınav aşaması da sıfırlanır: yoksa Hokage yeni sınav vermiyordu
 	_cleanup()
 	Game.profile["active_mission"] = {}
 	Hud.objective_changed()
@@ -1717,7 +1744,7 @@ func _rank_scale(a: Dictionary, rank: String) -> void:
 	a["ryo"] = int(float(a.get("ryo", 10)) * (1.0 + lv * 0.05))
 
 
-func _spawn(kind: String, at: Vector3, n: int, spread: float, nm := "", solo := true) -> Array:
+func _spawn(kind: String, at: Vector3, n: int, spread: float, nm := "", solo := true, uniform := "") -> Array:
 	if kind == "samurai":
 		kind = "rogue"   # görevlerde samuray yok: karşına çıkan ninjadır
 	var out = []
@@ -1738,6 +1765,9 @@ func _spawn(kind: String, at: Vector3, n: int, spread: float, nm := "", solo := 
 		a["respawn"] = false
 		if nm != "":
 			a["name"] = nm
+		if uniform != "":   # köyün görevlisi (korucu...): kaçak kıyafeti değil o yerin köy üniforması
+			a["look"] = _uniform(a["look"], uniform)
+			a["no_clan"] = true
 		if cnt < n:
 			Enemy.toughen(a, ceili(float(n) / cnt), String(active().get("rank", "C")) if not active().is_empty() else "C")
 		_rank_scale(a, rk)
@@ -1867,9 +1897,9 @@ func _spawn_kill(s: Dictionary, c: Vector3) -> Array:
 		es.append(_spawn_boss(b2, s["enemy"], c))
 		if RANK_LV.has(_mission_rank()) and n > 1:   # B+: boss adamlarıyla gelir (eskiden "3 baskıncı ve örgüt üyesi" yalnız üyeydi)
 			var mrk = _mission_rank()
-			es.append_array(_spawn(s["enemy"], c, clampi(n - 1, 2, int(RANK_MAX_N[mrk]) - 1), 14.0, s.get("ename", ""), false))
+			es.append_array(_spawn(s["enemy"], c, clampi(n - 1, 2, int(RANK_MAX_N[mrk]) - 1), 14.0, s.get("ename", ""), false, String(s.get("uniform", ""))))
 	else:
-		es = _spawn(s["enemy"], c, n, 14.0, s.get("ename", ""))
+		es = _spawn(s["enemy"], c, n, 14.0, s.get("ename", ""), true, String(s.get("uniform", "")))
 	s["n"] = es.size()
 	return es
 

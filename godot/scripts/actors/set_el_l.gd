@@ -328,7 +328,9 @@ static func _lt(k, l: Dictionary, addf: Callable, colf: Callable, s0 := 0.0, s1 
 		var ro := []
 		for i in seg:
 			var a: float = TAU * i / seg - PI
-			var r: float = maxf(0.006, _lr(l, s) + float(addf.call(s, a)) + float(e[1]))
+			var ad := float(addf.call(s, a))
+			ad -= (0.35 if l.get("leg", false) else 0.55 * smoothstep(0.02, 0.2, s)) * clampf(ad, 0.0, 0.03)   # 2026-12-09: kumaşın ilk 3 cm kalınlığı inceltildi
+			var r: float = maxf(0.006, _lr(l, s) + ad + float(e[1]))
 			ro.append(c + ri * sin(a) * r + fw * cos(a) * r)
 		rows.append(ro)
 	k.grid(rows, true, func(i, j, _p): return colf.call(st[j][0], TAU * i / seg - PI, st[j][2]), func(_i, j, _p): return _lskin(l, st[j][0]))

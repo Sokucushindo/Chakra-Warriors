@@ -160,7 +160,7 @@ static var FSTANCE := {
 	# Uchiha: yan duruş, sol kol önde aşağıda gevşek, sağ el çene önünde (mühre hazır)
 	"uchiha": {"drop": 0.07, "legs": "FIGHT", "lean": 3.0, "twist": -30.0, "neck": [3.0, 26.0],
 		"arms": [["LeftUpperArm", Vector3(0.3, -0.84, 0.45)], ["LeftLowerArm", Vector3(0.0, -0.5, 0.87)], ["RightUpperArm", Vector3(-0.3, -0.78, 0.55)], ["RightLowerArm", Vector3(0.28, 0.78, 0.56)]],
-		"fist": {"Left": 0.7, "Right": 0.5}},
+		"open": {"Left": Vector3(0, 0.6, 0.8)}, "fist": {"Right": 1}},
 	# Hōzuki: gevşek, sağ kol ileri uzanmış parmak nişan almış (Mizudeppō), sol el belde
 	"hozuki": {"drop": 0.03, "legs": "FIGHT", "lean": -2.0, "twist": 22.0, "neck": [0.0, -18.0],
 		"arms": [["RightUpperArm", Vector3(-0.14, -0.2, 0.97)], ["RightLowerArm", Vector3(0.0, -0.02, 1.0)], ["LeftUpperArm", Vector3(0.62, -0.74, -0.25)], ["LeftLowerArm", Vector3(-0.52, -0.6, 0.6)]],
@@ -192,7 +192,7 @@ static var FSTANCE := {
 	# Orochimaru: alçak, öne sarkık gövde, sağ el yılan gibi ileri uzanmış
 	"yilan": {"en": 1, "drop": 0.14, "legs": "LOW", "lean": 22, "twist": 10, "neck": [-18, -8],
 		"arms": [["LeftUpperArm", Vector3(0.35, -0.8, 0.48)], ["LeftLowerArm", Vector3(0.15, -0.7, 0.7)], ["RightUpperArm", Vector3(-0.45, -0.6, 0.66)], ["RightLowerArm", Vector3(-0.1, -0.2, 0.97)]],
-		"open": {"Right": Vector3(0, -0.1, 1)}, "fist": {"Left": 0.4}},
+		"open": {"Right": Vector3(0, -0.1, 1), "Left": Vector3(0, 0.3, 0.95)}},
 	# Jiraiya kabuki duruşu: geniş alçak, sol avuç ileri, sağ el arkada yukarıda
 	"gama": {"en": 1, "drop": 0.16, "legs": "LOW", "lean": 4, "twist": -20, "neck": [0, 18],
 		"arms": [["LeftUpperArm", Vector3(0.2, -0.2, 0.96)], ["LeftLowerArm", Vector3(0, 0.35, 0.94)], ["RightUpperArm", Vector3(-0.75, 0.45, -0.45)], ["RightLowerArm", Vector3(-0.3, 0.85, 0.4)]],
@@ -484,6 +484,12 @@ func _process_modification() -> void:
 			_bm_blade(sk, _bm.idle_k[0], _bm.idle_k[1], _bm.idle_k[2], dt * time_comp)   # silah duruşta da ağız yönüyle, bilek uyar
 		_fs_fist.clear()
 		var fst: Dictionary = FSTANCE.get(fstance_id, {})
+		var tsh: Dictionary = load("res://scripts/combat/tai_styles.gd").hands(fstance_id)
+		if not tsh.is_empty():
+			fst = {"open": {}, "fist": tsh.get("fist", {})}
+			for so in tsh.get("open", {}):
+				var ov3: Array = tsh["open"][so]
+				fst["open"][so] = Vector3(float(ov3[0]), float(ov3[1]), float(ov3[2]))
 		for side in fst.get("open", {}):
 			_flat_hand(sk, side, fst["open"][side], w_fs)   # tarzın el şekli (Gōken: öndeki açık el)
 		for side in fst.get("fist", {}):
@@ -527,7 +533,7 @@ func _process_modification() -> void:
 		var hb = _fb(sk, "Head")
 		if hb >= 0:
 			var hx = head_scale * b_face / (chest_scale * b_neck)
-			sk.set_bone_pose_scale(hb, Vector3(hx, head_scale / chest_scale, hx))
+			sk.set_bone_pose_scale(hb, Vector3(hx, head_scale, hx))   # göğüs yalnız enine daralır (UpperChest y=1): boy ekseninde bölme yok (çocukta kafa %31 uzuyordu)
 	if shaped:
 		# bel -> göğüs kafesi -> boyun: her kemik üstündekinin ölçeğini geri alır, kendi payını koyar
 		var sp_i = _fb(sk, "Spine")

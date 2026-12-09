@@ -285,6 +285,7 @@ static func look_of(p: Dictionary) -> Dictionary:
 		WorldAkatsuki.dress(a, p)
 		lk = a["look"]
 	Aging.dress_person(lk, p)
+	LazyFx.g("Friends").wear_given(lk, p)   # örgüt üyesine verdiğin aksesuar (sırt / kafa eşyası) üstünde
 	return lk
 
 
@@ -843,6 +844,7 @@ static func arch_of(p: Dictionary, outfit := "") -> Dictionary:
 	if wpn != "" and String(a["look"].get("weapon_r", "") if a["look"].get("weapon_r") != null else "") == "":
 		a["look"] = (a["look"] as Dictionary).duplicate()
 		a["look"]["weapon_r"] = wpn   # silahını taşır, dövüşte çeker ve o silahın kombosuyla vurur (oyuncuyla aynı kurallar)
+	LazyFx.g("Friends").arm_given(a, p)   # verdiğin Altı Yol hazinesi: tekniğini de kullanır (oyuncuyla aynı "own:" şartı)
 	a["world_person"] = String(p["id"])
 	if p.get("heir", false):   # Amegakure'nin Rinnegan'lı yetimi: Rinnegan teknikleriyle dövüşür (Gedō Mazō dahil; WorldAkatsuki.heir_fight)
 		a["jutsu"] = ["shinra_tensei", "bansho_ten_in", "gakido", "shurado", "kuchiyose_gedo_mazo"] + (a.get("jutsu", []) as Array).filter(func(j): return not j in ["shinra_tensei", "bansho_ten_in", "gakido", "shurado", "kuchiyose_gedo_mazo"]).slice(0, 2)   # aynı teknik iki kez olmasın (Gedō Mazō iki yuvada: çağrı sıklığı ikiye katlanıyordu)

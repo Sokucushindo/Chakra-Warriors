@@ -22,6 +22,7 @@ static var _flow_kind := "flow"
 static var _taper := 1.0
 static var _curtain_banded := false   # true: bantlıyken de perde (bandın altından düz dökülen uzun saç)
 static var _lift0 := 0.014   # tutamın deriden taban uzaklığı (göz örten kâkülde göz/kirpik geometrisinin önünde kalsın diye büyür)   # >1: tutam uca kadar geniş kalır, en sonda sivrilir (göz örten kâkül perdesi)   # "lie": kafaya taranmış tutam (ikincil harekette sabit; salınırsa kafadan kalkar)
+static var sculpt := OS.get_environment("HAIR_SCULPT") != ""   # DENEME 2026-12-09: sırt eşyası gibi hacimli (yuvarlak kesit, kalın kütle)
 static var _band_drop := 0.0   # bant arkaya doğru iner (CharacterModel.BAND_DROP)   # model uzayı bant yüksekliği (takılıysa): o şeritteki saç kafaya sıkışır, bant ince kalır
 
 
@@ -366,6 +367,8 @@ static func _mass(hairline: Callable, off: float, zig_deg := 4.0, zig_n := 26, t
 			var edge = float(j) / NP
 			# kenara doğru kütle incelir (kalın kapak gibi değil, saç uçlarına iner)
 			var o = off * (1.0 - thin_edge * pow(edge, 3.0)) * lerpf(top_k, 1.0, smoothstep(0.0, 70.0, pt))
+			if sculpt:
+				o *= lerpf(2.2, 1.0, pow(edge, 2.0))   # hacimli kütle: tepede dolgun, saç çizgisine doğru normal kalınlık
 			var oi = o * 0.25
 			var py = (_c + d * _rr(d)).y
 			var bh = _band_at(d)
@@ -509,19 +512,40 @@ static func _ribbon(pts: Array, width: float, thick: float, side_ref := Vector3.
 		if _kind != "shard" and width > 0.07:
 			w *= lerpf(0.35, 1.0, smoothstep(0.0, 0.35, u))   # geniş akan tutamın kökü dar: düz kesit kavisli kafada kenarlarından kalkıp "tahta/torba" olmasın
 		var t = w * thick
+		if sculpt:
+			# hacimli tutam: kök kütleye kaynaşan şişkin taban, gövde dolgun (kalınlık genişliğin ~%60'ı), uç sivri
+			w *= 1.0 + 0.12 * (1.0 - smoothstep(0.0, 0.25, u))
+			t = w * maxf(thick * 1.3, 0.48)
+			var ring := []
+			for e in SC_N:
+				var th = TAU * e / SC_N
+				var cs = cos(th); var sn = sin(th)
+				var sx = signf(cs) * pow(absf(cs), 0.85)   # yassı-yuvarlak mercek: kenarlar hafif sivri (anime tutam sırtı)
+				var sy = signf(sn) * pow(absf(sn), 1.1)
+				ring.append(p + side * sx * w * 0.5 + up * sy * t * (0.5 if sn > 0.0 else 0.32))
+			if k == N:
+				ring = []
+				for e in SC_N:
+					ring.append(p)
+			rings.append(ring)
+			continue
 		if k == N:
 			rings.append([p, p, p, p])
 		else:
 			rings.append([p + side * w * 0.5, p + up * t * 0.5, p - side * w * 0.5, p - up * t * 0.3])
+	var NE: int = (rings[0] as Array).size()
 	for k in N:
 		var A: Array = rings[k]; var B: Array = rings[k + 1]
-		for e in 4:
-			var f = (e + 1) % 4
+		for e in NE:
+			var f = (e + 1) % NE
 			_quad(A[e], B[e], B[f], A[f])
 	var R0: Array = rings[0]
-	_st.add_vertex(R0[0]); _st.add_vertex(R0[2]); _st.add_vertex(R0[1])
-	_st.add_vertex(R0[0]); _st.add_vertex(R0[3]); _st.add_vertex(R0[2])
+	for e in range(1, NE - 1):
+		_st.add_vertex(R0[0]); _st.add_vertex(R0[e + 1]); _st.add_vertex(R0[e])
 	_st.set_uv2(Vector2(-1, 0))
+
+
+const SC_N := 10   # hacimli kesit köşe sayısı
 
 
 ## Diken (anime "shard"): kafatasının içinden çıkan, geniş tabanlı, YASSI, doğrusal sivrilen üçgen; ucu hafif kıvrık.

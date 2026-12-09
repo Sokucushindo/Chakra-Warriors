@@ -86,7 +86,7 @@ static func finish_look(v, lk: Dictionary) -> Dictionary:
 		"anbu", "police", "messenger", "teacher", "hyuga":
 			lk["years"] = randf_range(19.0, 38.0)
 			lk["fat"] = randf_range(-0.4, 0.0)
-			lk["mus"] = randf_range(0.4, 0.8)
+			lk["mus"] = randf_range(0.2, 0.4)
 	if k == "police" and vid == "konoha":
 		# Konoha Askerî Polisi: kanonda Uchiha klanının birliği; üniforma kanon tür seti (Outfits.TYPE_WEAR ile aynı)
 		var fem = randf() < 0.3

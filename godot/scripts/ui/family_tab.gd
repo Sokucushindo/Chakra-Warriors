@@ -132,6 +132,8 @@ static func _details(m: Dictionary) -> String:
 			clan = String(f.get("clan", ""))
 			el = Lang.t(String(Elements.NAMES.get(String(f.get("element", "")), "")))
 			parts.append(Lang.t(_F().rank_label(f)))
+			if LazyFx.g("BeastTransfer").holds(f, String(m["id"])):
+				parts.append(Lang.t("Jinchūriki: %s") % TailedBeasts._bname(String(f["beast"])))
 		_:
 			var k: Dictionary = m["kid"]
 			var cl: Array = k.get("clans", [])

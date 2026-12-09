@@ -45,11 +45,33 @@ func _ready() -> void:
 		for mi in pl.model.find_children("*", "MeshInstance3D", true, false):
 			if String(mi.name) in OS.get_environment("SV_HIDE").split(","):
 				mi.visible = false
+	await _shots(pl, cam, OS.get_environment("SV_TAG"))
+	if OS.get_environment("SV_BOTH") != "":
+		CharacterModel.AnimeHair.sculpt = true
+		CharacterModel._hair_cache.clear()
+		pl.rebuild_model()
+		await _w(4.0)
+		await _shots(pl, cam, "new")
+	get_tree().quit()
+
+
+func _shots(pl, cam, tag) -> void:
+	for ap in pl.model.find_children("*", "AnimationPlayer", true, false):
+		ap.stop()
+	for at in pl.model.find_children("*", "AnimationTree", true, false):
+		at.active = false
+	pl.model.set_process(false)
+	pl.model.set_physics_process(false)
+	pl.model.skel.reset_bone_poses()
+	await _w(0.3)
 	var hb = pl.model.skel.find_bone("Head")
 	var hp: Vector3 = (pl.model.skel.global_transform * pl.model.skel.get_bone_global_pose(hb)).origin + Vector3(0, 0.08, 0)
+	if OS.get_environment("SV_HAIRC") != "":
+		for mi in pl.model.find_children("HairDangle", "MeshInstance3D", true, false):
+			hp = (mi.global_transform * mi.get_aabb()).get_center()
+			print("HAIR aabb ", mi.get_aabb())
 	print("HAIR head ", hp)
 	var views = [Vector3(0, 0.05, 1), Vector3(0.7, 0.1, 0.7), Vector3(1, 0.05, 0), Vector3(0, 0.05, -1), Vector3(-0.6, 0.15, -0.75), Vector3(0.05, 1.0, -0.15), Vector3(0, 0.9, -0.9)]   # 5: tam tepe, 6: oyun kamerası (arkadan yukarıdan)
-	var tag = OS.get_environment("SV_TAG")
 	for k in views.size():
 		var dv: Vector3 = views[k].normalized()
 		dv = -(pl.model.global_transform.basis * dv)
@@ -58,4 +80,3 @@ func _ready() -> void:
 		cam.look_at(hp, Vector3.UP if absf(dv.y) < 0.9 else Vector3.FORWARD)
 		await _w(0.25)
 		await main.shot("hv_%s%s_%d" % [OS.get_environment("SV_H"), tag, k])
-	get_tree().quit()

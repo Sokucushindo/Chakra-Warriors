@@ -265,7 +265,6 @@ func next_gate() -> void:
 	Hud.banner("HACHIMON", names[gates], Color(0.4, 1.0, 0.6))
 	if Game.world:
 		Game.world.env.add_shake(0.3 * gates)
-	Sfx.play("gate_open_high" if gates >= 6 else "gate_open", p.global_position, randf_range(0.95, 1.05) - gates * 0.02, 0.9)   # ElevenLabs kapı açılışı (eski tiz kükreme yerine)
 
 
 const DEATH_GATE_TIME := 45.0
@@ -289,7 +288,6 @@ func _open_death_gate() -> void:
 	if Game.world:
 		Game.world.env.add_shake(2.5)
 		Game.world.env.screen_flash(0.4)
-	Sfx.play("gate_open_high", p.global_position, 0.85, 1.0)
 	# kızıl buhar (kanon): bedeni saran kırmızı chakra katmanı (duman bulutu DEĞİL — kullanıcı: duman efekti her şeye konmasın)
 	if is_instance_valid(_red_steam):
 		FX.stop_aura(_red_steam)

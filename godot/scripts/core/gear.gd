@@ -1618,7 +1618,21 @@ static func grant(p: Dictionary, id: String, equip_slot := "", c1 = null, c2 = n
 		p["equip"][equip_slot] = uid
 	if p == Game.profile:
 		teach_weapon_arts(p, id)
+		grant_companions(p, id)
 	return uid
+
+
+## Kanon takım: silahla birlikte taşınan araçlar (Shichiseiken -> Kōkinjō, Benihisago, Kohaku no Jōhei; Hōken -> takımı).
+## Silah hangi yoldan gelirse gelsin (sahibini yenmek, görev, eski kayıt) eşlikçileri de çantaya girer; çantanda olan ya da
+## bir dostuna / örgüt üyene verdiğin araç yeniden verilmez.
+static func grant_companions(p: Dictionary, id: String) -> void:
+	if not WH.INFO.has(id):
+		return
+	for x in WH.INFO[id].get("set", []):
+		var xs := String(x)
+		if xs in owned_ids(p) or LazyFx.g("Friends").given_away(xs):
+			continue
+		grant(p, xs)
 
 
 ## Kılıca özgü teknikler (learn "weapon:<id>"): o kılıç ele geçince öğrenilir (Samehada, Kiba, Hiramekarei...)
@@ -1770,6 +1784,12 @@ static func ensure(p: Dictionary) -> void:
 			p["flags"]["uchiha_gunbai"] = true
 			if not (p["gear"] as Array).any(func(g): return String(g.get("id", "")) == "uchiha_gunbai"):
 				grant(p, "uchiha_gunbai")   # eski Uchiha kaydı: aile gunbai'si bir kez çantaya
+		if is_same(p, Game.profile) and not p.get("flags", {}).get("wh_companions", false):
+			p["flags"] = p.get("flags", {})
+			p["flags"]["wh_companions"] = true
+			for wid in WH.INFO:   # eski kayıt: kılıcı var ama eşlikçi araçları (Kohaku küpü...) yoksa bir kez çantaya
+				if String(wid) in owned_ids(p):
+					grant_companions(p, String(wid))
 		var ch = _migrate_sets(p)
 		if _ensure_eyes(p) or ch:
 			apply_look(p)
@@ -1831,6 +1851,38 @@ static func try_on_look(id: String) -> Dictionary:
 	return L
 
 
+## Kendi başlığı olan set (yüzü tamamen örten kıyafetler: başlık kıyafetle birlikte tasarlandı): takılı kafa eşyası çizilmez,
+## setin başlığı çizilir. Alın bandı varsa plaka giyenin kendi köyünün sembolü (look.village), kaçakta çizik
+static func set_head(L: Dictionary, sid: String) -> void:
+	if String(item(sid).get("feet", "")) != "":
+		L["foot_style"] = String(item(sid)["feet"])   # yalınayak set
+	var sh: Dictionary = item(sid).get("head", {})
+	if sh.is_empty():
+		return
+	var slashed: bool = String(L.get("band_style", "")) == "slashed"
+	L["head_style"] = sh.get("head_style")
+	L["headgear"] = sh.get("c", Color(0.2, 0.2, 0.22))
+	L["face_style"] = sh.get("face_style")
+	if sh.get("face_style") != null:
+		L["facegear"] = sh.get("c", Color(0.2, 0.2, 0.22))
+	if sh.has("hood"):
+		L["hood"] = sh["hood"]
+	if bool(sh.get("band", false)):
+		L["band"] = L["band"] if L.get("band") is Color else Color(0.15, 0.22, 0.55)
+		if sh.get("band_c") is Color:
+			L["band"] = sh["band_c"]   # setin kendi bant rengi (Mū: siyah)
+		L["band_style"] = "slashed" if slashed else "head"
+		L["band_wear"] = "alin"
+	else:
+		L["band"] = null
+		L["band_style"] = "none"
+		L["band_wear"] = null
+
+
+static func has_set_head(sid: String) -> bool:
+	return not (item(sid).get("head", {}) as Dictionary).is_empty()
+
+
 static func preview_set_look(L: Dictionary, sid: String) -> void:
 	L["set_id"] = sid
 	for pt in item(sid).get("parts", []):
@@ -1858,6 +1910,7 @@ static func preview_set_look(L: Dictionary, sid: String) -> void:
 					L["outer2"] = c2
 			"kol":
 				L["acc"] = c1
+	set_head(L, sid)
 
 
 ## Köyün kendi ANBU takımı (Discord Regulus 2026-12-09: Oto ANBU'suna Konoha tasarımı veriliyordu); yoksa genel takım
@@ -2174,10 +2227,15 @@ static func apply_look(p: Dictionary) -> void:
 	L["pants_pattern"] = 0
 	L["foot_pattern"] = 0
 	var wear: Array = []   # [yuva, eşya, c1, c2, kayıt]
+	var sg0: Dictionary = equipped(p, "set")
+	var set_hd: String = String(item(String(sg0.get("id", ""))).get("base", sg0.get("id", ""))) if not sg0.is_empty() else ""
+	var own_head: bool = set_hd != "" and has_set_head(set_hd)
 	for s in SLOTS:
 		var g0 = equipped(p, s[0])
 		if g0.is_empty():
 			continue
+		if own_head and s[0] == "kafa":
+			continue   # set kendi başlığını getirir: kafa eşyası görünmez (statı sayılır)
 		var it0 = item(g0["id"])
 		if it0.is_empty():
 			continue
@@ -2254,6 +2312,8 @@ static func apply_look(p: Dictionary) -> void:
 			"sol":
 				L["weapon_l"] = visual_id(g["id"])
 				L["weapon_skin_l"] = skin_id(g["id"])
+	if set_hd != "":
+		set_head(L, set_hd)   # setin kendi başlığı / yalınayak
 	# kaçak ninja: alın bandının sembolü çizik
 	if p.get("flags", {}).get("rogue", false) and L.get("band") != null and String(L.get("band_style", "none")) != "none":
 		L["band_style"] = "slashed"

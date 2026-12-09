@@ -39,6 +39,9 @@ var _kid_t := 0.0
 var baby_kid := {}
 var cradle: MeshInstance3D
 var cradle_pos := Vector3.ZERO
+var cradles: Array = []      # her bebeğin kendi beşiği: {kid, cradle, baby, pos} (ilki etkin olan)
+var extra_babies: Array = []   # etkin bebek dışındaki bebekler (furnish doldurur)
+var extra_pos: Array = []
 var baby: MeshInstance3D
 var baby_held: Node3D
 var target_pos := Vector3.ZERO
@@ -75,6 +78,8 @@ static func spouse_home() -> bool:
 	var f: Dictionary = LazyFx.g("Friends").all()[id]
 	if not LazyFx.g("Friends").available(f) or f.get("party", false) or String(f.get("status", "")) != "":
 		return false
+	if String(f.get("village", Progress.home())) != Progress.home():
+		return false   # başka köyde yaşıyor (yıkılan köyden sığındı): senin evinde değil
 	if float(pr().get("birth_wait", 0.0)) > 0.0:
 		return true   # doğum: evde
 	var job = LazyFx.g("Friends").job_of(f)
@@ -99,6 +104,8 @@ static func _kin_home(id: String) -> bool:
 	var f: Dictionary = LazyFx.g("Friends").all()[id]
 	if not LazyFx.g("Friends").available(f) or f.get("party", false) or String(f.get("status", "")) != "":
 		return false
+	if String(f.get("village", Progress.home())) != Progress.home():
+		return false   # başka köyde yaşıyor
 	return night() or LazyFx.g("Friends").job_of(f) == "evde"
 
 
@@ -293,11 +300,19 @@ static func furnish(inter: Node, w: float, d: float, h: float) -> void:
 	hl.target_pos = inter.L(-0.35, 1.2, d) + Vector3(0, 0, 0.125)
 	if married and float(pr().get("birth_wait", 0.0)) > 0.0 and spouse_home():
 		hl.newborn = LazyFx.g("Friends").birth()   # doğum şimdi oldu: sahnesi oynanır
-	for kid in ([hl.newborn] if not hl.newborn.is_empty() else pr().get("children", [])):
-		if LazyFx.g("KidLife").stage(kid) == "bebek":
-			hl.baby_kid = kid
-			inter.act(w * 0.5 - 2.45, minf(d - 1.6, 5.4), 1.3, "cradle", "[F] Bebeği kucağına al")
-			break
+	# her bebeğe kendi beşiği (eskiden tek beşik vardı: ikinci bebek doğunca ilki kayboluyordu); yeni doğan baştaki beşikte
+	var babies: Array = [] if hl.newborn.is_empty() else [hl.newborn]
+	for kid in pr().get("children", []):
+		if not is_same(kid, hl.newborn) and not kid.get("grad", false) and LazyFx.g("KidLife").stage(kid) == "bebek":
+			babies.append(kid)
+	for bi in mini(babies.size(), 3):
+		var cbx = w * 0.5 - 1.75 - bi * 1.6
+		if bi == 0:
+			hl.baby_kid = babies[0]
+		else:
+			hl.extra_babies.append(babies[bi])
+			hl.extra_pos.append(inter.L(cbx, 0.02, minf(d - 1.6, 5.4)))
+		inter.act(cbx - 0.7, minf(d - 1.6, 5.4), 1.3, "cradle", "[F] Bebeği kucağına al")
 	inter.room.add_child(hl)
 
 
@@ -1016,46 +1031,63 @@ func _nursery() -> void:
 		if LazyFx.g("KidLife").stage(kid) in ["çocuk", "akademi"]:
 			any_kid = true
 	if not baby_kid.is_empty():
-		LazyFx.g("KidLife").ensure(baby_kid)
-		var lk = LazyFx.g("Friends")._look_raw(baby_kid)
-		var wood = Color(0.6, 0.42, 0.25)
-		var c = MB.new()
-		c.add("box", Vector3(0, 0.3, 0), Vector3(0.52, 0.04, 0.86), wood)
-		for sx in [-1.0, 1.0]:
-			c.add("box", Vector3(sx * 0.26, 0.43, 0), Vector3(0.03, 0.26, 0.86), wood.darkened(0.1))
-			for q in 5:
-				c.add("box", Vector3(sx * 0.275, 0.43, -0.34 + q * 0.17), Vector3(0.012, 0.22, 0.03), wood.lightened(0.15))
-		for sz in [-1.0, 1.0]:
-			c.add("box", Vector3(0, 0.46, sz * 0.43), Vector3(0.55, 0.34, 0.03), wood.darkened(0.15))
-			c.add("box", Vector3(0, 0.07, sz * 0.36), Vector3(0.74, 0.06, 0.05), wood.darkened(0.25))    # sallanma kızakları
-			c.add("box", Vector3(-0.35, 0.11, sz * 0.36), Vector3(0.08, 0.05, 0.05), wood.darkened(0.25), Vector3(0, 0, -28))
-			c.add("box", Vector3(0.35, 0.11, sz * 0.36), Vector3(0.08, 0.05, 0.05), wood.darkened(0.25), Vector3(0, 0, 28))
-			for sx in [-1.0, 1.0]:
-				c.add("box", Vector3(sx * 0.22, 0.19, sz * 0.36), Vector3(0.04, 0.22, 0.04), wood.darkened(0.2))
-		c.add("box", Vector3(0, 0.345, 0), Vector3(0.47, 0.05, 0.8), Color(0.97, 0.96, 0.92))               # şilte
-		cradle = _mesh(c)
-		cradle.global_position = cradle_pos
-		var fem = String(baby_kid.get("gender", "m")) == "f"
-		var b = MB.new()
-		b.add("sphere", Vector3(0, 0, -0.04), Vector3(0.2, 0.17, 0.42), Color(0.98, 0.78, 0.82) if fem else Color(0.72, 0.84, 0.97), Vector3.ZERO, 12)   # kundak
-		b.add("box", Vector3(0, 0.05, 0.04), Vector3(0.19, 0.06, 0.04), Color(1, 1, 1))
-		b.add("sphere", Vector3(0, 0.03, 0.22), Vector3(0.15, 0.145, 0.15), lk.get("skin", Color(0.96, 0.8, 0.66)), Vector3.ZERO, 12)                   # baş
-		b.add("sphere", Vector3(0, 0.035, 0.262), Vector3(0.145, 0.135, 0.09), lk.get("hair", Color(0.3, 0.2, 0.12)), Vector3.ZERO, 10)                 # saç
-		b.add("sphere", Vector3(0, 0.1, 0.25), Vector3(0.04, 0.03, 0.04), lk.get("hair", Color(0.3, 0.2, 0.12)), Vector3.ZERO, 6)                       # perçem
-		for sx in [-1.0, 1.0]:
-			b.add("box", Vector3(sx * 0.03, 0.1, 0.2), Vector3(0.026, 0.005, 0.007), Color(0.15, 0.1, 0.08))                                           # kapalı gözler
-			b.add("sphere", Vector3(sx * 0.045, 0.085, 0.175), Vector3(0.03, 0.012, 0.03), Color(1.0, 0.6, 0.6), Vector3.ZERO, 6)                     # yanaklar
-		baby = _mesh(b)
-		baby.global_position = cradle_pos + Vector3(0, 0.44, 0)
+		var r0 = _make_cradle(baby_kid, cradle_pos)
+		cradle = r0[0]
+		baby = r0[1]
+		cradles.append({"kid": baby_kid, "cradle": cradle, "baby": baby, "pos": cradle_pos})
+		for i in extra_babies.size():
+			var r1 = _make_cradle(extra_babies[i], extra_pos[i])
+			cradles.append({"kid": extra_babies[i], "cradle": r1[0], "baby": r1[1], "pos": extra_pos[i]})
 	if any_kid:
-		var t = MB.new()
-		t.add("box", Vector3(0, 0, -0.02), Vector3(0.8, 0.8, 0.04), Color(0.45, 0.3, 0.18))
-		t.add("cyl", Vector3(0, 0, 0.03), Vector3(0.64, 0.1, 0.64), Color(0.86, 0.76, 0.5), Vector3(90, 0, 0), 20)     # hasır hedef
-		t.add("cyl", Vector3(0, 0, 0.034), Vector3(0.46, 0.1, 0.46), Color(0.8, 0.2, 0.15), Vector3(90, 0, 0), 20)
-		t.add("cyl", Vector3(0, 0, 0.038), Vector3(0.3, 0.1, 0.3), Color(0.95, 0.93, 0.85), Vector3(90, 0, 0), 20)
-		t.add("cyl", Vector3(0, 0, 0.042), Vector3(0.12, 0.1, 0.12), Color(0.8, 0.2, 0.15), Vector3(90, 0, 0), 14)
-		var tm = _mesh(t)
-		tm.global_position = target_pos - Vector3(0, 0, 0.09)
+		_shuriken_target()
+
+
+## Bir bebeğin beşiği + kundaktaki bebek: [beşik, bebek]
+func _make_cradle(kid: Dictionary, at: Vector3) -> Array:
+	LazyFx.g("KidLife").ensure(kid)
+	var lk = LazyFx.g("Friends")._look_raw(kid)
+	var wood = Color(0.6, 0.42, 0.25)
+	var c = MB.new()
+	c.add("box", Vector3(0, 0.3, 0), Vector3(0.52, 0.04, 0.86), wood)
+	for sx in [-1.0, 1.0]:
+		c.add("box", Vector3(sx * 0.26, 0.43, 0), Vector3(0.03, 0.26, 0.86), wood.darkened(0.1))
+		for q in 5:
+			c.add("box", Vector3(sx * 0.275, 0.43, -0.34 + q * 0.17), Vector3(0.012, 0.22, 0.03), wood.lightened(0.15))
+	for sz in [-1.0, 1.0]:
+		c.add("box", Vector3(0, 0.46, sz * 0.43), Vector3(0.55, 0.34, 0.03), wood.darkened(0.15))
+		c.add("box", Vector3(0, 0.07, sz * 0.36), Vector3(0.74, 0.06, 0.05), wood.darkened(0.25))    # sallanma kızakları
+		c.add("box", Vector3(-0.35, 0.11, sz * 0.36), Vector3(0.08, 0.05, 0.05), wood.darkened(0.25), Vector3(0, 0, -28))
+		c.add("box", Vector3(0.35, 0.11, sz * 0.36), Vector3(0.08, 0.05, 0.05), wood.darkened(0.25), Vector3(0, 0, 28))
+		for sx in [-1.0, 1.0]:
+			c.add("box", Vector3(sx * 0.22, 0.19, sz * 0.36), Vector3(0.04, 0.22, 0.04), wood.darkened(0.2))
+	c.add("box", Vector3(0, 0.345, 0), Vector3(0.47, 0.05, 0.8), Color(0.97, 0.96, 0.92))               # şilte
+	var cm = _mesh(c)
+	cm.global_position = at
+	var fem = String(kid.get("gender", "m")) == "f"
+	var b = MB.new()
+	b.add("sphere", Vector3(0, 0, -0.04), Vector3(0.2, 0.17, 0.42), Color(0.98, 0.78, 0.82) if fem else Color(0.72, 0.84, 0.97), Vector3.ZERO, 12)   # kundak
+	b.add("box", Vector3(0, 0.05, 0.04), Vector3(0.19, 0.06, 0.04), Color(1, 1, 1))
+	b.add("sphere", Vector3(0, 0.03, 0.22), Vector3(0.15, 0.145, 0.15), lk.get("skin", Color(0.96, 0.8, 0.66)), Vector3.ZERO, 12)                   # baş
+	b.add("sphere", Vector3(0, 0.035, 0.262), Vector3(0.145, 0.135, 0.09), lk.get("hair", Color(0.3, 0.2, 0.12)), Vector3.ZERO, 10)                 # saç
+	b.add("sphere", Vector3(0, 0.1, 0.25), Vector3(0.04, 0.03, 0.04), lk.get("hair", Color(0.3, 0.2, 0.12)), Vector3.ZERO, 6)                       # perçem
+	for sx in [-1.0, 1.0]:
+		b.add("box", Vector3(sx * 0.03, 0.1, 0.2), Vector3(0.026, 0.005, 0.007), Color(0.15, 0.1, 0.08))                                           # kapalı gözler
+		b.add("sphere", Vector3(sx * 0.045, 0.085, 0.175), Vector3(0.03, 0.012, 0.03), Color(1.0, 0.6, 0.6), Vector3.ZERO, 6)                     # yanaklar
+	var bm = _mesh(b)
+	bm.global_position = at + Vector3(0, 0.44, 0)
+	return [cm, bm]
+
+
+## Duvardaki shuriken hedefi (evde çocuk varsa)
+func _shuriken_target() -> void:
+	var t = MB.new()
+	t.add("box", Vector3(0, 0, -0.02), Vector3(0.8, 0.8, 0.04), Color(0.45, 0.3, 0.18))
+	t.add("cyl", Vector3(0, 0, 0.03), Vector3(0.64, 0.1, 0.64), Color(0.86, 0.76, 0.5), Vector3(90, 0, 0), 20)     # hasır hedef
+	t.add("cyl", Vector3(0, 0, 0.034), Vector3(0.46, 0.1, 0.46), Color(0.8, 0.2, 0.15), Vector3(90, 0, 0), 20)
+	t.add("cyl", Vector3(0, 0, 0.038), Vector3(0.3, 0.1, 0.3), Color(0.95, 0.93, 0.85), Vector3(90, 0, 0), 20)
+	t.add("cyl", Vector3(0, 0, 0.042), Vector3(0.12, 0.1, 0.12), Color(0.8, 0.2, 0.15), Vector3(90, 0, 0), 14)
+	var tm = _mesh(t)
+	tm.global_position = target_pos - Vector3(0, 0, 0.09)
 
 
 ## Bebeğin kucakta durduğu nokta (göğüs önü, hafif sallanır)
@@ -1149,11 +1181,49 @@ static func kid_opts(v: Node) -> Array:
 	return o
 
 
-## Beşiğe [F]
+## Beşiğe [F]: oyuncuya en yakın beşikteki bebek
 static func on_cradle() -> bool:
 	if not is_instance_valid(cur) or cur.busy or not is_instance_valid(cur.baby):
 		return false
+	cur._pick_cradle()
 	cur._baby_hold()
+	return true
+
+
+## Birden çok beşik varsa oyuncuya en yakını etkin olur (kucağa alma / sallama onun bebeğiyle)
+func _pick_cradle() -> void:
+	if cradles.size() < 2 or Game.player == null:
+		return
+	var best: Dictionary = {}
+	var bd = INF
+	for c in cradles:
+		var dd = Game.player.global_position.distance_to(c["pos"])
+		if dd < bd and is_instance_valid(c["baby"]):
+			bd = dd
+			best = c
+	if best.is_empty() or best["baby"] == baby:
+		return
+	if is_instance_valid(cradle):   # önceki beşik durulur, bebeği içinde kalır
+		cradle.global_basis = Basis()
+	if is_instance_valid(baby):
+		baby.global_basis = Basis()
+		baby.global_position = cradle_pos + Vector3(0, 0.44, 0)
+	rock_amp = 0.0
+	rock_after = 0.0
+	baby_kid = best["kid"]
+	cradle = best["cradle"]
+	baby = best["baby"]
+	cradle_pos = best["pos"]
+
+
+## Sen evdeyken eşinin sancısı başladı: ev aynı yerde yeniden kurulur, doğum sahnesi oynanır
+## (eskiden doğum yalnız eve girerken oluyordu; evde beklerken sancı hiç gelmiyor, bebek doğmuyordu). true: başladı
+static func labor_here() -> bool:
+	if not is_instance_valid(cur) or cur.busy or not cur.newborn.is_empty() or cur.kin_host:
+		return false
+	if Interiors.inst == null or Interiors.inst.busy or String(Interiors.inst.inside) != "home_player" or not spouse_home():
+		return false
+	Interiors.inst.switch_room("home_player", String(Interiors.inst.door.get("vid", "")))
 	return true
 
 

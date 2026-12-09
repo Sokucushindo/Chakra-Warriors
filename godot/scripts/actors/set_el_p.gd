@@ -511,6 +511,9 @@ static func _lskin(l: Dictionary, s: float) -> Array:
 ## Uzuv tüpü: addf(s, a) yarıçapa eklenir, colf(s, a, ic). s0..s1 aralığı; lining: uçtan içe dönen astar boyu
 static func _lt(k, l: Dictionary, addf: Callable, colf: Callable, s0 := 0.0, s1 := 1.0, n := 30, seg := 18, lining := 0.0) -> void:
 	var st := []
+	if s0 < 0.001 and not l.get("leg", false):   # kol omuzdan başlıyorsa üst ağzı kapalı: omuzdan bakınca kolun içi / boşluk görünmesin
+		st.append([s0, 0.0, false, 0.08])
+		st.append([s0, 0.0, false, 0.6])
 	for j in n + 1:
 		st.append([lerpf(s0, s1, float(j) / n), 0.0, false])
 	if lining > 0.0:
@@ -530,7 +533,9 @@ static func _lt(k, l: Dictionary, addf: Callable, colf: Callable, s0 := 0.0, s1 
 		var ro := []
 		for i in seg:
 			var a := TAU * i / seg - PI
-			var r := maxf(0.006, _lr(l, s) + float(addf.call(s, a)) + float(e[1]))
+			var ad := float(addf.call(s, a))
+			ad -= (0.35 if l.get("leg", false) else 0.55 * smoothstep(0.02, 0.2, s)) * clampf(ad, 0.0, 0.03)   # 2026-12-09 kullanıcı: kollar "sumocu kolu"; ölçüm üst kol 1.3-1.9x beden -> kumaşın ilk 3 cm kalınlığı inceltildi (geniş yenler geniş kalır)
+			var r := maxf(0.006, (_lr(l, s) + ad) * (float(e[3]) if e.size() > 3 else 1.0) + float(e[1]))
 			ro.append(c + ri * sin(a) * r + fw * cos(a) * r)
 		rows.append(ro)
 	k.grid(rows, true, func(i, j, _p): return colf.call(st[j][0], TAU * i / seg - PI, st[j][2]), func(_i, j, _p): return _lskin(l, st[j][0]))

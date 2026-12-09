@@ -46,10 +46,15 @@ static func L():
 	return LazyFx.g("Lang")
 
 
+## Kayıt: key/arg = şu an anılan lakap; earned = kazanılmış tüm lakaplar [[key, arg], ...] (2026-12-09 Discord: "lakabı ben seçeyim");
+## auto = true ise dünya en belirgin yanını seçer, false ise oyuncunun seçtiği kalır (dünya da onu kullanır)
 static func D() -> Dictionary:
 	if not Game.profile.has("epithet"):
 		Game.profile["epithet"] = {"key": "", "arg": "", "score": 0.0, "pending": false, "t": 0.0}
-	return Game.profile["epithet"]
+	var d: Dictionary = Game.profile["epithet"]
+	if not d.has("earned"):
+		d["earned"] = [] if String(d.get("key", "")) == "" else [[String(d["key"]), String(d.get("arg", ""))]]
+	return d
 
 
 static func given() -> String:
@@ -59,18 +64,110 @@ static func given() -> String:
 ## Lakap metni (dile göre); yoksa ""
 static func text() -> String:
 	var d := D()
-	var k := String(d.get("key", ""))
+	return text_for(String(d.get("key", "")), String(d.get("arg", "")), given())
+
+
+## Herhangi bir lakabın metni (nm = anılan kişinin adı)
+static func text_for(k: String, arg: String, nm: String) -> String:
 	if k == "" or not T.has(k):
 		return ""
 	var en: bool = L().is_en()
 	var tpl: String = T[k][1 if en else 0]
 	if k == "jin":
-		var bn: String = L().t(String(d.get("arg", "")))
-		return tpl % ([given(), bn] if en else [bn, given()])
+		var bn: String = L().t(arg)
+		return tpl % ([nm, bn] if en else [bn, nm])
 	if k == "jutsu":
-		var jn: String = String(d.get("arg", ""))
-		return tpl % ([given(), jn] if en else [jn, given()])
-	return tpl % given()
+		return tpl % ([nm, arg] if en else [arg, nm])
+	return tpl % nm
+
+
+# ====================================================================== kazanılan lakaplar + seçim
+## Kilitli lakabın şartı (candidates() eşikleriyle aynı)
+const HINT := {
+	"rinnegan": "Rinnegan'ı uyandır", "ems": "Ebedî Mangekyō Sharingan'a ulaş", "mangekyo": "Mangekyō Sharingan'ı uyandır",
+	"sharingan": "Sharingan'ı uyandır", "byakugan": "Byakugan'ı uyandır", "tenseigan": "Tenseigan'ı uyandır", "jogan": "Jōgan'ı uyandır",
+	"ketsuryugan": "Ketsuryūgan'ı uyandır", "jin": "Bir kuyruklu canavar taşı", "thousand": "60 teknik öğren",
+	"jutsu": "Tek bir tekniği 120 kez kullan (atışlarının dörtte biri)", "katon": "Katon ustalığı 60", "suiton": "Suiton ustalığı 60",
+	"raiton": "Raiton ustalığı 60", "fuuton": "Fūton ustalığı 60", "doton": "Doton ustalığı 60", "taijutsu": "Taijutsu ustalığı 60",
+	"kenjutsu": "Kenjutsu ustalığı 60", "genjutsu": "Genjutsu ustalığı 60", "fuinjutsu": "Fūinjutsu ustalığı 60",
+	"iryo": "Iryō ninjutsu ustalığı 60", "senjutsu": "Senjutsu ustalığı 60", "kuchiyose": "Kuchiyose ustalığı 60",
+	"shurikenjutsu": "Shurikenjutsu ustalığı 60", "hiz": "Hız ustalığı 60", "blood": "150 düşman öldür",
+	"hunter": "Bingo Kitabı'ndan 5 kaçak yakala", "akatsuki": "Akatsuki'ye katıl", "gentle": "Hyūga olarak taijutsu ustalığı 60",
+}
+
+
+static func earned() -> Array:
+	return D()["earned"]
+
+
+static func _has(k: String, arg: String) -> bool:
+	for e in earned():
+		if String(e[0]) == k and String(e[1]) == arg:
+			return true
+	return false
+
+
+## Seçici listesi: [{"k", "arg", "lock": bool}] — önce "dünya seçsin", sonra kazanılanlar, sonra kilitliler (şart ipucuyla)
+static func choices() -> Array:
+	var out := [{"k": "", "arg": "", "lock": false}]
+	var got := {}
+	for e in earned():
+		out.append({"k": String(e[0]), "arg": String(e[1]), "lock": false})
+		got[String(e[0])] = true
+	for k in T:
+		if not got.has(k) and HINT.has(k):
+			out.append({"k": String(k), "arg": "", "lock": true})
+	return out
+
+
+## Seçicinin şu anki konumu
+static func choice_index() -> int:
+	var d := D()
+	if bool(d.get("auto", true)):
+		return 0
+	var cs := choices()
+	for i in cs.size():
+		if not cs[i]["lock"] and String(cs[i]["k"]) == String(d.get("key", "")) and String(cs[i]["arg"]) == String(d.get("arg", "")):
+			return i
+	return 0
+
+
+## Seçicide gösterilen yazı
+static func choice_label(c: Dictionary) -> String:
+	if bool(c["lock"]):
+		var nm := text_for(String(c["k"]), "?", given()) if String(c["k"]) in ["jin", "jutsu"] else text_for(String(c["k"]), "", given())
+		return L().t("Kilitli: «%s» — %s") % [nm, L().t(String(HINT[String(c["k"])]))]
+	if String(c["k"]) == "":
+		var cur := text() if bool(D().get("auto", true)) else ""
+		return L().t("Lakap: dünya seçsin") + (" («%s»)" % cur if cur != "" else "")
+	return L().t("Lakap: «%s»") % text_for(String(c["k"]), String(c["arg"]), given())
+
+
+## Oyuncu lakabını seçer (kilitli olan seçilemez). "" = dünya seçsin
+static func choose(c: Dictionary) -> bool:
+	if bool(c["lock"]):
+		return false
+	var d := D()
+	if String(c["k"]) == "":
+		d["auto"] = true
+		d["t"] = 0.0   # sonraki turda dünya en belirgin yanını yeniden seçer
+		_t = minf(_t, 2.0)
+		return true
+	d["auto"] = false
+	d["key"] = String(c["k"])
+	d["arg"] = String(c["arg"])
+	d["pending"] = false
+	return true
+
+
+## Aday listesinden kazanılmamışları kayda ekler; yeni açılanları döndürür
+static func _earn_all(cs: Array) -> Array:
+	var nw := []
+	for c in cs:
+		if not _has(String(c[1]), String(c[2])):
+			earned().append([String(c[1]), String(c[2])])
+			nw.append(c)
+	return nw
 
 
 ## Adaylar: [puan, anahtar, ek]
@@ -121,7 +218,13 @@ static func candidates() -> Array:
 
 ## Kage._process: arada dünyanın sana taktığı ad güncellenir
 static var _t := 20.0
+static var _lt := 120.0
 static func tick(dt: float) -> void:
+	_lt -= dt
+	if _lt <= 0.0 and not Game.profile.is_empty():
+		_lt = randf_range(200.0, 420.0)
+		if not Missions.quiet():   # görev / antrenman sırasında araya haber girmez
+			life_step()
 	_t -= dt
 	if _t > 0.0 or Game.profile.is_empty() or Game.player == null:
 		return
@@ -135,6 +238,16 @@ static func tick(dt: float) -> void:
 		return
 	var top: Array = cs[0]
 	var cur := String(d.get("key", ""))
+	var fresh := _earn_all(cs)
+	if not bool(d.get("auto", true)):
+		# oyuncu kendi seçtiği lakapla anılır: dünya değiştirmez, yalnız yeni açılanı haber verir
+		for c in fresh:
+			Hud.msg(L().t("Yeni lakap açıldı: «%s». Ninja menüsünün üstünden seçebilirsin.") % text_for(String(c[1]), String(c[2]), given()), Color(1, 0.82, 0.45), 6.0)
+		if bool(d.get("pending", false)):
+			_announce()
+		return
+	if fresh.size() > 1 or (fresh.size() == 1 and fresh[0] != top):
+		Hud.msg(L().t("Yeni lakap açıldı. Ninja menüsünün üstünden hangisiyle anılacağını seçebilirsin."), Color(1, 0.82, 0.45), 6.0)
 	# değişim: ilk lakap ya da yenisi belirgin üstün (eski lakap hâlâ adaysa %25 fark) ve en az ~10 dk geçti
 	var cur_score := 0.0
 	for c in cs:
@@ -179,3 +292,233 @@ static func greet(chance := 0.3) -> String:
 	if nick == "" or randf() > chance:
 		return ""
 	return L().t(["«%s»! Seni görmek ne güzel.", "Herkes seni «%s» diye anıyor.", "«%s»... Hikâyelerin bize kadar ulaştı.", "Sen «%s» olmalısın, değil mi?"].pick_random()) % nick
+
+
+# ====================================================================== lakabın yaşamı (yol devredildikten sonra)
+## 2026-12-09 Discord: "kontrolü bırakınca karakter lakabına göre yaşamaya devam etsin". Eski sen (Legacy.inherit'te dost kaydı
+## olur) lakabının işini sürdürür; olaylar gerçek dünya verisinde olur:
+## · Kaçak Avcısı / Kanlı / Kızıl Bulut: Bingo Kitabı'ndaki gerçek kaçakları avlar (dünya kişisiyse yakalar ya da öldürür; güçlüye yenilir)
+## · Şifalı Eller: hastanede çalışır, gerçekten yatan yaralıları (tanıdıkların, köyün ninjaları) erken ayağa kaldırır
+## · Bin Jutsu'lu, doğa / dal ustası: doğasına ve Güç'üne uyan yeni teknikler öğrenir (dövüş kalıbına girer)
+## · diğerleri (gözler, taşıyıcı, imza teknik, hız...): antrenmanla güçlenmeye devam eder
+const LIFE := {"hunter": "hunt", "blood": "hunt", "akatsuki": "hunt", "iryo": "heal", "thousand": "learn",
+	"katon": "learn", "suiton": "learn", "raiton": "learn", "fuuton": "learn", "doton": "learn", "genjutsu": "learn",
+	"fuinjutsu": "learn", "senjutsu": "learn", "kuchiyose": "learn", "kenjutsu": "learn", "taijutsu": "learn", "gentle": "learn"}
+const EL_KEYS := ["katon", "suiton", "raiton", "fuuton", "doton"]
+
+
+static func life_of(f: Dictionary) -> String:
+	var e = f.get("epithet")
+	if not e is Dictionary or not T.has(String(e.get("key", ""))):
+		return ""
+	return String(LIFE.get(String(e["key"]), "train"))
+
+
+## Kişinin lakabı (dile göre); yoksa ""
+static func person_text(f: Dictionary) -> String:
+	var e = f.get("epithet")
+	if not e is Dictionary:
+		return ""
+	return text_for(String(e.get("key", "")), String(e.get("arg", "")), String(f.get("name", "")).split(" ")[-1])
+
+
+## Legacy.inherit: yol devredilirken lakap (ve kazanılanlar) eski bedenle kalır; yeni nesil kendi lakabını kendisi kazanır.
+## Eski sen kendi tekniklerini de taşır (dövüş kalıbı + öğrenmeye devam ettiği liste).
+static func pass_on(me: Dictionary, p: Dictionary, old_name: String) -> void:
+	var d := D()
+	var k := String(d.get("key", ""))
+	me["known"] = (p.get("learned", []) as Array).filter(func(j): return Data.jutsu.has(j))
+	me["els"] = (p.get("elements", []) as Array).duplicate()
+	if k != "" and T.has(k):
+		var e := {"key": k, "arg": String(d.get("arg", "")), "lv0": int(p.get("level", 1)), "earned": earned().duplicate(true)}
+		if k == "jutsu":
+			var jc: Dictionary = p.get("jcast", {})
+			var best := ""
+			for j in jc:
+				if Data.jutsu.has(j) and (best == "" or int(jc[j]) > int(jc[best])):
+					best = j
+			e["jid"] = best
+		me["epithet"] = e
+		if k == "iryo":
+			me["medic"] = true   # Friends.arch: Shōsen bilir, iryōnin kıyafeti
+		Friends.log_event(me, "Dünya onu «%s» diye anıyor" % text_for(k, String(e["arg"]), old_name.split(" ")[-1]))
+	Game.profile["epithet"] = {"key": "", "arg": "", "score": 0.0, "pending": false, "t": Time.get_unix_time_from_system(), "earned": []}
+	p["jcast"] = {}   # imza teknik sayacı eski bedenin; mirasçı kendi imzasını kendisi kazanır
+
+
+## Friends iş seçimi: lakabı olanın günü çoğunlukla lakabının işiyle geçer
+static func job_for(f: Dictionary, job: String) -> String:
+	var lf := life_of(f)
+	if lf == "" or randf() > 0.6:
+		return job
+	match lf:
+		"hunt":
+			return "görev"
+		"heal":
+			return "hastane"
+	return "antrenman"
+
+
+## Friends.arch: kendi öğrendiği teknikler (en güçlüler + imza tekniği önde) — dövüşte oyuncuyla aynı jutsu sistemi
+static func arm_kit(f: Dictionary, a: Dictionary) -> void:
+	var kn: Array = (f.get("known", []) as Array).filter(func(j): return Data.jutsu.has(j) and WorldPeople.eye_ok(f, String(j)))
+	if kn.is_empty():
+		return
+	kn.sort_custom(func(x, y): return int(Enemy.RANK_I.get(String(Data.jutsu[x].get("canon_rank", "")), 0)) > int(Enemy.RANK_I.get(String(Data.jutsu[y].get("canon_rank", "")), 0)))
+	var sig := String((f.get("epithet", {}) as Dictionary).get("jid", ""))
+	if sig != "" and sig in kn:
+		kn.erase(sig)
+		kn.push_front(sig)
+	var js: Array = (a.get("jutsu", []) as Array).duplicate()
+	var top: Array = kn.slice(0, 4)
+	top.reverse()
+	for j in top:
+		js.erase(j)
+		js.push_front(j)
+	a["jutsu"] = js.slice(0, 5)
+	a.erase("auto_jutsu")
+
+
+## Epithet.tick (birkaç dakikada bir): lakabı olan bir tanıdık lakabının işini yapar
+static func life_step() -> void:
+	var fs: Dictionary = Friends.all()
+	var ids: Array = fs.keys().filter(func(k): return life_of(fs[k]) != "" and String(fs[k].get("status", "")) == "" and not fs[k].get("party", false) and Friends.available(fs[k]))
+	if ids.is_empty():
+		return
+	var id := String(ids.pick_random())
+	var f: Dictionary = fs[id]
+	match life_of(f):
+		"hunt":
+			if not _hunt(id, f):
+				_train(f)
+		"heal":
+			_heal(id, f)
+		"learn":
+			if not _learn(f):
+				_train(f)
+		_:
+			_train(f)
+
+
+static func _nick(f: Dictionary) -> String:
+	var t := person_text(f)
+	return t if t != "" else String(f.get("name", ""))
+
+
+static func _hunt(id: String, f: Dictionary) -> bool:
+	var fp := int(f.get("pupil_lv", 10))
+	var pool: Array = (Missions._bingo()["list"] as Array).filter(func(e): return String(e.get("status", "")) == "alive" and not e.get("tracked", false) 		and not (e.has("beast") or e.has("mist_sword") or e.has("legend_weapon") or e.has("friend_id")) and int(e.get("level", 50)) <= fp * 1.4 + 10)
+	if pool.is_empty():
+		return false
+	var e: Dictionary = pool.pick_random()
+	var now := Time.get_unix_time_from_system()
+	var key := String(f["epithet"]["key"])
+	var who := "«%s» %s" % [String(e.get("alias", "")), String(e.get("name", ""))]
+	var p: Dictionary = WorldPeople.get_p(String(e.get("person_id", "")))
+	f["job"] = "görev"
+	f["job_until"] = now + 420.0
+	if randf() > clampf(0.55 + float(fp - int(e.get("level", 50))) / 80.0, 0.15, 0.92):
+		if LazyFx.g("KinDrama").is_family(id):
+			Friends.injure(id, "Kaçak avında %s'ye yenildi" % who)
+		else:
+			f["away"] = now + 300.0
+			Friends.log_event(f, "Kaçak avında %s'ye yenildi, yaralı döndü" % who)
+		return true
+	f["away"] = now + randf_range(180.0, 360.0)   # avdan dönüş yolu
+	f["bounties"] = int(f.get("bounties", 0)) + 1
+	var bounty := int(e.get("bounty", 0))
+	if not p.is_empty() and key == "hunter" and randf() < 0.6:
+		# kaçak avcısı canlı yakalar (kanon: av ninjaları), hapishaneye teslim eder
+		var C = LazyFx.g("Capture")
+		C.npc_jail(p, C._npc_where(p, false), "%s yakaladı" % String(f["name"]))
+		Friends.log_event(f, "Bingo kaçağı %s'yi yakalayıp teslim etti (%d Ryō ödül)" % [who, bounty])
+	else:
+		e["status"] = "dead"
+		e["tracked"] = false
+		if not p.is_empty() and WorldPeople.alive(p):
+			WorldPeople._die(p, "%s tarafından avlandı" % String(f["name"]))
+		Friends.log_event(f, "Bingo kaçağı %s'yi avladı (%d Ryō ödül)" % [who, bounty])
+	f["news"] = L().t("Bingo Kitabı'ndan bir isim daha sildim: %s. Eski alışkanlıklar kolay bırakılmıyor.") % who
+	Hud.msg(L().t("Haber: «%s» bir Bingo kaçağını avladı: %s") % [_nick(f), who], Color(0.95, 0.8, 0.5), 6.0)
+	return true
+
+
+static func _heal(id: String, f: Dictionary) -> void:
+	f["medic"] = true
+	f["job"] = "hastane"
+	f["job_until"] = Time.get_unix_time_from_system() + 420.0
+	var now := Time.get_unix_time_from_system()
+	var n := 0
+	var fs: Dictionary = Friends.all()
+	for oid in fs:
+		var o: Dictionary = fs[oid]
+		if oid != id and Friends.in_hospital_raw(o) and float(o.get("away", 0.0)) > now + 60.0:
+			o["away"] = now + 60.0
+			o["inj_away"] = o["away"]
+			Friends.log_event(o, "%s'nin elleriyle erken iyileşti" % String(f["name"]))
+			n += 1
+	var vid := String(f.get("village", Progress.home()))
+	for q in WorldPeople.all().values():
+		if String(q.get("village", "")) == vid and WorldPeople.alive(q) and WorldDay.hurt(q):
+			q["hurt_t"] = Aging.clock()
+			WorldPeople.log_event(q, "Hastanede %s tarafından iyileştirildi" % String(f["name"]))
+			n += 1
+	if n == 0:
+		Friends.log_event(f, "Hastanede nöbet tuttu")
+		return
+	Friends.log_event(f, "Hastanede %d yaralıyı iyileştirdi" % n)
+	f["news"] = L().t("Hastanede %d yaralı vardı, hepsi ayakta. Ellerim hâlâ iş görüyor.") % n
+	Hud.msg(L().t("Haber: «%s» hastanede %d yaralıyı iyileştirdi.") % [_nick(f), n], Color(0.6, 1.0, 0.75), 6.0)
+
+
+## Doğasına (oyuncuyla aynı kural: tekniğin tüm doğaları onda olmalı), Güç'üne ve lakabının dalına uyan, öğretmenden /
+## parşömenden / akademiden öğrenilebilen yeni bir teknik
+static func _learn(f: Dictionary) -> bool:
+	var key := String(f["epithet"]["key"])
+	var lv := int(f.get("pupil_lv", 10))
+	var cap: int = Enemy._lv_cap(lv)
+	var els: Array = f.get("els", [String(f.get("element", "katon"))])
+	if not f.has("known"):
+		f["known"] = []
+	var kn: Array = f["known"]
+	var br := "taijutsu" if key == "gentle" else key
+	var pool := []
+	for jid in Data.jutsu:
+		var j = Data.jutsu[jid]
+		if not j is Dictionary or jid in kn or String(j.get("need", "")) != "":
+			continue
+		if not String(j.get("learn", "")).split(":")[0] in ["trainer", "scroll", "academy", "element"]:
+			continue
+		if int(Enemy.RANK_I.get(String(j.get("canon_rank", "")), 2)) > cap:
+			continue
+		var el := String(j.get("element", ""))
+		var jels: Array = j.get("elements", [el] if el != "" else [])
+		if not jels.all(func(x): return x in els):
+			continue
+		if key in EL_KEYS and not key in jels:
+			continue
+		if key != "thousand" and not key in EL_KEYS and Mastery.branch_of(j) != br:
+			continue
+		pool.append(jid)
+	if pool.is_empty():
+		return false
+	var nj := String(pool.pick_random())
+	kn.append(nj)
+	var nm := String(Data.jutsu[nj].get("name", nj))
+	Friends.log_event(f, "Yeni bir teknik öğrendi: %s (%d teknik)" % [nm, kn.size()])
+	f["news"] = L().t("Yeni bir teknik çözdüm: %s. Öğrenmenin yaşı yok.") % nm
+	Hud.msg(L().t("Haber: «%s» yeni bir teknik öğrendi: %s") % [_nick(f), nm], Color(0.7, 0.85, 1.0), 6.0)
+	_train(f, false)
+	return true
+
+
+## Antrenman: Güç yavaşça artar (yaşlı bedenin sınırı: devrettiği günkü Güç'ünün biraz üstü)
+static func _train(f: Dictionary, log_it := true) -> void:
+	var lv0 := int((f.get("epithet", {}) as Dictionary).get("lv0", f.get("pupil_lv", 10)))
+	var cap := int(lv0 * 1.15) + 5
+	var lv := float(f.get("pupil_lv", lv0))
+	if lv >= cap:
+		return
+	f["pupil_lv"] = minf(float(cap), lv + randf_range(1.0, 2.5))
+	if log_it:
+		Friends.log_event(f, "Antrenmanda kendini zorladı (Güç %d)" % int(f["pupil_lv"]))

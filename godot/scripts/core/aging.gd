@@ -130,10 +130,12 @@ static func body() -> Dictionary:
 ## Oyuncunun görünen vücudu: Akimichi kanonda kalori klanı (tabanı dolgun)
 static func player_shape() -> Vector2:
 	var b = body()
-	var fat = float(b["fat"])
+	# 2026-12-09 kullanıcı: "hepsi domuz gibi, animede ince; sorun kilo sistemiyse kaldır": yemekle kilo alma kalktı, oyuncu
+	# bedeni ince tabanda (kilo en çok 0), kas görünüşe yarı yansır. Akimichi kanonda dolgun (Chōji): yalnız onlar.
+	var fat = minf(float(b["fat"]), 0.0)
 	if String(Game.profile.get("clan", "")) == "akimichi":
-		fat = clampf(0.5 + fat * 0.6, 0.2, 1.0)
-	return Vector2(fat, float(b["mus"]))
+		fat = 0.5
+	return Vector2(fat, float(b["mus"]) * 0.5)
 
 
 static func dress_player(look: Dictionary) -> void:
@@ -151,8 +153,7 @@ static func dress_player(look: Dictionary) -> void:
 static func feed(n: float) -> void:
 	if Game.profile.is_empty():
 		return
-	var b = body()
-	b["fat"] = clampf(float(b["fat"]) + n, -0.6, 1.0)
+	return   # yemek artık kilo aldırmaz (bkz. player_shape)
 
 
 ## Beden zorlandı (stamina harcaması): kas yapar, yağ yakar
@@ -276,5 +277,5 @@ static func dress_civil(look: Dictionary, labor := 0.2, elder := false) -> void:
 	look["years"] = y
 	look["age_seed"] = str(randi())
 	var r = randf()
-	look["fat"] = clampf(-0.45 + r * r * 1.5 - labor * 0.3 + clampf((y - 35.0) / 40.0, 0.0, 0.3), -0.6, 1.0)
-	look["mus"] = clampf(labor * 0.7 + randf_range(-0.1, 0.25), 0.0, 1.0)
+	look["fat"] = clampf(-0.5 + r * r * 0.7 - labor * 0.3 + clampf((y - 35.0) / 40.0, 0.0, 0.2), -0.6, 0.25)   # 2026-12-09: halk da ince (en çok hafif dolgun)
+	look["mus"] = clampf(labor * 0.4 + randf_range(-0.1, 0.15), 0.0, 0.5)

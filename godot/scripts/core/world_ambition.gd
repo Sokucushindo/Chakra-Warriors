@@ -380,6 +380,7 @@ static func claim(p: Dictionary, id: String) -> void:
 		if h.get("rogue", false):
 			Missions.remove_rogue_jinchuriki(id)
 		_crime(p, "Jinchūriki %s'yi öldürüp içindeki %s'yi söktü" % [String(h.get("name", "?")), bn])
+		LazyFx.g("BeastTransfer").on_extracted(h, bn, "İçindeki %s, %s tarafından söküldü" % [bn, String(p["name"])])   # dost / köylü taşıyıcı da ölür
 		b.erase("host")
 		b["state"] = "wild"
 	if can_ctrl and (not can_seal or randf() < 0.5):

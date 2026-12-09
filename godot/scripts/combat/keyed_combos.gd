@@ -2,6 +2,7 @@ extends RefCounted
 ## ELLE YAPILMIŞ SİLAH KOMBOLARI — TEK KAYIT. Oyuncu (PlayerCombat) ve yapay zekâ (Enemy) ikisi de buradan okur:
 ## yeni bir silah animasyonu (X_anim.gd, steps() -> 5-6 adım) yalnız buraya eklenir, düşmanlar da otomatik kullanır.
 ## [adım betiği, hız çarpanı]
+const TaiStyles = preload("res://scripts/combat/tai_styles.gd")
 const TABLE := {
 	"samehada": [preload("res://scripts/combat/samehada_kombo.gd"), 1.05],   # yeni ağır kombo (eski video kombosu samehada_anim.gd)
 	"gunbai": [preload("res://scripts/combat/gunbai_anim.gd"), 1.05],   # ağır silah ritmi
@@ -263,6 +264,8 @@ static func steps(id: String) -> Array:
 	if id.begins_with("wb_"):
 		var p := WeaponBM.parse(id)
 		return WeaponBM.combo(p[0], p[1])
+	if TaiStyles.has(id):
+		return TaiStyles.steps(id)   # taijutsu tarzı (ölçülmüş gövde mekaniği, jutsu yok)
 	var raw: Array = TABLE[id][0].steps()
 	if keep_old or id.begins_with("style_") or id.begins_with("ken_"):   # menzilli silahlar da çevrilir (2026-12-06 kullanıcı: "senbon yeni tarzda değil")
 		return raw
@@ -286,6 +289,8 @@ static func two_off(id: String) -> float:
 static func mods(id: String, i: int) -> Dictionary:
 	if id.begins_with("wb_"):
 		return WeaponBM.mods(id, i)
+	if TaiStyles.has(id):
+		return TaiStyles.mods(id, i)
 	match id:
 		"style_temel":
 			if i == 5:
@@ -315,14 +320,14 @@ static func mods(id: String, i: int) -> Dictionary:
 				3: m.merge({"heavy": true, "knock": 4.0})
 				5: m.merge({"lunge_mul": 3.0, "knock": 12.0, "launch": 5.0, "heavy": true})
 			return m
-		"style_uchiha":
-			var m = {"lunge_mul": 1.0, "special": ""}
+		"style_uchiha":   # Uchiha-ryū saf taijutsu (Sharingan ile okuyup karşılık): temaslı vuruşlar, kombo içinde jutsu yok
+			var m = {"special": "", "knock": 1.0}
 			match i:
-				1: m.merge({"knock": 8.0})
-				2: m.merge({"launch": 9.0, "knock": 1.0})
-				3: m.merge({"knock": 3.0, "lunge_mul": 1.6})
-				4: m.merge({"heavy": true, "knock": 6.0, "launch": 0.0, "slam": true})
-				5: m.merge({"lunge_mul": 0.0, "knock": 4.0})
+				1: m.merge({"knock": 2.0, "stun": 0.3})   # Kaeshi-zuki: okunan açığa karşı direkt
+				2: m.merge({"knock": 5.0})   # Yoko-geri: arka bacakla yan tekme, iter
+				3: m.merge({"knock": 2.0, "stun": 0.5})   # Chūdan Mawashi: böğre döner tekme, sendeletir
+				4: m.merge({"knock": 6.0})   # Ushiro-geri: Itachi gibi sert geri tekme
+				5: m.merge({"knock": 3.0, "heavy": true})   # Shishi Otoshi: topuk inişi, yere serer
 			return m
 		"style_hozuki":   # orta menzil: atılmaz; su mermisi/kırbacı on_strike'ta (yakındaki yumruk değil)
 			var m = {"lunge_mul": 0.15, "special": ""}
@@ -333,7 +338,16 @@ static func mods(id: String, i: int) -> Dictionary:
 			return {"lunge_mul": 0.0, "special": "", "knock": 1.0}
 		"style_kamizuru":   # orta-uzak: atılmaz; tüm hasar arılardan (on_strike)
 			return {"lunge_mul": 0.0, "special": "", "knock": 1.0}
-		"style_yilan", "style_gama":   # yakın-orta: tüm vuruşlar yılan / kurbağa sanatından (on_strike)
+		"style_yilan":   # Yılan taijutsu (Orochimaru): temaslı, kıvrak vuruşlar; kombo içinde yılan / jutsu yok
+			var m = {"special": "", "knock": 1.0}
+			match i:
+				1: m.merge({"knock": 1.5, "stun": 0.3})   # Uwabami-uchi: alçak kamçı kroşe
+				2: m.merge({"knock": 3.0})   # Hebi Mikazuki
+				3: m.merge({"knock": 2.0, "stun": 0.5})   # Jagyaku-geri: böğre, sendeletir
+				4: m.merge({"knock": 6.0})   # Hebi Rasen: dönerek kamçı tekme
+				5: m.merge({"knock": 14.0, "launch": 3.0, "heavy": true})   # Ōja-geri: uçurur
+			return m
+		"style_gama":   # yakın-orta: tüm vuruşlar kurbağa sanatından (on_strike)
 			return {"lunge_mul": 0.25, "special": "", "knock": 1.0, "reach_add": -9.0}
 		"style_chidori":   # yakın Chidori darbeleri + orta senbon/mızrak/iğne; bitiriş koşu kendi içinde
 			var m = {"lunge_mul": 0.6, "special": "", "knock": 4.0, "reach_add": 0.4}
@@ -3724,6 +3738,9 @@ static func _style_start(id: String, i: int, who: Node3D) -> void:
 	var tok = Time.get_ticks_msec()
 	who.set_meta("style_tok", tok)
 	ov.grow = {}
+	if TaiStyles.has(id):
+		TaiStyles.start(id, i, who, ov)
+		return
 	match id:
 		"style_juken":
 			ov.fist = {"Right": -1.0, "Left": -1.0}   # açık avuç (negatif = parmaklar düz açılır)
@@ -3760,21 +3777,6 @@ static func _style_start(id: String, i: int, who: Node3D) -> void:
 						LazyFx.g("WindFX").swirl(who.global_position + Vector3.UP * 0.4, 0.9, 1.6, 0.5, 8, Color(0.85, 0.82, 0.75, 0.85), true))
 		"style_uchiha":
 			ov.fist = {"Right": 1.0, "Left": 1.0}
-			if i == 3:   # Kage Buyō (kanon, Shishi Rendan): havaya kalkan rakibin hemen arkasında yaprak gölgesi gibi belirir
-				var tgu = _near_foe(who, 7.0)
-				if tgu and who is CharacterBody3D:
-					var away = tgu.global_position - who.global_position
-					away.y = 0
-					away = away.normalized() if away.length() > 0.05 else Vector3.FORWARD
-					var pjk = LazyFx.g("PathJutsu").get_pinst()
-					if pjk:
-						pjk._trail_ghost(who, 0.45, 0.35)
-					who.global_position = tgu.global_position + away * 0.9 + Vector3.UP * 0.4
-					who.velocity = Vector3(0, 3.0, 0)
-					if who is Player:
-						who.combat.face_to(tgu)
-					elif who.get("facing") != null:
-						who.facing = atan2(-away.x, -away.z) + PI
 		"style_hozuki":
 			ov.fist = {"Right": 0.6, "Left": 0.6}   # parmak tabancası: işaret parmağı açık, diğerleri kıvrık
 			if i == 3:
@@ -4679,6 +4681,9 @@ const JUBI_S = preload("res://scripts/combat/style_jubi.gd")
 
 static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector3, side: Vector3) -> void:
 	var at = who.global_position + Vector3.UP * 1.1 + f * 1.1
+	if TaiStyles.has(id):
+		TaiStyles.strike(id, i, who, at)
+		return
 	Sfx.play_style(id, i, at)   # dövüş tarzının kendi sesi (böcek, kum, kemik, Mokuton toprağı, kâğıt...)
 	match id:
 		"style_rinnegan":
@@ -4766,26 +4771,7 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 				for k in 3:
 					pj._arc_cut(at + Vector3.UP * (k - 1) * 0.12, f, -50.0, 50.0, Color(0.9, 0.88, 0.8), 1.2)
 		"style_uchiha":
-			if i == 4:   # topuk inişi: yer çatlar
-				var g = who.global_position + f * 1.2
-				g.y = Game.ground_height(g.x, g.z) + 0.05
-				VFX.cracks(g, 2.4)
-				_shake(who, 0.3)
-			elif i == 5:   # Katon: ağızdan kısa ateş seli (orta menzil)
-				var o = who.global_position + Vector3.UP * 1.55 + f * 0.4
-				for k in 6:
-					who.get_tree().create_timer(k * 0.05).timeout.connect(func():
-						if not is_instance_valid(who):
-							return
-						var fb = VFX.fireball(0.6 + k * 0.18)
-						who.get_tree().current_scene.add_child(fb)
-						fb.global_position = o
-						var tw = fb.create_tween()
-						tw.tween_property(fb, "global_position", o + f * (1.5 + k * 0.8) + Vector3.DOWN * 0.3, 0.3)
-						tw.tween_property(fb, "scale", Vector3.ONE * 0.05, 0.25)
-						tw.tween_callback(fb.queue_free))
-				for d in [2.0, 3.8, 5.4]:
-					Combat.hit_sphere(who, who.global_position + Vector3.UP * 1.1 + f * d, 1.4, _kinfo(dmg, 0.55, {"element": "katon", "burn": 2.5, "knock": 4.0, "kind": "heavy", "melee": true}))
+			pass   # saf taijutsu: vuruş anında efekt yok (temas tepkisi ortak darbe sisteminden)
 		"style_hozuki":
 			var tg = _near_foe(who, 12.0)
 			var hand = who.global_position + Vector3.UP * 1.35 + f * 0.6
@@ -4826,69 +4812,7 @@ static func _style_strike(id: String, i: int, who: Node3D, dmg: float, f: Vector
 						Combat.hit_sphere(who, p2 + Vector3.UP, 2.4, _kinfo(dmg, 1.3, {"element": "", "knock": 1.0, "kind": "heavy"}))
 						_kikai_drain(who, tg, 0.14)
 		"style_yilan":
-			var tg = _near_foe(who, 12.0)
-			var pjy = LazyFx.g("PathJutsu").get_pinst()
-			if pjy == null:
-				return
-			var aimy = tg.global_position if tg else who.global_position + f * 6.0
-			match i:
-				0, 1, 2:   # Sen'ei Jashu / Tajashu: yenden yılanlar (gerçek SleeveSnake)
-					var n = 4 if i == 2 else 2
-					var right = i != 1
-					var sns = []
-					for k in n:
-						var sn = pjy.sleeve_snake(who, right, tg, k, n, f * 7.0)
-						sns.append(sn)
-						sn.extend(0.25 + k * 0.03)
-					who.get_tree().create_timer(0.9).timeout.connect(func():
-						for sn2 in sns:
-							if is_instance_valid(sn2):
-								sn2.retract(0.25))
-					if tg and tg.global_position.distance_to(who.global_position) < 8.0:
-						who.get_tree().create_timer(0.3).timeout.connect(func():
-							if is_instance_valid(who) and is_instance_valid(tg):
-								Combat.hit_sphere(who, tg.global_position + Vector3.UP, 1.2, _kinfo(dmg, 0.8 if i < 2 else 1.0, {"element": "", "knock": 0.0, "kind": "light", "poison": 3.0, "bind": 1.0 if i == 2 else 0.0})))
-				3:   # Kusanagi: ağızdan kılıç uzayıp saplanır
-					var mo = who.global_position + Vector3.UP * 1.55 + f * 0.25
-					var mi = MeshInstance3D.new()
-					mi.mesh = CharacterModel.weapon_mesh("kusanagi")
-					who.get_tree().current_scene.add_child(mi)
-					mi.global_position = mo
-					mi.look_at(mo + f, Vector3.UP)
-					mi.rotate_object_local(Vector3.UP, PI)
-					mi.scale = Vector3(1, 1, 0.2)
-					var tw = mi.create_tween()
-					tw.tween_property(mi, "scale", Vector3(1, 1, 4.0), 0.12)
-					tw.tween_interval(0.25)
-					tw.tween_property(mi, "scale", Vector3(1, 1, 0.1), 0.12)
-					tw.tween_callback(mi.queue_free)
-					Combat.hit_zone(who, who.global_position, f, 4.6, 10.0, 2.2, _kinfo(dmg, 1.4, {"element": "", "knock": 4.0, "kind": "heavy", "bleed": 3.0, "pierce_guard": true}))
-				4:   # yılan atılışı: beden esneyip ısırır
-					var to = aimy - f * 0.8
-					to.y = Game.ground_height(to.x, to.z)
-					FX.speed_lines(who.global_position + Vector3.UP, f)
-					who.create_tween().tween_property(who, "global_position", to, 0.14)
-					who.get_tree().create_timer(0.14).timeout.connect(func():
-						if is_instance_valid(who):
-							Combat.hit_sphere(who, who.global_position + Vector3.UP * 1.0 + f * 0.8, 1.2, _kinfo(dmg, 1.1, {"element": "", "knock": 5.0, "kind": "heavy", "poison": 3.0, "melee": true})))
-				5:   # Mandara: yerden yılan sürüsü fışkırıp hedefi yutar (gerçek yılan modeli)
-					var g = Vector3(aimy.x, Game.ground_height(aimy.x, aimy.z), aimy.z)
-					for k in 3:
-						var a = TAU * k / 3.0
-						var q = g + Vector3(cos(a), 0, sin(a)) * 1.6
-						who.get_tree().create_timer(k * 0.06).timeout.connect(func():
-							var snk: Node3D = LazyFx.g("SummonModels").build("snake_swarm", 1.6, 1.0)["root"]
-							who.get_tree().current_scene.add_child(snk)
-							snk.global_position = q - Vector3.UP * 1.5
-							snk.look_at(Vector3(g.x, q.y, g.z), Vector3.UP)
-							VFX.debris(q, Color(0.5, 0.45, 0.38), 6, 4.0, 0.25)
-							var tw2 = snk.create_tween()
-							tw2.tween_property(snk, "global_position", q, 0.18)
-							tw2.tween_interval(0.7)
-							tw2.tween_property(snk, "global_position", q - Vector3.UP * 2.0, 0.25)
-							tw2.tween_callback(snk.queue_free))
-					Combat.hit_sphere(who, g + Vector3.UP, 2.4, _kinfo(dmg, 1.9, {"element": "", "knock": 3.0, "launch": 4.0, "kind": "heavy", "poison": 4.0, "bind": 1.0}))
-					_shake(who, 0.4)
+			pass   # saf taijutsu: vuruş anında efekt yok (temas tepkisi ortak darbe sisteminden)
 		"style_gama":
 			var tg = _near_foe(who, 12.0)
 			var pjg = LazyFx.g("PathJutsu").get_pinst()

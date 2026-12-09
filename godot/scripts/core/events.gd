@@ -675,6 +675,9 @@ func _forest_tick(dt: float) -> void:
 
 ## Ölüm Ormanı kulesinin kapısı ([F] Merkez Kule)
 func enter_tower() -> void:
+	if stage == 3 and not _duel_live():
+		_resume_exam()   # ön eleme gözetmeninin penceresi ESC ile kapatılmıştı: sınav buradan sürer
+		return
 	if stage != 2:
 		Hud.dialog("Merkez Kule", "Kule kapısı mühürlü. Yalnızca Chūnin Sınavı'nın ikinci aşamasında, iki parşömeni de taşıyan takımlar girebilir.", [])
 		return
@@ -705,6 +708,8 @@ func _prelims() -> void:
 	if Interiors.inst:
 		Interiors.inst.enter({"pos": st["tower"], "out": st["tower"] + Vector3(0, 0, 40), "room": "chunin_hall", "kind": "enter"})
 		await get_tree().create_timer(1.6).timeout
+		if stage != 3:
+			return
 		arena = Interiors.inst.origin + Vector3(0, 0, -Interiors.HALL_D * 0.5)
 	else:
 		Exams.make_arena(arena, 26.0, false)
@@ -721,7 +726,48 @@ func team_name(i: int) -> String:
 	return ["Hayato", "Sayuri"][i % 2]
 
 
+func _duel_live() -> bool:
+	var e = st.get("duel")
+	return e != null and is_instance_valid(e)
+
+
+## Ön eleme / final penceresi ya da eşleşme tablosu ESC ile kapatılırsa akış kesiliyordu (2026-12-09 Discord: kule mühürlü,
+## Hokage yeni sınav vermiyor): maç yokken ve ekranda pencere yokken sınav kaldığı yerden sürer
+var _resuming := false
+func _resume_exam() -> void:
+	if _resuming or _duel_live():
+		return
+	_resuming = true
+	st["idle_t"] = 0.0
+	if stage == 3:
+		var it = Interiors.inst
+		if it and it.inside != "chunin_hall":
+			if it.inside != "" or it.busy:
+				_resuming = false
+				return
+			await it.enter({"pos": st["tower"], "out": st["tower"] + Vector3(0, 0, 40), "room": "chunin_hall", "kind": "enter"})
+			if it.inside == "chunin_hall":
+				st["arena"] = it.origin + Vector3(0, 0, -Interiors.HALL_D * 0.5)
+		if stage == 3 and not _duel_live():
+			_next_prelim()
+	elif stage == 5:
+		_next_final()
+	_resuming = false
+
+
+func _exam_idle_tick(dt: float) -> void:
+	if _resuming or _duel_live() or not st.has("arena") or Hud.dialog_open() or Game.ui_open or (Interiors.inst and Interiors.inst.busy):
+		st["idle_t"] = 0.0
+		return
+	st["idle_t"] = float(st.get("idle_t", 0.0)) + dt
+	if float(st["idle_t"]) > 4.0:   # maç arası bekleme 2.5 sn: ondan uzun boşluk = akış kesilmiş
+		_resume_exam()
+
+
 func _next_prelim() -> void:
+	if stage != 3 or _duel_live():
+		return
+	st["idle_t"] = 0.0
 	var i = int(st["prelim_i"])
 	if i >= 2:
 		_to_finals()
@@ -772,6 +818,9 @@ func _finals() -> void:
 
 
 func _next_final() -> void:
+	if stage != 5 or _duel_live():
+		return
+	st["idle_t"] = 0.0
 	var i = int(st["final_i"])
 	var fin: Array = st["finalists"]
 	if i >= 2:
@@ -884,9 +933,25 @@ func _judge() -> void:
 
 
 func _fail(text: String) -> void:
+	_reset(true)
+	LazyFx.g("Journal").add("Chūnin Sınavı'ndan elendin.", "exam")
+	Hud.dialog("Sınav Gözetmeni", text, [])
+
+
+## Görev masasında "Görevi bırak": sınav tamamen sıfırlanır, bir sonraki başvuru açık (eskiden aşama 3'te takılı kalıyordu)
+func withdraw() -> void:
+	if stage == 0:
+		return
+	_reset(true)
+	LazyFx.g("Journal").add("Chūnin Sınavı yarıda kaldı.", "exam")
+
+
+func _reset(field_after: bool) -> void:
 	stage = 0
-	if st.has("field"):
+	_resuming = false
+	if field_after and st.has("field"):
 		_field_after()
+	st.erase("duel")
 	Exams._clear_nodes()
 	for r in rivals:
 		if is_instance_valid(r):
@@ -894,13 +959,13 @@ func _fail(text: String) -> void:
 	rivals.clear()
 	team.clear()
 	Hud.boss_bar(null)
+	if not field_after:
+		return   # görev zaten sınav değil (başka kayıt / başka görev): onun envanterine, görevine, okuna dokunma
 	p()["inventory"].erase("scroll_heaven")
 	p()["inventory"].erase("scroll_earth")
 	Missions.has_marker = false
 	Game.profile["active_mission"] = {}
 	Hud.objective_changed()   # sağdaki görev listesi temizlensin (süre dolunca/ölünce listede kalıyordu)
-	LazyFx.g("Journal").add("Chūnin Sınavı'ndan elendin.", "exam")
-	Hud.dialog("Sınav Gözetmeni", text, [])
 
 
 func on_technique(id: String) -> void:
@@ -940,6 +1005,13 @@ func _stale_check(dt: float) -> void:
 func _process(dt: float) -> void:
 	if stage == 0:
 		_stale_check(dt)
+	elif stage != 1 and not Game.profile.is_empty():
+		# görev sınav değilse (masada bırakıldı / başka kayıt yüklendi) aşama boşta kalıyordu: Hokage "hedefine odaklan" diyip
+		# yeni sınav vermiyordu. Sınav sessizce sıfırlanır (başka kaydın verisine dokunmadan)
+		var am = Game.profile.get("active_mission", {})
+		if not am is Dictionary or String(am.get("exam", "")) != "chunin":
+			_reset(false)
+			return
 	if stage == 0 or Game.player == null or Game.paused:
 		return
 	match stage:
@@ -950,6 +1022,7 @@ func _process(dt: float) -> void:
 			_forest_tick(dt)
 		3, 5:
 			_duel_tick()
+			_exam_idle_tick(dt)
 		4:
 			if Game.player.global_position.distance_to(stadium_pos()) < 90.0:
 				_finals()

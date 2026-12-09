@@ -37,7 +37,8 @@ static func tick(dt: float) -> void:
 static func job_poach(rk: String) -> Dictionary:
 	var camp = Missions._near_spot(_hide(), 350.0, 650.0)
 	var b = Missions._npc("kasap", ["Kara Kasap Dengo", "Kara Kasap Shikazō", "Kara Kasap Inokichi"].pick_random(), "merchant")
-	var k = Missions._npc("korucu", ["Korucu Yahei", "Korucu Sandayū", "Korucu Matabei"].pick_random(), "ninja")
+	var kv := _land_vid(camp)
+	var k = Missions._npc("korucu", ["Korucu Yahei", "Korucu Sandayū", "Korucu Matabei"].pick_random(), "ninja", kv)   # korunun sahibi köyün ninjası
 	var cost = int({"C": 120, "B": 300, "A": 700, "S": 1500}.get(rk, 120))
 	return _base(rk, "poach").merged({"title": "Kaçak Av",
 		"brief": "Bu koru Daimyō'nun; içinde avlanmak yasak, eti de o yüzden pahalı. Kara kasap kampını kurmuş, av bekliyor: iki hayvan vur, omuzla, askısına as. Korucu dolaşıyor; askıda eti görürse hesap sorar.",
@@ -48,7 +49,7 @@ static func job_poach(rk: String) -> Dictionary:
 				"choices": [
 					{"label": "Şu keseyi al, bugün koruyu gezmedin. (%d Ryō)" % cost, "cost": cost, "pass_flag": "passed", "reply": "...Bu yıl sayım eksik çıkacak demek. Bir daha buraya gelme.", "reply_bad": "Bu bozuklukla mı? Ellerini uzat, bağlayacağım."},
 					{"label": "Koru kimin, onu ok söyler.", "fight": true, "reply_bad": "Kaçak avcı! Borum nerede... Buraya, buraya!"}]},
-			{"kind": "kill", "at": camp, "at_npc": "korucu", "enemy": "samurai", "n": _n(rk), "ename": "Korucu", "skip_if": "passed", "text": "Korucuyu savuştur."},
+			{"kind": "kill", "at": camp, "at_npc": "korucu", "enemy": "samurai", "uniform": kv, "n": _n(rk), "ename": "Korucu", "skip_if": "passed", "text": "Korucuyu savuştur."},
 			{"kind": "talk", "npc_id": "kasap", "pay": "pouch", "setup": "traces", "text": "Kara kasaptan paranı al.", "say": "İkisi de yağlı. Derisini de alırım. Al paranı; beni tanımıyorsun, ben de seni."}]})
 
 
@@ -69,6 +70,20 @@ static func job_fence() -> Dictionary:
 static func _hide() -> Array:
 	Orgs.hideout_pos()   # yeri henüz seçilmediyse seçer
 	return Orgs.flags().get("hideout", [0, 0])
+
+
+## Bir harita noktasının sahibi köy: en yakın köy (Outfits.village_near; üniforması olmayan yerler Konoha'ya düşer). Uzushio
+## harabeleri kendi adıyla döner (en yakın üniformalı köy Kiri çıkıyordu): korucu Uzumaki zırhı giyer.
+static func _land_vid(at: Array) -> String:
+	var q := Vector2(float(at[0]), float(at[1]))
+	var best := ""
+	var bd := 1e18
+	for v in Game.world_info.get("villages", []):
+		var d := Vector2(float(v["x"]), float(v["y"])).distance_squared_to(q)
+		if d < bd:
+			bd = d
+			best = String(v["id"])
+	return best if best == "uzushio" else String(LazyFx.g("Outfits").village_near(Game.from_map(q)))
 
 
 static func _back() -> Dictionary:

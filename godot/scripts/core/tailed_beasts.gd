@@ -30,6 +30,7 @@ var mind: Node3D = null   # zihin dünyası sahnesi
 var mind_return := Vector3.ZERO
 var host_t := 900.0      # dünya olayı sayacı (gerçek sn)
 var host_npcs := {}      # canavar id -> köyde duran jinchūriki karakteri
+var host_fights := {}    # canavar id -> o taşıyıcının şu an dövüşen düşman hâli (dövüş sürerken köyde ikinci kopyası doğmaz)
 
 ## Dinamik jinchūriki: canavarlar köylerin taşıyıcılarında ("host") ya da inlerinde ("wild") olabilir; zamanla değişir.
 ## Köyün geleneksel canavarları (başlangıçta çoğunlukla taşıyıcıda):
@@ -172,6 +173,7 @@ func release_from_host(id: String, at: Vector3) -> void:
 	var h: Dictionary = b.get("host", {})
 	b["state"] = "wild"
 	b.erase("host")
+	LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "İçindeki %s bedeninden koptu" % _bname(id))   # kanon: canavarı çekilen taşıyıcı ölür (dost / köylü kaydı da)
 	if spawned.has(id) and is_instance_valid(spawned[id]):
 		return
 	var tb = TailedBeast.new()
@@ -213,8 +215,8 @@ func _host_events() -> void:
 		bs[id]["state"] = "host"
 		bs[id]["host"] = _new_host(id, vid)
 		_news("SÖYLENTİ", "%s yakalandı! %s onu yeni jinchūriki'sine mühürledi: %s." % [_bname(id), _vname(vid), bs[id]["host"]["name"]])
-	elif roll < 0.6 and not village_h.is_empty() and randf() < 0.35:
-		var id: String = village_h.pick_random()
+	elif roll < 0.6 and not village_h.filter(func(i): return not bs[i]["host"].has("friend")).is_empty() and randf() < 0.35:
+		var id: String = village_h.filter(func(i): return not bs[i]["host"].has("friend")).pick_random()   # dost taşıyıcı köyden kendi dost hayatıyla kaçar (Bingo kopyası yok)
 		var h: Dictionary = bs[id]["host"]
 		Missions.add_rogue_jinchuriki(id, h)
 		_news("KAÇAK JİNCHŪRİKİ", "%s köyünden %s kaçtı; içinde %s var. Bingo Kitabı'na girdi." % [_vname(String(h["village"])), h["name"], _bname(id)], Color(1, 0.4, 0.3))
@@ -226,12 +228,14 @@ func _host_events() -> void:
 		Missions.remove_rogue_jinchuriki(id)
 		bs[id]["state"] = "wild"
 		bs[id].erase("host")
+		LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "Avcı ninjalarca öldürüldü")
 		_news("SÖYLENTİ", "Kaçak jinchūriki %s avcı ninjalarca öldürüldü; %s serbest kalıp inine döndü." % [h["name"], _bname(id)])
 	elif not village_h.filter(func(i): return not host_controls(i, bs[i]["host"])).is_empty() and randf() < 0.08:   # kontrol kaybı: çok nadir; tam kontrollü taşıyıcıda olmaz
 		var id: String = village_h.filter(func(i): return not host_controls(i, bs[i]["host"])).pick_random()
 		var h: Dictionary = bs[id]["host"]
 		bs[id]["state"] = "wild"
 		bs[id].erase("host")
+		LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "İçindeki %s kontrolden çıkıp bedeninden koptu" % _bname(id))
 		_news("SÖYLENTİ", "%s köyünün jinchūriki'si %s canavarın kontrolünü kaybetti; %s köyden kaçıp inine döndü." % [_vname(String(h["village"])), h["name"], _bname(id)], Color(1, 0.45, 0.3))
 
 
@@ -927,9 +931,11 @@ func _host_npcs() -> void:
 	var pp: Vector3 = Game.player.global_position
 	for id in LAIRS:
 		var h: Dictionary = host_of(id)
+		if host_fighting(id):
+			continue   # 2026-12-09 kullanıcı: "jinchūriki ile dövüştüm, yedi tane çıktı" — dövüşen taşıyıcının yerine 0.5 sn'de yenisi doğuyor, vuruş ona da değip yeni bir jinchūriki daha açıyordu
 		var npc = host_npcs.get(id)
 		var vid = String(h.get("village", ""))
-		var ok = not h.is_empty() and not h.get("rogue", false) and vid != ""
+		var ok = not h.is_empty() and not h.get("rogue", false) and vid != "" and not h.has("friend")   # dost taşıyıcı kendi dost kaydıyla dünyada (ikinci kopya yok)
 		var v = Game.village(vid) if ok else {}
 		var near = ok and not v.is_empty() and Game.to_map(pp).distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v.get("r", 300)) * 1.2
 		if near and (npc == null or not is_instance_valid(npc)):
@@ -974,9 +980,14 @@ func _host_npcs() -> void:
 ## Köydeki jinchūriki'ye saldırı: köylü NPC gerçek jinchūriki düşmanına döner (canavarının teknikleri, pelerin aşamaları —
 ## Bingo kaçak jinchūriki'siyle aynı kurulum). Yenilince release_from_host: canavar fışkırır, mühürle ya da salıver [F].
 func attack_host(vg: Node3D) -> Enemy:
-	if vg == null or not is_instance_valid(vg):
+	if vg == null or not is_instance_valid(vg) or vg.is_queued_for_deletion():
 		return null
 	var id = String(vg.get_meta("jinchuriki_of", ""))
+	if host_fighting(id):   # aynı taşıyıcı zaten dövüşüyor: ikinci kopya düşman açılmaz (kalan köylü kopyası silinir)
+		if host_npcs.get(id) == vg:
+			host_npcs.erase(id)
+		vg.queue_free()
+		return host_fights[id]
 	var h: Dictionary = host_of(id)
 	if id == "" or h.is_empty():
 		return null
@@ -1002,12 +1013,22 @@ func attack_host(vg: Node3D) -> Enemy:
 	e.target = Game.player
 	e.state = "chase"
 	e.set_meta("host_beast", id)
+	host_fights[id] = e
 	host_npcs.erase(id)
 	vg.queue_free()
 	Hud.banner("JINCHŪRIKI", "%s içindeki %s'in gücünü serbest bırakıyor!" % [String(h.get("name", "")), _bname(id)], LazyFx.g("BeastModels").INFO.get(id, {}).get("chakra", Color(1, 0.6, 0.3)))
 	if not Orgs.is_rogue():
 		LazyFx.g("Crime").commit(LazyFx.g("Crime").ATTACK, "Köyün jinchūriki'sine saldırdın", at, vid)
 	return e
+
+
+## Bu canavarın köydeki taşıyıcısı şu an düşman olarak dövüşüyor mu (attack_host)
+func host_fighting(id: String) -> bool:
+	var fe = host_fights.get(id)
+	if fe != null and is_instance_valid(fe) and not fe.is_queued_for_deletion():   # ölmüş olsa da: canavar 2.5 sn sonra fışkırana dek yerine yenisi doğmasın
+		return true
+	host_fights.erase(id)
+	return false
 
 
 ## Dünya haritası listesi: [ad, canavar, köy adı, köy id] (yalnız köyünde yaşayan taşıyıcılar)

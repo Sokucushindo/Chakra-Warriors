@@ -1246,7 +1246,6 @@ static func _gate_burst(pj: PathJutsu, c: Node3D, g: int) -> void:
 	_steam_burst(pj, c.global_position + UP * 1.0, col.lightened(0.25), 18 + g * 2, 0.9, 5.0, 1.1, Vector3(0.4, 0.7, 0.4))
 	_float_rocks(pj, g0, 4 + int(g / 2.0), 1.2, 3.5, 0.9)
 	_dust_ring(pj, g0, 0.6, 3.5 + g * 0.3, 10, 1.3, 0.8, DUST_C, 0.3)
-	Sfx.play("gate_open_high" if g >= 6 else "gate_open", c.global_position, 1.0, 0.9)
 	Combat.popup_text(c.global_position + UP * 2.6, "%d. Kapı: %s Kapısı açıldı!" % [g, PathJutsu.GATE_NAMES[g]], col)
 	if g >= 8:
 		_steam_burst(pj, c.global_position + UP * 0.5, GATE_RED, 30, 1.4, 9.0, 1.4, Vector3(0.3, 0.3, 0.3))
@@ -1367,7 +1366,6 @@ static func hachimon_tonko_no_jin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.8)
 	pj.anim(c, "cast", 1.0)
 	pj.shake(0.8)
-	Sfx.play("gate_open", c.global_position, 1.0, 0.9)
 	var gc = _gate_col(nxt)
 	var g0 = pj.gp(c.global_position)
 	_gate_aura(pj, c)

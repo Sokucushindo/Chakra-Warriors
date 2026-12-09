@@ -881,6 +881,7 @@ static func inherit(fid: String) -> String:
 	me["loyalty"] = 100
 	me["retired"] = true
 	me["element"] = String((p.get("elements", ["katon"]) as Array)[0])
+	LazyFx.g("Epithet").pass_on(me, p, old_name)   # lakap eski bedenle kalır: o lakabın işini yaşamaya devam eder
 	var eye_lvl := 0
 	for slot in ["sag_goz", "sol_goz"]:
 		var g = Gear.equipped(p, slot)
@@ -1023,6 +1024,7 @@ static func inherit(fid: String) -> String:
 		sl.append("")
 	p["slots"] = sl
 	Lineage.on_inherit(fid, cf)   # mirasçının eşi eşin, çocukları çocukların olur
+	LazyFx.g("BeastTransfer").heir_took(fid, cf)   # içinde canavar taşıyan mirasçı: canavar onunla oyuncuya geçer
 	# --- çocuğun dost kaydı kapanır (artık sensin)
 	fs.erase(fid)
 	Gear.ensure(p)

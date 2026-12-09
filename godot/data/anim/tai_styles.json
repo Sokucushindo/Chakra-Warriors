@@ -1,0 +1,5600 @@
+{
+"style_gama": {
+"names": [
+"tai_gama_0",
+"tai_gama_1",
+"tai_gama_2",
+"tai_gama_3",
+"tai_gama_4",
+"tai_gama_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.1,
+"ln": 4,
+"wide": 0.08,
+"hy": 8,
+"cy": 20,
+"hdy": -22,
+"lh": {
+"r": [
+0.05,
+0.05,
+1.0
+],
+"e": 0.86,
+"em": [
+0.6,
+-0.75,
+0.1
+]
+},
+"rh": {
+"c": [
+-0.26,
+0.42,
+-0.06
+]
+}
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.85,
+0.5
+]
+},
+"fist": {
+"Right": 0.6
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"bodyhook",
+"side",
+"rh",
+"push",
+"axe"
+],
+"who": "Jiraiya",
+"who_en": "Jiraiya",
+"desc": "Saf taijutsu, jutsu yok — Jiraiya gibi dövüşür: arka elle direkt, alçak kroşe, yan tekme, döner tekme, itme tekmesi; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Jiraiya: a rear straight, a low hook, a side kick, a roundhouse kick, a push kick; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_chidori": {
+"names": [
+"tai_chidori_0",
+"tai_chidori_1",
+"tai_chidori_2",
+"tai_chidori_3",
+"tai_chidori_4",
+"tai_chidori_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.04,
+"lh": {
+"r": [
+0.1,
+0.02,
+1.0
+],
+"e": 0.8,
+"em": [
+0.6,
+-0.75,
+0.1
+]
+},
+"rh": {
+"c": [
+-0.08,
+0.21,
+0.17
+]
+}
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.5,
+0.86
+]
+},
+"fist": {
+"Right": 1
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"backfist",
+"cross",
+"rhhigh",
+"spincresL",
+"sideL",
+"double"
+],
+"who": "Sasuke (Shippūden)",
+"who_en": "Sasuke (Shippūden)",
+"desc": "Saf taijutsu, jutsu yok — Sasuke (Shippūden) gibi dövüşür: ters yumruk, arka elle direkt, yüksek döner tekme, geri dönerek yarım ay tekme, öndeki bacakla yan tekme; bitiriş aynı bacakla çift tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Sasuke (Shippūden): a backfist, a rear straight, a high roundhouse, a spinning half-moon kick, a lead side kick; the finisher, a double kick, sends the opponent flying."
+},
+"style_hiraishin": {
+"names": [
+"tai_hiraishin_0",
+"tai_hiraishin_1",
+"tai_hiraishin_2",
+"tai_hiraishin_3",
+"tai_hiraishin_4",
+"tai_hiraishin_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.04,
+"lh": {
+"r": [
+0.1,
+0.02,
+1.0
+],
+"e": 0.8,
+"em": [
+0.6,
+-0.75,
+0.1
+]
+},
+"rh": {
+"c": [
+-0.08,
+0.21,
+0.17
+]
+}
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.5,
+0.86
+]
+},
+"fist": {
+"Right": 1
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [
+1,
+3,
+5
+],
+"moves": [
+"jab",
+"upper",
+"rhbody",
+"back",
+"front",
+"spinback"
+],
+"who": "Minato",
+"who_en": "Minato",
+"desc": "Saf taijutsu, jutsu yok — Minato gibi dövüşür: öndeki elle direkt, aparkat, böğre tekme, geri tekme, ön tekme; bitiriş dönerek geri tekme rakibi uçurur; hızlı adımlarla rakibin arkasına / yanına geçer (Hiraishin hızı, bıçak yok).",
+"desc_en": "Pure taijutsu, no jutsu — fights like Minato: a lead straight, an uppercut, a kick to the ribs, a back kick, a front kick; the finisher, a spinning back kick, sends the opponent flying; flickers behind or beside the opponent between blows (Hiraishin speed, no kunai)."
+},
+"style_tip": {
+"names": [
+"tai_tip_0",
+"tai_tip_1",
+"tai_tip_2",
+"tai_tip_3",
+"tai_tip_4",
+"tai_tip_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 6,
+"wide": 0.06,
+"lh": {
+"c": [
+0.09,
+0.24,
+0.28
+]
+},
+"rh": {
+"c": [
+-0.11,
+0.22,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"upper",
+"push",
+"rh",
+"axe"
+],
+"who": "Tsunade",
+"who_en": "Tsunade",
+"desc": "Saf taijutsu, jutsu yok — Tsunade gibi dövüşür: arka elle direkt, kroşe, aparkat, itme tekmesi, döner tekme; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Tsunade: a rear straight, a hook, an uppercut, a push kick, a roundhouse kick; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_jinton": {
+"names": [
+"tai_jinton_0",
+"tai_jinton_1",
+"tai_jinton_2",
+"tai_jinton_3",
+"tai_jinton_4",
+"tai_jinton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-1.0,
+-1.0
+],
+[
+-1.0,
+-1.0
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"bodyjab",
+"backfist",
+"front",
+"crescent",
+"sideL",
+"push"
+],
+"who": "Ōnoki",
+"who_en": "Ōnoki",
+"desc": "Saf taijutsu, jutsu yok — Ōnoki gibi dövüşür: karına saplama, ters yumruk, ön tekme, yay çizen tekme, öndeki bacakla yan tekme; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Ōnoki: a thrust to the gut, a backfist, a front kick, a crescent kick, a lead side kick; the finisher, a push kick, blasts the opponent away."
+},
+"style_juken": {
+"names": [
+"tai_juken_0",
+"tai_juken_1",
+"tai_juken_2",
+"tai_juken_3",
+"tai_juken_4",
+"tai_juken_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-1.0,
+-1.0
+],
+[
+-1.0,
+-1.0
+],
+[
+-1.0,
+-1.0
+],
+[
+-1.0,
+-1.0
+],
+[
+0.4,
+0.4
+],
+[
+-1.0,
+-1.0
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 4,
+"hy": 6,
+"cy": 10,
+"hdy": -10,
+"lh": {
+"r": [
+0.06,
+0.12,
+1.0
+],
+"e": 0.9,
+"em": [
+0.6,
+-0.75,
+0.1
+]
+},
+"rh": {
+"c": [
+-0.06,
+0.16,
+0.22
+]
+}
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.9,
+0.44
+],
+"Right": [
+0,
+0.6,
+0.8
+]
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"bodyjab",
+"bodyhook",
+"front",
+"upper"
+],
+"who": "Neji / Hinata",
+"who_en": "Neji / Hinata",
+"desc": "Saf taijutsu, jutsu yok — Neji / Hinata gibi dövüşür: öndeki elle direkt, arka elle direkt, karına saplama, alçak kroşe, ön tekme; bitiriş aparkat rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Neji / Hinata: a lead straight, a rear straight, a thrust to the gut, a low hook, a front kick; the finisher, an uppercut, blasts the opponent away."
+},
+"style_akimichi": {
+"names": [
+"tai_akimichi_0",
+"tai_akimichi_1",
+"tai_akimichi_2",
+"tai_akimichi_3",
+"tai_akimichi_4",
+"tai_akimichi_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 6,
+"wide": 0.06,
+"lh": {
+"c": [
+0.09,
+0.24,
+0.28
+]
+},
+"rh": {
+"c": [
+-0.11,
+0.22,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"bodyhook",
+"push",
+"rh",
+"upper"
+],
+"who": "Chōji",
+"who_en": "Chōji",
+"desc": "Saf taijutsu, jutsu yok — Chōji gibi dövüşür: arka elle direkt, kroşe, alçak kroşe, itme tekmesi, döner tekme; bitiriş aparkat rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Chōji: a rear straight, a hook, a low hook, a push kick, a roundhouse kick; the finisher, an uppercut, blasts the opponent away."
+},
+"style_inuzuka": {
+"names": [
+"tai_inuzuka_0",
+"tai_inuzuka_1",
+"tai_inuzuka_2",
+"tai_inuzuka_3",
+"tai_inuzuka_4",
+"tai_inuzuka_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-0.6,
+-0.6
+],
+[
+-0.6,
+-0.6
+],
+[
+-0.6,
+-0.6
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.13,
+"ln": 18,
+"hdp": -14,
+"lh": {
+"r": [
+0.22,
+-0.3,
+1.0
+],
+"e": 0.8
+},
+"rh": {
+"r": [
+-0.22,
+-0.36,
+1.0
+],
+"e": 0.72
+},
+"sway": [
+5,
+3,
+0.01
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+-0.2,
+1
+],
+"Right": [
+0,
+-0.2,
+1
+]
+},
+"fist": {
+"Left": 0.3,
+"Right": 0.3
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"hook",
+"bodyhook",
+"backfist",
+"crescent",
+"spincresL",
+"capo"
+],
+"who": "Kiba",
+"who_en": "Kiba",
+"desc": "Saf taijutsu, jutsu yok — Kiba gibi dövüşür: kroşe, alçak kroşe, ters yumruk, yay çizen tekme, geri dönerek yarım ay tekme; bitiriş akrobatik tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Kiba: a hook, a low hook, a backfist, a crescent kick, a spinning half-moon kick; the finisher, an acrobatic kick, sends the opponent flying."
+},
+"style_kaguya": {
+"names": [
+"tai_kaguya_0",
+"tai_kaguya_1",
+"tai_kaguya_2",
+"tai_kaguya_3",
+"tai_kaguya_4",
+"tai_kaguya_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.02,
+"ln": -2,
+"hy": 6,
+"cy": 14,
+"hdy": -14,
+"lh": {
+"r": [
+0.22,
+-0.42,
+1.0
+],
+"e": 0.9
+},
+"rh": {
+"r": [
+-0.3,
+0.5,
+0.45
+],
+"e": 0.75
+},
+"sway": [
+4,
+2,
+0.0
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.3,
+0.95
+],
+"Right": [
+0,
+0.6,
+0.8
+]
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"crescent",
+"spincres",
+"sideL",
+"rhhigh",
+"back",
+"spinback"
+],
+"who": "Kimimaro",
+"who_en": "Kimimaro",
+"desc": "Saf taijutsu, jutsu yok — Kimimaro gibi dövüşür: yay çizen tekme, dönerek kamçı tekme, öndeki bacakla yan tekme, yüksek döner tekme, geri tekme; bitiriş dönerek geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Kimimaro: a crescent kick, a spinning whip kick, a lead side kick, a high roundhouse, a back kick; the finisher, a spinning back kick, sends the opponent flying."
+},
+"style_hozuki": {
+"names": [
+"tai_hozuki_0",
+"tai_hozuki_1",
+"tai_hozuki_2",
+"tai_hozuki_3",
+"tai_hozuki_4",
+"tai_hozuki_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"hook",
+"front",
+"rh",
+"upper",
+"double"
+],
+"who": "Suigetsu",
+"who_en": "Suigetsu",
+"desc": "Saf taijutsu, jutsu yok — Suigetsu gibi dövüşür: öndeki elle direkt, kroşe, ön tekme, döner tekme, aparkat; bitiriş aynı bacakla çift tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Suigetsu: a lead straight, a hook, a front kick, a roundhouse kick, an uppercut; the finisher, a double kick, sends the opponent flying."
+},
+"style_aburame": {
+"names": [
+"tai_aburame_0",
+"tai_aburame_1",
+"tai_aburame_2",
+"tai_aburame_3",
+"tai_aburame_4",
+"tai_aburame_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -2,
+"hy": 10,
+"cy": 18,
+"hdy": -18,
+"lh": {
+"c": [
+0.17,
+-0.22,
+0.02
+]
+},
+"rh": {
+"c": [
+-0.17,
+-0.22,
+0.02
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.4,
+"Right": 0.4
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"front",
+"push",
+"bodyjab",
+"side"
+],
+"who": "Shino",
+"who_en": "Shino",
+"desc": "Saf taijutsu, jutsu yok — Shino gibi dövüşür: öndeki elle direkt, arka elle direkt, ön tekme, itme tekmesi, karına saplama; bitiriş yan tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Shino: a lead straight, a rear straight, a front kick, a push kick, a thrust to the gut; the finisher, a side kick, blasts the opponent away."
+},
+"style_jugo": {
+"names": [
+"tai_jugo_0",
+"tai_jugo_1",
+"tai_jugo_2",
+"tai_jugo_3",
+"tai_jugo_4",
+"tai_jugo_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 12,
+"wide": 0.04,
+"lh": {
+"c": [
+0.12,
+0.12,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.14,
+0.1,
+0.22
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"hook",
+"upper",
+"bhook",
+"rh",
+"axe",
+"push"
+],
+"who": "Jūgo",
+"who_en": "Jūgo",
+"desc": "Saf taijutsu, jutsu yok — Jūgo gibi dövüşür: kroşe, aparkat, gövdeye kroşe, döner tekme, topuk inişi; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Jūgo: a hook, an uppercut, a body hook, a roundhouse kick, a heel drop; the finisher, a push kick, blasts the opponent away."
+},
+"style_yuki": {
+"names": [
+"tai_yuki_0",
+"tai_yuki_1",
+"tai_yuki_2",
+"tai_yuki_3",
+"tai_yuki_4",
+"tai_yuki_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.02,
+"ln": -2,
+"hy": 6,
+"cy": 14,
+"hdy": -14,
+"lh": {
+"r": [
+0.22,
+-0.42,
+1.0
+],
+"e": 0.9
+},
+"rh": {
+"r": [
+-0.3,
+0.5,
+0.45
+],
+"e": 0.75
+},
+"sway": [
+4,
+2,
+0.0
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.3,
+0.95
+],
+"Right": [
+0,
+0.6,
+0.8
+]
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"front",
+"crescent",
+"rhbody",
+"sideL",
+"spincresL",
+"rhl"
+],
+"who": "Haku",
+"who_en": "Haku",
+"desc": "Saf taijutsu, jutsu yok — Haku gibi dövüşür: ön tekme, yay çizen tekme, böğre tekme, öndeki bacakla yan tekme, geri dönerek yarım ay tekme; bitiriş güçlü yüksek tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Haku: a front kick, a crescent kick, a kick to the ribs, a lead side kick, a spinning half-moon kick; the finisher, a powerful high kick, sends the opponent flying."
+},
+"style_sabaku": {
+"names": [
+"tai_sabaku_0",
+"tai_sabaku_1",
+"tai_sabaku_2",
+"tai_sabaku_3",
+"tai_sabaku_4",
+"tai_sabaku_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -2,
+"hy": 10,
+"cy": 18,
+"hdy": -18,
+"lh": {
+"c": [
+0.17,
+-0.22,
+0.02
+]
+},
+"rh": {
+"c": [
+-0.17,
+-0.22,
+0.02
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.4,
+"Right": 0.4
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"upper",
+"push",
+"side",
+"back",
+"front"
+],
+"who": "Gaara",
+"who_en": "Gaara",
+"desc": "Saf taijutsu, jutsu yok — Gaara gibi dövüşür: arka elle direkt, aparkat, itme tekmesi, yan tekme, geri tekme; bitiriş ön tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Gaara: a rear straight, an uppercut, a push kick, a side kick, a back kick; the finisher, a front kick, blasts the opponent away."
+},
+"style_sakin": {
+"names": [
+"tai_sakin_0",
+"tai_sakin_1",
+"tai_sakin_2",
+"tai_sakin_3",
+"tai_sakin_4",
+"tai_sakin_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"bhook",
+"push",
+"side",
+"rh",
+"back"
+],
+"who": "Rasa",
+"who_en": "Rasa",
+"desc": "Saf taijutsu, jutsu yok — Rasa gibi dövüşür: arka elle direkt, gövdeye kroşe, itme tekmesi, yan tekme, döner tekme; bitiriş geri tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Rasa: a rear straight, a body hook, a push kick, a side kick, a roundhouse kick; the finisher, a back kick, blasts the opponent away."
+},
+"style_satetsu": {
+"names": [
+"tai_satetsu_0",
+"tai_satetsu_1",
+"tai_satetsu_2",
+"tai_satetsu_3",
+"tai_satetsu_4",
+"tai_satetsu_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"front",
+"rhbodyR",
+"side",
+"spinback"
+],
+"who": "Üçüncü Kazekage",
+"who_en": "the Third Kazekage",
+"desc": "Saf taijutsu, jutsu yok — Üçüncü Kazekage gibi dövüşür: arka elle direkt, kroşe, ön tekme, arka bacakla böğre tekme, yan tekme; bitiriş dönerek geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like the Third Kazekage: a rear straight, a hook, a front kick, a rear-leg body kick, a side kick; the finisher, a spinning back kick, sends the opponent flying."
+},
+"style_uzumaki": {
+"names": [
+"tai_uzumaki_0",
+"tai_uzumaki_1",
+"tai_uzumaki_2",
+"tai_uzumaki_3",
+"tai_uzumaki_4",
+"tai_uzumaki_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"hook",
+"front",
+"rh",
+"upper"
+],
+"who": "Naruto",
+"who_en": "Naruto",
+"desc": "Saf taijutsu, jutsu yok — Naruto gibi dövüşür: öndeki elle direkt, arka elle direkt, kroşe, ön tekme, döner tekme; bitiriş aparkat rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Naruto: a lead straight, a rear straight, a hook, a front kick, a roundhouse kick; the finisher, an uppercut, sends the opponent flying."
+},
+"style_yotsuki": {
+"names": [
+"tai_yotsuki_0",
+"tai_yotsuki_1",
+"tai_yotsuki_2",
+"tai_yotsuki_3",
+"tai_yotsuki_4",
+"tai_yotsuki_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 12,
+"wide": 0.04,
+"lh": {
+"c": [
+0.12,
+0.12,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.14,
+0.1,
+0.22
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"push",
+"rh",
+"upper",
+"axe"
+],
+"who": "Raikage A",
+"who_en": "Raikage A",
+"desc": "Saf taijutsu, jutsu yok — Raikage A gibi dövüşür: arka elle direkt, kroşe, itme tekmesi, döner tekme, aparkat; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Raikage A: a rear straight, a hook, a push kick, a roundhouse kick, an uppercut; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_kakuzu": {
+"names": [
+"tai_kakuzu_0",
+"tai_kakuzu_1",
+"tai_kakuzu_2",
+"tai_kakuzu_3",
+"tai_kakuzu_4",
+"tai_kakuzu_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"upper",
+"bhook",
+"push",
+"side",
+"back"
+],
+"who": "Kakuzu",
+"who_en": "Kakuzu",
+"desc": "Saf taijutsu, jutsu yok — Kakuzu gibi dövüşür: arka elle direkt, aparkat, gövdeye kroşe, itme tekmesi, yan tekme; bitiriş geri tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Kakuzu: a rear straight, an uppercut, a body hook, a push kick, a side kick; the finisher, a back kick, blasts the opponent away."
+},
+"style_hachibi": {
+"names": [
+"tai_hachibi_0",
+"tai_hachibi_1",
+"tai_hachibi_2",
+"tai_hachibi_3",
+"tai_hachibi_4",
+"tai_hachibi_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"hook",
+"rh",
+"capo",
+"spincres",
+"double",
+"rhl"
+],
+"who": "Killer B",
+"who_en": "Killer B",
+"desc": "Saf taijutsu, jutsu yok — Killer B gibi dövüşür: kroşe, döner tekme, akrobatik tekme, dönerek kamçı tekme, aynı bacakla çift tekme; bitiriş güçlü yüksek tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Killer B: a hook, a roundhouse kick, an acrobatic kick, a spinning whip kick, a double kick; the finisher, a powerful high kick, sends the opponent flying."
+},
+"style_silah": {
+"names": [
+"tai_silah_0",
+"tai_silah_1",
+"tai_silah_2",
+"tai_silah_3",
+"tai_silah_4",
+"tai_silah_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"front",
+"rhbody",
+"crescent",
+"sideL",
+"spincresL"
+],
+"who": "Tenten",
+"who_en": "Tenten",
+"desc": "Saf taijutsu, jutsu yok — Tenten gibi dövüşür: öndeki elle direkt, ön tekme, böğre tekme, yay çizen tekme, öndeki bacakla yan tekme; bitiriş geri dönerek yarım ay tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Tenten: a lead straight, a front kick, a kick to the ribs, a crescent kick, a lead side kick; the finisher, a spinning half-moon kick, sends the opponent flying."
+},
+"style_jin_shukaku": {
+"names": [
+"tai_jin_shukaku_0",
+"tai_jin_shukaku_1",
+"tai_jin_shukaku_2",
+"tai_jin_shukaku_3",
+"tai_jin_shukaku_4",
+"tai_jin_shukaku_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-0.6,
+-0.6
+],
+[
+-0.6,
+-0.6
+],
+[
+-0.6,
+-0.6
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 12,
+"wide": 0.04,
+"lh": {
+"c": [
+0.12,
+0.12,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.14,
+0.1,
+0.22
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"hook",
+"upper",
+"bhook",
+"rh",
+"push",
+"axe"
+],
+"who": "Gaara (Shukaku)",
+"who_en": "Gaara (Shukaku)",
+"desc": "Saf taijutsu, jutsu yok — Gaara (Shukaku) gibi dövüşür: kroşe, aparkat, gövdeye kroşe, döner tekme, itme tekmesi; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Gaara (Shukaku): a hook, an uppercut, a body hook, a roundhouse kick, a push kick; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_jin_matatabi": {
+"names": [
+"tai_jin_matatabi_0",
+"tai_jin_matatabi_1",
+"tai_jin_matatabi_2",
+"tai_jin_matatabi_3",
+"tai_jin_matatabi_4",
+"tai_jin_matatabi_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-0.6,
+-0.6
+],
+[
+-0.6,
+-0.6
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 10,
+"lh": {
+"r": [
+0.16,
+0.05,
+1.0
+],
+"e": 0.82
+},
+"rh": {
+"c": [
+-0.1,
+0.18,
+0.24
+]
+},
+"sway": [
+4,
+3,
+0.01
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.2,
+1
+],
+"Right": [
+0,
+0.2,
+1
+]
+},
+"fist": {
+"Left": 0.35,
+"Right": 0.35
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"backfist",
+"bodyhook",
+"crescent",
+"spincres",
+"capo",
+"rhl"
+],
+"who": "Yugito",
+"who_en": "Yugito",
+"desc": "Saf taijutsu, jutsu yok — Yugito gibi dövüşür: ters yumruk, alçak kroşe, yay çizen tekme, dönerek kamçı tekme, akrobatik tekme; bitiriş güçlü yüksek tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Yugito: a backfist, a low hook, a crescent kick, a spinning whip kick, an acrobatic kick; the finisher, a powerful high kick, sends the opponent flying."
+},
+"style_jin_isobu": {
+"names": [
+"tai_jin_isobu_0",
+"tai_jin_isobu_1",
+"tai_jin_isobu_2",
+"tai_jin_isobu_3",
+"tai_jin_isobu_4",
+"tai_jin_isobu_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"push",
+"side",
+"front",
+"back"
+],
+"who": "Yagura",
+"who_en": "Yagura",
+"desc": "Saf taijutsu, jutsu yok — Yagura gibi dövüşür: öndeki elle direkt, arka elle direkt, itme tekmesi, yan tekme, ön tekme; bitiriş geri tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Yagura: a lead straight, a rear straight, a push kick, a side kick, a front kick; the finisher, a back kick, blasts the opponent away."
+},
+"style_jin_son_goku": {
+"names": [
+"tai_jin_son_goku_0",
+"tai_jin_son_goku_1",
+"tai_jin_son_goku_2",
+"tai_jin_son_goku_3",
+"tai_jin_son_goku_4",
+"tai_jin_son_goku_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 6,
+"wide": 0.06,
+"lh": {
+"c": [
+0.09,
+0.24,
+0.28
+]
+},
+"rh": {
+"c": [
+-0.11,
+0.22,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"upper",
+"bhook",
+"push",
+"axe"
+],
+"who": "Rōshi",
+"who_en": "Rōshi",
+"desc": "Saf taijutsu, jutsu yok — Rōshi gibi dövüşür: arka elle direkt, kroşe, aparkat, gövdeye kroşe, itme tekmesi; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Rōshi: a rear straight, a hook, an uppercut, a body hook, a push kick; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_jin_kokuo": {
+"names": [
+"tai_jin_kokuo_0",
+"tai_jin_kokuo_1",
+"tai_jin_kokuo_2",
+"tai_jin_kokuo_3",
+"tai_jin_kokuo_4",
+"tai_jin_kokuo_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 12,
+"wide": 0.04,
+"lh": {
+"c": [
+0.12,
+0.12,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.14,
+0.1,
+0.22
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"front",
+"rh",
+"side",
+"rhhigh",
+"back",
+"spinback"
+],
+"who": "Han",
+"who_en": "Han",
+"desc": "Saf taijutsu, jutsu yok — Han gibi dövüşür: ön tekme, döner tekme, yan tekme, yüksek döner tekme, geri tekme; bitiriş dönerek geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Han: a front kick, a roundhouse kick, a side kick, a high roundhouse, a back kick; the finisher, a spinning back kick, sends the opponent flying."
+},
+"style_jin_saiken": {
+"names": [
+"tai_jin_saiken_0",
+"tai_jin_saiken_1",
+"tai_jin_saiken_2",
+"tai_jin_saiken_3",
+"tai_jin_saiken_4",
+"tai_jin_saiken_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.02,
+"ln": -2,
+"hy": 6,
+"cy": 14,
+"hdy": -14,
+"lh": {
+"r": [
+0.22,
+-0.42,
+1.0
+],
+"e": 0.9
+},
+"rh": {
+"r": [
+-0.3,
+0.5,
+0.45
+],
+"e": 0.75
+},
+"sway": [
+4,
+2,
+0.0
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.3,
+0.95
+],
+"Right": [
+0,
+0.6,
+0.8
+]
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"crescent",
+"front",
+"sideL",
+"rhbody",
+"spincresL",
+"push"
+],
+"who": "Utakata",
+"who_en": "Utakata",
+"desc": "Saf taijutsu, jutsu yok — Utakata gibi dövüşür: yay çizen tekme, ön tekme, öndeki bacakla yan tekme, böğre tekme, geri dönerek yarım ay tekme; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Utakata: a crescent kick, a front kick, a lead side kick, a kick to the ribs, a spinning half-moon kick; the finisher, a push kick, blasts the opponent away."
+},
+"style_jin_chomei": {
+"names": [
+"tai_jin_chomei_0",
+"tai_jin_chomei_1",
+"tai_jin_chomei_2",
+"tai_jin_chomei_3",
+"tai_jin_chomei_4",
+"tai_jin_chomei_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"front",
+"crescent",
+"capo",
+"spincres",
+"double",
+"rhl"
+],
+"who": "Fū",
+"who_en": "Fū",
+"desc": "Saf taijutsu, jutsu yok — Fū gibi dövüşür: ön tekme, yay çizen tekme, akrobatik tekme, dönerek kamçı tekme, aynı bacakla çift tekme; bitiriş güçlü yüksek tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Fū: a front kick, a crescent kick, an acrobatic kick, a spinning whip kick, a double kick; the finisher, a powerful high kick, sends the opponent flying."
+},
+"style_jin_gyuki": {
+"names": [
+"tai_jin_gyuki_0",
+"tai_jin_gyuki_1",
+"tai_jin_gyuki_2",
+"tai_jin_gyuki_3",
+"tai_jin_gyuki_4",
+"tai_jin_gyuki_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"rh",
+"capo",
+"double",
+"upper"
+],
+"who": "Killer B (Gyūki)",
+"who_en": "Killer B (Gyūki)",
+"desc": "Saf taijutsu, jutsu yok — Killer B (Gyūki) gibi dövüşür: arka elle direkt, kroşe, döner tekme, akrobatik tekme, aynı bacakla çift tekme; bitiriş aparkat rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Killer B (Gyūki): a rear straight, a hook, a roundhouse kick, an acrobatic kick, a double kick; the finisher, an uppercut, sends the opponent flying."
+},
+"style_jubi": {
+"names": [
+"tai_jubi_0",
+"tai_jubi_1",
+"tai_jubi_2",
+"tai_jubi_3",
+"tai_jubi_4",
+"tai_jubi_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"backfist",
+"cross",
+"side",
+"rhhigh",
+"back",
+"spinback"
+],
+"who": "Madara / Obito",
+"who_en": "Madara / Obito",
+"desc": "Saf taijutsu, jutsu yok — Madara / Obito gibi dövüşür: ters yumruk, arka elle direkt, yan tekme, yüksek döner tekme, geri tekme; bitiriş dönerek geri tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Madara / Obito: a backfist, a rear straight, a side kick, a high roundhouse, a back kick; the finisher, a spinning back kick, blasts the opponent away."
+},
+"style_jin_kurama": {
+"names": [
+"tai_jin_kurama_0",
+"tai_jin_kurama_1",
+"tai_jin_kurama_2",
+"tai_jin_kurama_3",
+"tai_jin_kurama_4",
+"tai_jin_kurama_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"hook",
+"upper",
+"rh",
+"front",
+"double"
+],
+"who": "Naruto (Kurama)",
+"who_en": "Naruto (Kurama)",
+"desc": "Saf taijutsu, jutsu yok — Naruto (Kurama) gibi dövüşür: öndeki elle direkt, kroşe, aparkat, döner tekme, ön tekme; bitiriş aynı bacakla çift tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Naruto (Kurama): a lead straight, a hook, an uppercut, a roundhouse kick, a front kick; the finisher, a double kick, sends the opponent flying."
+},
+"style_rinnegan": {
+"names": [
+"tai_rinnegan_0",
+"tai_rinnegan_1",
+"tai_rinnegan_2",
+"tai_rinnegan_3",
+"tai_rinnegan_4",
+"tai_rinnegan_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -2,
+"hy": 10,
+"cy": 18,
+"hdy": -18,
+"lh": {
+"c": [
+0.17,
+-0.22,
+0.02
+]
+},
+"rh": {
+"c": [
+-0.17,
+-0.22,
+0.02
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.4,
+"Right": 0.4
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"bodyjab",
+"side",
+"back",
+"rhbody",
+"push"
+],
+"who": "Pain (Tendō)",
+"who_en": "Pain (Deva Path)",
+"desc": "Saf taijutsu, jutsu yok — Pain (Tendō) gibi dövüşür: arka elle direkt, karına saplama, yan tekme, geri tekme, böğre tekme; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Pain (Deva Path): a rear straight, a thrust to the gut, a side kick, a back kick, a kick to the ribs; the finisher, a push kick, blasts the opponent away."
+},
+"style_kagit": {
+"names": [
+"tai_kagit_0",
+"tai_kagit_1",
+"tai_kagit_2",
+"tai_kagit_3",
+"tai_kagit_4",
+"tai_kagit_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.02,
+"ln": -2,
+"hy": 6,
+"cy": 14,
+"hdy": -14,
+"lh": {
+"r": [
+0.22,
+-0.42,
+1.0
+],
+"e": 0.9
+},
+"rh": {
+"r": [
+-0.3,
+0.5,
+0.45
+],
+"e": 0.75
+},
+"sway": [
+4,
+2,
+0.0
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.3,
+0.95
+],
+"Right": [
+0,
+0.6,
+0.8
+]
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"front",
+"crescent",
+"sideL",
+"spincresL",
+"rhbody",
+"rhl"
+],
+"who": "Konan",
+"who_en": "Konan",
+"desc": "Saf taijutsu, jutsu yok — Konan gibi dövüşür: ön tekme, yay çizen tekme, öndeki bacakla yan tekme, geri dönerek yarım ay tekme, böğre tekme; bitiriş güçlü yüksek tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Konan: a front kick, a crescent kick, a lead side kick, a spinning half-moon kick, a kick to the ribs; the finisher, a powerful high kick, sends the opponent flying."
+},
+"style_sumi": {
+"names": [
+"tai_sumi_0",
+"tai_sumi_1",
+"tai_sumi_2",
+"tai_sumi_3",
+"tai_sumi_4",
+"tai_sumi_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"backfist",
+"front",
+"sideL",
+"rhbodyR",
+"spinback"
+],
+"who": "Sai",
+"who_en": "Sai",
+"desc": "Saf taijutsu, jutsu yok — Sai gibi dövüşür: öndeki elle direkt, ters yumruk, ön tekme, öndeki bacakla yan tekme, arka bacakla böğre tekme; bitiriş dönerek geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Sai: a lead straight, a backfist, a front kick, a lead side kick, a rear-leg body kick; the finisher, a spinning back kick, sends the opponent flying."
+},
+"style_akasuna": {
+"names": [
+"tai_akasuna_0",
+"tai_akasuna_1",
+"tai_akasuna_2",
+"tai_akasuna_3",
+"tai_akasuna_4",
+"tai_akasuna_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+],
+[
+0.6,
+0.6
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -2,
+"hy": 10,
+"cy": 18,
+"hdy": -18,
+"lh": {
+"c": [
+0.17,
+-0.22,
+0.02
+]
+},
+"rh": {
+"c": [
+-0.17,
+-0.22,
+0.02
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.4,
+"Right": 0.4
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"bodyjab",
+"front",
+"push",
+"side",
+"back"
+],
+"who": "Sasori",
+"who_en": "Sasori",
+"desc": "Saf taijutsu, jutsu yok — Sasori gibi dövüşür: öndeki elle direkt, karına saplama, ön tekme, itme tekmesi, yan tekme; bitiriş geri tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Sasori: a lead straight, a thrust to the gut, a front kick, a push kick, a side kick; the finisher, a back kick, blasts the opponent away."
+},
+"style_kil": {
+"names": [
+"tai_kil_0",
+"tai_kil_1",
+"tai_kil_2",
+"tai_kil_3",
+"tai_kil_4",
+"tai_kil_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"front",
+"rh",
+"side",
+"spincres"
+],
+"who": "Deidara",
+"who_en": "Deidara",
+"desc": "Saf taijutsu, jutsu yok — Deidara gibi dövüşür: öndeki elle direkt, arka elle direkt, ön tekme, döner tekme, yan tekme; bitiriş dönerek kamçı tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Deidara: a lead straight, a rear straight, a front kick, a roundhouse kick, a side kick; the finisher, a spinning whip kick, sends the opponent flying."
+},
+"style_nara": {
+"names": [
+"tai_nara_0",
+"tai_nara_1",
+"tai_nara_2",
+"tai_nara_3",
+"tai_nara_4",
+"tai_nara_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -2,
+"hy": 10,
+"cy": 18,
+"hdy": -18,
+"lh": {
+"c": [
+0.17,
+-0.22,
+0.02
+]
+},
+"rh": {
+"c": [
+-0.17,
+-0.22,
+0.02
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.4,
+"Right": 0.4
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"push",
+"front",
+"bodyhook",
+"side"
+],
+"who": "Shikamaru",
+"who_en": "Shikamaru",
+"desc": "Saf taijutsu, jutsu yok — Shikamaru gibi dövüşür: öndeki elle direkt, arka elle direkt, itme tekmesi, ön tekme, alçak kroşe; bitiriş yan tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Shikamaru: a lead straight, a rear straight, a push kick, a front kick, a low hook; the finisher, a side kick, blasts the opponent away."
+},
+"style_hatake": {
+"names": [
+"tai_hatake_0",
+"tai_hatake_1",
+"tai_hatake_2",
+"tai_hatake_3",
+"tai_hatake_4",
+"tai_hatake_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.04,
+"lh": {
+"r": [
+0.1,
+0.02,
+1.0
+],
+"e": 0.8,
+"em": [
+0.6,
+-0.75,
+0.1
+]
+},
+"rh": {
+"c": [
+-0.08,
+0.21,
+0.17
+]
+}
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.5,
+0.86
+]
+},
+"fist": {
+"Right": 1
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"sweep",
+"rhhigh",
+"back",
+"side",
+"spinback"
+],
+"who": "Kakashi",
+"who_en": "Kakashi",
+"desc": "Saf taijutsu, jutsu yok — Kakashi gibi dövüşür: öndeki elle direkt, alçak süpürme, yüksek döner tekme, geri tekme, yan tekme; bitiriş dönerek geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Kakashi: a lead straight, a low sweep, a high roundhouse, a back kick, a side kick; the finisher, a spinning back kick, sends the opponent flying."
+},
+"style_sarutobi": {
+"names": [
+"tai_sarutobi_0",
+"tai_sarutobi_1",
+"tai_sarutobi_2",
+"tai_sarutobi_3",
+"tai_sarutobi_4",
+"tai_sarutobi_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"hook",
+"upper",
+"bhook",
+"rh"
+],
+"who": "Asuma / Hiruzen",
+"who_en": "Asuma / Hiruzen",
+"desc": "Saf taijutsu, jutsu yok — Asuma / Hiruzen gibi dövüşür: öndeki elle direkt, arka elle direkt, kroşe, aparkat, gövdeye kroşe; bitiriş döner tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Asuma / Hiruzen: a lead straight, a rear straight, a hook, an uppercut, a body hook; the finisher, a roundhouse kick, sends the opponent flying."
+},
+"style_senju": {
+"names": [
+"tai_senju_0",
+"tai_senju_1",
+"tai_senju_2",
+"tai_senju_3",
+"tai_senju_4",
+"tai_senju_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 6,
+"wide": 0.06,
+"lh": {
+"c": [
+0.09,
+0.24,
+0.28
+]
+},
+"rh": {
+"c": [
+-0.11,
+0.22,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"front",
+"rh",
+"upper",
+"axe"
+],
+"who": "Hashirama",
+"who_en": "Hashirama",
+"desc": "Saf taijutsu, jutsu yok — Hashirama gibi dövüşür: arka elle direkt, kroşe, ön tekme, döner tekme, aparkat; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Hashirama: a rear straight, a hook, a front kick, a roundhouse kick, an uppercut; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_kurosuki": {
+"names": [
+"tai_kurosuki_0",
+"tai_kurosuki_1",
+"tai_kurosuki_2",
+"tai_kurosuki_3",
+"tai_kurosuki_4",
+"tai_kurosuki_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 12,
+"wide": 0.04,
+"lh": {
+"c": [
+0.12,
+0.12,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.14,
+0.1,
+0.22
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"hook",
+"upper",
+"rh",
+"axe",
+"side",
+"push"
+],
+"who": "Raiga",
+"who_en": "Raiga",
+"desc": "Saf taijutsu, jutsu yok — Raiga gibi dövüşür: kroşe, aparkat, döner tekme, topuk inişi, yan tekme; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Raiga: a hook, an uppercut, a roundhouse kick, a heel drop, a side kick; the finisher, a push kick, blasts the opponent away."
+},
+"style_iburi": {
+"names": [
+"tai_iburi_0",
+"tai_iburi_1",
+"tai_iburi_2",
+"tai_iburi_3",
+"tai_iburi_4",
+"tai_iburi_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"bodyjab",
+"front",
+"crescent",
+"side",
+"back"
+],
+"who": "Iburi ninjası",
+"who_en": "an Iburi ninja",
+"desc": "Saf taijutsu, jutsu yok — Iburi ninjası gibi dövüşür: arka elle direkt, karına saplama, ön tekme, yay çizen tekme, yan tekme; bitiriş geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like an Iburi ninja: a rear straight, a thrust to the gut, a front kick, a crescent kick, a side kick; the finisher, a back kick, sends the opponent flying."
+},
+"style_kamizuru": {
+"names": [
+"tai_kamizuru_0",
+"tai_kamizuru_1",
+"tai_kamizuru_2",
+"tai_kamizuru_3",
+"tai_kamizuru_4",
+"tai_kamizuru_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-0.6,
+-0.6
+],
+[
+-0.6,
+-0.6
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 10,
+"lh": {
+"r": [
+0.16,
+0.05,
+1.0
+],
+"e": 0.82
+},
+"rh": {
+"c": [
+-0.1,
+0.18,
+0.24
+]
+},
+"sway": [
+4,
+3,
+0.01
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.2,
+1
+],
+"Right": [
+0,
+0.2,
+1
+]
+},
+"fist": {
+"Left": 0.35,
+"Right": 0.35
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"hook",
+"front",
+"crescent",
+"sideL",
+"spincresL"
+],
+"who": "Kamizuru ninjası",
+"who_en": "a Kamizuru ninja",
+"desc": "Saf taijutsu, jutsu yok — Kamizuru ninjası gibi dövüşür: öndeki elle direkt, kroşe, ön tekme, yay çizen tekme, öndeki bacakla yan tekme; bitiriş geri dönerek yarım ay tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like a Kamizuru ninja: a lead straight, a hook, a front kick, a crescent kick, a lead side kick; the finisher, a spinning half-moon kick, sends the opponent flying."
+},
+"style_ranton": {
+"names": [
+"tai_ranton_0",
+"tai_ranton_1",
+"tai_ranton_2",
+"tai_ranton_3",
+"tai_ranton_4",
+"tai_ranton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -2,
+"hy": 10,
+"cy": 18,
+"hdy": -18,
+"lh": {
+"c": [
+0.17,
+-0.22,
+0.02
+]
+},
+"rh": {
+"c": [
+-0.17,
+-0.22,
+0.02
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.4,
+"Right": 0.4
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"bodyhook",
+"side",
+"back",
+"rh",
+"push"
+],
+"who": "Darui",
+"who_en": "Darui",
+"desc": "Saf taijutsu, jutsu yok — Darui gibi dövüşür: arka elle direkt, alçak kroşe, yan tekme, geri tekme, döner tekme; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Darui: a rear straight, a low hook, a side kick, a back kick, a roundhouse kick; the finisher, a push kick, blasts the opponent away."
+},
+"style_yoton": {
+"names": [
+"tai_yoton_0",
+"tai_yoton_1",
+"tai_yoton_2",
+"tai_yoton_3",
+"tai_yoton_4",
+"tai_yoton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 6,
+"wide": 0.06,
+"lh": {
+"c": [
+0.09,
+0.24,
+0.28
+]
+},
+"rh": {
+"c": [
+-0.11,
+0.22,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"push",
+"rh",
+"upper",
+"axe"
+],
+"who": "Kurotsuchi",
+"who_en": "Kurotsuchi",
+"desc": "Saf taijutsu, jutsu yok — Kurotsuchi gibi dövüşür: arka elle direkt, kroşe, itme tekmesi, döner tekme, aparkat; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Kurotsuchi: a rear straight, a hook, a push kick, a roundhouse kick, an uppercut; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_bakuton": {
+"names": [
+"tai_bakuton_0",
+"tai_bakuton_1",
+"tai_bakuton_2",
+"tai_bakuton_3",
+"tai_bakuton_4",
+"tai_bakuton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 12,
+"wide": 0.04,
+"lh": {
+"c": [
+0.12,
+0.12,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.14,
+0.1,
+0.22
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"hook",
+"upper",
+"bhook",
+"push"
+],
+"who": "Gari",
+"who_en": "Gari",
+"desc": "Saf taijutsu, jutsu yok — Gari gibi dövüşür: öndeki elle direkt, arka elle direkt, kroşe, aparkat, gövdeye kroşe; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Gari: a lead straight, a rear straight, a hook, an uppercut, a body hook; the finisher, a push kick, blasts the opponent away."
+},
+"style_shakuton": {
+"names": [
+"tai_shakuton_0",
+"tai_shakuton_1",
+"tai_shakuton_2",
+"tai_shakuton_3",
+"tai_shakuton_4",
+"tai_shakuton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.02,
+"ln": -2,
+"hy": 6,
+"cy": 14,
+"hdy": -14,
+"lh": {
+"r": [
+0.22,
+-0.42,
+1.0
+],
+"e": 0.9
+},
+"rh": {
+"r": [
+-0.3,
+0.5,
+0.45
+],
+"e": 0.75
+},
+"sway": [
+4,
+2,
+0.0
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.3,
+0.95
+],
+"Right": [
+0,
+0.6,
+0.8
+]
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"front",
+"crescent",
+"sideL",
+"rhbody",
+"spincresL",
+"back"
+],
+"who": "Pakura",
+"who_en": "Pakura",
+"desc": "Saf taijutsu, jutsu yok — Pakura gibi dövüşür: ön tekme, yay çizen tekme, öndeki bacakla yan tekme, böğre tekme, geri dönerek yarım ay tekme; bitiriş geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Pakura: a front kick, a crescent kick, a lead side kick, a kick to the ribs, a spinning half-moon kick; the finisher, a back kick, sends the opponent flying."
+},
+"style_shoton": {
+"names": [
+"tai_shoton_0",
+"tai_shoton_1",
+"tai_shoton_2",
+"tai_shoton_3",
+"tai_shoton_4",
+"tai_shoton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.02,
+"ln": -2,
+"hy": 6,
+"cy": 14,
+"hdy": -14,
+"lh": {
+"r": [
+0.22,
+-0.42,
+1.0
+],
+"e": 0.9
+},
+"rh": {
+"r": [
+-0.3,
+0.5,
+0.45
+],
+"e": 0.75
+},
+"sway": [
+4,
+2,
+0.0
+]
+},
+"hands": {
+"open": {
+"Left": [
+0,
+0.3,
+0.95
+],
+"Right": [
+0,
+0.6,
+0.8
+]
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"front",
+"rhbody",
+"sideL",
+"crescent",
+"spincres",
+"push"
+],
+"who": "Guren",
+"who_en": "Guren",
+"desc": "Saf taijutsu, jutsu yok — Guren gibi dövüşür: ön tekme, böğre tekme, öndeki bacakla yan tekme, yay çizen tekme, dönerek kamçı tekme; bitiriş itme tekmesi rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Guren: a front kick, a kick to the ribs, a lead side kick, a crescent kick, a spinning whip kick; the finisher, a push kick, blasts the opponent away."
+},
+"style_mokuton": {
+"names": [
+"tai_mokuton_0",
+"tai_mokuton_1",
+"tai_mokuton_2",
+"tai_mokuton_3",
+"tai_mokuton_4",
+"tai_mokuton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"front",
+"side",
+"rhbodyR",
+"back"
+],
+"who": "Yamato",
+"who_en": "Yamato",
+"desc": "Saf taijutsu, jutsu yok — Yamato gibi dövüşür: öndeki elle direkt, arka elle direkt, ön tekme, yan tekme, arka bacakla böğre tekme; bitiriş geri tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like Yamato: a lead straight, a rear straight, a front kick, a side kick, a rear-leg body kick; the finisher, a back kick, sends the opponent flying."
+},
+"style_koton": {
+"names": [
+"tai_koton_0",
+"tai_koton_1",
+"tai_koton_2",
+"tai_koton_3",
+"tai_koton_4",
+"tai_koton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.07,
+"ln": 6,
+"wide": 0.06,
+"lh": {
+"c": [
+0.09,
+0.24,
+0.28
+]
+},
+"rh": {
+"c": [
+-0.11,
+0.22,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"hook",
+"upper",
+"bhook",
+"push",
+"axe"
+],
+"who": "Kōton savaşçısı",
+"who_en": "a Steel Release fighter",
+"desc": "Saf taijutsu, jutsu yok — Kōton savaşçısı gibi dövüşür: arka elle direkt, kroşe, aparkat, gövdeye kroşe, itme tekmesi; bitiriş topuk inişi rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like a Steel Release fighter: a rear straight, a hook, an uppercut, a body hook, a push kick; the finisher, a heel drop, puts the opponent on the ground."
+},
+"style_taiton": {
+"names": [
+"tai_taiton_0",
+"tai_taiton_1",
+"tai_taiton_2",
+"tai_taiton_3",
+"tai_taiton_4",
+"tai_taiton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-1.0,
+-1.0
+],
+[
+-1.0,
+-1.0
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"backfist",
+"rhbody",
+"crescent",
+"spincresL",
+"capo"
+],
+"who": "Taiton savaşçısı",
+"who_en": "a Typhoon Release fighter",
+"desc": "Saf taijutsu, jutsu yok — Taiton savaşçısı gibi dövüşür: öndeki elle direkt, ters yumruk, böğre tekme, yay çizen tekme, geri dönerek yarım ay tekme; bitiriş akrobatik tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like a Typhoon Release fighter: a lead straight, a backfist, a kick to the ribs, a crescent kick, a spinning half-moon kick; the finisher, an acrobatic kick, sends the opponent flying."
+},
+"style_meiton": {
+"names": [
+"tai_meiton_0",
+"tai_meiton_1",
+"tai_meiton_2",
+"tai_meiton_3",
+"tai_meiton_4",
+"tai_meiton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 18.0,
+"heavy": true
+}
+],
+"fist": [
+[
+-1.0,
+-1.0
+],
+[
+-1.0,
+-1.0
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+],
+[
+0.4,
+0.4
+]
+],
+"stance": {
+"hip": 0.02,
+"ln": -3,
+"lh": {
+"c": [
+0.1,
+0.06,
+0.24
+]
+},
+"rh": {
+"c": [
+-0.12,
+0.0,
+0.15
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 0.6,
+"Right": 0.6
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"cross",
+"bodyjab",
+"side",
+"rh",
+"back",
+"spinback"
+],
+"who": "Meiton savaşçısı",
+"who_en": "a Dark Release fighter",
+"desc": "Saf taijutsu, jutsu yok — Meiton savaşçısı gibi dövüşür: arka elle direkt, karına saplama, yan tekme, döner tekme, geri tekme; bitiriş dönerek geri tekme rakibi savurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like a Dark Release fighter: a rear straight, a thrust to the gut, a side kick, a roundhouse kick, a back kick; the finisher, a spinning back kick, blasts the opponent away."
+},
+"style_jinsoku": {
+"names": [
+"tai_jinsoku_0",
+"tai_jinsoku_1",
+"tai_jinsoku_2",
+"tai_jinsoku_3",
+"tai_jinsoku_4",
+"tai_jinsoku_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 14.0,
+"launch": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.03,
+"sway": [
+3,
+2,
+0.02
+],
+"lh": {
+"c": [
+0.07,
+0.24,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.09,
+0.2,
+0.2
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"punch",
+1.0
+],
+"blink": [],
+"moves": [
+"jab",
+"cross",
+"front",
+"rhbody",
+"sideL",
+"double"
+],
+"who": "Jinton (Hız) savaşçısı",
+"who_en": "a Swift Release fighter",
+"desc": "Saf taijutsu, jutsu yok — Jinton (Hız) savaşçısı gibi dövüşür: öndeki elle direkt, arka elle direkt, ön tekme, böğre tekme, öndeki bacakla yan tekme; bitiriş aynı bacakla çift tekme rakibi uçurur.",
+"desc_en": "Pure taijutsu, no jutsu — fights like a Swift Release fighter: a lead straight, a rear straight, a front kick, a kick to the ribs, a lead side kick; the finisher, a double kick, sends the opponent flying."
+},
+"style_deiton": {
+"names": [
+"tai_deiton_0",
+"tai_deiton_1",
+"tai_deiton_2",
+"tai_deiton_3",
+"tai_deiton_4",
+"tai_deiton_5"
+],
+"mods": [
+{},
+{
+"knock": 1.5,
+"stun": 0.3
+},
+{
+"knock": 3.0
+},
+{
+"knock": 2.0,
+"stun": 0.5
+},
+{
+"knock": 6.0
+},
+{
+"knock": 3.0,
+"heavy": true
+}
+],
+"fist": [
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+1.0
+]
+],
+"stance": {
+"hip": -0.06,
+"ln": 12,
+"wide": 0.04,
+"lh": {
+"c": [
+0.12,
+0.12,
+0.3
+]
+},
+"rh": {
+"c": [
+-0.14,
+0.1,
+0.22
+]
+}
+},
+"hands": {
+"fist": {
+"Left": 1.0,
+"Right": 1.0
+}
+},
+"sound": [
+"hit_heavy",
+1.0
+],
+"blink": [],
+"moves": [
+"hook",
+"bodyhook",
+"push",
+"rh",
+"axe",
+"side"
+],
+"who": "Deiton savaşçısı",
+"who_en": "a Mud Release fighter",
+"desc": "Saf taijutsu, jutsu yok — Deiton savaşçısı gibi dövüşür: kroşe, alçak kroşe, itme tekmesi, döner tekme, topuk inişi; bitiriş yan tekme rakibi yere serer.",
+"desc_en": "Pure taijutsu, no jutsu — fights like a Mud Release fighter: a hook, a low hook, a push kick, a roundhouse kick, a heel drop; the finisher, a side kick, puts the opponent on the ground."
+}
+}

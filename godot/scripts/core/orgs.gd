@@ -623,7 +623,13 @@ func rogue_shop(kind: String) -> void:
 			if Game.player:
 				Game.player.hp = Game.player.max_hp
 			var opts = EyeSurgery.options("black")   # Orochimaru/Kabuto benzeri gizli ameliyat
-			Hud.dialog("Kara Cerrah", "Yaralarını sardım. Kavanozunda göz varsa takarım; nereden geldiği beni ilgilendirmez." if not opts.is_empty() else "Yaralarını sardım. Takacak bir gözün yok; getirirsen takarım, soru sormam.", opts)
+			var stxt = "Yaralarını sardım. Kavanozunda göz varsa takarım; nereden geldiği beni ilgilendirmez." if not opts.is_empty() else "Yaralarını sardım. Takacak bir gözün yok; getirirsen takarım, soru sormam."
+			# takımında getirdiğin dosta da takar: tek göz ya da iki göz (EyeSurgery.friend_*)
+			var fo = EyeSurgery.friend_options("black")
+			opts.append_array(fo)
+			if fo.is_empty() and not opts.is_empty():
+				stxt += "\nBir dostuna takmamı istiyorsan onu takımında yanına getir."
+			Hud.dialog("Kara Cerrah", stxt, opts)
 
 
 func broker_dialog() -> void:

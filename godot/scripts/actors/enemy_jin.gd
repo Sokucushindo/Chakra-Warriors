@@ -31,6 +31,8 @@ static func tick(e: Enemy) -> void:
 	if e.has_meta("amb"):
 		r -= 0.4   # güce takmış kişi canavarın gücüne erken sarılır (tam dönüşüm can %60'ta)
 	var maxl = 2 if bid == "raiju" else 6
+	if maxl == 6 and beast_live(bid):
+		maxl = 5   # bu canavarın dev hâli dünyada zaten var (başka kopya / taşıyıcı): ikinci tam dönüşüm yok, Sürüm 2'de kalır
 	# kusursuz jinchūriki (oyuncuyla aynı: BeastCloak.perfect): kontrollü taşıyıcıya canavar zor anda bir kez chakrasını verir
 	# ve tam dönüşüme kademe atlamadan geçer
 	var perf := controlled(e) and bid != "raiju" and e.target != null and is_instance_valid(e.target)
@@ -135,8 +137,23 @@ static func clear_cloak(e: Enemy) -> void:
 	e.buffs.erase("beast")
 
 
+## Bir canavar kimliğinin dünyada yaşayan dev hâli var mı (bir canavar = en çok bir dev beden)
+static func beast_live(bid: String) -> bool:
+	var ml = Engine.get_main_loop()
+	if not ml is SceneTree:
+		return false
+	for n in (ml as SceneTree).get_nodes_in_group("tailed_beasts"):
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and String(n.get("id")) == bid and not bool(n.get("dead")):
+			return true
+	return false
+
+
 ## Tam dönüşüm: jinchūriki gizlenir, yerinde ona ölçekli gerçek kuyruklu canavar doğar
 static func _full_transform(e: Enemy, bid: String) -> void:
+	if beast_live(bid):   # güvenlik: aynı canavarın ikinci dev bedeni doğmaz
+		e.set_meta("jin_lvl", 5)
+		e.set_meta("jin_lvl_prev", 5)
+		return
 	clear_cloak(e)
 	var b = TailedBeast.new()
 	b.setup(bid)

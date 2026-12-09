@@ -5,7 +5,7 @@ extends RefCounted
 const Kit = preload("res://scripts/actors/head_kit.gd")
 const PB = preload("res://scripts/actors/head_v2_b.gd")   # sert başlıklar
 const PC = preload("res://scripts/actors/head_v2_c.gd")   # kumaş başlıklar
-const STYLES := ["kasa", "kasa_y", "jingasa", "tengai", "neko_zukin", "fukumen", "sarashi_bo", "sarashi_zukin", "kami_hana", "gama_hitai"]
+const STYLES := ["kasa", "kasa_y", "jingasa", "tengai", "neko_zukin", "fukumen", "sarashi_bo", "sarashi_zukin", "kami_hana", "gama_hitai", "getsurin"]
 const HIDE_HAIR := ["tengai", "neko_zukin", "fukumen", "sarashi_zukin"]
 const HOODED := ["neko_zukin", "fukumen"]
 const ROPE := Kit.ROPE
@@ -41,6 +41,7 @@ static func build(m, s, col: Color, L: Dictionary) -> bool:
 		"sarashi_zukin": _sarashi_zukin(m, col, L)
 		"kami_hana": _hana(m, col)
 		"gama_hitai": _gama(m, col)
+		"getsurin": _getsurin(m, col)
 	return true
 
 
@@ -257,3 +258,25 @@ static func _gama(m, col: Color) -> void:
 	l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	l.position = Vector3(0, 0, 0.0095)
 	mi.add_child(l)
+
+
+## Altın hilal tepelik (ref Lars.webp): tepeden yükselen ince çubuk, üstünde yatay ince çubuk ve boynuzları yukarı bakan büyük hilal
+static func _getsurin(m, col: Color) -> void:
+	var gd: Color = col
+	var hc: Vector3 = m._head_center()
+	var top: float = m.head_top()
+	var mb := MB.new()
+	mb.add("cyl", Vector3(0, 0.035, 0), Vector3(0.012, 0.035, 0.012), gd.darkened(0.15), Vector3.ZERO, 10)
+	mb.add("sphere", Vector3(0, 0.0, 0), Vector3(0.022, 0.014, 0.022), gd.darkened(0.1), Vector3.ZERO, 10)
+	mb.add("box", Vector3(0, 0.068, 0), Vector3(0.13, 0.004, 0.006), gd.darkened(0.2))
+	mb.add("sphere", Vector3(0, 0.07, 0), Vector3(0.012, 0.012, 0.012), gd, Vector3.ZERO, 10)
+	var c := Vector3(0, 0.17, 0)
+	var R := 0.095
+	var n := 26
+	for i in n + 1:
+		var t := float(i) / n
+		var a: float = deg_to_rad(lerpf(195.0, 345.0, t))
+		var w: float = 0.022 * pow(sin(t * PI), 0.7) + 0.003
+		var p := c + Vector3(cos(a) * R, sin(a) * R * 1.05, 0)
+		mb.add("sphere", p, Vector3(w * 0.75, w * 0.75, 0.007), gd.lightened(0.08 * sin(t * PI)), Vector3.ZERO, 8)
+	Kit._put(m, mb, Vector3(hc.x, top - 0.004, hc.z))

@@ -928,13 +928,29 @@ func _end_susanoo() -> void:
 
 # ------------------------------------------------------------------ göz çalma / nakil
 ## Düşman göz sahibi yapar (Bingo Book hedefleri, kaçak klan ninjaları)
-static func give_enemy_eyes(f: Node, kind: int, lvl := 3) -> void:
-	f.set_meta("eyes", {"kind": kind, "lvl": lvl})
+## sides: göz başına [[sağ tür, tomoe], [sol tür, tomoe]] (nakille tek gözü dōjutsu olan dost — Kakashi); boşsa iki göz aynı
+static func give_enemy_eyes(f: Node, kind: int, lvl := 3, sides: Array = []) -> void:
+	var em = {"kind": kind, "lvl": lvl}
+	if sides.size() == 2:
+		em["sides"] = sides.duplicate(true)
+	f.set_meta("eyes", em)
 	f.add_to_group("dojutsu_bearers")   # öldükten sonra "fighters"tan çıkar; göz çalma bu grubu tarar
-	if f.get("model") and f.model and f.model.has_method("set_dojutsu_eyes"):
-		var vk = 1 if kind in [4, 5] else kind   # oyuncuyla aynı: Mangekyō ancak kullanınca açılır (EnemyArts.ms_open)
-		var vl = 3 if kind in [4, 5] else lvl
-		f.model.set_dojutsu_eyes(vk, vl, vk, vl, kind == 2)
+	npc_eyes_show(f, false)
+
+
+## NPC göz görünüşü, göz başına: oyuncuyla aynı, Mangekyō ancak kullanınca açılır (EnemyArts.ms_open); kapalıyken 3 tomoe Sharingan
+static func npc_eyes_show(f: Node, ms: bool) -> void:
+	if not (f.get("model") and f.model and f.model.has_method("set_dojutsu_eyes")):
+		return
+	var ey: Dictionary = f.get_meta("eyes", {})
+	var kind = int(ey.get("kind", 0))
+	var lvl = int(ey.get("lvl", 3))
+	var sd: Array = ey.get("sides", [[kind, lvl], [kind, lvl]])
+	var v = []
+	for s in sd:
+		var k = int(s[0])
+		v.append([1, 3] if k in [4, 5] and not ms else [k, int(s[1]) if k > 0 else 0])
+	f.model.set_dojutsu_eyes(int(v[0][0]), int(v[0][1]), int(v[1][0]), int(v[1][1]), not ms and (int(sd[0][0]) == 2 or int(sd[1][0]) == 2))
 
 
 ## Senju hücresi al: düşmüş Senju'nun etinden doku kavanoza (nakil sonra: kendi tıbbi ninjutsun / takım tıbbi ninjası / Kara Cerrah)
@@ -1553,7 +1569,7 @@ func _hatred_tick(dt: float) -> void:
 	_hatred_t -= dt
 	if _hatred_t <= 0.0:
 		_hatred_t = randf_range(240.0, 420.0)
-		Hud.msg("(" + HATRED_LINES.pick_random() + ")", Color(0.75, 0.4, 0.45), 4.0)
+		Hud.msg("(" + LazyFx.g("Lang").t(HATRED_LINES.pick_random()) + ")", Color(0.75, 0.4, 0.45), 4.0)
 
 
 # ------------------------------------------------------------------ Sharingan okuma: saldırı öngörüsü + genjutsu direnci

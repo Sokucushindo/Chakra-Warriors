@@ -1,5 +1,6 @@
 class_name CharacterModel
 extends Node3D
+const TaiStylesC = preload("res://scripts/combat/tai_styles.gd")
 const WeaponStance = preload("res://scripts/combat/weapon_stance.gd")   # silah duruşları (Hafif / Orta / Ağır)
 const MeshArr = preload("res://scripts/core/mesh_arr.gd")
 const HeadV2 = preload("res://scripts/actors/head_v2.gd")
@@ -2557,6 +2558,8 @@ func _sandals() -> void:
 		var fb = skel.find_bone(side + "Foot")
 		if fb < 0:
 			continue
+		if look.get("foot_style") == "yalin":
+			continue   # yalınayak set: taban ve kayış yok
 		var fp = _grest(fb).origin
 		var key = "%s|%s" % [look["gender"], side]
 		if not _sole_cache.has(key):
@@ -10465,6 +10468,20 @@ func face_item(fs: String, fg: Color) -> bool:
 			hair_mask_slab(neck_y, top + 0.004, Vector2(skull_c.x, skull_c.z), face_r(0.0, ey) + 0.008, face_r(F, ey) + 0.008)
 			var ep = face_pt(-F + 0.4, neck_y + 0.02, 0.012)
 			dangle_strip("Head", ep, Vector3(0.1, -1, -0.3), 0.1, 0.022, bc, 0.15, Vector3(1, 0, 0), 0.003)
+		"gozluk_yarim":
+			# gözlüklü yarım maske (ref Torune): başı alından burun kemerine kadar saran sıkı kumaş, burun / ağız / çene açık
+			# (alt kenar burnun üstünde ortadan hafif yukarı kavisli), gözlerde iki yuvarlak cam + koyu çerçeve; saç üstte açık kalır
+			var mtop = ey + 0.085
+			var mbot = func(a: float) -> float: return nose_y + 0.006 + 0.012 * exp(-pow(wrapf(a - F, -PI, PI) / 0.35, 2.0))
+			var low = func(a: float, y: float) -> bool: return y < mbot.call(a)
+			face_patch(fg, F, PI, nose_y - 0.004, mtop, 0.006, low, Callable(), 56, 16, 0.1)
+			hair_mask_slab(nose_y - 0.03, mtop - 0.004, Vector2(skull_c.x, skull_c.z), face_r(0.0, ey) + 0.06, face_r(F, ey) + 0.06)   # maske bandındaki saç (arkada maskeyi delip çıkıyordu) kesilir, tepedeki saç kalır
+			for right in [true, false]:
+				var ea = eye_a(right)
+				var lens = func(a: float, y: float) -> bool: return pow(wrapf(a - ea, -PI, PI) * 0.09 / 0.019, 2.0) + pow((y - ey) / 0.019, 2.0) > 1.0
+				var rim = func(a: float, y: float) -> bool: return pow(wrapf(a - ea, -PI, PI) * 0.09 / 0.024, 2.0) + pow((y - ey) / 0.024, 2.0) > 1.0
+				face_patch(fg.darkened(0.45), ea, 0.3, ey - 0.026, ey + 0.026, 0.011, rim, Callable(), 20, 8, 0.1)
+				face_patch(Color(0.82, 0.84, 0.86), ea, 0.24, ey - 0.02, ey + 0.02, 0.014, lens, Callable(), 18, 8, 0.25)
 		"mempo", "demir_yarim_maske":
 			# mempo: burnun altından çeneye lake yarım yüz zırhı, burun siperi, bıyık kabartması, ağız yarığı, boğaz koruması (3 kat)
 			var steel = fs == "demir_yarim_maske"
@@ -14805,7 +14822,7 @@ func _process(dt: float) -> void:
 		var calm: bool = overlay.key_t < 0.0 and current == "idle" and overlay.weights.get("ninja_run", 0.0) < 0.3 and overlay.weights.get("leap", 0.0) < 0.3 and overlay.weights.get("cast", 0.0) < 0.3 and overlay.weights.get("seal", 0.0) < 0.3 and overlay.weights.get("guard", 0.0) < 0.3
 		var fon = fight_on and fstyle != "" and not armed and calm
 		_wbm = ""
-		if armed and calm:
+		if armed and calm and fight_on:   # yalnız savaşta (menü önizlemesi / Susanoo / savaş dışı silah çekili: zıplayan duruş "dans" gibi görünüyordu)
 			# SİLAHLI SAVAŞ DURUŞU (2026-12-06): silah çekili beklerken ailenin + duruşun gövde mekaniği duruşu (sekme ritmi, ağız yönü,
 			# bilek silaha uyar, iki elli silahta sol el sapta). Yürürken / koşarken eski taşıma pozu.
 			var fam := ""
@@ -14822,7 +14839,7 @@ func _process(dt: float) -> void:
 				overlay.fstance_id = _wbm
 				fon = true
 		elif fon:
-			overlay.fstance_id = fstyle if overlay.FSTANCE.has(fstyle) else "temel"
+			overlay.fstance_id = fstyle if overlay.FSTANCE.has(fstyle) or not TaiStylesC.hands(fstyle).is_empty() or TaiStylesC.has("style_" + fstyle) else "temel"
 		overlay.set_pose("fstance", 1.0 if fon else 0.0)
 		# Sürüm 2 canavar duruşunda hareket: dört ayak tırıs (PoseOverlay._quad_run), faz = koşu klibinin adımı
 		# Shift (ninja koşusu) da dört ayak: daha hızlı dörtnala (2026-12-08 kullanıcı: "shift ile koşma da olmalı, elleriyle koşmalı")
