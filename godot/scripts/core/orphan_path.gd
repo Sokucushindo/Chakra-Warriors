@@ -804,13 +804,34 @@ static func _finish(with_lead: bool) -> void:
 	Hud.banner(L().t("YOLLAR AYRILDI"), L().t("Gezgin hoca gitti. Bundan sonrasını sen yazacaksın."), Color(0.75, 0.65, 0.95))
 	LazyFx.g("Journal").add((L().t("Hocamız gitti. %s barış için bir örgüt kurmaya karar verdi; yanındayım.") if with_lead else L().t("Hocamız gitti. %s barış için bir örgüt kurmaya karar verdi; ben kendi yolumu seçtim.")) % _mate_name(0), "milestone")
 	Game.profile.erase("waypoint")
+	_genin()
 	Hud.objective_changed()
 	Game.save_game()
 
 
+## 2026-12-09 Discord: yetim kökeninde akademi zinciri yok, Genin olmanın yolu da yoktu (rütbe hep "akademi öğrencisi" kalıyordu).
+## Gezgin hocanın üç yıl eğittiği çocuk Ame'ye Genin olarak kaydolur (alın koruyucu). Yolu önceden bitirmiş eski kayıtlar da düzelir.
+static func _genin() -> void:
+	if int(Game.profile.get("rank", 0)) >= 1:
+		return
+	Progress.promote(1)
+	Hud.banner(L().t("GENİN"), L().t("Gezgin hocanın eğittiği yetim olarak Amegakure'ye Genin kaydoldun. Artık köyün görevlerini alabilirsin."), Color(0.6, 0.75, 0.95))
+	LazyFx.g("Journal").add(L().t("Amegakure'ye Genin olarak kaydoldum. Alın koruyucum yağmurda parlıyor."), "milestone")
+
+
+## Yükleme / zaman: yolu bitmiş ama rütbesi açılmamış eski kayıt
+static func fix_old() -> void:
+	if not Game.profile.is_empty() and bool(Game.profile.get("orphan_start", false)) and String(D().get("stage", "")) == "done" and int(Game.profile.get("rank", 0)) < 1:
+		_genin()
+
+
 # ------------------------------------------------------------------ zaman
 static func tick(dt: float) -> void:
-	if not active() or Game.player == null or not is_instance_valid(Game.player):
+	if not active():
+		if Game.player != null and int(Game.profile.get("rank", 0)) < 1:
+			fix_old()
+		return
+	if Game.player == null or not is_instance_valid(Game.player):
 		return
 	_t -= dt
 	var d := D()

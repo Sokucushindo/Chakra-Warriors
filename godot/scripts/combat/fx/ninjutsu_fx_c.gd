@@ -531,6 +531,8 @@ uniform vec4 ink : source_color = vec4(0.08, 0.05, 0.03, 1.0);
 uniform float grow = 0.012;
 uniform int link = 0;   // 1: Kurama Bağ Modu desenleri (ref refs/fx/kurama_link)
 uniform float marks_on = 1.0;   // derisiz parçalar (yüz, boynuz): yerel uzayda desen yanlış yere düşer
+uniform float head_cut = 0.0;   // >0: boyun üstü örtülmez (2026-12-09 kullanıcı: KCM'de yüz görünmüyor, diğer modlar gibi)
+uniform float solid = 0.0;      // 1: opak chakra bedeni (kıyafet gizli; diğer mod bedenleri gibi)
 %s
 varying vec3 rp;
 varying float camd;
@@ -595,6 +597,7 @@ void vertex() {
 	camd = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 void fragment() {
+	if (head_cut > 0.0 && rp.y > head_cut) discard;
 	float d = length(rp - vec3(0.0, 0.99, 0.1));
 	if (d > reveal) discard;
 	float rimv = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0);
@@ -606,6 +609,7 @@ void fragment() {
 	float head = smoothstep(1.5, 1.62, rp.y);
 	float a = mix(0.84 + rimv * 0.14, 0.97, mk);   // anime: parlak, neredeyse opak altın beden
 	a *= mix(1.0, 0.8, head * (1.0 - mk));   // 2026-12-08 kullanıcı: "KCM yüzü kaplamıyor" — baş da altın (yüz hatları seçilir)
+	a = mix(a, 1.0, solid);
 	c = mix(c, vec3(1.0, 1.0, 0.9), (1.0 - smoothstep(0.0, 0.08, reveal - d)) * step(reveal, 1.9));
 	ALBEDO = c;
 	ALPHA = clamp(a * amount, 0.0, 1.0) * smoothstep(0.35, 1.1, camd);
@@ -618,6 +622,7 @@ shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, blend_mix, shadows_disabled;
 uniform float amount = 0.0;
 uniform float grow = 0.026;
+uniform float head_cut = 0.0;
 %s
 varying vec3 rp;
 varying float camd;
@@ -629,6 +634,7 @@ void vertex() {
 	camd = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 void fragment() {
+	if (head_cut > 0.0 && rp.y > head_cut) discard;
 	float n = vnoise(vec2(rp.x * 7.0 + rp.z * 5.0, rp.y * 4.0 - TIME * 4.0));
 	float n2 = vnoise(vec2(rp.x * 15.0 + rp.z * 9.0, rp.y * 10.0 - TIME * 7.0));
 	float f = n * 0.65 + n2 * 0.35;
@@ -1871,6 +1877,11 @@ static func kyubi_chakura_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		fin["on"] = true
 		if c is Player and is_instance_valid(c):
 			c.remove_look_hook("kcm")
+		if is_instance_valid(c) and c.has_meta("kcm_strip"):   # gizlenen giysi geri
+			for h in (c.get_meta("kcm_strip") as Dictionary).get("hid", []):
+				if is_instance_valid(h):
+					h.visible = true
+			c.remove_meta("kcm_strip")
 		for pp in parts:
 			if not is_instance_valid(pp):
 				continue
@@ -1924,6 +1935,14 @@ static func _kcm_shroud(pj: PathJutsu, c: Node3D) -> Array:
 	cm.set_shader_parameter("amount", 1.0)
 	var fm = ShaderMaterial.new()
 	fm.shader = _sh("kcm_flame", KCM_FLAME_SH % NOISE)
+	var hcut: float = LazyFx.g("CloakLook")._rest(m, "Neck").origin.y + 0.06   # yüz / baş kendi teninde (diğer modlar gibi)
+	cm.set_shader_parameter("head_cut", hcut)
+	fm.set_shader_parameter("head_cut", hcut)
+	cm.set_shader_parameter("solid", 1.0)
+	# 2026-12-09 kullanıcı: "KCM'de kıyafet yok" — diğer Chakra / Bağ modları gibi giysi gizlenir, beden opak altın chakra (mod bitince geri gelir)
+	var kst: Dictionary = c.get_meta("kcm_strip", {})
+	LazyFx.g("CloakLook")._strip_outfit(m, kst)
+	c.set_meta("kcm_strip", kst)
 	for mat in [cm, fm]:
 		var sk = MeshInstance3D.new()
 		sk.mesh = m.body_mesh.mesh
@@ -1949,18 +1968,11 @@ static func _kcm_shroud(pj: PathJutsu, c: Node3D) -> Array:
 				sk2.material_override = mat
 				sk2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				out.append(sk2)
-	# yüz ayrı (derisiz) parça: altın örtü yüzü de kaplar
+	# yüz örtülmez (2026-12-09: altın yüz örtüsü kalktı; yüz kendi teninde, gözler / yanak çizgileri görünür)
 	var plain: ShaderMaterial = cm.duplicate()
 	plain.set_shader_parameter("marks_on", 0.0)
 	plain.set_shader_parameter("reveal", 3.0)
-	var fmi = m.get("face_mi")
-	if fmi is MeshInstance3D and is_instance_valid(fmi) and (fmi as MeshInstance3D).mesh != null:
-		var fo = MeshInstance3D.new()
-		fo.mesh = fmi.mesh
-		fmi.add_child(fo)
-		fo.material_override = plain
-		fo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		out.append(fo)
+	plain.set_shader_parameter("head_cut", 0.0)   # saç alev tutamları kesilmesin
 	# alev boynuzlar (saçtan yükselen iki tutam): bedenle aynı altın + alev kenar; dibi saçın içinde (2026-12-08 "kulakları kesik":
 	# delik delik sönen enerji malzemesi kenarı kesik gösteriyordu, kök saçın üstünde havada kalıyordu)
 	var hd = pj.bone_attach(c, "Head")

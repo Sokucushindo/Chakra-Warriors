@@ -1038,6 +1038,8 @@ func _chase(dt: float) -> void:
 		if has_status("sealed"):   # tenketsu kapalı: chakra yoğrulamaz, yalnız taijutsu (oyuncuyla aynı kural)
 			ready = ready.filter(func(id): return String(Data.jutsu.get(id, {}).get("category", "")) == "taijutsu")
 		ready = ready.filter(func(id): return (stamina >= LazyFx.g("Stats").tai_stamina_cost(Data.jutsu.get(id, {}))) if LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(id, {})) else chakra >= jutsu_cost(id))   # chakrası/staminası yetmeyen teknik atılmaz
+		if ready.any(func(q): return String(Data.jutsu.get(q, {}).get("shape", "")) == "clone") and not ShadowClone.live_of(self).is_empty():
+			ready = ready.filter(func(q): return String(Data.jutsu.get(q, {}).get("shape", "")) != "clone")   # klonu varken yenisi yok (oyuncu gibi birikmez)
 		if not ready.is_empty() and nowj >= jgap and randf() < 0.85 and _crowd_cast_ok():
 			var pick = _pick_jutsu(ready)
 			if LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(pick, {})):
@@ -1624,7 +1626,10 @@ func _attack_keyed() -> void:
 				if h.has_method("apply_status"):
 					h.apply_status("slow", 1.5)
 		var bare = wid == "style_temel" or wid in CharacterModel.ARM_WEAR   # çıplak el / kolluk: kılıç sesi değil
-		if not km.get("shot", false):
+		var kick_now: bool = key_step.get("ks") is Dictionary and String((key_step["ks"] as Dictionary).get("eff", "")).begins_with("ank")
+		if not km.get("shot", false) and bare and kick_now:   # tekme (ayakla vuruş): oyuncuyla aynı tok bacak savuruşu
+			Sfx.play("swing_staff", global_position + Vector3.UP, randf_range(0.7, 0.8), 0.4)
+		elif not km.get("shot", false):
 			Sfx.play("whoosh" if bare else "swing_sword", global_position + Vector3.UP, randf_range(0.85, 1.0), 0.6)
 		if not hits.is_empty():
 			set_meta("br_landed", true)

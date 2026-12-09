@@ -247,6 +247,14 @@ func _lines() -> Array:
 
 
 func talk() -> void:
+	# 2026-12-09 kullanıcı: "kaçakken jinchūriki'lere saldıramıyorsun, F'ye basınca kaçıyorlar". Köyün jinchūriki'si ninjadır:
+	# kaçaktan kaçmaz, seni tanıyıp karşına dikilir; saldırı seçeneği açık (köy NPC'si gibi sohbet etmez)
+	if has_meta("jinchuriki_of") and Orgs.is_rogue() and not interior:
+		var L = LazyFx.g("Lang")
+		Hud.dialog(display, L.t("Bingo Kitabındaki o kaçak... Köyüme adım atmaya cüretin var mı? İçimdekini almaya geldiysen, önce beni geçmen gerek."), [
+			{"label": L.t("Saldır! (içindeki canavarı al — köyde suç)"), "cb": func(): TailedBeasts.attack_host(self)},
+			{"label": L.t("Geri çekil"), "cb": func(): pass}])
+		return
 	if Orgs.rogue_confront(self):
 		return   # kaçaksın: köy ninjası konuşmaz, saldırır
 	if Orgs.is_rogue() and not Orgs.blood_on() and not interior and not Orgs._spared(self) and not LazyFx.g("Friends").is_ninja(self):
@@ -804,7 +812,7 @@ func _physics_process(dt: float) -> void:
 	var feared: bool = not blood and not Orgs.is_rogue() and dist < 10.0 and LazyFx.g("Renown").feared_by(self)   # kötü şöhret / savaştaki köyün ünlü ninjası
 	if (blood or Orgs.is_rogue() or feared) and dist < (48.0 if blood else (10.0 if feared else 6.0)) and not has_meta("struck") and not interior and not has_meta("captive"):   # bağlı rehine kaçamaz, peşinde yürür
 		if _civ < 0:
-			_civ = 0 if LazyFx.g("Friends").is_ninja(self) else 1
+			_civ = 0 if LazyFx.g("Friends").is_ninja(self) or has_meta("jinchuriki_of") else 1   # jinchūriki ninjadır: kaçmaz
 		if _civ == 1 and not Orgs._spared(self):
 			if _seat_on:
 				_unseat()

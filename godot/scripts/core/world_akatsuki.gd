@@ -662,7 +662,25 @@ static func _dissolve(text: String, all_dead := false) -> void:
 	_news(text, true)
 
 
+## 2026-12-09 Discord (23shot): "NPC birden çok örgütte olmasın (Akatsuki + Kekkei no Mori)". Bir kişi tek örgütte:
+## eski kayıtta iki yerde olan, oyuncunun örgütünde kalır, Akatsuki yüzüğü boşalır.
+static func dedupe_orgs() -> void:
+	if not exists():
+		return
+	var sl: Array = D()["slots"]
+	for i in range(1, sl.size()):
+		var pid := String(sl[i])
+		if pid == "" or pid == "player":
+			continue
+		var q: Dictionary = WorldPeople.get_p(pid)
+		if not q.is_empty() and q.get("porg", false):
+			sl[i] = ""
+			(D().get("assign", {}) as Dictionary).erase(str(i / 2))
+			WorldPeople.log_event(q, "Akatsuki yüzüğünü bıraktı (başka örgüte bağlı)")
+
+
 static func _recruit() -> void:
+	dedupe_orgs()
 	if player_leads():
 		return   # oyuncu liderken otomatik alım yok: üye yalnız Gedō Mazō'nun adayıyla gelir (AkaRecruit)
 	var d = D()
@@ -684,7 +702,7 @@ static func _recruit() -> void:
 	if cs.is_empty():
 		# hazır kaçak yok: lider, köyüne bağı zayıf (yaslı, sadakatsiz) güçlü bir ninjayı ikna eder; o da köyünden kaçar
 		var min_lv: int = 60 if for_player else MEMBER_LV
-		var base = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and LazyFx.g("WorldAmbition").beast_of(q) == "")
+		var base = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "")
 		var vs = base.filter(func(q): return int(q.get("loyalty", 50)) < 45 or q.get("grief", false))
 		if vs.is_empty() and for_player:
 			vs = base   # oyuncunun ortağı için: en güçlü jōnin'lerden biri Akatsuki'nin teklifine kanar

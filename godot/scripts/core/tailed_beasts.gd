@@ -281,6 +281,30 @@ func set_active(id: String) -> void:
 
 
 ## Mühür kabındaki canavarı kendi içine aktar
+## Mühür kabındaki canavarı Mangekyō'ya aktar (2026-12-09 kullanıcı: "mühür kabındaki bijuuları mangekyo varsa mangekyoya
+## aktarıp summonlama"). Kanon: Obito / Madara kaptaki canavarı Sharingan'la dışarı çekip iradesine bağladı. Kaptan çıkar,
+## Mangekyō'ya bağlanır ("MANGEKYŌ'YA BAĞLI"): Bijū Kuchiyose ile çağrılır; Mangekyō kör olsa / kapansa da bağ kalır.
+func jar_to_ms(id: String) -> bool:
+	if beast_state(id) != "sealed_jar":
+		return false
+	if not Progress.has_eye("mangekyo"):
+		Hud.msg(LazyFx.g("Lang").t("Kaptaki canavarı gözüne bağlamak için Mangekyō Sharingan gerekli."), Color(1, 0.5, 0.45))
+		return false
+	beasts()[id]["state"] = "ms_bound"
+	var pr: Dictionary = Game.profile
+	if not pr.has("beast_ms"):
+		pr["beast_ms"] = []
+	if not id in pr["beast_ms"]:
+		pr["beast_ms"].append(id)
+	pr["beast_ms_pick"] = id
+	Sfx.play("sharingan", null, 0.9)
+	Sfx.play("seal", null, 0.6)
+	Hud.banner(LazyFx.g("Lang").t("BOYUN EĞDİ"), LazyFx.g("Lang").t("%s mühür kabından çekildi ve Mangekyō'nun iradesine bağlandı. Jutsular (K) > «Bijū Kuchiyose» yuvaya koy; gözler açıkken çağır.") % _bname(id), Color(0.95, 0.15, 0.15))
+	LazyFx.g("SpecialSlots").refresh(pr)
+	Game.save_game()
+	return true
+
+
 func transfer_from_jar(id: String) -> void:
 	if beast_state(id) != "sealed_jar":
 		return
@@ -917,20 +941,30 @@ func _host_npcs() -> void:
 			vg.display_override = "%s (%s jinchūriki)" % [String(h["name"]), _bname(id)]
 			vg.lines_override = ["İçimdeki %s'i kontrol etmek ömür boyu süren bir antrenman." % _bname(id), "Köyüm beni silah olarak görüyor... ama ben onu korumayı seçtim.",
 				"Bana bakan gözlerden korku okuyorum. Alıştım."]
-			# kendi köyünün ninja kıyafeti (yalnız cinsiyet/yaş verilince köylü kıyafet kurmuyordu: her köyde varsayılan Konoha yeleği)
-			var jl = LazyFx.g("Outfits").roll("jonin", vid)
-			jl.merge({"gender": String(h.get("gender", "m")), "age": "adult", "village": vid, "npc": true}, true)
-			vg.look_extra = jl
+			var known_fid := ""
+			for fid in LazyFx.g("Friends").all():   # tanışılmış taşıyıcı: yeniden kurulunca da aynı dost (yeniden tanışma istemez)
+				var fr: Dictionary = LazyFx.g("Friends").all()[fid]
+				if (String(fr.get("beast", "")) == id and String(fr.get("jin_name", "")) == String(h["name"])) or String(fr.get("name", "")) == String(h["name"]):
+					known_fid = String(fid)
+					break
+			# 2026-12-09 Discord (Cottos): "jinchūriki yemeğe davet edince görünüşü değişiyor" — kıyafet her doğuşta zarla seçiliyordu.
+			# Tanışılmışsa kayıtlı görünüşü (yemek / ziyaret ile aynı), değilse adına bağlı sabit görünüş (her gelişte aynı kişi)
+			if known_fid != "":
+				vg.look_extra = LazyFx.g("Friends").look_of(LazyFx.g("Friends").all()[known_fid])
+			else:
+				seed(hash("jin_" + id + String(h["name"])))
+				# kendi köyünün ninja kıyafeti (yalnız cinsiyet/yaş verilince köylü kıyafet kurmuyordu: her köyde varsayılan Konoha yeleği)
+				var jl = LazyFx.g("Outfits").roll("jonin", vid)
+				jl.merge({"gender": String(h.get("gender", "m")), "age": "adult", "village": vid, "npc": true}, true)
+				vg.look_extra = jl
 			get_tree().current_scene.add_child(vg)
+			randomize()
 			vg.global_position = at
 			vg.home = at
 			vg.goal = at
 			vg.set_meta("jinchuriki_of", id)
-			for fid in LazyFx.g("Friends").all():   # tanışılmış taşıyıcı: yeniden kurulunca da aynı dost (yeniden tanışma istemez)
-				var fr: Dictionary = LazyFx.g("Friends").all()[fid]
-				if String(fr.get("beast", "")) == id and String(fr.get("jin_name", "")) == String(h["name"]):
-					vg.set_meta("friend_id", fid)
-					break
+			if known_fid != "":
+				vg.set_meta("friend_id", known_fid)
 			host_npcs[id] = vg
 		elif not near and npc != null and is_instance_valid(npc):
 			npc.queue_free()
@@ -939,13 +973,13 @@ func _host_npcs() -> void:
 
 ## Köydeki jinchūriki'ye saldırı: köylü NPC gerçek jinchūriki düşmanına döner (canavarının teknikleri, pelerin aşamaları —
 ## Bingo kaçak jinchūriki'siyle aynı kurulum). Yenilince release_from_host: canavar fışkırır, mühürle ya da salıver [F].
-func attack_host(vg: Node3D) -> void:
+func attack_host(vg: Node3D) -> Enemy:
 	if vg == null or not is_instance_valid(vg):
-		return
+		return null
 	var id = String(vg.get_meta("jinchuriki_of", ""))
 	var h: Dictionary = host_of(id)
 	if id == "" or h.is_empty():
-		return
+		return null
 	var at = vg.global_position
 	var vid = String(h.get("village", "konoha"))
 	var a = Enemy.archetype("jinchuriki", 0)
@@ -973,6 +1007,7 @@ func attack_host(vg: Node3D) -> void:
 	Hud.banner("JINCHŪRIKI", "%s içindeki %s'in gücünü serbest bırakıyor!" % [String(h.get("name", "")), _bname(id)], LazyFx.g("BeastModels").INFO.get(id, {}).get("chakra", Color(1, 0.6, 0.3)))
 	if not Orgs.is_rogue():
 		LazyFx.g("Crime").commit(LazyFx.g("Crime").ATTACK, "Köyün jinchūriki'sine saldırdın", at, vid)
+	return e
 
 
 ## Dünya haritası listesi: [ad, canavar, köy adı, köy id] (yalnız köyünde yaşayan taşıyıcılar)

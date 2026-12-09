@@ -169,7 +169,7 @@ static func take(f: Node3D) -> void:
 			d["slots"][p] = int(rec["id"])
 			got = p
 			break
-	LazyFx.g("Crime").on_eyes_taken(f)   # köy ninjasının bedenine dokunmak: aynı suç
+	LazyFx.g("Crime").on_eyes_taken(f, "body")   # köy ninjasının bedenine dokunmak: aynı suç (kendi yazısıyla)
 	var pj = LazyFx.g("PathJutsu").get_pinst()
 	var fxb = LazyFx.g("DojutsuFXB")
 	var at: Vector3 = f.global_position

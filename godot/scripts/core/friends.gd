@@ -1462,7 +1462,7 @@ func _npc_look(id: String) -> Dictionary:
 	if f.get("medic", false):
 		Gear.preview_set_look(lk, "set_iryonin")   # şifacı dost iryō-nin kıyafetiyle
 		lk["set_id"] = "set_iryonin"
-	elif int(f.get("rank", 0)) >= 1 and lk.get("set_id") in [null, ""]:
+	elif int(f.get("rank", 0)) >= 1 and lk.get("set_id") in [null, ""] and String(f.get("beast", "")) == "":   # jinchūriki: köyde göründüğü kıyafetle
 		# seti olmayan eski kayıt köyünün üniformasını giyer; tanıştığın kıyafeti (klan / jōnin seti) olan kendi kıyafetinde kalır
 		# (2026-12-07 oyuncu: Uchiha jōnin kıyafetliyle tanıştım, konuşunca köy kıyafetine döndü)
 		LazyFx.g("Outfits").village_set(lk, Progress.home(), int(f.get("rank", 0)) >= 2)

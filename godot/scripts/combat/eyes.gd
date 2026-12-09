@@ -941,11 +941,11 @@ static func give_enemy_eyes(f: Node, kind: int, lvl := 3) -> void:
 func _take_cells(f: Node3D) -> void:
 	f.set_meta("cells_taken", true)
 	cell_target = null
-	LazyFx.g("Crime").on_eyes_taken(f)   # köy ninjasının bedenine dokunmak: aynı suç
+	LazyFx.g("Crime").on_eyes_taken(f, "cells")   # köy ninjasının bedenine dokunmak: aynı suç (kendi yazısıyla)
 	var fl: Dictionary = Game.profile["flags"]
 	fl["senju_jar"] = int(fl.get("senju_jar", 0)) + 1
 	VFX.debris(f.global_position + Vector3.UP * 0.6, Color(0.6, 0.05, 0.05), 6, 2.0, 0.15)
-	Hud.banner("SENJU HÜCRESİ", "Doku kavanoza kondu (%d) — nakli Tab > Gözler'den, takımının tıbbi ninjasından ya da Kara Cerrah'tan" % int(fl["senju_jar"]), Color(0.55, 0.9, 0.5))
+	Hud.banner("SENJU HÜCRESİ", "Doku kavanoza kondu (%d) — nakledilirse Mokuton uyanır, Ebedi Mangekyō Rinnegan'a dönüşebilir. Nakil: Tab > Gözler, tıbbi ninja ya da Kara Cerrah [Tab > Envanter]" % int(fl["senju_jar"]), Color(0.55, 0.9, 0.5))
 	Sfx.play("seal", p.global_position, 0.7)
 
 
@@ -1396,6 +1396,18 @@ func evolve_tick(dt: float) -> void:
 	if _evo_cd > 0.0:
 		return
 	_evo_cd = 2.0
+	# Senju ipucu (2026-12-09 kullanıcı: "Senju hücresini toplayınca oyuncunun nereden haberi olacak"): Ebedi Mangekyō uyanınca bir kez,
+	# Rinnegan yolunun Senju hücresinden geçtiği ve hücrenin iki kaynağı söylenir; laboratuvar haritada işaretlenebilir
+	if (_raw_kind("sag") == 5 or _raw_kind("sol") == 5) and not has_senju_dna(pr) and int(pr["flags"].get("senju_jar", 0)) <= 0 \
+			and not pr["flags"].get("senju_hint", false) and not Hud.dialog_open() and not Game.ui_open:
+		pr["flags"]["senju_hint"] = true
+		Hud.dialog(Lang.t("Gözlerindeki Ses"), Lang.t("Ebedi Mangekyō'nun ötesi var: Madara gibi Rinnegan'a ulaşmak için gözlerin Ashura'nın, yani Senju'nun chakrasını istiyor. Senju hücresini iki yoldan bulursun: güçlü bir Senju'yu yenip bedenine eğilerek [F] hücresini al ya da Ateş Ülkesi'ndeki Kök'ün terk edilmiş laboratuvarına git (Güç 30). Kavanozdaki hücreyi Tab > Gözler'den naklettirirsin; sonra EMS'in açıkken zamanla (Güç 100) uyanır."), [
+			{"label": Lang.t("Laboratuvarı haritada işaretle"), "cb": func():
+				var lw: Vector3 = LazyFx.g("KgPaths").site_world("lab")
+				if lw != Vector3.INF:
+					Game.profile["waypoint"] = [lw.x, lw.y, lw.z, Lang.t("Kök'ün Terk Edilmiş Laboratuvarı")]
+					Game.profile["track"] = "waypoint"},
+			{"label": Lang.t("Tamam"), "cb": func(): pass}])
 	# 3) Rinnegan: Ebedi Mangekyō + (Senju gücü ve Sv.45) ya da Sv.60; ölümün eşiğinde dövüşürken uyanır
 	# kanon (Madara): Ebedi Mangekyō + Senju hücresi (Ashura chakrası) — Rinnegan zamanla uyanır. Senju hücresi olmadan ASLA.
 	if (_raw_kind("sag") == 5 or _raw_kind("sol") == 5) and has_senju_dna(pr) and lv >= 100:   # en az bir göz EMS (nakil göz başına: tek göz EMS de olur; kullanıcı) + Güç 100

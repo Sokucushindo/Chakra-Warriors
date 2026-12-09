@@ -116,20 +116,20 @@ static func goal_done(id: String) -> bool:
 static func goal_progress(id: String) -> String:
 	var p = pr()
 	match id:
-		"chunin": return "Güç %d/30 • D-rank %d/8 • C-rank %d/4" % [int(p["level"]), int(p["missions_done"].get("D", 0)), int(p["missions_done"].get("C", 0))]
-		"jonin": return "Güç %d/90 • B-rank %d/6 • A-rank %d/4" % [int(p["level"]), int(p["missions_done"].get("B", 0)), int(p["missions_done"].get("A", 0))]
-		"anbu": return "Güç %d/130 • A-rank %d/8 • S-rank %d/2" % [int(p["level"]), int(p["missions_done"].get("A", 0)), int(p["missions_done"].get("S", 0))]
-		"kage": return "Güç %d/180 • S-rank %d/5 (adaylık)" % [int(p["level"]), int(p["missions_done"].get("S", 0))]
+		"chunin": return LazyFx.g("Lang").t("Güç %d/30 • D-rank %d/8 • C-rank %d/4") % [int(p["level"]), int(p["missions_done"].get("D", 0)), int(p["missions_done"].get("C", 0))]
+		"jonin": return LazyFx.g("Lang").t("Güç %d/90 • B-rank %d/6 • A-rank %d/4") % [int(p["level"]), int(p["missions_done"].get("B", 0)), int(p["missions_done"].get("A", 0))]
+		"anbu": return LazyFx.g("Lang").t("Güç %d/130 • A-rank %d/8 • S-rank %d/2") % [int(p["level"]), int(p["missions_done"].get("A", 0)), int(p["missions_done"].get("S", 0))]
+		"kage": return LazyFx.g("Lang").t("Güç %d/180 • S-rank %d/5 (adaylık)") % [int(p["level"]), int(p["missions_done"].get("S", 0))]
 		"explore":
 			var n = 0
 			for v in ["konoha", "suna", "kiri", "kumo", "iwa"]:
 				if v in p.get("visited", []):
 					n += 1
-			return "%d/5 köy" % n
-		"master": return "%d/40 jutsu" % (p.get("learned", []) as Array).size()
-		"bingo": return "%d/5 kaçak" % int(p.get("stats", {}).get("bingo_caught", 0))
-		"rep": return "İtibar %d/150" % int(p.get("rep", {}).get(Progress.home(), 0))
-		"rich": return "%d / 100.000 Ryō" % int(p.get("ryo", 0))
+			return LazyFx.g("Lang").t("%d/5 köy") % n
+		"master": return LazyFx.g("Lang").t("%d/40 jutsu") % (p.get("learned", []) as Array).size()
+		"bingo": return LazyFx.g("Lang").t("%d/5 kaçak") % int(p.get("stats", {}).get("bingo_caught", 0))
+		"rep": return LazyFx.g("Lang").t("İtibar %d/150") % int(p.get("rep", {}).get(Progress.home(), 0))
+		"rich": return LazyFx.g("Lang").t("%d / 100.000 Ryō") % int(p.get("ryo", 0))
 	return ""
 
 

@@ -472,9 +472,12 @@ static func _t_tonoz(T: Dictionary) -> Array:
 	for i in 6:
 		var z := -d * 0.5 + 0.3 + i * (d - 0.6) / 5.0
 		T["d"].add("cyl", Vector3(0, 2.4, z), Vector3(w + 0.16, 0.2, w * 0.9 + 0.16), METAL_D, Vector3(90, 0, 0), 16)
-	_blk(T, Vector3(0, 4.0, -d * 0.5 + 0.1), Vector3(w * 0.96, 3.2, 0.2))
-	T["d"].add("box", Vector3(0, 1.8, -d * 0.5 - 0.02), Vector3(4.0, 3.6, 0.08), Color(0.28, 0.3, 0.31))
-	_slits(T, -d * 0.5 + 0.0, [-3.4, 3.4], [4.0], 0.9, 0.9)
+	# uç duvarlar tonozun kendi kesitinde (yarım daire): 2026-12-09 Discord (Cottos) — düz dikdörtgen alın duvarı kavisli çatının
+	# içinden taşıyor, çatı başka binanın içinden geçiyormuş gibi görünüyordu
+	for ez in [-1.0, 1.0]:
+		T["w"].add("cyl", Vector3(0, 2.4, ez * (d * 0.5 + 0.06)), Vector3(w * 0.97, 0.14, w * 0.9 * 0.97), W, Vector3(90, 0, 0), 16)
+	T["d"].add("box", Vector3(0, 1.8, -d * 0.5 - 0.16), Vector3(4.0, 3.6, 0.08), Color(0.28, 0.3, 0.31))
+	_slits(T, -d * 0.5 - 0.14, [-3.0, 3.0], [4.4], 0.9, 0.9)
 	for k in 5:
 		T["d"].add("cyl", Vector3(w * 0.5 + 0.8, 0.55 + (k / 3) * 1.1, -2.0 + (k % 3) * 1.0 + (k / 3) * 0.5), Vector3(0.9, 1.1, 0.9), [RUST, PIPE, Color(0.35, 0.4, 0.5)][k % 3], Vector3.ZERO, 8)
 	return [w + 2.6, d + 0.6, 2.4, 7.0]

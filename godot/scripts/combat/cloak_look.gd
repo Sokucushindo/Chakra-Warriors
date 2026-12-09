@@ -340,6 +340,9 @@ static func _link_body(m: CharacterModel, nodes: Array) -> void:
 	fm.set_shader_parameter("amount", 1.0)
 	var plain: ShaderMaterial = cm.duplicate()
 	plain.set_shader_parameter("marks_on", 0.0)
+	var hcut: float = _rest(m, "Neck").origin.y + 0.06   # yüz / baş kendi teninde (2026-12-09)
+	cm.set_shader_parameter("head_cut", hcut)
+	fm.set_shader_parameter("head_cut", hcut)
 	var skinned: Array = []
 	for c in m.skel.get_children():
 		if c is MeshInstance3D and (c as MeshInstance3D).skin != null and (c as MeshInstance3D).visible and (c as MeshInstance3D).mesh != null and c != m.get("face_mi"):   # yüz ayrı (gözü delik yüz örtüsü)

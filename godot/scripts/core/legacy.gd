@@ -74,6 +74,35 @@ static func heir() -> String:
 	return String(hs[0]) if not hs.is_empty() else ""
 
 
+## Yolu devralabilecekler: yaşayan çocuklar + torunlar (ve onların çocukları); bağı yüksek olan önde
+static func heir_pool() -> Array:
+	var all: Dictionary = Friends.all()
+	var o: Array = all.keys().filter(func(k): return String(all[k].get("status", "")) == "" and (all[k].get("child", false) or int(all[k].get("gen", 0)) >= 2))
+	o.sort_custom(func(a, b): return Lineage.gen_of(all[a]) < Lineage.gen_of(all[b]) or (Lineage.gen_of(all[a]) == Lineage.gen_of(all[b]) and int(all[a].get("bond", 0)) > int(all[b].get("bond", 0))))
+	return o
+
+
+## Ölümde mirasçı seçimi (2026-12-09 kullanıcı: "seçelim çocuğu veya torunu"): tek kişiyse sormadan; birden fazlaysa pencere.
+## on_pick(heir_id) seçilince çağrılır. Kimse yoksa false.
+static func choose_heir(why_text: String, on_pick: Callable) -> bool:
+	var hs: Array = heir_pool()
+	if hs.is_empty():
+		return false
+	if hs.size() == 1:
+		on_pick.call(String(hs[0]))
+		return true
+	var L = LazyFx.g("Lang")
+	var opts: Array = []
+	for hid in hs:
+		var hf: Dictionary = Friends.all()[hid]
+		var g := Lineage.gen_of(hf)
+		var rel: String = L.t(("Kızın" if Lineage.fem(hf) else "Oğlun") if g <= 1 else ("Torunun" if g == 2 else "Torununun çocuğu"))
+		opts.append({"label": "%s — %s (%d %s, %s, %s %d)" % [String(hf["name"]), rel, int(Aging.person_years(hf)), L.t("yaş"), Friends.rank_label(hf), L.t("Güç"), int(hf.get("pupil_lv", hf.get("level", 1)))],
+			"cb": func(): on_pick.call(String(hid))})
+	Hud.dialog(L.t("Yolun Mirasçısı"), "%s\n\n%s" % [why_text, L.t("Alın koruyucun kime geçecek? Yolu sürdürecek kişiyi seç.")], opts)
+	return true
+
+
 ## Ironman: savaşta ölen karakterin yolu çocuğuna geçer (sahne yok; ölüm ara sahnesinin karanlığında çağrılır)
 static func fallen(h: String) -> void:
 	var pl = Game.player
@@ -85,6 +114,7 @@ static func fallen(h: String) -> void:
 	var kid_years = Aging.person_years(Friends.all()[h])
 	var was_kage = Kage.is_kage()
 	var home = Progress.home()
+	var was_iron := bool(p.get("ironman", false))   # kalıcı ölüm oyuncunun seçimi: mirasla kendiliğinden açılmaz (hapiste ölüm mirası)
 	var me_id = Legacy.inherit(h)
 	var me: Dictionary = Friends.all()[me_id]
 	Aging.set_years(me, float(yrs))
@@ -95,7 +125,7 @@ static func fallen(h: String) -> void:
 	Aging.set_years(p, kid_years)
 	p.erase("life")
 	p["body"] = {"fat": 0.0, "mus": 0.0}
-	p["ironman"] = true
+	p["ironman"] = was_iron
 	if p.has("flags"):
 		p["flags"].erase("old_warned")
 		p["flags"].erase("old_noheir")

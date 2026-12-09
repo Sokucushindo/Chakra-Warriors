@@ -256,6 +256,22 @@ static func quest_done(m: Dictionary, ok: bool) -> void:
 		Hud.msg("Kekkei Tōta: üç doğa artık tek bir küpte birleşiyor.", Color(0.95, 0.9, 0.7), 4.0)
 
 
+## Özel yerin dünya konumu (build_all ile aynı hesap): harita işareti için
+static func site_world(kind: String) -> Vector3:
+	var s: Dictionary = SITES.get(kind, {})
+	if s.is_empty():
+		return Vector3.INF
+	for cc in Game.world_info["countries"]:
+		if cc["id"] == s["country"]:
+			var p = Vector2(float(cc["x"]), float(cc["y"])) + s["off"]
+			if Game.terrain_height(p.x, -p.y) < 1.0:
+				p = Vector2(float(cc["x"]), float(cc["y"])) + s["off"] * 0.5
+			var w: Vector3 = Game.from_map(p)
+			w.y = Game.ground_height(w.x, w.z)
+			return w
+	return Vector3.INF
+
+
 ## Dünyaya keşiş kulübesi, krater ve toz tapınağı yerleştir (World.build -> Sites)
 static func build_all(parent: Node3D) -> void:
 	for kind in SITES:

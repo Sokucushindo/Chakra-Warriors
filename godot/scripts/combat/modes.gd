@@ -547,7 +547,8 @@ static func player_style() -> String:
 	if m.gates > 0:
 		return "style_kapi"
 	if m.sage:
-		return "style_gama"
+		# 2026-12-09 Discord (23shot): yılan sözleşmesiyle açılan Sennin'de yakın dövüş kurbağa katasıydı -> yılan sanatı
+		return "style_yilan" if String(m.sage_kind) == "yılan" else "style_gama"
 	for id in BUFF_STYLE:
 		if Buffs.has(buff_of(id)):
 			return String(BUFF_STYLE[id])
@@ -567,8 +568,9 @@ static func npc_style(e) -> String:
 
 ## Mod kapanınca bedel (kanon: Kyūbi örtüsü / Kapılar / Sennin sonrası Naruto, Gai, Lee yere çöker): kısa bitkinlik —
 ## yavaş, zayıf vuruş, zayıf jutsu. Mod değiştirmek (pelerinden Bağ Moduna geçmek) bitkinlik vermez; NPC aynı (Fighter.buff bitişi).
-const TIRED_S := {"cloak": 5.0, "kurama_link": 7.0, "biju": 12.0, "gates": 12.0, "sage": 4.0, "barion_modo": 15.0, "biju_chakra": 5.0, "biju_link": 7.0, "biju_baryon": 15.0}
-const TIRED_MODS := {"speed": 0.75, "melee": 0.8, "jutsu": 0.85}
+# 2026-12-09 kullanıcı: "mod bitkinliği çok az, en az 1 dk… 5 dk falan yap, debufflarını da arttır"
+const TIRED_S := {"cloak": 180.0, "kurama_link": 240.0, "biju": 300.0, "gates": 300.0, "sage": 150.0, "barion_modo": 360.0, "biju_chakra": 180.0, "biju_link": 240.0, "biju_baryon": 360.0}
+const TIRED_MODS := {"speed": 0.6, "melee": 0.65, "jutsu": 0.7}
 static var _was := {}
 static var _acc := 0.0
 
@@ -589,7 +591,7 @@ static func reopen_left(id: String) -> float:
 
 
 static func tired_for(id: String) -> float:
-	return float(TIRED_S.get(id, 5.0))
+	return float(TIRED_S.get(id, 180.0))
 
 
 static func _fatigue_watch(dt: float) -> void:
@@ -613,9 +615,9 @@ static func _fatigue_watch(dt: float) -> void:
 		if bool(_was.get(id, false)) and not bool(now[id]) and not any:
 			var d := tired_for(id)
 			if id == "gates":
-				d = 4.0 + 1.5 * float(_was.get("_gate_max", 1))
+				d = 90.0 + 30.0 * float(_was.get("_gate_max", 1))   # 8. kapı ~5,5 dk
 			Buffs.add("mode_tired", d, TIRED_MODS)
-			Hud.msg(Lang.t("%s kapandı: beden bitkin (%d sn).") % [name_of(id), int(d)], Color(1, 0.7, 0.45))
+			Hud.msg(Lang.t("%s kapandı: beden bitkin (%d sn).") % [name_of(id), int(d)], Color(1, 0.7, 0.45), 4.0)
 			break
 	var m = _m()
 	now["_gate_max"] = maxi(int(_was.get("_gate_max", 0)), m.gates) if m != null and m.gates > 0 else 0
@@ -626,7 +628,7 @@ static func _fatigue_watch(dt: float) -> void:
 static func npc_buff_ended(f, bname: String) -> void:
 	if bname == "biju_mode":
 		LazyFx.g("BijuModes").npc_end(f)
-		f.add_buff("mode_tired", 6.0, TIRED_MODS)
+		f.add_buff("mode_tired", tired_for("biju"), TIRED_MODS)
 		return
 	for id in BUFF_OF:
 		if String(BUFF_OF[id]) == bname:

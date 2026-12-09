@@ -1164,5 +1164,11 @@
   "price": 0,
   "kind": "clan",
   "desc": "Sarı hap etkisindeyken [Y]: Kelebek Modu. Sonunda beden tükenir (can %10, 90 sn zayıflık)."
+ },
+ "mizu_tsutsu": {
+  "name": "Mizu Tsutsu (su matarası)",
+  "price": 0,
+  "kind": "clan",
+  "desc": "Hōzuki klanına özgü. [O] ile seç, [Y] ile iç: bedenindeki su dolar (+60). Tükenmez, 30 sn bekleme."
  }
 }

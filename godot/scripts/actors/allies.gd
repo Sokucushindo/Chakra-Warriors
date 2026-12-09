@@ -6,11 +6,12 @@ extends Fighter
 ## chakrasını klon başına saniyede eritir; sahibin chakrası biterse, sahibi ölürse ya da klon vurulursa dağılır.
 ## Sahip doğuran kodda verilmediyse doğduğu yerin dibindeki aynı taraftan (klon olmayan) savaşçıdır.
 
-const DRAIN_BASE := 1.2       # klon başına sn'de sabit chakra
-const DRAIN_FRAC := 0.008     # + azami chakranın bu kadarı
+const DRAIN_BASE := 0.7       # klon başına sn'de sabit chakra (2026-12-09 kullanıcı: "biraz azalt"; eski 1.2)
+const DRAIN_FRAC := 0.005     # + azami chakranın bu kadarı (eski 0.008)
 
 var life = 15.0               # yalnız sahibi bulunamayan klonda yedek süre
 var owner_f: Node3D = null
+var drain_k := 1.0            # chakra tüketim çarpanı (Tajū: chakra klonlar arasında bölünür, klon başına 1/4)
 var timed := false            # klon olmayan kısa kopya (Suiton ayna yansıması): eski süreli davranış
 var _own_looked := false
 var tgt: Node3D = null
@@ -42,6 +43,27 @@ func _find_owner() -> Node3D:
 	return best
 
 
+## 2026-12-09 kullanıcı: "bunshinleri tekrar basınca yok etme getir… basa basa birsürü çıkarıyordum". Sahibin yaşayan klonları
+## (süreli kopyalar hariç). Oyuncu klon jutsusuna yeniden basınca hepsi dağılır; NPC klonu varken yenisini çıkarmaz.
+static func live_of(c: Node3D) -> Array:
+	var out: Array = []
+	if c == null or not c.is_inside_tree():
+		return out
+	for f in c.get_tree().get_nodes_in_group("fighters"):
+		if f is ShadowClone and not f.dead and not f.timed and is_instance_valid(f):
+			var o = f.owner_f if f.owner_f != null else f._find_owner()
+			if o == c:
+				out.append(f)
+	return out
+
+
+static func dismiss_of(c: Node3D) -> int:
+	var l := live_of(c)
+	for f in l:
+		f.vanish()
+	return l.size()
+
+
 func take_hit(_info: Dictionary) -> void:
 	vanish()
 
@@ -70,7 +92,7 @@ func _physics_process(dt: float) -> void:
 		var ch = owner_f.get("chakra")
 		var mx = owner_f.get("max_chakra")
 		if ch != null and mx != null:
-			owner_f.set("chakra", maxf(0.0, float(ch) - (DRAIN_BASE + float(mx) * DRAIN_FRAC) * dt))
+			owner_f.set("chakra", maxf(0.0, float(ch) - (DRAIN_BASE + float(mx) * DRAIN_FRAC) * drain_k * dt))
 			if float(owner_f.get("chakra")) <= 0.0:
 				vanish()
 				return

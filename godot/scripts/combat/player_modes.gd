@@ -250,6 +250,10 @@ func next_gate() -> void:
 	Buffs.add("gates", 9999.0, {"speed": 1.0 + gates * 0.08 * (1.0 + gm), "melee": 1.0 + gates * 0.18 * (1.0 + gm)})
 	_gate_look(gates)
 	_gate_burst(gates)
+	# 2026-12-09 kullanıcı: "animedeki gibi Lee tarzı elle açılış": kollar yüzün önünde çaprazlanır, çökülür, yumruklar sıkılıp
+	# kollar yana açılırken bağırılır (Sekiz Kapı jutsusunun koreografisi, CastAnim)
+	if p.get("model") and p.combat and p.combat.action in ["", "guard"]:
+		CastAnim.play(p, "hachimon_tonko_no_jin")
 	# kapı aurası + açılış şok dalgası/halka/moloz (kullanıcının sevdiği asıl kapı efektleri)
 	_set_aura("gates", [Color(0.3, 1.0, 0.5), Color(0.4, 0.9, 1.0), Color(0.2, 0.6, 1.0), Color(0.35, 1.0, 0.45), Color(0.3, 0.95, 0.4),
 		Color(0.25, 0.9, 0.35), Color(0.4, 0.85, 1.0)][gates - 1], 0.9 + gates * 0.3)
@@ -261,11 +265,12 @@ func next_gate() -> void:
 	Hud.banner("HACHIMON", names[gates], Color(0.4, 1.0, 0.6))
 	if Game.world:
 		Game.world.env.add_shake(0.3 * gates)
-	Sfx.play("roar", p.global_position, 1.6, 0.5)
+	Sfx.play("gate_open_high" if gates >= 6 else "gate_open", p.global_position, randf_range(0.95, 1.05) - gates * 0.02, 0.9)   # ElevenLabs kapı açılışı (eski tiz kükreme yerine)
 
 
 const DEATH_GATE_TIME := 45.0
 var _red_steam: Node3D = null
+var _red_t := 0.0
 
 
 ## 8. kapı: kırmızı buhar (Sekizō/Yagai açılır), devasa güç; DEATH_GATE_TIME sonra beden kül olur (ölüm)
@@ -284,7 +289,7 @@ func _open_death_gate() -> void:
 	if Game.world:
 		Game.world.env.add_shake(2.5)
 		Game.world.env.screen_flash(0.4)
-	Sfx.play("roar", p.global_position, 1.2, 0.8)
+	Sfx.play("gate_open_high", p.global_position, 0.85, 1.0)
 	# kızıl buhar (kanon): bedeni saran kırmızı chakra katmanı (duman bulutu DEĞİL — kullanıcı: duman efekti her şeye konmasın)
 	if is_instance_valid(_red_steam):
 		FX.stop_aura(_red_steam)
@@ -738,6 +743,13 @@ func on_player_hit(info: Dictionary) -> bool:
 # ------------------------------------------------------------------ aura yardımcı
 ## Sekiz Kapı görünümü (anime): 1-2 hafif mavi-beyaz aura; 3+ ten kızarır; 4 mavi damarlar; 6-7 yeşil alev aurası
 var _gate_fx: Array = []
+## Kanon (Lee / Guy): Yaşam Kapısı'ndan (3) itibaren bütün ten kızarır, kapı yükseldikçe koyulaşır. 2026-12-09 kullanıcı:
+## "kızarıklık geçmesin, her yere yayılmıyor" — oran yükseldi; kapılar açık kaldıkça _process yeniden uygular (model yeniden kurulsa da).
+const GATE_RED := Color(0.85, 0.25, 0.2)
+static func gate_red_k(g: int) -> float:
+	return 0.0 if g < 3 else [0, 0, 0, 0.5, 0.6, 0.68, 0.75, 0.82, 0.9][clampi(g, 0, 8)]
+
+
 func _gate_look(g: int) -> void:
 	for n in _gate_fx:
 		if is_instance_valid(n):
@@ -750,7 +762,7 @@ func _gate_look(g: int) -> void:
 	_set_aura("gates", null)
 	var m = p.get("model")
 	if m and m.has_method("set_skin_tint"):
-		m.set_skin_tint(Color(0.85, 0.25, 0.2), 0.0 if g < 3 else [0, 0, 0, 0.25, 0.4, 0.45, 0.5, 0.55, 0.75][g])
+		m.set_skin_tint(GATE_RED, gate_red_k(g))
 	if g <= 0:
 		return
 	if g >= 4 and m:   # kabaran mavi damarlar: kol ve gövdede titreyen ince mavi çizgiler
@@ -812,6 +824,14 @@ func _process(dt: float) -> void:
 			if marker_t <= 0.0:
 				marker_t = 0.5
 				_update_byakugan()
+	if gates >= 3:   # kızarıklık kapılar açık kaldıkça sürer (yeniden kurulan model / başka ten efekti silmiş olabilir)
+		_red_t -= dt
+		if _red_t <= 0.0:
+			_red_t = 0.5
+			var rm = p.get("model")
+			var bmm = rm.body_mesh.get_surface_override_material(0) if rm and rm.get("body_mesh") else null
+			if bmm is ShaderMaterial and absf(Color(bmm.get_shader_parameter("skin_tint")).a - gate_red_k(gates)) > 0.01:
+				rm.set_skin_tint(GATE_RED, gate_red_k(gates))
 	if gates > 0 and gates < 8 and not free_modes:   # Ölüm Kapısı can emmez: bedel süre sonunda (beden kül olur)
 		p.hp -= [0.0, 1.5, 3.0, 5.5, 9.0, 13.0, 18.0, 25.0][gates] * dt * maxf(0.3, 1.0 - LazyFx.g("Stats").skill(Game.profile, "gates") * 0.8)
 		if p.hp <= p.max_hp * 0.1:

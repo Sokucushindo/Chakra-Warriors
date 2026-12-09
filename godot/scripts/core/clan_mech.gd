@@ -237,8 +237,8 @@ static func try_extra_life() -> bool:
 
 # ------------------------------------------------------------------ Akimichi hapları
 ## Akimichi hapları tükenmez, her birinin kendi bekleme süresi var (sn): kırmızı en ağır bedelli olduğu için en uzun
-const AKI_PILL_CD := {"zoketsugan": 150.0, "seishingan": 90.0, "hap_horenzai": 90.0, "hap_kare": 180.0, "hap_togarashi": 600.0}
-const AKI_PILL_NAMES := {"zoketsugan": "Zōketsugan", "seishingan": "Seishingan", "pill": "Asker Hapı", "hap_horenzai": "Yeşil Hap (Hōrenzai)", "hap_kare": "Sarı Hap (Karē)", "hap_togarashi": "Kırmızı Hap (Tōgarashi)"}
+const AKI_PILL_CD := {"mizu_tsutsu": 30.0, "zoketsugan": 150.0, "seishingan": 90.0, "hap_horenzai": 90.0, "hap_kare": 180.0, "hap_togarashi": 600.0}
+const AKI_PILL_NAMES := {"mizu_tsutsu": "Mizu Tsutsu (su matarası)", "zoketsugan": "Zōketsugan", "seishingan": "Seishingan", "pill": "Asker Hapı", "hap_horenzai": "Yeşil Hap (Hōrenzai)", "hap_kare": "Sarı Hap (Karē)", "hap_togarashi": "Kırmızı Hap (Tōgarashi)"}
 
 
 ## Seçilebilir haplar: herkes asker hapı; Akimichi ayrıca üç renkli hap
@@ -248,11 +248,14 @@ static func pill_list() -> Array:
 		l.append("zoketsugan")
 	if load(EXTRA_PILLS["seishingan"]).available():
 		l.append("seishingan")
+	if clan() == "hozuki":   # Hōzuki su matarası: [Y] ile içilir, su barını doldurur
+		l.append("mizu_tsutsu")
 	return l
 
 
 ## Klan dışı haplar: kendi dosyasında; bekleme süresi renkli haplarla aynı kayıtta
-const EXTRA_PILLS := {"zoketsugan": "res://scripts/combat/fx/zoketsugan_fx.gd", "seishingan": "res://scripts/combat/fx/seishingan_fx.gd"}
+const EXTRA_PILLS := {"zoketsugan": "res://scripts/combat/fx/zoketsugan_fx.gd", "seishingan": "res://scripts/combat/fx/seishingan_fx.gd",
+	"mizu_tsutsu": "res://scripts/combat/fx/mizu_tsutsu_fx.gd"}
 
 
 static func use_extra_pill(id: String) -> void:
@@ -277,7 +280,7 @@ static func next_pill() -> void:
 	var l = pill_list()
 	var i = (l.find(pill_sel()) + 1) % l.size()
 	Game.profile["pill_sel"] = l[i]
-	Hud.msg("Seçili hap: %s" % AKI_PILL_NAMES.get(l[i], l[i]), Color(1.0, 0.75, 0.4), 1.5)
+	Hud.msg(("Seçili [Y]: %s" if l[i] == "mizu_tsutsu" else "Seçili hap: %s") % AKI_PILL_NAMES.get(l[i], l[i]), Color(1.0, 0.75, 0.4), 1.5)
 
 
 static func aki_pill_left(id: String) -> float:

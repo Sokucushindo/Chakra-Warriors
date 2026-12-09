@@ -51,6 +51,11 @@ func _physics_process(dt: float) -> void:
 	# Hōzuki suyu (oyuncuyla aynı): suda hızla, yağmurda orta, matarayla yavaş dolar — Suika Enemy.take_hit içinde
 	if clan == "hozuki":
 		f.set_meta("su", minf(LazyFx.g("ClanMech").SU_MAX, float(f.get_meta("su", LazyFx.g("ClanMech").SU_MAX)) + maxf(1.5, LazyFx.g("ClanMech").su_refill(f.global_position, false, false)) * get_process_delta_time()))
+		# su azaldıysa oyuncu gibi matarasından içer (aynı bekleme süresi)
+		if float(f.get_meta("su", 100.0)) < 35.0 and Game.now() >= float(f.get_meta("mizu_cd", 0.0)) and f.get("state") != "cast" and not f.has_status("stun"):
+			var MZ = load("res://scripts/combat/fx/mizu_tsutsu_fx.gd")
+			f.set_meta("mizu_cd", Game.now() + MZ.CD)
+			MZ.drink(f)
 	last_hp = f.hp
 	if duel:
 		f.set_meta("duel_rival", true)   # dostça dövüş: bu rakip oyuncuyu öldüremez (Player.take_hit)

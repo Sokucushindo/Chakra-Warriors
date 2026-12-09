@@ -133,6 +133,16 @@ static func cast(p: Player, jid: String) -> bool:
 	if m == null:
 		return true
 	if v == "msbijuu":
+		# 2026-12-09 kullanıcı: "Bijū Kuchiyose'ye tekrar basınca gitmiyor". Sahada çağırdığın canavar varsa ikinci basış onu geri
+		# gönderir (sırtındaysan önce inersin); Mangekyō açık olması gerekmez
+		for bn in p.get_tree().get_nodes_in_group("fighters"):
+			if bn is TailedBeast and bn.ally_owner == p and not bn.dead and bn.jin_host == null:
+				var cl = m.cloak
+				if cl != null and String(cl.ride_id) != "":
+					cl.ride_end(true)
+				bn.ally_life = 0.0
+				Hud.msg(LazyFx.g("Lang").t("%s geri gönderildi.") % String(LazyFx.g("BeastModels").INFO.get(String(bn.id), {}).get("name", "")).split(" — ")[0], Color(0.95, 0.4, 0.4))
+				return true
 		var ey2: Eyes = m.eyes
 		if ey2 == null or not ey2.active or not ey2.ms_on or not Progress.has_eye("mangekyo"):
 			Hud.msg("Bijū Kuchiyose için Mangekyō'nu aç (V: Sharingan, tekrar V: Mangekyō).", Color(1, 0.4, 0.4))

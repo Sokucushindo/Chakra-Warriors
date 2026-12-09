@@ -1246,7 +1246,7 @@ static func _gate_burst(pj: PathJutsu, c: Node3D, g: int) -> void:
 	_steam_burst(pj, c.global_position + UP * 1.0, col.lightened(0.25), 18 + g * 2, 0.9, 5.0, 1.1, Vector3(0.4, 0.7, 0.4))
 	_float_rocks(pj, g0, 4 + int(g / 2.0), 1.2, 3.5, 0.9)
 	_dust_ring(pj, g0, 0.6, 3.5 + g * 0.3, 10, 1.3, 0.8, DUST_C, 0.3)
-	Sfx.play("roar", c.global_position, 1.0, 0.5)
+	Sfx.play("gate_open_high" if g >= 6 else "gate_open", c.global_position, 1.0, 0.9)
 	Combat.popup_text(c.global_position + UP * 2.6, "%d. Kapı: %s Kapısı açıldı!" % [g, PathJutsu.GATE_NAMES[g]], col)
 	if g >= 8:
 		_steam_burst(pj, c.global_position + UP * 0.5, GATE_RED, 30, 1.4, 9.0, 1.4, Vector3(0.3, 0.3, 0.3))
@@ -1367,7 +1367,7 @@ static func hachimon_tonko_no_jin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.8)
 	pj.anim(c, "cast", 1.0)
 	pj.shake(0.8)
-	Sfx.play("roar", c.global_position, 1.2, 0.6)
+	Sfx.play("gate_open", c.global_position, 1.0, 0.9)
 	var gc = _gate_col(nxt)
 	var g0 = pj.gp(c.global_position)
 	_gate_aura(pj, c)
@@ -1379,32 +1379,32 @@ static func hachimon_tonko_no_jin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	_float_rocks(pj, g0, 12, 1.5, 4.5, 1.4)
 	_steam_burst(pj, c.global_position + UP * 0.8, gc.lightened(0.3), 34, 1.2, 7.0, 1.2, Vector3(0.35, 0.6, 0.35))
 	_light(pj, c.global_position + UP * 1.2, gc, 4.0, 8.0, 0.8)
+	# kapılar açıkken bütün ten kızarır (Modlar'daki kapılarla aynı oran: oyuncu ve NPC); her tikte yeniden uygulanır, sönmez
+	var PM = load("res://scripts/combat/player_modes.gd")
 	var mdl = c.get("model")
-	var skin_mats = []
-	if mdl:
-		var ratio: Color = mdl._skin_ratio()
-		for sm in mdl.materials:
-			if sm is ShaderMaterial and sm.get_shader_parameter("tint") == ratio:
-				skin_mats.append(sm)
-				sm.set_shader_parameter("tint", ratio * Color(1.15, 0.78, 0.72))   # kapılar açıkken ten kızarır
+	if mdl and mdl.has_method("set_skin_tint"):
+		mdl.set_skin_tint(PM.GATE_RED, PM.gate_red_k(nxt))
 	_gate_buff(c, nxt, 25.0)
 	var drain = func(_i, _k):
 		if pj.live(c):
 			var gl = PathJutsu.gate_level(c)
 			if gl == 0:
 				return
+			var md2 = c.get("model")
+			if md2 and is_instance_valid(md2) and md2.has_method("set_skin_tint"):
+				md2.set_skin_tint(PM.GATE_RED, PM.gate_red_k(gl))
 			# açık kapı başına can akışı (8. kapı: ölüm kapısı, hızla yakar)
 			var dr = 0.0015 * gl + (0.01 if gl >= 8 else 0.0)
 			c.hp = maxf(1.0, c.hp - c.max_hp * dr)
 	var restore = func():
-		if mdl and is_instance_valid(mdl):
-			for sm in skin_mats:
-				sm.set_shader_parameter("tint", mdl._skin_ratio())
+		var md3 = c.get("model") if is_instance_valid(c) else null
+		if md3 and is_instance_valid(md3) and md3.has_method("set_skin_tint"):
+			md3.set_skin_tint(PM.GATE_RED, 0.0)
 		# kanon (Lee, Ura Renge sonrası): kapılar kapanınca kaslar yırtılmış, beden kımıldayamaz; yüksek kapı = uzun bitkinlik
 		if pj.live(c):
 			var gl2 := int(c.get_meta("gates", 0))
 			if gl2 >= 1:   # Modlar'daki kapı bitkinliğiyle aynı kayıt ve formül
-				var ex := 4.0 + 1.5 * gl2
+				var ex := 90.0 + 30.0 * gl2
 				var MD = LazyFx.g("Modes")
 				if c is Player:
 					Buffs.add("mode_tired", ex, MD.TIRED_MODS)
@@ -1873,9 +1873,13 @@ static func taju_kage_bunshin_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> 
 		var q = pj.gp(at + Vector3(cos(a) * r, 0, sin(a) * r))
 		var spawn = func():
 			_pon(pj, q + UP)
-			pj.decoy(c, q, 8.0)
+			# 2026-12-09 kullanıcı: "tajū kage bunshin kullanılmaz halde" — 16 klonun her biri tam chakra yiyordu (~5 sn'de
+			# sıfır, hepsi dağılıyordu). Kanon: chakra klonlar arasında bölünür -> klon başına 1/4 tüketim (16 klon = 4 klon)
+			var d = pj.decoy(c, q, 8.0)
+			if d != null:
+				d.drain_k = 0.25
 		pj.after(k * 0.03, spawn)
-	_crowd(pj, pj.gp(at))
+	_crowd(pj, pj.gp(at), c)
 	for e in pj.enemies_near(c, at, 14.0):
 		pj.st(e, "slow", 3.0)
 	Sfx.play("poof", at, 0.8)
@@ -1920,15 +1924,70 @@ static func _figure_mesh() -> ArrayMesh:
 
 
 ## Yüzlerce klonluk kalabalık: siluetler + belirme / dağılma bulutları (iki MultiMesh, ~24 Hz güncelleme)
-static func _crowd(pj: PathJutsu, center: Vector3) -> void:
-	var n = 110
+## Atanın o anki gerçek görünüşü (kıyafet, saç, renk, duruş): modelin deri ağları iskeletin şimdiki pozuyla tek bir sabit
+## ağa pişirilir (2026-12-09 kullanıcı: "çevreye dummy gibi tipler geliyor, oyuncunun tipinden yap"). Görünüş değişmedikçe önbellekte.
+static func _caster_mesh(c: Node3D) -> Array:
+	var m = c.get("model") if c != null else null
+	if m == null or not is_instance_valid(m) or not (m is Node3D):
+		return []
+	var key := str(m.get("look")).hash() if m.get("look") != null else 0
+	if c.has_meta("taju_mesh") and int(c.get_meta("taju_key", -1)) == key:
+		return c.get_meta("taju_mesh")
+	var root_inv: Transform3D = c.global_transform.affine_inverse()
+	var am := ArrayMesh.new()
+	var tris := 0
+	for mi in (m as Node3D).find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.mesh == null or mi.get_layer_mask_value(20):
+			continue
+		var src: Mesh = mi.mesh
+		if mi.skeleton != NodePath("") and mi.get_node_or_null(mi.skeleton) is Skeleton3D and mi.skin != null:
+			src = mi.bake_mesh_from_current_skeleton_pose()
+		if src == null:
+			continue
+		var xf: Transform3D = root_inv * mi.global_transform
+		for si in src.get_surface_count():
+			var arr: Array = src.surface_get_arrays(si)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			if vs.is_empty():
+				continue
+			vs = vs.duplicate()
+			for k in vs.size():
+				vs[k] = xf * vs[k]
+			arr[Mesh.ARRAY_VERTEX] = vs
+			if arr[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+				var ns: PackedVector3Array = (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+				for k in ns.size():
+					ns[k] = (xf.basis * ns[k]).normalized()
+				arr[Mesh.ARRAY_NORMAL] = ns
+			arr[Mesh.ARRAY_TANGENT] = null
+			arr[Mesh.ARRAY_BONES] = null
+			arr[Mesh.ARRAY_WEIGHTS] = null
+			for ci in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]:
+				arr[ci] = null   # özel kanal biçimsiz kopyalanamıyor (kalabalıkta gerekmez)
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.surface_set_material(am.get_surface_count() - 1, mi.get_active_material(si))
+			var ix = arr[Mesh.ARRAY_INDEX]
+			tris += (ix.size() if ix is PackedInt32Array else vs.size()) / 3
+	if am.get_surface_count() == 0:
+		return []
+	var out := [am, tris]
+	c.set_meta("taju_mesh", out)
+	c.set_meta("taju_key", key)
+	return out
+
+
+static func _crowd(pj: PathJutsu, center: Vector3, c: Node3D = null) -> void:
+	var cm: Array = _caster_mesh(c)
+	# atanın gerçek ağı: kalabalık onun kopyaları (ağır modelde sayı azalır); model yoksa eski silüet
+	var n = 110 if cm.is_empty() else clampi(int(2400000 / maxi(1, int(cm[1]))), 40, 90)
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _figure_mesh()
+	mm.mesh = _figure_mesh() if cm.is_empty() else cm[0]
 	mm.instance_count = n
 	var mmi = MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = _cel()
+	if cm.is_empty():
+		mmi.material_override = _cel()
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pm = MultiMesh.new()
 	pm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1954,7 +2013,8 @@ static func _crowd(pj: PathJutsu, center: Vector3) -> void:
 		var r = randf_range(8.0, 18.0)
 		pos.append(pj.gp(center + Vector3(cos(a) * r, 0, sin(a) * r)))
 		var o = Vector3(cos(a), 0, sin(a)).rotated(UP, randf_range(-0.6, 0.6))
-		bas.append(Basis.looking_at(o, UP))
+		# gerçek model +Z'ye bakar: kopyalar dışa (silüet gibi) bakar
+		bas.append(Basis.looking_at(o, UP) if cm.is_empty() else Basis.looking_at(-o, UP))
 		tin.append(0.05 + (r - 8.0) / 10.0 * 0.45 + randf() * 0.15)
 		tout.append(3.2 + randf() * 0.9)
 		sz.append(randf_range(0.92, 1.08))

@@ -98,7 +98,8 @@ static func _call() -> void:
 	WR()._news(L().t("Kage Zirvesi bu kez %s'de toplanıyor. Gündemde %d madde var.") % [hn, items.size()], Color(1, 0.85, 0.5))
 	if _player_kage():
 		_invite(host)
-	else:
+	else:   # 2026-12-09 Discord: "zirveye gittim, toplantıyı bulamadım" — kanon: zirve kapalı oturum, yalnız Kage'ler ve korumaları
+		WR()._news(L().t("Zirve kapalı oturum: yalnız Kage'ler ve korumaları katılır. Kage olursan davet edilirsin."), Color(0.85, 0.85, 0.9))
 		_resolve(host, items, {})
 		_close()
 

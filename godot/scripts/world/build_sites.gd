@@ -2393,7 +2393,7 @@ static func nami(parent: Node3D, v: Dictionary) -> void:
 				b.cyl(Vector3(po.x, deck - 6.0, po.y), 0.7, 12.0, Color(0.32, 0.26, 0.2), false, 6)
 		var yo = b.yoff
 		b.yoff = deck + 0.3
-		LazyFx.g("VillageStyles").nami_house(b, o.x, o.y, 10, 9, 2, sea_a + 180.0, rng)
+		load("res://scripts/world/nami_b/houses.gd").house_body(b, o.x, o.y, 10, 9, 2, sea_a + 180.0, rng)   # şablon ev: yıkılabilir (WorldDamage)
 		b.yoff = yo
 		var wo = Builder.rot(lx, ln - 12.0, sea_a)
 		b.box(Vector3(wo.x, deck, wo.y), Vector3(3, 0.4, 12), Color(0.45, 0.38, 0.3), sea_a)

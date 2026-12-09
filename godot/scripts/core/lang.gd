@@ -95,7 +95,9 @@ func _load() -> void:
 		var pat := "^"
 		var last := 0
 		var n := 0
+		var pieces: Array = []   # yer tutucular arasındaki sabit parçalar (hızlı ön eleme)
 		for m in fmt.search_all(key):
+			pieces.append(key.substr(last, m.get_start() - last))
 			pat += _esc(key.substr(last, m.get_start() - last))
 			var spec := m.get_string()
 			if spec == "%%":
@@ -111,6 +113,7 @@ func _load() -> void:
 				n += 1
 			last = m.get_end()
 		pat += _esc(key.substr(last)) + "$"
+		pieces.append(key.substr(last))
 		var lit := fmt.sub(key, "", true)
 		if n == 0 or lit.to_lower() == lit.to_upper():
 			continue   # harfi olmayan şablon ("%s: %s") her şeye uyar: alma
@@ -118,7 +121,16 @@ func _load() -> void:
 		if rx.compile(pat) == OK:
 			# yer tutucudan sonra yalnız cümle sonu ("Benim adım %s!", "Ben %s."): yer tutucu birden çok cümle yutamaz
 			var tail := key.substr(last).strip_edges()
-			templates.append([rx, v, key, tail != "" and tail.length() <= 3 and tail.lstrip(".!?…") == ""])
+			# 2026-12-09 takılma: her yeni dinamik yazı binlerce kalıbın düzenli ifadesine sokuluyordu (~35 ms / satır; Kage Zirvesi
+			# haberleri 130-500 ms). Ön eleme: yazı kalıbın sabit başıyla başlamalı, sonuyla bitmeli, en uzun sabit parçasını içermeli
+			var head: String = String(pieces[0]).replace("%%", "%")
+			var foot: String = String(pieces[pieces.size() - 1]).replace("%%", "%") if pieces.size() > 1 else ""
+			var longest := ""
+			for pc in pieces:
+				var pcs: String = String(pc).replace("%%", "%")
+				if pcs.length() > longest.length():
+					longest = pcs
+			templates.append([rx, v, key, tail != "" and tail.length() <= 3 and tail.lstrip(".!?…") == "", head, foot, longest])
 	for k in exact:
 		var key := String(k)
 		var v := String(exact[k])
@@ -285,6 +297,8 @@ func _send_rx() -> RegEx:
 
 func _tmpl(s: String) -> String:
 	for tp in templates:
+		if not s.begins_with(tp[4]) or not s.ends_with(tp[5]) or (tp[6] != "" and s.find(tp[6]) < 0):
+			continue
 		var m: RegExMatch = tp[0].search(s)
 		if m == null:
 			continue

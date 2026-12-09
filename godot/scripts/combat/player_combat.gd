@@ -301,7 +301,10 @@ func _start_step() -> void:
 	var wst = String(LazyFx.g("Gear").weapon(Game.profile).get("style", "fist")) if Game.profile.get("weapon_drawn", false) else "fist"
 	if String(c.get("keyed_id", "")) in CharacterModel.ARM_WEAR:
 		wst = "fist"   # kolluk: eller boş, yumruk savuruşu
-	if not c.get("shot", false):   # uzak atış: savuruş sesi yok
+	var kick_now: bool = c.get("kick", false) or (c.get("keys") is Dictionary and String(c["keys"].get("eff", "")).begins_with("ank"))
+	if not c.get("shot", false) and wst == "fist" and kick_now:   # 2026-12-09 kullanıcı: tekmede saçma rüzgâr sesi -> kısa, tok bacak savuruşu
+		Sfx.play("swing_staff", p.global_position, randf_range(0.7, 0.8), 0.4)
+	elif not c.get("shot", false):   # uzak atış: savuruş sesi yok
 		Sfx.play(String(SWING_SND.get(wst, "whoosh")), p.global_position, randf_range(0.92, 1.1), 0.75 if SWING_SND.has(wst) else 0.6)
 
 
@@ -1428,6 +1431,9 @@ func begin_cast(jid: String) -> void:
 		return
 	var j: Dictionary = Data.jutsu.get(jid, {})
 	if j.is_empty():
+		return
+	if String(j.get("shape", "")) == "clone" and ShadowClone.dismiss_of(p) > 0:   # ikinci basış: klonları dağıt (chakra harcamaz)
+		Hud.msg("Klonlar dağıldı.", Color(0.85, 0.9, 1.0), 1.5)
 		return
 	if p.wall_n != Vector3.ZERO:
 		# duvarda / ağaçta jutsu: duvardan geri sekip havada mühür yapar (havada atış zaten var; tırmanışta dövüş adımı işlemez)

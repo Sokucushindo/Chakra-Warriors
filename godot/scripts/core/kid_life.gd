@@ -104,6 +104,9 @@ static func look(kid: Dictionary, age: String) -> Dictionary:
 	var cl: Array = kid.get("clans", [])
 	var fem = String(kid.get("gender", "m")) == "f"
 	var lk: Dictionary
+	# 2026-12-09 Discord (23shot): "çocuklarım aile ağacına her bakışta değişiyor" — kıyafet/klan görünüşü zarla seçiliyordu:
+	# çocuğun kimliğine bağlı sabit tohum (aynı çocuk, aynı yaşta hep aynı görünür)
+	seed(hash("kid_" + str(kid.get("id", kid.get("name", ""))) + "_" + str(kid.get("born", "")) + "_" + age))
 	if age == "child":
 		lk = CharacterModel.default_look()
 		lk.merge(Outfits.roll("kid", Progress.home()), true)
@@ -111,6 +114,7 @@ static func look(kid: Dictionary, age: String) -> Dictionary:
 			lk["face_paint"] = CharacterModel.CLAN_FACE_PAINT[String(cl[0])]
 	else:
 		lk = ClanWorld.clan_look(String(cl[0]) if not cl.is_empty() else "", "genin", Progress.home(), fem, age)
+	randomize()
 	lk.merge(Friends._look_raw(kid), true)
 	lk["age"] = age
 	lk["keep_hair"] = true

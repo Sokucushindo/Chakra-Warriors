@@ -103,6 +103,10 @@ static func on_struck(v: Node) -> void:
 func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin kendisi (Kidnap işaretler)
 	if not is_instance_valid(v):
 		return null
+	# köyün jinchūriki'si (kaçak alarmı, saldırı): sıradan köy ninjası olarak değil, canavarıyla gerçek jinchūriki olarak dövüşür
+	# (2026-12-09 kullanıcı: "kaçakken jinchūriki'lere saldıramıyorsun"; alarm onu canavarsız düşmana çeviriyordu)
+	if v.has_meta("jinchuriki_of"):
+		return TailedBeasts.attack_host(v)
 	var at: Vector3 = v.global_position
 	var comps: Array = [] if alarm else _companions(v)   # birlikte gezenler (sohbet eşi, takım lideri / üyeleri) savaşa katılır
 	if not alarm and _village_at(at) != "":
@@ -271,15 +275,20 @@ func betray(node: Node, fid: String) -> void:
 
 
 ## Göz çalma (Eyes._steal çağırır): kurban köylüyse suç
-static func on_eyes_taken(f: Node) -> void:
+## what: "eyes" göz, "cells" Senju hücresi, "body" Pein bedeni (2026-12-09 kullanıcı: Pein bedeni saplayınca hep
+## "gözlerini çaldın" bildirimi çıkıyordu — suç aynı, yazı yapılan işe göre)
+static func on_eyes_taken(f: Node, what := "eyes") -> void:
 	var c = inst()
 	if c == null:
 		return
+	var txt: Array = {"eyes": ["Bir köy ninjasının gözlerini çaldın", "Gözlerini çaldın"],
+		"cells": ["Bir köy ninjasının bedeninden Senju hücresi aldın", "Bedeninden Senju hücresi aldın"],
+		"body": ["Bir köy ninjasının cesedine kara alıcı sapladın", "Cesedini Pein bedeni yaptın"]}.get(what, ["Bir köy ninjasının gözlerini çaldın", "Gözlerini çaldın"])
 	for vc in c.victims:
 		if vc["node"] == f:
-			commit(EYES, "Bir köy ninjasının gözlerini çaldın", f.global_position)
+			commit(EYES, String(txt[0]), f.global_position)
 			if String(vc["fid"]) != "":
-				LazyFx.g("Friends").log_event(LazyFx.g("Friends").all()[vc["fid"]], "Gözlerini çaldın")
+				LazyFx.g("Friends").log_event(LazyFx.g("Friends").all()[vc["fid"]], String(txt[1]))
 			return
 
 

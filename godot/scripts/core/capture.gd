@@ -895,8 +895,8 @@ static func _die(why: String) -> void:
 	var pr: Dictionary = Game.profile
 	var old_name := String(pr.get("name", ""))
 	D()["in"] = false
-	var heir_id: String = Legacy.heir()
-	if heir_id != "":
+	# çocuk / torun varsa yol ona geçer: kime geçeceğini oyuncu seçer
+	var go_heir = func(heir_id: String):
 		var pass_on = func():
 			if Interiors.inst and Interiors.inst.inside != "":
 				Interiors.inst.abort()
@@ -906,6 +906,28 @@ static func _die(why: String) -> void:
 			Game.player.respawn(pos2)
 			Hud.banner(L().t("YENİ NESİL"), L().t("%s %s. Yolu çocuğunda sürüyor.") % [old_name, L().t(why)], Color(1.0, 0.85, 0.45))
 		DeathScene.start(pass_on, func(): Hud.banner(L().t("ÖLDÜN"), L().t("%s %s.") % [old_name, L().t(why)], Color(0.9, 0.3, 0.3)))
+	if Legacy.choose_heir(L().t("%s %s.") % [old_name, L().t(why)], go_heir):
+		return
+	# 2026-12-09 kullanıcı: "kaçakken hapiste save silme çok abartı, kaldır". Kalıcı ölüm yalnız Ironman seçene; diğerlerinde
+	# gardiyanlar ölü sandıkları bedeni hapishanenin dışına atar, karakter normal ölümdeki gibi kendine gelir (kayıt silinmez)
+	if not bool(pr.get("ironman", false)):
+		var vid0 := String(D().get("vid", "konoha"))
+		var dumped = func():
+			var d := D()
+			d["in"] = false
+			for k in ["day", "fails", "solitary"]:
+				d.erase(k)
+			if Interiors.inst and Interiors.inst.inside != "":
+				Interiors.inst.abort()
+			_free_guards()
+			_ui_free()
+			restore()
+			var pos2: Vector3 = Orgs.hideout_spawn() if Orgs.is_rogue() else Progress._hospital_pos()
+			Game.player.apply_profile_stats()
+			Game.player.respawn(pos2)
+			Hud.banner(L().t("HAYATTA KALDIN"), L().t("Gardiyanlar seni ölü sanıp %s dışına attı. Güçlükle kendine geldin.") % L().t("Hōzuki-jō'nun" if vid0 == "hozuki" else "hapishanenin"), Color(0.85, 0.75, 0.55))
+			Game.save_game()
+		DeathScene.start(dumped, func(): Hud.banner(L().t("BAYILDIN"), L().t("%s %s...") % [old_name, L().t(why)], Color(0.9, 0.3, 0.3)))
 		return
 	var slot_i := int(pr.get("slot", 1))
 	var over = func():

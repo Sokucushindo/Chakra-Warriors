@@ -189,6 +189,10 @@ static func _beast_row(main: Node, id: String, where: String, active: bool) -> C
 		h.add_child(LazyFx.g("UI").button("İçime aktar", func():
 			TailedBeasts.transfer_from_jar(id)
 			ninja_menu(main, "beasts"), 200, "seal"))
+		if Progress.has_eye("mangekyo"):
+			h.add_child(LazyFx.g("UI").button("Mangekyō'ya aktar", func():
+				if TailedBeasts.jar_to_ms(id):
+					ninja_menu(main, "beasts"), 220, "eye"))
 	if where == "jar" or where == "ms":
 		h.add_child(LazyFx.g("UI").button("Serbest bırak", func():
 			var nm := String(inf.get("name", id)).split(" — ")[0]
@@ -379,16 +383,27 @@ static func _paths_panel(main: Node, outer: Control) -> void:
 		wids.append(sid)
 	for path in SP.PATHS:
 		var pth: String = path
-		var idx = maxi(0, ids.find(SP.slot_id(pth)))
-		var row = _arrow_row(String(SP.NAMES[pth]), labels, idx, func(i: int):
-			var id: int = ids[i]
-			var clash = false
+		# 2026-12-09 kullanıcı: "beden seçerken üstünden geçince diğer yoldaki beden kayboluyor". Her yolun seçicisinde yalnız
+		# boştaki bedenler + bu yolun kendi bedeni: başka yola atanmış beden listede yok (◀ ▶ ile gezerken yerinden sökülmez)
+		var pl_labels: Array = []
+		var pl_ids: Array = []
+		for k in ids.size():
+			var bid: int = ids[k]
+			var taken := false
 			for q in SP.PATHS:
-				if q != pth and id != 0 and SP.slot_id(q) == id:
-					clash = true
-			SP.assign(pth, id)
-			if clash:   # beden başka yoldan alındı: o satır da güncellensin
-				ninja_menu(main, "eyes"))
+				if q != pth and bid != 0 and SP.slot_id(q) == bid:
+					taken = true
+			if not taken:
+				pl_labels.append(labels[k])
+				pl_ids.append(bid)
+		var idx = maxi(0, pl_ids.find(SP.slot_id(pth)))
+		var row = _arrow_row(String(SP.NAMES[pth]), pl_labels, idx, func(i: int):
+			var nid := int(pl_ids[i])
+			for q in SP.PATHS:
+				if q != pth and nid != 0 and SP.slot_id(q) == nid:
+					ninja_menu(main, "eyes")   # liste eskimiş (beden az önce başka yola verildi): sökme, satırları tazele
+					return
+			SP.assign(pth, nid))
 		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		row.custom_minimum_size = Vector2(680, 0)
 		v.add_child(row)
@@ -2661,6 +2676,11 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 		var kind = String(it.get("kind", "misc"))
 		if _inv_filter in ["all", kind]:
 			entries.append({"type": "item", "id": id, "name": it["name"], "count": int(inv[id]), "kind": kind, "desc": it.get("desc", ""), "unlimited": LazyFx.g("Stats").unlimited(id)})
+	# Senju hücresi kavanozu (Eyes._take_cells): envanterde görünsün, ne işe yaradığı yazsın (2026-12-09 kullanıcı)
+	var jar := int(pr.get("flags", {}).get("senju_jar", 0))
+	if jar > 0 and _inv_filter == "all":
+		entries.append({"type": "item", "id": "senju_hucresi", "name": "Senju Hücresi", "count": jar, "kind": "senju",
+			"desc": "Bir Senju'nun bedeninden alınmış doku (Hashirama'nın kanı). Nakledilirse: Mokuton (Ahşap) uyanır, yaralar hızla kapanır ve Ebedi Mangekyō taşıyan göz zamanla Rinnegan'a dönüşebilir. Nakil Gözler sekmesinden, takımındaki tıbbi ninjadan ya da Kara Cerrah'tan yapılır; beden dokuyu reddedebilir (canın yarısı gider, doku ölür)."})
 	if _inv_filter in ["all", "gear"]:
 		LazyFx.g("Gear").ensure(pr)
 		var counts = {}
@@ -2749,6 +2769,8 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 								pr["throw_sel"] = t
 								break
 				ninja_menu(main, "inv"), 380, "swap"))
+		elif sel["kind"] == "senju":
+			dv.add_child(LazyFx.g("UI").primary("Nakil (Gözler sekmesi)", func(): ninja_menu(main, "eyes"), 380, "eye"))
 		elif sel["kind"] == "use":
 			dv.add_child(LazyFx.g("UI").primary("Kullan", func():
 				main.use_item(sel["id"])
