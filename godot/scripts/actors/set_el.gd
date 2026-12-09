@@ -796,7 +796,7 @@ static func _prune_old(keep: String) -> void:
 		if d1 == null:
 			continue
 		for fn in d1.get_files():
-			if fn.begins_with("t7_") and not FileAccess.file_exists(root + "/" + keep + "/" + fn):
+			if fn.begins_with("t8_") and not FileAccess.file_exists(root + "/" + keep + "/" + fn):
 				DirAccess.rename_absolute(root + "/" + sub + "/" + fn, root + "/" + keep + "/" + fn)
 	for sub in da.get_directories():
 		if sub == keep:
@@ -991,10 +991,10 @@ static func _hide_hands(m) -> void:
 
 static func _disk_path(sid: String, gender: String) -> String:
 	if OS.get_environment("EL_PREBAKE") != "":   # derleme öncesi pişirme (tests/el_prebake.gd): build.py buradan data/el'e kopyalar
-		return "user://el_prebake/t7_%s_%s.res" % [sid, gender]
+		return "user://el_prebake/t8_%s_%s.res" % [sid, gender]
 	if not (OS.has_feature("template") or OS.get_environment("EL_CACHE") != ""):
 		return ""
-	return "user://el_kiyafet/%s/t7_%s_%s.res" % [_el_dir(), sid, gender]   # t2: sabit tenle kurulmuş kayıt (eski kayıtlar ilk kuranın tenini taşır)
+	return "user://el_kiyafet/%s/t8_%s_%s.res" % [_el_dir(), sid, gender]   # t2: sabit tenle kurulmuş kayıt (eski kayıtlar ilk kuranın tenini taşır)
 
 
 static func has(sid) -> bool:
@@ -1031,7 +1031,7 @@ static func build(m, sid: String, g: Dictionary) -> void:
 	var disk := _disk_path(sid, str(m.look.get("gender", "m")))
 	# pakette pişmiş kıyafet (build.py her derlemede bütün setleri kurup data/el'e koyar): oyunda hiç kurulmaz
 	# (2026-12-02: ilk kurulum set başına 200-750 ms donma; kullanıcı "boyut önemli değil, performans")
-	var pk := "res://data/el/t7_%s_%s.res" % [sid, str(m.look.get("gender", "m"))]
+	var pk := "res://data/el/t8_%s_%s.res" % [sid, str(m.look.get("gender", "m"))]
 	if OS.get_environment("EL_FRESH") != "":   # test: kodu değişen seti önbelleksiz kur
 		_cache.erase(key)
 		disk = ""
@@ -1078,7 +1078,7 @@ static func build(m, sid: String, g: Dictionary) -> void:
 			for p in _pl():
 				if sid in p.DONE:
 					p.recipe(k, sid)
-	if OS.get_environment("NOSLIM") == "":
+	if OS.get_environment("SLIM") != "":
 		_slim_torso(m, c)
 	var bare_sh := _drop_keep_skin(m)
 	var pal := _palette(m._sk["oc"], CANON_SKIN)

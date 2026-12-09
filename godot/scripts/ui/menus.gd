@@ -2587,6 +2587,23 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	var tline = LazyFx.g("UI").brush_line(150)
 	tline.position = Vector2(146, 70)
 	bg.add_child(tline)
+	# oyun içi saat (2026-12-09 Discord: menünün üstüne saat): başlık çizgisinin altında, menü açıkken de işler
+	var clk = LazyFx.g("UI").label("", 17, LazyFx.g("UI").TEXT.darkened(0.1), HORIZONTAL_ALIGNMENT_LEFT)
+	clk.position = Vector2(150, 74)
+	bg.add_child(clk)
+	var clk_set := func():
+		if Game.world == null or not is_instance_valid(clk):
+			return
+		var tod: float = float(Game.world.env.time_of_day)
+		var night: bool = tod < 0.24 or tod > 0.78
+		clk.text = "🕒 %02d:%02d  •  %s" % [int(tod * 24.0), int(fmod(tod * 1440.0, 60.0)), LazyFx.g("Lang").t("Gece" if night else "Gündüz")]
+	clk_set.call()
+	var clk_t := Timer.new()
+	clk_t.wait_time = 1.0
+	clk_t.process_mode = Node.PROCESS_MODE_ALWAYS
+	clk_t.timeout.connect(clk_set)
+	clk.add_child(clk_t)
+	clk_t.autostart = true
 	var info = LazyFx.g("UI").hbox(18)
 	info.anchor_left = 1.0; info.anchor_right = 1.0
 	info.offset_left = -720; info.offset_right = -110; info.offset_top = 36

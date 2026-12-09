@@ -65,9 +65,12 @@ static func foreign_line(v: Node) -> String:
 static func feared_by(v: Node) -> bool:
 	if pr().is_empty() or v.get("interior"):
 		return false
+	var vid: String = LazyFx.g("VillageFall").vid_at(v.global_position, 1.1)
+	# kendi köyünde Kage'ysen ya da köy seni seviyorsa (itibar) eski suçların yüzünden kimse kaçmaz
+	if vid != "" and vid == Progress.home() and not Orgs.is_rogue() and (Kage.is_kage() or Missions.rep(vid) >= 1000):
+		return false
 	if infamy() >= 55:
 		return true
-	var vid: String = LazyFx.g("VillageFall").vid_at(v.global_position, 1.1)
 	return vid != "" and vid != Progress.home() and fame() >= 50 and LazyFx.g("WorldRelations").at_war(vid, Progress.home())
 
 

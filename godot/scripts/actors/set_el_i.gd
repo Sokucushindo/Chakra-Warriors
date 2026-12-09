@@ -516,7 +516,6 @@ static func _lt(k, l: Dictionary, addf: Callable, colf: Callable, s0 := 0.0, s1 
 		for i in seg:
 			var a := TAU * i / seg - PI
 			var ad := float(addf.call(s, a))
-			ad -= (0.35 if l.get("leg", false) else 0.55 * smoothstep(0.02, 0.2, s)) * clampf(ad, 0.0, 0.03)   # 2026-12-09 kullanıcı: kollar "sumocu kolu"; ölçüm üst kol 1.3-1.9x beden -> kumaşın ilk 3 cm kalınlığı inceltildi (geniş yenler geniş kalır)
 			var r := maxf(0.006, (_lr(l, s) + ad) * (float(e[3]) if e.size() > 3 else 1.0) + float(e[1]))
 			ro.append(c + ri * sin(a) * r + fw * cos(a) * r)
 		rows.append(ro)
