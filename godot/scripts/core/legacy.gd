@@ -114,7 +114,7 @@ static func fallen(h: String) -> void:
 	var kid_years = Aging.person_years(Friends.all()[h])
 	var was_kage = Kage.is_kage()
 	var home = Progress.home()
-	var was_iron := bool(p.get("ironman", false))   # kalıcı ölüm oyuncunun seçimi: mirasla kendiliğinden açılmaz (hapiste ölüm mirası)
+	var was_iron := bool(p.get("ironman", false))   # 2026-12-09 kullanıcı: mirasçı kendiliğinden Ironman olmaz; oyuncu ne seçtiyse o sürer
 	var me_id = Legacy.inherit(h)
 	var me: Dictionary = Friends.all()[me_id]
 	Aging.set_years(me, float(yrs))

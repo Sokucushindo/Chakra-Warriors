@@ -908,27 +908,7 @@ static func _die(why: String) -> void:
 		DeathScene.start(pass_on, func(): Hud.banner(L().t("ÖLDÜN"), L().t("%s %s.") % [old_name, L().t(why)], Color(0.9, 0.3, 0.3)))
 	if Legacy.choose_heir(L().t("%s %s.") % [old_name, L().t(why)], go_heir):
 		return
-	# 2026-12-09 kullanıcı: "kaçakken hapiste save silme çok abartı, kaldır". Kalıcı ölüm yalnız Ironman seçene; diğerlerinde
-	# gardiyanlar ölü sandıkları bedeni hapishanenin dışına atar, karakter normal ölümdeki gibi kendine gelir (kayıt silinmez)
-	if not bool(pr.get("ironman", false)):
-		var vid0 := String(D().get("vid", "konoha"))
-		var dumped = func():
-			var d := D()
-			d["in"] = false
-			for k in ["day", "fails", "solitary"]:
-				d.erase(k)
-			if Interiors.inst and Interiors.inst.inside != "":
-				Interiors.inst.abort()
-			_free_guards()
-			_ui_free()
-			restore()
-			var pos2: Vector3 = Orgs.hideout_spawn() if Orgs.is_rogue() else Progress._hospital_pos()
-			Game.player.apply_profile_stats()
-			Game.player.respawn(pos2)
-			Hud.banner(L().t("HAYATTA KALDIN"), L().t("Gardiyanlar seni ölü sanıp %s dışına attı. Güçlükle kendine geldin.") % L().t("Hōzuki-jō'nun" if vid0 == "hozuki" else "hapishanenin"), Color(0.85, 0.75, 0.55))
-			Game.save_game()
-		DeathScene.start(dumped, func(): Hud.banner(L().t("BAYILDIN"), L().t("%s %s...") % [old_name, L().t(why)], Color(0.9, 0.3, 0.3)))
-		return
+	# mirasçı yoksa hapiste ölüm kalıcıdır: kayıt silinir (2026-12-09 kullanıcı: "çocuk yoksa yine sil, yoksa hapsin anlamı ne")
 	var slot_i := int(pr.get("slot", 1))
 	var over = func():
 		var mn = Game.get_tree().current_scene
