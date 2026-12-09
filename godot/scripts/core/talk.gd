@@ -573,7 +573,7 @@ static func rogue_hello(f: Dictionary) -> String:
 		if RogueJobs.trail() >= 50.0:
 			c.append("İzlerin sıcak. İz sürücüler kokunu almış; sığınağa dolanarak git.")
 		if bounty >= 2000:
-			c.append("Başındaki ödül %d Ryō olmuş. Benimkinden fazla; kıskandım desem yeridir." % bounty)
+			c.append(Lang.t("Başındaki ödül %d Ryō olmuş. Benimkinden fazla; kıskandım desem yeridir.") % bounty)   # şablon önce çevrilir: "Ad... cümle" birleşimi iki cümleli şablonu eşleyemiyordu
 		match RogueHut.state():
 			"ok":
 				c.append("Barakanı gördüm. Dumanı uzaktan seçiliyor; ocağı gece yakma.")

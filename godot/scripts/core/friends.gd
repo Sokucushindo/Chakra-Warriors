@@ -2321,7 +2321,9 @@ static func begin_activity(id: String, kind: String) -> void:
 	# takımdaki (seninle yürüyen) aynı dost: etkinlik süresince gizlenir — yoksa aynı kişi iki tane görünüyordu (sake/yemek)
 	var mates: Array = []
 	for n in me.get_tree().get_nodes_in_group("fighters"):
-		if n != comp and n.has_meta("teammate") and bool(n.get_meta("teammate")) and String(n.get_meta("friend_id", "")) == id and n.visible:
+		# 2026-12-09 kullanıcı: "karakter iki tane oluyor, biri de saldırıyor" — dost dünyada dövüşçü olarak da durabiliyor (kaçak dost,
+		# sığınak / yol): yalnız takımdaki değil, aynı dostun her dövüşçü bedeni etkinlik süresince gizlenir
+		if n != comp and String(n.get_meta("friend_id", "")) == id and n.visible:
 			n.visible = false
 			n.set_physics_process(false)
 			n.set_process(false)
@@ -2331,7 +2333,7 @@ static func begin_activity(id: String, kind: String) -> void:
 	Game.profile["waypoint"] = [dest["pos"].x, dest["pos"].y, dest["pos"].z, "%s ile: %s" % [f["name"], lbl]]
 	Game.profile["track"] = "waypoint"
 	var lines = {"meal": "Acıktım zaten! %s'e gidelim, yol boyu anlatırım." % lbl, "train": "Antrenman alanına mı? Hadi, ısınarak gidelim!",
-		"walk": "Gece yürüyüşü... Peki. Seyir yerine çıkalım mı?", "date": "Randevu mu? ...Tamam. %s olsun." % lbl}
+		"walk": "Gece yürüyüşü... Peki. Kimsenin olmadığı bir yere gidelim." if Orgs.is_rogue() else "Gece yürüyüşü... Peki. Seyir yerine çıkalım mı?", "date": "Randevu mu? ...Tamam. %s olsun." % lbl}
 	comp.say(String(lines.get(kind, "Hadi gidelim!")), 3.5)
 	Hud.msg("%s seninle geliyor — %s (haritada işaretli)" % [f["name"], lbl], Color(0.6, 1.0, 0.75))
 
@@ -2375,10 +2377,21 @@ func _dest_for(kind: String) -> Dictionary:
 				var tp = Exams.find_point(["training"])
 				best = {"pos": tp, "type": "train", "name": "Antrenman Alanı"}
 		"walk":
-			var lp = Exams.find_point(["lookout"])
-			if lp.distance_to(pp) > 900.0:
-				lp = Exams.find_point(["training"])
-			best = {"pos": lp, "type": "walk", "name": "Seyir yeri"}
+			if Orgs.is_rogue():
+				# 2026-12-09 kullanıcı: "rogue iken moonlight yürüyüşü şehre atıyor" — kaçağın köy seyir yeri yok (köye girerse
+				# muhafızlar saldırır): bulunduğun yerin yakınında ıssız bir açıklığa yürünür
+				if Interiors.inst and Interiors.inst.inside != "" and not Interiors.inst.door.is_empty():   # içerideysen (sığınak) hedef kapının dışına göre
+					pp = Interiors.inst.door.get("out", Interiors.inst.door["pos"])
+				var wq: Vector3 = Missions.open_ground(pp + Game.player.face_dir() * 45.0, 25.0)
+				if Vector2(wq.x - pp.x, wq.z - pp.z).length() > 120.0:   # açıklık araması çok uzağa düştü (yapıların arasındaysan): yakında kal
+					wq = pp + Game.player.face_dir() * 35.0
+				wq.y = Game.ground_height(wq.x, wq.z)
+				best = {"pos": wq, "type": "walk", "name": "Issız açıklık"}
+			else:
+				var lp = Exams.find_point(["lookout"])
+				if lp.distance_to(pp) > 900.0:
+					lp = Exams.find_point(["training"])
+				best = {"pos": lp, "type": "walk", "name": "Seyir yeri"}
 	return best
 
 
@@ -2515,7 +2528,7 @@ func _act_arrive() -> void:
 			n.goal = n.global_position
 			n.wait = 20.0
 			Game.player.input_locked = 9.0
-			var seq2 = [[0.5, "Buradan köy bambaşka görünüyor..."], [3.6, "Yıldızlara bak. Çocukken onları sayardım."], [6.8, "Seninle yürümek iyi geldi."]]
+			var seq2 = [[0.5, "Buradan gece bambaşka görünüyor..." if Orgs.is_rogue() else "Buradan köy bambaşka görünüyor..."], [3.6, "Yıldızlara bak. Çocukken onları sayardım."], [6.8, "Seninle yürümek iyi geldi."]]
 			for s in seq2:
 				var txt2 = String(s[1])
 				get_tree().create_timer(float(s[0])).timeout.connect(func():
@@ -2600,7 +2613,7 @@ func _act_end(msg: String) -> void:
 		orig.add_to_group("talkers")
 	for m in act.get("mates", []):   # takımdaki dost yeniden yanında
 		if is_instance_valid(m):
-			if Game.player:
+			if Game.player and m.has_meta("teammate") and bool(m.get_meta("teammate")):
 				m.global_position = Game.player.global_position + Vector3(1.5, 0, 1.5)
 			m.visible = true
 			m.set_physics_process(true)

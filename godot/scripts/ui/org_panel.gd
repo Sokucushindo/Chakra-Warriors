@@ -110,6 +110,10 @@ static func _tab_forma(v: VBoxContainer) -> void:
 				if cols[k][1] != null and hx != "" and (cols[k][1] as Color).to_html(false) == hx:
 					_fc[i] = k
 	AP()._title(v, "FORMA", "Örgütün tek kıyafeti: bütün üyeler bunu giyer, sen de giyebilirsin.")
+	if sets.is_empty():   # yalnız sahip olduğun setler forma olabilir
+		v.add_child(UI.label(L().t("Forma yapabileceğin bir kıyafetin yok. Önce bir kıyafet seti edin: forma olarak yalnız sahip olduğun setler seçilebilir."), 18, UI.MUTED))
+		return
+	_fs = clampi(_fs, 0, sets.size() - 1)
 	var sid := String(sets[_fs])
 	var pick := {"set": sid, "c1": PO()._hex(cols[_fc[0]][1]), "c2": PO()._hex(cols[_fc[1]][1])}
 	var h = UI.hbox(30)

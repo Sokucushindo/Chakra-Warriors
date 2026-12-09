@@ -930,6 +930,7 @@ static func set_toon() -> ShaderMaterial:
 
 ## Omuz üstü dolgu rengi: kıyafetin bel üstünde en çok görülen rengi (boyalıysa boya) koyulaştırılmış = giysinin içi
 static var _inside_mat: ShaderMaterial
+static var _mask_tex := {}   # set mesh kimliği → omuz örtü ızgarası dokusu
 static func _keep_fill(m, mesh: Mesh, mi: MeshInstance3D = null) -> void:
 	var col := Color(0.15, 0.15, 0.17)
 	var ud: Array = _pal_ud(mesh, mesh.get_meta("skin0", CANON_SKIN))
@@ -959,15 +960,115 @@ static func _keep_fill(m, mesh: Mesh, mi: MeshInstance3D = null) -> void:
 					kcol = cnt[kk][1]
 		mesh.set_meta("keep_c", kcol if kcol != null else col)
 	col = mesh.get_meta("keep_c")
+	# omuz üstünde kumaşın gerçekten örttüğü yer (üstten bakış ızgarası, 1 cm, 64 x 32): dolgu rengi yalnız kumaşın altına sürülür.
+	# Askılı / boyundan bağlı / tek omuzlu / sırtı açık sette açıkta kalan omuz ve sırt ten kalır (eskiden bütün omuz üstü ve sırt
+	# kumaş rengine boyanıyordu: "omuzda gri yama"). Aynı ızgaradan dolgu rengi: omuzda en üstte görünen kumaşın en sık rengi.
+	if not mesh.has_meta("keep_grid"):
+		var grid := PackedByteArray()
+		grid.resize(64 * 32)
+		var ua2: Vector3 = m._bp("LeftUpperArm")
+		var arr2: Array = MeshArr.get_arrays(mesh, 0)
+		if arr2.size() > Mesh.ARRAY_INDEX and arr2[Mesh.ARRAY_COLOR] is PackedColorArray and arr2[Mesh.ARRAY_INDEX] is PackedInt32Array:
+			var vs2: PackedVector3Array = arr2[Mesh.ARRAY_VERTEX]
+			var cs2: PackedColorArray = arr2[Mesh.ARRAY_COLOR]
+			var ix: PackedInt32Array = arr2[Mesh.ARRAY_INDEX]
+			var topy := PackedFloat32Array()
+			topy.resize(64 * 32)
+			var topc := PackedColorArray()
+			topc.resize(64 * 32)
+			var acc := PackedFloat32Array()   # hücreye düşen kumaş alanı: file / dikiş / ince şerit hücreyi dolduramaz (altı ten kalır)
+			acc.resize(64 * 32)
+			# setin kendi çıplak ten yüzeyi (kolsuz setin omuzdan başlayan kolu): kumaşın ÜSTÜNDEYSE o hücre açık omuzdur, dolgu sürülmez
+			# (2026-12-10 ANBU: çıplak kolun altında kalan iç atlet "kumaş var" sayılıyor, omuz yama yama kararıyordu)
+			var sacc := PackedFloat32Array()
+			sacc.resize(64 * 32)
+			var stop := PackedFloat32Array()
+			stop.resize(64 * 32)
+			for t in range(0, ix.size(), 3):
+				var p0: Vector3 = vs2[ix[t]]
+				var p1: Vector3 = vs2[ix[t + 1]]
+				var p2: Vector3 = vs2[ix[t + 2]]
+				var cen: Vector3 = (p0 + p1 + p2) / 3.0
+				if cen.y < ua2.y - 0.045 or cen.y > ua2.y + 0.14 or absf(cen.x) >= 0.32 or absf(cen.z - ua2.z) >= 0.16:
+					continue
+				var c1: Color = cs2[ix[t]]
+				var is_sk := Vector3(c1.r - CANON_SKIN.r, c1.g - CANON_SKIN.g, c1.b - CANON_SKIN.b).length() < 0.09
+				var xa := clampi(int((minf(p0.x, minf(p1.x, p2.x)) + 0.32) * 100.0), 0, 63)
+				var xb := clampi(int((maxf(p0.x, maxf(p1.x, p2.x)) + 0.32) * 100.0), 0, 63)
+				var za := clampi(int((minf(p0.z, minf(p1.z, p2.z)) - ua2.z + 0.16) * 100.0), 0, 31)
+				var zb := clampi(int((maxf(p0.z, maxf(p1.z, p2.z)) - ua2.z + 0.16) * 100.0), 0, 31)
+				if xb - xa > 6 or zb - za > 6:   # dev üçgen (pelerin levhası): kutusu fazla taşar, atla
+					continue
+				# üçgen hücrelere gerçek izdüşümüyle dağıtılır (eskiden kutusunun bütün hücrelerine: eğik üçgen kumaşın kenarından
+				# birkaç cm dışarı "örtü" taşırıyor, kol oyuğunun dışındaki çıplak omuz kararıyordu)
+				var a3 := (p1 - p0).cross(p2 - p0).length() * 0.5
+				var a2 := absf((p1.x - p0.x) * (p2.z - p0.z) - (p2.x - p0.x) * (p1.z - p0.z)) * 0.5
+				var ar := 0.0001 * clampf(a3 / maxf(a2, 0.000001), 1.0, 3.0)
+				var hit := false
+				for pass_i in 2:
+					if pass_i == 1:
+						if hit:
+							break
+						xa = clampi(int((cen.x + 0.32) * 100.0), 0, 63); xb = xa
+						za = clampi(int((cen.z - ua2.z + 0.16) * 100.0), 0, 31); zb = za
+						ar = a3
+					for gx in range(xa, xb + 1):
+						for gz in range(za, zb + 1):
+							if pass_i == 0:
+								var qx := (float(gx) + 0.5) * 0.01 - 0.32
+								var qz := (float(gz) + 0.5) * 0.01 - 0.16 + ua2.z
+								var d0 := (p1.x - p0.x) * (qz - p0.z) - (p1.z - p0.z) * (qx - p0.x)
+								var d1 := (p2.x - p1.x) * (qz - p1.z) - (p2.z - p1.z) * (qx - p1.x)
+								var d2 := (p0.x - p2.x) * (qz - p2.z) - (p0.z - p2.z) * (qx - p2.x)
+								if not ((d0 >= 0.0 and d1 >= 0.0 and d2 >= 0.0) or (d0 <= 0.0 and d1 <= 0.0 and d2 <= 0.0)):
+									continue
+								hit = true
+							var gi := gz * 64 + gx
+							if is_sk:
+								if sacc[gi] == 0.0 or cen.y > stop[gi]:
+									stop[gi] = cen.y
+								sacc[gi] += ar
+								continue
+							if acc[gi] == 0.0 or cen.y > topy[gi]:
+								topy[gi] = cen.y
+								topc[gi] = c1
+							acc[gi] += ar
+			for gi3 in 64 * 32:
+				grid[gi3] = 255 if acc[gi3] >= 0.00006 and not (sacc[gi3] >= 0.00006 and stop[gi3] > topy[gi3] + 0.003) else 0
+			var vote := {}
+			for gi2 in 64 * 32:
+				if grid[gi2] != 0:
+					var k2 := topc[gi2].to_html(false).substr(0, 5)
+					vote[k2] = [int(vote.get(k2, [0])[0]) + 1, topc[gi2]]
+			var bestv := 0
+			for k2 in vote:
+				if int(vote[k2][0]) > bestv:
+					bestv = int(vote[k2][0])
+					mesh.set_meta("keep_c2", vote[k2][1])
+		mesh.set_meta("keep_grid", grid)
+		mesh.set_meta("keep_gz", ua2.z)
+	var mkey := mesh.get_instance_id()
+	if not _mask_tex.has(mkey):
+		var gimg := Image.create_from_data(64, 32, false, Image.FORMAT_R8, mesh.get_meta("keep_grid"))
+		_mask_tex[mkey] = ImageTexture.create_from_image(gimg)
+	if mesh.has_meta("keep_c2"):
+		col = mesh.get_meta("keep_c2")
 	var dye: Array = m.look.get("set_dye", [])
 	if dye.size() > 0 and String(dye[0]) != "":
 		col = Color.html(String(dye[0]))
-	col = col.darkened(0.3)   # kumaşın devamı gibi okunsun (koyu dolgu "kesik" görünüyordu)
+	col = col.darkened(0.5)   # kumaşın devamı gibi okunsun (koyu dolgu "kesik" görünüyordu)
 	var bare_sh: bool = mesh.get_meta("bare_sh2", false)
 	var kc := Vector3(-1, -1, -1) if bare_sh else Vector3(col.r, col.g, col.b)
+	if OS.get_environment("DBG_COV") != "":
+		print("KCOL ", col, " c2=", mesh.get_meta("keep_c2", null), " c=", mesh.get_meta("keep_c", null), " dye=", dye, " bare=", bare_sh)
+	if OS.get_environment("DBG_KC") != "" and not bare_sh:   # ölçüm: dolgu macenta
+		kc = Vector3(1, 0, 1)
 	for mt in m.materials:
 		mt.set_shader_parameter("keep_col", kc)
 		mt.set_shader_parameter("keep_pull", 0.012)
+		mt.set_shader_parameter("keep_mask", _mask_tex[mkey])
+		mt.set_shader_parameter("keep_mz", float(mesh.get_meta("keep_gz", 0.0)))
+		mt.set_shader_parameter("keep_pull2", 0.0 if bare_sh else (float(OS.get_environment("KP2")) if OS.get_environment("KP2") != "" else 0.04))
 		var ua: Vector3 = m._bp("LeftUpperArm")
 		mt.set_shader_parameter("bare_arm", Vector3(absf(ua.x) + 0.005, ua.y - 0.12, absf(m._bp("LeftHand").x) - 0.03) if bare_sh else Vector3(99.0, 0.0, 0.0))
 	# kumaşın iç yüzü (tek yüzlü kumaşın içinden gök görünüyordu: "omuzlar aralıklı")
@@ -1099,7 +1200,7 @@ static func build(m, sid: String, g: Dictionary) -> void:
 	if disk != "":   # bir kez kurulan kıyafet diske: sonraki açılışlarda kurulum takılması olmaz
 		(made.mesh as ArrayMesh).set_meta("dg", c["dg"])
 		DirAccess.make_dir_recursive_absolute(disk.get_base_dir())
-		ResourceSaver.save(made.mesh, disk)
+		ResourceSaver.save(made.mesh, disk, ResourceSaver.FLAG_COMPRESS)   # kayıpsız sıkıştırma: dosya ~%60 küçük, aynı model
 	A._dangles(m, c["dg"])
 	m.dyn_set_cloth(made)
 

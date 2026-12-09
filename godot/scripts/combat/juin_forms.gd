@@ -248,3 +248,25 @@ static func build(c: Node3D, form: String, skin: Color) -> Dictionary:
 					tw.tween_property(arm, "grow", 1.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 					res["nodes"].append(ba)
 	return res
+
+
+## Lanetli Mühür II açıklaması oyuncunun KENDİ biçimini anlatır (2026-12-10 oyuncu: "kanatlanırsın yazıyor ama bana örümcek geldi").
+## Biçim tekniği öğrenince belli olur (eskiden ilk açışta); öğrenmeden önce açıklama hangi biçimlerin çıkabileceğini söyler.
+static func desc_sync() -> void:
+	var e = Data.jutsu.get("juin_ni_no_dankai")
+	if not (e is Dictionary):
+		return
+	var T = LazyFx.g("Lang")
+	var pr: Dictionary = Game.profile
+	var known: bool = not pr.is_empty() and ("juin_ni_no_dankai" in pr.get("learned", []) or pr.has("juin_form"))
+	if known and not pr.has("juin_form"):
+		pr["juin_form"] = ["kanat", "boynuz", "kaya", "orumcek"].pick_random()
+	var txt := ""
+	if known and PathJutsu.JUIN_FORMS.has(String(pr["juin_form"])):
+		var F: Dictionary = PathJutsu.JUIN_FORMS[String(pr["juin_form"])]
+		txt = T.t("Ten rengin değişir ve mührün kendi biçiminde uyanır — %s. %s. Güç ve hız patlar; can her saniye hızla erir.") % [T.t(String(F["name"])), T.t(String(F["desc"]))]
+	else:
+		txt = T.t("Ten rengin değişir ve mührün kendi biçiminde uyanır: kanat, boynuz, dev gövde ya da ek kollar (hangisi olduğu öğrenince belli olur). Güç ve hız patlar; can her saniye hızla erir.")
+	e["desc"] = txt
+	if e.get("_tr") is Dictionary:
+		e["_tr"].erase("desc")   # dil değişiminde eski kanatlı yazı geri gelmesin; apply_lang sonunda bu işlev yeniden çağrılır

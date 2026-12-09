@@ -1353,6 +1353,7 @@ static func juin_ni_no_dankai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if not Game.profile.has("juin_form"):
 			Game.profile["juin_form"] = ["kanat", "boynuz", "kaya", "orumcek"].pick_random()
 		form = String(Game.profile["juin_form"])
+		LazyFx.g("JuinForms").desc_sync()
 	else:
 		form = ["kanat", "boynuz", "kaya", "orumcek"][abs(c.get_instance_id()) % 4]
 	var F = PathJutsu.JUIN_FORMS[form]

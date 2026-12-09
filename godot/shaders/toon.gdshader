@@ -134,7 +134,10 @@ uniform float leg_cover_hem = -99.0;   // uzun dış giysinin etek ucu (dinlenme
 uniform vec3 hand_box = vec3(-99.0, 0.0, 0.0);   // elle modellenmiş kıyafet: üst y, alt y, |x| sınırı arasında beden ve eski katmanlar çizilmez
 uniform vec3 bare_arm = vec3(99.0, 0.0, 0.0);   // omzu/kolu açık sette kol derisi bedenden çizilir: |x| > x, y üstü, |x| < z (kıyafetin ten kabuğu atılır; kol inince omuzda kanat çıkmaz)
 uniform float skin_push = 0.0;   // elle kıyafet: ten renkli köşeler kameradan bu kadar geri (kumaş kenarında kumaş önde kalsın)
+uniform float keep_pull2 = 0.0;   // boyun çizgisinin altındaki gizli omuz için ek geri itme (koşuda yakanın dışına taşan omuz / ense yaması)
 uniform float keep_pull = 0.0;   // omuz üstü bedeni içeri çekme (giyinik set 12 mm: ince kumaştan taşmasın; omzu açık sette 0: ten olduğu gibi)
+uniform sampler2D keep_mask : hint_default_white, filter_linear, repeat_disable;   // omuz örtü ızgarası (üstten, 64 x 32 cm): kumaşın örttüğü yer beyaz; dolgu yalnız oraya
+uniform float keep_mz = 0.0;
 uniform vec3 keep_col = vec3(-1.0);   // elle kıyafet: açık bırakılan omuz üstü (hand_keep) ten değil kıyafetin iç rengiyle boyanır (boşluktan giysinin içi görünür)
 uniform vec4 hand_keep = vec4(99.0, 0.0, 0.0, 0.0);   // hand_box içinde gizlenmeyen bölge: y üstü, |x| altı; sırtta yalnız boyun arkası (|x| < w) çizilir, omuz sırtı gizli kalır (ince kumaştan taşmasın)
 uniform float leg_open = 0.0;   // önü açık uzun giysi: açıklıktan görünen bacağın ön yarısı silinmez
@@ -210,7 +213,7 @@ void vertex() {
 	// kumaşla üst üste geldiği yerde kumaş önde kalır (ince kumaşı delip kanat / kesik gibi çıkmaz), siluet değişmez
 	if (layer == 0 && hand_box.x > -50.0 && CUSTOM0.y > hand_box.y && abs(CUSTOM0.x) < hand_box.z && ((CUSTOM0.y > hand_keep.x && abs(CUSTOM0.x) < hand_keep.y) || (abs(CUSTOM0.x) > bare_arm.x && CUSTOM0.y > bare_arm.y))) {
 		vec3 wv0 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		VERTEX += inverse(mat3(MODEL_MATRIX)) * (normalize(wv0 - CAMERA_POSITION_WORLD) * keep_pull);
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * (normalize(wv0 - CAMERA_POSITION_WORLD) * (keep_pull + keep_pull2 * smoothstep(hand_box.x + 0.012, hand_box.x - 0.004, CUSTOM0.y) * smoothstep(0.05, 0.025, CUSTOM0.z)));
 	}
 	if (skin_push > 0.0 && distance(COLOR.rgb, vec3(0.9, 0.72, 0.58)) < 0.09) {
 		vec3 wv = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1251,7 +1254,7 @@ void fragment() {
 		c.rgb *= mix(0.45, 1.0, edge) * (1.0 - seam * 0.35) * (0.88 + 0.18 * hash(floor(vec2(col_, row))));
 	}
 	if (layer == 0 && keep_col.r >= 0.0 && hand_box.x > -50.0 && rest.y < hand_box.x && rest.y > hand_keep.x && abs(rest.x) < hand_keep.y) {
-		c.rgb = mix(c.rgb, keep_col, smoothstep(hand_box.x - 0.004, hand_box.x - 0.035, rest.y) * max(step(rest.z, 0.0), smoothstep(hand_keep.y - 0.14, hand_keep.y - 0.1, abs(rest.x))));   // ön göğüs (yaka açıklığı) ten kalır
+		c.rgb = mix(c.rgb, keep_col, smoothstep(hand_box.x - 0.002, hand_box.x - mix(0.012, 0.035, smoothstep(0.025, 0.05, rest.z)), rest.y) * max(smoothstep(0.05, 0.025, rest.z), smoothstep(hand_keep.y - 0.14, hand_keep.y - 0.1, abs(rest.x))) * smoothstep(0.35, 0.6, texture(keep_mask, vec2(rest.x / 0.64 + 0.5, (rest.z - keep_mz) / 0.32 + 0.5)).r));   // ön göğüs (yaka açıklığı) ten kalır
 	}
 	ALBEDO = mix(c.rgb, vec3(1.0), hit_flash);
 	ROUGHNESS = 0.8;

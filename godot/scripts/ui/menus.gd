@@ -316,8 +316,26 @@ static func _edo_card(main: Node, v: Control) -> void:
 		wids.append(sid)
 	for i in ET.SLOTS:
 		var si: int = i
-		var row = _arrow_row(L.t("Tabut %d") % (i + 1), labels, maxi(0, ids.find(ET.slot_id(i))), func(k: int):
-			ET.assign(si, int(ids[k]))
+		# 2026-12-10 kullanıcı: "Pein'deki gibi seçtiğin şey kayboluyor, yapboz gibi" — ◀ ▶ ile gezerken başka tabuttaki bedenin
+		# üstünden geçince o tabut boşalıyordu. Her tabutun seçicisinde yalnız boştaki bedenler + kendi bedeni (Pein ile aynı kural)
+		var sl_labels: Array = []
+		var sl_ids: Array = []
+		for k0 in ids.size():
+			var taken := false
+			for j in ET.SLOTS:
+				if j != si and int(ids[k0]) != 0 and ET.slot_id(j) == int(ids[k0]):
+					taken = true
+			if not taken:
+				sl_labels.append(labels[k0])
+				sl_ids.append(ids[k0])
+		var row = _arrow_row(L.t("Tabut %d") % (i + 1), sl_labels, maxi(0, sl_ids.find(ET.slot_id(i))), func(k: int):
+			var nid := int(sl_ids[k])
+			var free := true
+			for j in ET.SLOTS:
+				if j != si and nid != 0 and ET.slot_id(j) == nid:
+					free = false
+			if free:
+				ET.assign(si, nid)
 			ninja_menu(main, "summons"))
 		ev.add_child(row)
 		var bid: int = ET.slot_id(i)

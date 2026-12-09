@@ -58,6 +58,7 @@ func ride_cam_lift(far_lift: float, near_lift := 0.0, near_shift := Vector3.ZERO
 
 
 var cam_giant := false   # dev form: kamera küçük engellere (ağaç, ev) çarpıp canavarın içine sıçramasın
+var _leap_posed := false   # şarj çömelmesi açık mı (şarj bitince kapatılır)
 var leap_charge = -1.0     # Ctrl basılı: 0..1 şarj (Striker süper zıplaması), -1 = şarj yok
 var flip_kind := ""        # "" = öne takla; "tuck" / "lay" / "twist" = kaçış atlayışı (yöne göre geri ya da yana)
 var flip_axis := Vector3.RIGHT
@@ -113,6 +114,7 @@ var fly_vis: Node3D = null
 
 func _ready() -> void:
 	collision_layer = 2
+	LazyFx.g("JuinForms").desc_sync()
 	collision_mask = 1 | 16   # 16: iç mekân sandalye oturakları (Interiors.SEAT_LAYER; köylüler çarpmaz)
 	floor_snap_length = 0.5
 	floor_max_angle = deg_to_rad(50)
@@ -569,12 +571,21 @@ func _show_leap_ui(on: bool) -> void:
 
 func _update_leap_charge(dt: float) -> void:
 	if leap_charge < 0.0:
+		# 2026-12-10 kullanıcı: "Ctrl ile tam atlayacakken skill / vuruş yersen karakter domalmış kalıyor" — darbe yiyince dövüşe
+		# girilir, Ctrl bırakılınca şarj siliniyor ama çömelme pozu açık kalıyordu. Şarj hangi yoldan biterse bitsin poz kapanır.
+		if _leap_posed:
+			_leap_posed = false
+			_show_leap_ui(false)
+			model.overlay.set_pose("charge", 0.0)
 		return
-	if not (grounded or swimming) or input_locked > 0.0:
+	# darbe / sersemleme / dövüşe girme / tuşun bırakıldığının kaçması (pencere, sahne): şarj iptal
+	if not (grounded or swimming) or input_locked > 0.0 or in_fight() or not Input.is_action_pressed("leap"):
 		leap_charge = -1.0
+		_leap_posed = false
 		_show_leap_ui(false)
 		model.overlay.set_pose("charge", 0.0)
 		return
+	_leap_posed = true
 	leap_charge = minf(1.0, leap_charge + dt / LEAP_CHARGE_TIME)
 	_show_leap_ui(true)
 	leap_bar.value = leap_charge

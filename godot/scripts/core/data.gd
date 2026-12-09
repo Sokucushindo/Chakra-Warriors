@@ -41,6 +41,7 @@ func apply_lang() -> void:
 	for b in skills.get("branches", []):
 		if b is Dictionary:
 			_lang_entry(b, ["name"], en, false)
+	LazyFx.g("JuinForms").desc_sync()
 
 
 func _lang_entry(e: Dictionary, fields: Array, en: bool, is_jutsu: bool) -> void:

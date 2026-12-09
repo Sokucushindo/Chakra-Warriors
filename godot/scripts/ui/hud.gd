@@ -590,6 +590,8 @@ func _build_texts() -> void:
 	objective_lbl.custom_minimum_size = Vector2(346, 0)
 	ov.add_child(objective_lbl)
 	obj_progress_lbl = LazyFx.g("UI").label("", 14, LazyFx.g("UI").GOOD)
+	obj_progress_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # antrenman tarifi birkaç satır: panelden taşıp kesiliyordu
+	obj_progress_lbl.custom_minimum_size = Vector2(346, 0)
 	obj_progress_lbl.visible = false
 	ov.add_child(obj_progress_lbl)
 	game_hud.add_child(obj)

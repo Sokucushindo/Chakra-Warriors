@@ -51,14 +51,22 @@ const UNI_COLORS := [["Setin kendi rengi", null], ["Gece siyahı", Color(0.07, 0
 static var _sets: Array = []
 
 
-## Seçilebilen setler: dükkânda satılan, elle yapılmış, klana / cinsiyete bağlı olmayan setler
+## Seçilebilen setler: YALNIZ sahip olduğun setler (2026-12-09 kullanıcı: "sahip olunmayan kıyafeti organizasyon kısmından
+## giyebiliyoruz, oyunun kıyafet mantığını bozuyor"). Elle yapılmış, klana / cinsiyete bağlı olmayan setler; şu anki forma listede kalır.
 static func uniform_sets() -> Array:
-	if _sets.is_empty():
-		var G = LazyFx.g("Gear")
-		for id in G.SHOP_SETS + G.STRIKER.SHOP:
-			if not id in _sets and CharacterModel.SetEl.has(id) and G.clan_req(id) == "" and String(G.item(id).get("sex", "")) == "" and not G.REMOVED_SETS.has(id):
-				_sets.append(id)
-	return _sets
+	var G = LazyFx.g("Gear")
+	var out: Array = []
+	var cur := String(uniform().get("set", ""))
+	var ids: Array = G.owned_ids(Game.profile)
+	if cur != "":
+		ids.append(cur)
+	for id in ids:
+		if id in out or String(G.item(id).get("slot", "")) != "set":
+			continue
+		if id == cur or (CharacterModel.SetEl.has(id) and G.clan_req(id) == "" and String(G.item(id).get("sex", "")) == "" and not G.REMOVED_SETS.has(id)):
+			out.append(id)
+	out.sort()
+	return out
 
 
 static func uniform() -> Dictionary:
@@ -84,7 +92,35 @@ static func dress(lk: Dictionary, u := {}) -> Dictionary:
 
 static func set_uniform(sid: String, c1, c2) -> void:
 	D()["uni"] = {"set": sid, "c1": _hex(c1), "c2": _hex(c2)}
+	_redress_spawned()
 	Hud.msg(L().t("Örgütün forması belirlendi: %s. Üyeler bundan sonra bunu giyer.") % L().t(String(LazyFx.g("Gear").item(sid).get("name", sid))), Color(0.95, 0.8, 0.5), 6.0)
+
+
+## Forma değişince o an dünyada duran üyeler (kapı nöbetçileri dahil) yeni formayı giyer (2026-12-09 kullanıcı: "dışarıdaki
+## korumaların kıyafeti değişmiyor"): görünüş yalnız doğarken kuruluyordu
+static func _redress_spawned() -> void:
+	if not Game.player:
+		return
+	for e in Game.player.get_tree().get_nodes_in_group("fighters"):
+		if not is_instance_valid(e) or e == Game.player or not (e.get("model") is CharacterModel):
+			continue
+		var pid := String(e.get_meta("porg_guard", e.get_meta("world_person", "")))
+		if pid == "":
+			continue
+		var wp = WorldPeople.get_p(pid)
+		if not (wp is Dictionary) or not wp.get("porg", false):
+			continue
+		var lk: Dictionary = WorldPeople.look_of(wp)
+		var old: CharacterModel = e.model
+		var m := CharacterModel.new()
+		e.add_child(m)
+		m.setup(lk)
+		m.scale = old.scale
+		m.rotation = old.rotation
+		m.position = old.position
+		e.model = m
+		e.look = lk
+		old.queue_free()
 
 
 ## Oyuncu formayı giyer: setin boyalı kopyası set yuvasına (eskiden verilen örgüt forması yenisiyle değişir)

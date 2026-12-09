@@ -970,6 +970,10 @@ func hostile(a: Node, b: Node) -> bool:
 func _hostile(a: Node, b: Node) -> bool:
 	if is_instance_valid(Ceremony.cur) and (a == Game.player or b == Game.player):
 		return false   # tören sahnesi sürerken kimse oyuncuyu hedef almaz (af töreninde av ninjaları, nöbetçiler)
+	# zincire vurulmuş götürülürken (2026-12-10 oyuncu: "tutuklu gidiyorum, yine dalıyorlar"): eli kolu bağlı tutukluya kimse saldırmaz,
+	# o da kimseye; zinciri kırınca (dövüş aşaması) kural kalkar
+	if (a == Game.player or b == Game.player) and String(LazyFx.g("Capture").phase) == "transport":
+		return false
 	# öfke krizi (kontrolü kaybeden jinchūriki): canavar herkese saldırır, dostlar dahil; onlar da kendini korur
 	if (a.has_meta("berserk") or b.has_meta("berserk")) and not (a is Prey or b is Prey):
 		return a.get("hp") != null and b.get("hp") != null

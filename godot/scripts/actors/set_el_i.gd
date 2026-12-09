@@ -28,11 +28,11 @@ static func _kp(m: Vector3, y: float, p: float, pz := -1.0) -> Array:
 
 
 ## Kapalı astar: boyundan kalçaya
-static func _inner(k, b: Dictionary, colf: Callable, pad := 0.01, y1 := -99.0) -> Array:
+static func _inner(k, b: Dictionary, colf: Callable, pad := 0.01, y1 := -99.0, foldf := Callable()) -> Array:
 	var nk: Vector3 = b["nk"]
 	var ch: Vector3 = b["ch"]
 	var keys := [_kp(nk, k.N + 0.06, 0.008, 0.01), _kp(nk, k.N + 0.02, 0.016), [k.N - 0.05, ch.x * 0.8, ch.y * 0.8, ch.z * 0.9], [k.N - 0.13, ch.x * 0.92, ch.y * 0.93, ch.z * 0.96], _kp(ch, k.C - 0.03, pad), _kp(b["wa"], k.H + 0.12, pad), _kp(b["hp"], y1 if y1 > -9.0 else k.H - 0.09, pad)]
-	SE.body_layer(k, keys, 26, 44, colf)
+	SE.body_layer(k, keys, 26, 44, colf, foldf)
 	return keys
 
 
@@ -851,9 +851,9 @@ static func _edges(ro: Array) -> Array:
 
 
 ## Dik yaka: önü açık, üst kenarı rulo. ptop / pbot boyun payı, gap ön açıklık
-static func _collar(k, nk: Vector3, N: float, h: float, ptop: float, pbot: float, gap: float, col: Color, roll := 0.008) -> void:
+static func _collar(k, nk: Vector3, N: float, h: float, ptop: float, pbot: float, gap: float, col: Color, roll := 0.008, flare := 0.04) -> void:   # flare < 0: etek omuza açılmaz, boyun dibinde iç katmanın içine girer (kol oyuğu açık setler)
 	h *= _hq(k)
-	var ck := [_kp(nk, N + h, ptop, ptop), _kp(nk, N + h * 0.45, lerpf(ptop, pbot, 0.55)), _kp(nk, N - 0.03, pbot, pbot), _kp(nk, N - 0.075, pbot + 0.04, pbot + 0.03)]
+	var ck := [_kp(nk, N + h, ptop, ptop), _kp(nk, N + h * 0.45, lerpf(ptop, pbot, 0.55)), _kp(nk, N - 0.03, pbot, pbot), _kp(nk, N - 0.075, pbot + flare, pbot + flare - 0.01)] if flare > 0.0 else [_kp(nk, N + h, ptop, ptop), _kp(nk, N + h * 0.45, lerpf(ptop, pbot, 0.55)), _kp(nk, N - 0.012, pbot, pbot), _kp(nk, N - 0.04, pbot + flare, pbot + flare)]
 	var hem: float = _cur_hem
 	var ro: Array = _sheet(k, ck, 9, 44, func(_y): return Vector2(gap, TAU - gap), func(a, y, _u): return 0.012 * sin(a * 5.0 + y * 20.0), func(_a, _y, _u, v, _p): return col.lightened(0.05) if v < 0.2 else col, 0.007)
 	_cur_hem = hem
@@ -1162,14 +1162,18 @@ static func _anbu(k) -> void:
 	var wa: Vector3 = b["wa"]
 	var hp: Vector3 = b["hp"]
 	var nk: Vector3 = b["nk"]
-	_inner(k, b, func(_i, _j, _p): return dk)
+	# iç atlet kol kökünün dışında ten rengi: çıplak kolun içinden çıkan kenarı görünmez (omuzda siyah diş kalmasın)
+	var ax: float = absf(k.m._bp("LeftUpperArm").x) - 0.012
+	# kolsuz set: atlet omuz hizasında yanlardan içeri çekilir (kol oyuğu); gövdeye bağlı katman kol hareket edince dışarı taşmasın
+	_inner(k, b, func(_i, _j, p): return sk if (p is Vector3 and absf(p.x) > ax) else dk, 0.01, -99.0, func(a, y): return -0.2 * pow(absf(sin(a)), 3.0) * smoothstep(N - 0.2, N - 0.11, y))
 	_seat(k, b, dk)
-	_collar(k, nk, N, 0.078, 0.012, 0.024, 0.02, dk, 0.0)
+	_collar(k, nk, N, 0.078, 0.012, 0.024, 0.02, dk, 0.0, -0.016)
 	for sd in ["Left", "Right"]:
 		var ar := _limb(k, sd, false)
 		var le := _limb(k, sd, true)
 		var kn: float = ar["kn"]
-		_lt(k, ar, func(_s, _a): return 0.0, func(_s, _a, _i): return sk, 0.0, kn + 0.08, 22, 18)
+		# omuzda çıplak kol iç atletin üstünde kalır (aynı derinlikte kesişip atlet diş diş kolun içinden çıkıyordu): temiz kol oyuğu
+		_lt(k, ar, func(s, _a): return 0.016 * (1.0 - smoothstep(0.1, 0.3, s)), func(_s, _a, _i): return sk, 0.0, kn + 0.08, 22, 18)
 		_lt(k, ar, func(s, a): return 0.0065 + 0.002 * sin(a * 3.0 + s * 24.0) * (1.0 - smoothstep(kn + 0.1, kn + 0.25, s)), func(_s, _a, ins): return dk.darkened(0.4) if ins else dk.lightened(0.04), kn - 0.03, 1.0, 24, 18, 0.03)
 		for i in 3:
 			k.wrap_turn(_lp(ar, kn - 0.012 + float(i) * 0.03), _ld(ar, kn), _lr(ar, kn) + 0.012, 0.0115, 0.003, wr if i != 1 else dk, _lskin(ar, kn + 0.01))
@@ -1190,7 +1194,7 @@ static func _anbu(k) -> void:
 	var ytop := func(a: float) -> float:
 		var aa: float = absf(wrapf(a, -PI, PI))
 		var scoop: float = 0.05 * exp(-pow(aa / 0.34, 2.0)) + 0.012 * exp(-pow((aa - PI) / 0.44, 2.0))
-		var arm: float = 0.1 * exp(-pow((aa - PI * 0.5) / 0.6, 2.0))
+		var arm: float = 0.19 * exp(-pow((aa - PI * 0.5) / 0.5, 2.0))   # kol oyuğu koltuk altının altına iner: kenar, aşağı sarkan kolun içinden geçmesin
 		return top_y - scoop - arm
 	var groove := func(a: float, y: float) -> float:
 		var aa: float = absf(wrapf(a, -PI, PI))

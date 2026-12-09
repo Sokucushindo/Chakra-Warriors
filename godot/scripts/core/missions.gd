@@ -3000,7 +3000,7 @@ func _apply_track() -> void:
 			Game.profile["track"] = ""
 			return
 		var wv = Vector3(wp[0], wp[1], wp[2])
-		if Game.player and Vector2(wv.x - Game.player.global_position.x, wv.z - Game.player.global_position.z).length() < 8.0:
+		if Game.player and not (wp.size() >= 5 and String(wp[4]) == "keep") and Vector2(wv.x - Game.player.global_position.x, wv.z - Game.player.global_position.z).length() < 8.0:   # "keep": yol antrenmanı hedefi, varınca silinmez (antrenman kendisi kaldırır)
 			Game.profile.erase("waypoint")
 			Game.profile["track"] = ""
 			Hud.msg("Vardın: %s" % wp[3], Color(0.7, 1, 0.7))
@@ -3028,7 +3028,7 @@ func _process_steps(dt: float) -> void:
 		var wp = Game.profile.get("waypoint")
 		if wp is Array and wp.size() >= 4 and Game.player:
 			var wv = Vector3(wp[0], wp[1], wp[2])
-			if Vector2(wv.x - Game.player.global_position.x, wv.z - Game.player.global_position.z).length() < 8.0:
+			if not (wp.size() >= 5 and String(wp[4]) == "keep") and Vector2(wv.x - Game.player.global_position.x, wv.z - Game.player.global_position.z).length() < 8.0:
 				Game.profile.erase("waypoint")
 				Hud.msg("Vardın: %s" % wp[3], Color(0.7, 1, 0.7))
 			else:

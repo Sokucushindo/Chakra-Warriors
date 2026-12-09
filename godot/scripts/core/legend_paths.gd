@@ -814,14 +814,89 @@ func start_drill(pid: String, jid: String) -> void:
 		drill["last_ang"] = atan2(v.z, v.x)
 		if drill["weights"]:
 			Buffs.add("drill_weights", 9999.0, {"speed": 0.7, "_name": "Bacak Ağırlıkları", "_desc": "antrenman: hız -%30"})
-	Hud.dialog("%s — %s" % [M["name"], M["title"]], "\"%s\"" % D["say"], [])
-	Hud.banner("ANTRENMAN", "%s: %s" % [String(Data.jutsu.get(jid, {}).get("name", jid)), _drill_text()], PATHS[pid]["color"])
+	# ustanın sözü birleştirilmeden önce çevrilir (tırnak içine alınınca çeviri eşleşmiyordu: İngilizce oyunda Türkçe kalıyordu);
+	# altında ne yapılacağı adım adım yazar
+	Hud.dialog("%s — %s" % [M["name"], M["title"]], "\"%s\"\n\n%s" % [LazyFx.g("Lang").t(String(D["say"])), _drill_how()], [])
+	Hud.banner("ANTRENMAN", "%s: %s" % [LazyFx.g("Lang").t(String(Data.jutsu.get(jid, {}).get("name", jid))), _drill_count()], PATHS[pid]["color"])
+	Hud.objective_progress(_drill_text())
+	_drill_mark()
+
+
+func _drill_count() -> String:
+	var T = LazyFx.g("Lang")
+	var D: Dictionary = DRILLS.get(String(drill["jid"]), {})
+	var unit = {"hits": "vuruş", "throws": "isabet", "tend": String(D.get("item", "")), "laps": "tur", "collect": String(D.get("item", "parça")), "survive": "sn"}.get(String(drill["type"]), "")
+	var tl = (T.t(" — %d sn") % int(maxf(0.0, float(drill["time"]) - float(drill["t"])))) if float(drill["time"]) > 0.0 else ""
+	return "%d / %d %s%s" % [int(drill["c"]), int(drill["n"]), T.t(String(unit)), tl]
+
+
+## Antrenmanın adım adım tarifi (2026-12-10 kullanıcı: "ne yapması, nereye gitmesi gerektiği adım adım yazmıyor, tahmin ediyorsun"):
+## her türün kuralı kodun gerçekten saydığı şeyden yazılır (mesafe, halka, süre, sıfırlanma)
+func _drill_how() -> String:
+	var T = LazyFx.g("Lang")
+	var D: Dictionary = DRILLS.get(String(drill["jid"]), {})
+	var out := ""
+	if Interiors.inst and Interiors.inst.inside != "":
+		out = T.t("1) Önce dışarı çık: antrenman avluda yapılır, ok yeri gösterir.") + "\n"
+	match String(drill["type"]):
+		"hits":
+			out += T.t("Okla işaretli antrenman kütüklerine git ve vur: yumruk, tekme, silah, teknik, hepsi sayılır.")
+		"throws":
+			out += T.t("Okla işaretli hedef tahtalarına kunai / shuriken at. Yalnız atış sayılır, elle vuruş sayılmaz.")
+			if float(drill.get("min_d", 0.0)) > 0.0:
+				out += " " + (T.t("Tahtadan en az %d metre uzakta dur.") % int(ceil(float(drill["min_d"]))))
+		"laps":
+			out += T.t("Okla işaretli avlunun ortasından en az 7 metre uzakta, hep aynı yöne koşarak çevresinde tur at.")
+			if drill.get("weights", false):
+				out += " " + T.t("Bacak ağırlıkları takılı: daha yavaş koşarsın.")
+		"tend":
+			out += T.t("Okla işaretli yeşil halkanın içine gir ve halka altın rengine dönene kadar %d saniye çıkma; çıkarsan baştan dolar. Sonra ok sıradaki halkayı gösterir.") % int(ceil(float(drill.get("dwell", 3.0))))
+		"collect":
+			out += T.t("Çevreye dağılmış parlayan nesnelere yürü: üstüne gelince toplanır. Ok en yakınını gösterir.")
+		"survive":
+			if drill.get("rain", false):
+				out += T.t("Okla işaretli turuncu halkanın içine gir ve içinde kal. Yerde kırmızı işaret çıkan yere silah düşer: işaretin üstünden çekil. Halkadan çıkarsan sayaç sıfırlanır.")
+			else:
+				out += T.t("Okla işaretli mor halkanın içine gir ve içinde kal. Zehir canını eritir ama öldürmez. Halkadan çıkarsan sayaç sıfırlanır.")
+	if float(drill["time"]) > 0.0:
+		out += " " + T.t("Süre dolmadan bitir; avludan 45 metre uzaklaşırsan antrenman biter.")
+	else:
+		out += " " + T.t("Süre yok; avludan 45 metre uzaklaşırsan antrenman biter.")
+	return out
 
 
 func _drill_text() -> String:
-	var unit = {"hits": "vuruş", "throws": "isabet", "tend": String(DRILLS.get(String(drill["jid"]), {}).get("item", "")), "laps": "tur", "collect": String(DRILLS.get(String(drill["jid"]), {}).get("item", "parça")), "survive": "sn"}.get(String(drill["type"]), "")
-	var tl = (" — %d sn" % int(maxf(0.0, float(drill["time"]) - float(drill["t"])))) if float(drill["time"]) > 0.0 else ""
-	return "%d / %d %s%s" % [int(drill["c"]), int(drill["n"]), unit, tl]
+	return _drill_how() + "\n" + _drill_count()
+
+
+## Ok antrenmanın gerçek hedefini gösterir: en yakın kütük / tahta / toplanacak nesne / dolmamış halka; koşu ve dayanmada avlu
+func _drill_mark() -> void:
+	if drill.is_empty() or Game.player == null:
+		return
+	var pp: Vector3 = Game.player.global_position
+	var best: Vector3 = drill["center"]
+	var bd := 1e9
+	match String(drill["type"]):
+		"hits", "throws", "collect":
+			for d in drill["dummies"]:
+				if is_instance_valid(d) and d is Node3D and (d as Node3D).visible and (d.has_meta("drill") or drill["type"] == "collect"):
+					var dd: float = (d as Node3D).global_position.distance_to(pp)
+					if dd < bd:
+						bd = dd
+						best = (d as Node3D).global_position
+		"tend":
+			for td in drill["tend"]:
+				if not td["done"] and (td["pos"] as Vector3).distance_to(pp) < bd:
+					bd = (td["pos"] as Vector3).distance_to(pp)
+					best = td["pos"]
+	if not drill.has("prev_track"):
+		drill["prev_track"] = Game.profile.get("track", "")
+		drill["prev_wp"] = Game.profile.get("waypoint", null)
+	var wp = Game.profile.get("waypoint", null)
+	if wp is Array and wp.size() >= 3 and Vector3(wp[0], wp[1], wp[2]).distance_to(best) < 0.4 and String(Game.profile.get("track", "")) == "waypoint":
+		return
+	Game.profile["waypoint"] = [best.x, best.y, best.z, LazyFx.g("Lang").t("Antrenman: %s") % LazyFx.g("Lang").t(String(Data.jutsu.get(String(drill["jid"]), {}).get("name", ""))), "keep"]
+	Game.profile["track"] = "waypoint"
 
 
 ## Kukla vuruşu (Progress.on_dummy_hit çağırır)
@@ -845,6 +920,8 @@ func _drill_tick(dt: float) -> void:
 	if Interiors.inst and Interiors.inst.inside != "":
 		return   # usta içeride (laboratuvar) anlattı: antrenman dışarıda, çıkana kadar sayaç bekler
 	drill["t"] = float(drill["t"]) + dt
+	if int(drill["t"] * 2.0) != int((float(drill["t"]) - dt) * 2.0):
+		_drill_mark()
 	var c: Vector3 = drill["center"]
 	var pp = Game.player.global_position
 	if Vector2(pp.x - c.x, pp.z - c.z).length() > 45.0:
@@ -990,6 +1067,12 @@ func end_drill(ok: bool) -> void:
 	Buffs.remove("drill_weights")
 	var pid = String(drill["pid"])
 	var jid = String(drill["jid"])
+	if drill.has("prev_track"):   # ok antrenmandan önce neyi gösteriyorsa ona döner
+		Game.profile["track"] = drill["prev_track"]
+		if drill["prev_wp"] == null:
+			Game.profile.erase("waypoint")
+		else:
+			Game.profile["waypoint"] = drill["prev_wp"]
 	drill = {}
 	Hud.objective_progress("")
 	if ok:
