@@ -324,7 +324,7 @@ static func _shop_row(b: Builder, style: String, rng: RandomNumberGenerator, inn
 	var r = float(v["r"])
 	var dir = Vector2(sin(deg_to_rad(ga)), cos(deg_to_rad(ga)))   # yerel (x doğu, n kuzey)
 	var nrm = Vector2(-dir.y, dir.x)
-	var list: Array = SHOPS if r >= 700.0 else [SHOPS[0], SHOPS[1], SHOPS[4], SHOPS[5]]
+	var list: Array = SHOPS if r >= 700.0 else [SHOPS[0], SHOPS[1], SHOPS[3], SHOPS[4], SHOPS[5]]   # terzi her köyde (Kiri'de yoktu: kıyafet alınamıyordu)
 	var d0 = minf(inner + 14.0, r * 0.6)   # merkez meydan / Kage binası dışında, ilk ev halkasında
 	# dükkânlar köye dağılır: her biri ayrı bir yönde (kapı caddeleri + aralar), merkezden farklı uzaklıkta;
 	# eskiden hepsi ana caddede 24 m arayla iç içe kümeleniyordu (Kiri'nin geniş kuleleri üst üste biniyordu)

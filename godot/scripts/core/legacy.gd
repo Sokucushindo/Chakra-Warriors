@@ -870,6 +870,7 @@ static func inherit(fid: String) -> String:
 	var old_power = int(p.get("level", 1))
 	var old_rank = int(p.get("rank", 0))
 	var old_clan = String(p.get("clan", "none"))
+	var dead_years: float = Aging.player_years()   # nesil bonusu ölenin yaşından (henüz çocuğun yaşına çevrilmedi)
 	# --- eski sen: aile kaydı
 	var olk: Dictionary = (p.get("look", {}) as Dictionary).duplicate()
 	olk["gender"] = "f" if old_f else "m"
@@ -957,6 +958,7 @@ static func inherit(fid: String) -> String:
 	var nclan = String(cf.get("clan", ""))
 	p["clan"] = nclan if nclan != "" else "none"
 	p["soy"] = ""
+	p["blood_clans"] = (cf.get("blood", [nclan]) as Array).duplicate()   # yarı Senju çocuk: Senju kanı sayılır
 	p["elements"] = [String(cf.get("element", "katon"))]
 	p["element_known"] = true
 	p["rank"] = clampi(int(cf.get("rank", 0)), 0, 3)
@@ -975,6 +977,10 @@ static func inherit(fid: String) -> String:
 			nv = maxf(nv, floor_v)
 		m[k] = nv
 	p["mastery"] = m
+	var gadd: float = Mastery.gen_bonus_for(dead_years)
+	p["gen_bonus"] = Mastery.gen_bonus(p) + gadd
+	if gadd > 0.0:
+		p["gen_note"] = LazyFx.g("Lang").t("Nesil mirası: %d yaşında ölen ebeveyninden tüm ustalıklarına kalıcı +%.1f (toplam +%.1f).") % [int(dead_years), gadd, float(p["gen_bonus"])]
 	p["skills"] = []
 	p["sp"] = int(Mastery.total(p) / Mastery.SP_PER)
 	Mastery.refresh_level(p)
@@ -1025,6 +1031,35 @@ static func inherit(fid: String) -> String:
 	p["slots"] = sl
 	Lineage.on_inherit(fid, cf)   # mirasçının eşi eşin, çocukları çocukların olur
 	LazyFx.g("BeastTransfer").heir_took(fid, cf)   # içinde canavar taşıyan mirasçı: canavar onunla oyuncuya geçer
+	# --- MİRAS (2026-12-10 kullanıcı): eşyalar oynanacak çocuğa kalır, para çocuklar arasında bölünür.
+	# Çocuğa önceden verilmiş silah / aksesuar onun kaydıyla siliniyordu (Discord: "kızına kılıcı verdim, ona geçince kılıç yok");
+	# hapiste ölünce el konan eşyalar da mirasçıya geçer.
+	Friends._weapon_back(cf)
+	for gsl in (cf.get("given_acc", {}) as Dictionary).keys():
+		Friends._acc_back(cf, String(gsl))
+	var cfs: Dictionary = p.get("confiscated", {})
+	if not cfs.is_empty():
+		var cinv: Dictionary = p.get("inventory", {})
+		for ck in cfs.get("inv", {}):
+			cinv[ck] = int(cinv.get(ck, 0)) + int(cfs["inv"][ck])
+		p["ryo"] = int(p.get("ryo", 0)) + int(cfs.get("ryo", 0))
+		p.erase("confiscated")
+	var heir_names := {String(cf["name"]): true}   # mezun olan çocuk hem evdeki küçükler listesinde hem dost kaydında: adla tekil sayılır
+	for kid2 in young:
+		heir_names[String(kid2.get("name", ""))] = true
+	for oid2 in fs:
+		var sf2: Dictionary = fs[oid2]
+		if oid2 != fid and String(sf2.get("kin", "")) == "kardeş" and String(sf2.get("status", "")) != "öldü" and String(sf2.get("title", "")) == "Kardeşin":
+			heir_names[String(sf2.get("name", ""))] = true
+	var heirs := heir_names.size()
+	var all_ryo := int(p.get("ryo", 0))
+	if heirs > 1 and all_ryo > 0:
+		var share := int(all_ryo / heirs)
+		for oid3 in fs:
+			if oid3 != fid and String((fs[oid3] as Dictionary).get("title", "")) == "Kardeşin" and String((fs[oid3] as Dictionary).get("status", "")) != "öldü":
+				Friends.log_event(fs[oid3], "Mirastan payını aldı (%d ryō)" % share)
+		p["ryo"] = all_ryo - share * (heirs - 1)
+		p["heir_note"] = LazyFx.g("Lang").t("Miras %d çocuk arasında bölündü: payın %d ryō. Eşyaların hepsi sana kaldı.") % [heirs, int(p["ryo"])]
 	# --- çocuğun dost kaydı kapanır (artık sensin)
 	fs.erase(fid)
 	Gear.ensure(p)
@@ -1038,6 +1073,11 @@ static func inherit(fid: String) -> String:
 	Progress.ensure_rank_outfit()
 	Gear.apply_look(p)
 	Journal.add("%s alın koruyucusunu bana bıraktı. Artık yol benim: %s." % [old_name, String(p["name"])], "milestone")
+	for nk in ["heir_note", "gen_note"]:
+		if p.has(nk):
+			Journal.add(String(p[nk]), "milestone")
+			Hud.msg(String(p[nk]), Color(1, 0.85, 0.5), 8.0)
+			p.erase(nk)
 	return me_id
 
 

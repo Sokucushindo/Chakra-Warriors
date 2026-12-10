@@ -343,9 +343,11 @@ static func _basis_look(d: Vector3) -> Basis:
 ## Düğümün son bilinen konumu (silinse de son yeri döner)
 static func _track(n: Node3D, off: Vector3, fn := Callable()) -> Callable:
 	var last = {"p": (n.global_position + off) if is_instance_valid(n) and n.is_inside_tree() else Vector3.ZERO}
+	var wn = weakref(n)   # izlenen düğüm silinince lambda yakalaması her karede hata basıyordu
 	return func() -> Vector3:
-		if is_instance_valid(n) and n.is_inside_tree():
-			last["p"] = fn.call() if fn.is_valid() else n.global_position + off
+		var n2 = wn.get_ref()
+		if n2 != null and is_instance_valid(n2) and n2.is_inside_tree():
+			last["p"] = fn.call() if fn.is_valid() else n2.global_position + off
 		return last["p"]
 
 

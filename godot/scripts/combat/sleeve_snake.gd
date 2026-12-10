@@ -23,7 +23,7 @@ var belly_col := Color(0.86, 0.8, 0.64)
 const RING := 9
 
 var _mi: MeshInstance3D
-var _im := ImmediateMesh.new()
+var _am := ArrayMesh.new()
 var _head: Node3D
 var _mat: ShaderMaterial
 var _t := 0.0
@@ -37,7 +37,7 @@ func _ready() -> void:
 	_mat.set_shader_parameter("back_col", back_col)
 	_mat.set_shader_parameter("belly_col", belly_col)
 	_mi = MeshInstance3D.new()
-	_mi.mesh = _im
+	_mi.mesh = _am
 	_mi.material_override = _mat
 	_mi.extra_cull_margin = 60.0
 	add_child(_mi)
@@ -124,7 +124,7 @@ func _process(dt: float) -> void:
 
 
 func _build(pts: PackedVector3Array) -> void:
-	_im.clear_surfaces()
+	_am.clear_surfaces()
 	if pts.size() < 2:
 		if _head:
 			_head.visible = false
@@ -147,22 +147,47 @@ func _build(pts: PackedVector3Array) -> void:
 		if i > 0:
 			acc += pts[i].distance_to(pts[i - 1])
 		us.append(acc)
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	# 2026-12-10 FPS: her köşe ayrı çağrıyla (6x tekrar) çiziliyordu — Tajashu'nun 12 yılanı karede ~250 ms; halka
+	# noktaları bir kez hesaplanır, üçgenler dizinle
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uv := PackedVector2Array()
+	vs.resize(n * (RING + 1))
+	ns.resize(n * (RING + 1))
+	uv.resize(n * (RING + 1))
+	var w := 0
+	for ii in n:
+		var kk = float(ii) / (n - 1)
+		var r = radius * (0.8 + 0.2 * minf(1.0, kk * 6.0)) * (1.0 - 0.25 * smoothstep(0.9, 1.0, kk))   # kuyruk yende ince, boyun incelir
+		var fr: Array = frames[ii]
+		var fu: Vector3 = fr[0]
+		var fb: Vector3 = fr[1]
+		var pc: Vector3 = pts[ii]
+		var uu := float(us[ii])
+		for jj in RING + 1:
+			var ang = TAU * float(jj) / RING
+			var nrm: Vector3 = fu * cos(ang) + fb * sin(ang)
+			ns[w] = nrm
+			uv[w] = Vector2(uu, float(jj) / RING)   # 0 sırt (yukarı), 0.5 karın (aşağı)
+			vs[w] = pc + nrm * r
+			w += 1
+	var ix := PackedInt32Array()
+	ix.resize((n - 1) * RING * 6)
+	w = 0
 	for i in n - 1:
+		var r0 = i * (RING + 1)
+		var r1 = r0 + RING + 1
 		for j in RING:
-			for q in [[i, j], [i + 1, j], [i, j + 1], [i, j + 1], [i + 1, j], [i + 1, j + 1]]:
-				var ii: int = q[0]
-				var jj: int = q[1]
-				var ang = TAU * float(jj) / RING
-				# kuyruk yenin içinde: çıkışta biraz ince; başa yakın boyun incelir
-				var kk = float(ii) / (n - 1)
-				var r = radius * (0.8 + 0.2 * minf(1.0, kk * 6.0)) * (1.0 - 0.25 * smoothstep(0.9, 1.0, kk))
-				var fr: Array = frames[ii]
-				var nrm: Vector3 = fr[0] * cos(ang) + fr[1] * sin(ang)
-				_im.surface_set_normal(nrm)
-				_im.surface_set_uv(Vector2(float(us[ii]), float(jj) / RING))   # 0 sırt (yukarı), 0.5 karın (aşağı)
-				_im.surface_add_vertex(pts[ii] + nrm * r)
-	_im.surface_end()
+			ix[w] = r0 + j; ix[w + 1] = r1 + j; ix[w + 2] = r0 + j + 1
+			ix[w + 3] = r0 + j + 1; ix[w + 4] = r1 + j; ix[w + 5] = r1 + j + 1
+			w += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_NORMAL] = ns
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = ix
+	_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	if _head:
 		var tip = pts[n - 1]
 		var tng2 = (pts[n - 1] - pts[n - 2]).normalized()

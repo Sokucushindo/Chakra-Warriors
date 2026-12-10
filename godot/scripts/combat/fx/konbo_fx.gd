@@ -364,7 +364,7 @@ static func _launch(who: Node3D, mode: String, dmg: float) -> void:
 	root.add_child(head)
 	head.global_position = start
 	n.mesh = CharacterModel.weapon_mesh("konbo_sap")
-	var hanging = n.get_meta("konbo_chain", null)
+	var hanging = (n.get_meta("konbo_chain") if n.has_meta("konbo_chain") else null)
 	if is_instance_valid(hanging):
 		hanging.visible = false
 		hanging.set_process(false)

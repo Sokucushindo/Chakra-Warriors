@@ -883,24 +883,29 @@ static func _follow_tube(pj: PathJutsu, pr: Projectile, r0: float, r1: float, n:
 	var m := _beam_mat(1.0, RAN_TEAL, flow)
 	var x := _mi(ArrayMesh.new(), m)
 	_put(pj, x, Vector3.ZERO)
+	var wx = weakref(x)   # mermi / tüp silinince lambda yakalaması her karede hata basıyordu
+	var wpr = weakref(pr)
 	var tick := func(_i: int, _k: float) -> void:
-		if not is_instance_valid(x):
+		var x2 = wx.get_ref()
+		var p2 = wpr.get_ref()
+		if x2 == null or not is_instance_valid(x2):
 			return
-		if is_instance_valid(pr) and not pr.dead:
-			hist.push_front(pr.global_position + off)
+		if p2 != null and is_instance_valid(p2) and not p2.dead:
+			hist.push_front(p2.global_position + off)
 			if hist.size() > n:
 				hist.pop_back()
 		elif hist.size() > 0:
 			hist.pop_back()
 		if hist.size() < 3:
-			x.visible = false
+			x2.visible = false
 			return
-		x.visible = true
-		x.mesh = _tube(hist, r0, r1, sides, 0.05)
+		x2.visible = true
+		x2.mesh = _tube(hist, r0, r1, sides, 0.05)
 		m.set_shader_parameter("len_m", _poly_len(hist))
 	var done := func() -> void:
-		if is_instance_valid(x):
-			x.queue_free()
+		var x2 = wx.get_ref()
+		if x2 != null and is_instance_valid(x2):
+			x2.queue_free()
 	pj.every(pr.life + 0.6, 1.0 / 30.0, tick, done)
 
 

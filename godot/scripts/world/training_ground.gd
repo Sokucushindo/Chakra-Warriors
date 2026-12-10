@@ -309,6 +309,8 @@ static func _garden(b: Builder, cx: float, cn: float, G: Callable, rng: RandomNu
 		var n = cn + s.y
 		var g = G.call(x, n)
 		var sc = rng.randf_range(1.1, 1.45)
+		var wq = b.w(Vector3(x, 0.0, n))
+		Builder.tree_mark(Vector2(wq.x, wq.z), sc)   # elle seçilmiş sakura halkası: sonra dikilen ağaçlar bunlarla iç içe girmesin
 		b.pack_mesh(sak, Vector3(x, g, n), rng.randf() * 360.0, sc, 1.0)
 		b.leaf_spots.append([b.w(Vector3(x, g + Props.VILLAGE_TREE_TOP[1] * sc, n)), Props.VILLAGE_TREE_LEAF[1], 3.4 * sc])   # dökülen pembe yapraklar
 		for k in 5:   # ağacın altına düşmüş pembe yaprak öbekleri

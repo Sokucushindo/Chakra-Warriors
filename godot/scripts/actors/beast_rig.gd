@@ -316,7 +316,7 @@ func remove_colliders() -> void:
 
 func _physics_process(_dt: float) -> void:
 	for mk in colliders:
-		var b = mk.get_meta("body", null)
+		var b = (mk.get_meta("body") if mk.has_meta("body") else null)
 		if b == null or not is_instance_valid(b) or not mk.is_inside_tree():
 			continue
 		var want = Transform3D(mk.global_transform.basis.orthonormalized(), mk.global_position)

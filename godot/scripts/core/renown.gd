@@ -96,6 +96,8 @@ static func tick(dt: float) -> void:
 
 ## Seni öldürmeye gelen: dünyanın gerçek bir kaçağı; ancak kazanabileceğine inanıyorsa gelir
 static func _hunter() -> void:
+	if LazyFx.g("Awareness").pursuit_busy():
+		return
 	var me := float(pr().get("level", 1))
 	var cs: Array = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and WorldPeople.is_rogue(q) and not q.get("missing", false) and not q.get("porg", false) and not WorldAkatsuki.is_member(q) and float(q["level"]) >= me * 0.65)
 	if cs.is_empty():
@@ -104,12 +106,7 @@ static func _hunter() -> void:
 	var pl = Game.player
 	var e: Enemy = Kage._real_ninja(q, "enemy")
 	Game.get_tree().current_scene.add_child(e)
-	var dir := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
-	var at: Vector3 = pl.global_position + dir * 28.0
-	at.y = Game.ground_height(at.x, at.z)
-	e.global_position = at
-	e.home = at
-	e.target = pl
+	LazyFx.g("Awareness").seek([e])   # yerini bilmez: uzaktan gelir, arar
 	var L = LazyFx.g("Lang")
 	var why: String = L.t("başındaki ödül için") if infamy() >= fame() else L.t("adını duyurmak için")
 	Hud.banner(L.t("PEŞİNDE BİRİ VAR"), L.t("%s seni %s öldürmeye geldi!") % [String(q["name"]), why], Color(1, 0.45, 0.35))

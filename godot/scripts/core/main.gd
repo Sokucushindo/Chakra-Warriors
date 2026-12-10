@@ -393,7 +393,7 @@ func load_slot(slot: int) -> void:
 	LazyFx.g("Journal").migrate(Game.profile)   # eski kayıtlardaki Naruto hikâye adımları -> serbest oyun
 	var pos = Game.profile.get("pos")
 	var p: Vector3
-	if pos != null:
+	if pos != null and float(pos[1]) < 3000.0:   # eski kayıt zihin dünyasında (y 7000) kalmışsa evde başla
 		p = Vector3(pos[0], pos[1], pos[2])
 	else:
 		p = Progress.home_spawn()
@@ -580,6 +580,13 @@ func _route(e: InputEvent) -> void:
 		await preload("res://scripts/core/void_check.gd").run(self)
 		void_busy = false
 		return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F10 and player != null and OS.get_executable_path().get_file().to_upper().contains("TEST"):
+		# test sürümü: kendi kurduğumuz deneme gövdesi (kapalı -> kadın -> erkek), oyunun tüm animasyonlarıyla
+		var PB = preload("res://scripts/actors/proto_body.gd")
+		PB.mode = (PB.mode + 1) % 3
+		player.rebuild_model()
+		Hud.banner("Deneme gövdesi", ["Kapalı", "Kadın", "Erkek"][PB.mode], Color(0.7, 0.85, 1.0))
+		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F9 and player != null:   # görünmez yapı teşhisi (oyuncu raporu)
 		preload("res://scripts/core/inv_check.gd").run(get_tree(), player.global_position)
 		return
@@ -619,7 +626,10 @@ func _route(e: InputEvent) -> void:
 		# görevin konuşulacak kişisi yakındaysa önce o (kapı/görev masası alanının içinde duruyorsa F onu yutuyordu)
 		var qn = Missions.talk_target_near(player.global_position, 4.0)
 		var corpse = Hud._near_catchable(player)   # ekranda "Üstünü ara" yazıyorsa F önce cesedi arar (yakındaki NPC'yle konuşmaz)
-		if ey and ey.steal_target != null and is_instance_valid(ey.steal_target):
+		var tdk = LazyFx.g("Awareness").td_target
+		if tdk != null and is_instance_valid(tdk) and not tdk.is_dead():
+			LazyFx.g("Awareness").takedown(player, tdk)   # fark etmemiş düşmanın arkasında: sessiz suikast
+		elif ey and ey.steal_target != null and is_instance_valid(ey.steal_target):
 			ey._steal(ey.steal_target)
 		elif ey and ey.cell_target != null and is_instance_valid(ey.cell_target):
 			ey._take_cells(ey.cell_target)

@@ -71,8 +71,6 @@ static func lock_reason(t: int) -> String:
 		return ""
 	if not TailedBeasts.bound(b):
 		return "Önce canavarının chakrasını zihin dünyasında savaşarak al."
-	if t >= 2 and TailedBeasts.trust(b) < 100.0:
-		return "Canavarınla tam güven gerekir (güven %d/100)." % int(TailedBeasts.trust(b))
 	return ""
 
 

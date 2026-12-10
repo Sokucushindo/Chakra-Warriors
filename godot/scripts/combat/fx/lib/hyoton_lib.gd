@@ -139,11 +139,18 @@ const OUTLINE_SHADER := """
 shader_type spatial;
 render_mode blend_mix, cull_front, unshaded, shadows_disabled, depth_draw_always;
 
+// 2026-12-10: buz gövdesiyle AYNI sırada (Godot örnek değişkenlerini sıra numarasıyla paylaşır; farklı sıra her
+// yeni örnekte uyarı basıyordu — Tsubame Fubuki her atışta ~190 ms takılıyordu)
 instance uniform float fade = 1.0;
-instance uniform float near_d = 2.5;
-instance uniform float ow = 0.04;
+instance uniform float alpha_k = 0.78;
 instance uniform float pal = 0.0;
+instance uniform float near_d = 2.5;
+instance uniform float seed = 0.0;
+instance uniform float frost_b = -1000.0;
+instance uniform float glow = 0.0;
 instance uniform float reveal_d = 100000.0;
+instance uniform float crack = 0.0;
+instance uniform float ow = 0.04;
 
 varying float ly;
 

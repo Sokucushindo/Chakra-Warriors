@@ -295,6 +295,26 @@ const CD_AVG := [5.5, 5.2, 8.0, 11.5, 16.3, 35.5]
 const CD_UTIL := ["transform", "stealth", "sensor", "utility", "heal", "revive", "teleport", "clone", "counter", "summon"]
 
 
+## SHURIKENJUTSU (2026-12-10, kullanıcı: "shurikenjutsular attıkça gelişsin ve cooldown'ı düşürsün"): gerçek alet atılan teknikler
+## (shuriken / kunai / senbon / telli silah) shurikenjutsu ustalığını büyütür; ustalık bekleme süresini kısaltır (50 -> x0.67, 100 -> x0.5).
+## Chakradan yapılmış "shuriken"ler (Rasenshuriken, Mizu / Suna Shuriken, Chidori Senbon) alet değil: dahil değil. Yapay zekâ aynı kural.
+const SHURI_J := ["kage_shuriken_no_jutsu", "kage_senbon", "shuriken_kage_bunshin_no_jutsu", "sarutobi_shuriken_tajuu", "genei_taju_shuriken",
+	"soshuriken_no_jutsu", "soshujin", "soshoryu", "ito_buki_arashi", "buki_kuchiyose", "kaifujutsu_shuriken", "tenchu", "kushi_kunai", "jouro_senbon",
+	"uchiha_ryu_shurikenjutsu_ikazuchi_sanren", "fuma_senpu_fusha", "fuma_shuriken_roheki", "fuma_kazaguruma_rendan", "fuma_kaiten_yaiba",
+	"fuma_tenrai_shuriken", "fuma_ito_fusha", "fuma_bakufu_shuriken", "fuma_kaeshi_fusha", "fuma_kaze_guruma", "shiranui_fukibari",
+	"shiranui_senbon_ame", "shiranui_tenketsu_bari", "shiranui_kasumi_bari", "shiranui_kage_bari", "shiranui_kagenui_bari", "shiranui_senbon_ogi",
+	"shiranui_kuchibari_kaeshi", "shiranui_senbon_shigure", "hagoromo_hane_shuriken", "kawara_shuriken", "rensha", "samidare_kekka",
+	"nadeshiko_shinku_enbu", "taiton_reppu_shuriken", "jiton_jakuho_no_sojin", "sogazan", "kusari_sogazan", "kaminarimon_denji_hoko",
+	"kaminarimon_denki_ito"]
+
+
+## Shurikenjutsu ustalığına göre bekleme çarpanı (alet tekniği değilse 1)
+func shuri_cd(jid: String, mastery: float) -> float:
+	if not jid in SHURI_J:
+		return 1.0
+	return 1.0 / (1.0 + maxf(mastery, 0.0) / 100.0)
+
+
 func jutsu_cd(j: Dictionary) -> float:
 	if j.has("bijuu") or String(j.get("virtual", "")) != "":
 		return float(j.get("cd", 6.0))   # göz / canavar teknikleri kendi süresini kullanır
@@ -1028,7 +1048,15 @@ func _rogue_strike(attacker: Node3D, center: Vector3, radius: float, info: Dicti
 			continue
 		var d: Vector3 = v.global_position + Vector3.UP * 0.9 - center
 		if d.length() < radius + 0.5:
-			LazyFx.g("Crime").on_struck(v)
+			var ne = LazyFx.g("Crime").on_struck(v)
+			if ne != null and is_instance_valid(ne) and ne.has_method("take_hit"):
+				var inf2 = info.duplicate()   # köylüyü dövüşe çeviren vuruş ona da işler (eskiden ilk vuruş boşa gidiyordu)
+				inf2["attacker"] = attacker
+				if not inf2.has("dir"):
+					var dd: Vector3 = ne.global_position - attacker.global_position
+					dd.y = 0
+					inf2["dir"] = dd.normalized() if dd.length() > 0.01 else -attacker.global_transform.basis.z
+				ne.take_hit(inf2)
 
 
 var dbg_hits = null   # hata ayıklama görünümü (hitbox videosu): dizi verilirse her isabet küresi kaydedilir

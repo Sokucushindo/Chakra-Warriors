@@ -366,7 +366,7 @@ const EYE_IDS := {1: "goz_sharingan", 2: "goz_byakugan", 3: "goz_ketsuryugan", 4
 ## Dostun bedenine bu göz takılamazsa nedeni (oyuncuyla aynı kanon şartı, dostun kanıyla)
 static func friend_block(f: Dictionary, g: Dictionary) -> String:
 	var c = String(f.get("clan", ""))
-	return canon_block(eye_kind_of(g), c, c == "senju" or bool(f.get("senju_cells", false)))
+	return canon_block(eye_kind_of(g), c, c == "senju" or "senju" in (f.get("blood", []) as Array) or bool(f.get("senju_cells", false)))
 
 
 ## Dostun iki gözü: [[sağ tür, tomoe], [sol tür, tomoe]] (nakil yoksa doğuştan gözü iki tarafta)

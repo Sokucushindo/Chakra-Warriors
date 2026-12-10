@@ -1162,18 +1162,18 @@ static func _anbu(k) -> void:
 	var wa: Vector3 = b["wa"]
 	var hp: Vector3 = b["hp"]
 	var nk: Vector3 = b["nk"]
-	# iç atlet kol kökünün dışında ten rengi: çıplak kolun içinden çıkan kenarı görünmez (omuzda siyah diş kalmasın)
-	var ax: float = absf(k.m._bp("LeftUpperArm").x) - 0.012
-	# kolsuz set: atlet omuz hizasında yanlardan içeri çekilir (kol oyuğu); gövdeye bağlı katman kol hareket edince dışarı taşmasın
-	_inner(k, b, func(_i, _j, p): return sk if (p is Vector3 and absf(p.x) > ax) else dk, 0.01, -99.0, func(a, y): return -0.2 * pow(absf(sin(a)), 3.0) * smoothstep(N - 0.2, N - 0.11, y))
+	# 2026-12-10 baştan: siyah kolsuz boğazlı atlet. Omuz ekleminin üstünü KOLA bağlı kısa bir kol kapağı örter; gövdeye bağlı atlet ile
+	# çıplak kolun omuzda birleştiği yer (kol inince atlet diş diş taşıyordu, "yapboz omuz") artık kapağın altında kalır
+	_inner(k, b, func(_i, _j, _p): return dk)
 	_seat(k, b, dk)
 	_collar(k, nk, N, 0.078, 0.012, 0.024, 0.02, dk, 0.0, -0.016)
 	for sd in ["Left", "Right"]:
 		var ar := _limb(k, sd, false)
 		var le := _limb(k, sd, true)
 		var kn: float = ar["kn"]
-		# omuzda çıplak kol iç atletin üstünde kalır (aynı derinlikte kesişip atlet diş diş kolun içinden çıkıyordu): temiz kol oyuğu
-		_lt(k, ar, func(s, _a): return 0.016 * (1.0 - smoothstep(0.1, 0.3, s)), func(_s, _a, _i): return sk, 0.0, kn + 0.08, 22, 18)
+		# çıplak kol kapağın altından başlar; kapak omzun tepesini kapalı örter, ucu kola oturur (dövme kapağın altında kalmaz: s 0.2)
+		_lt(k, ar, func(_s, _a): return 0.0, func(_s, _a, _i): return sk, 0.09, kn + 0.08, 20, 18)
+		_lt(k, ar, func(s, _a): return 0.0045 + 0.0045 * (1.0 - smoothstep(0.05, 0.135, s)), func(_s, _a, ins): return dk.darkened(0.4) if ins else dk, 0.0, 0.135, 10, 18, 0.025)
 		_lt(k, ar, func(s, a): return 0.0065 + 0.002 * sin(a * 3.0 + s * 24.0) * (1.0 - smoothstep(kn + 0.1, kn + 0.25, s)), func(_s, _a, ins): return dk.darkened(0.4) if ins else dk.lightened(0.04), kn - 0.03, 1.0, 24, 18, 0.03)
 		for i in 3:
 			k.wrap_turn(_lp(ar, kn - 0.012 + float(i) * 0.03), _ld(ar, kn), _lr(ar, kn) + 0.012, 0.0115, 0.003, wr if i != 1 else dk, _lskin(ar, kn + 0.01))
@@ -1182,7 +1182,7 @@ static func _anbu(k) -> void:
 			k.wrap_turn(_lp(ar, s), _ld(ar, s), _lr(ar, s) + 0.0135, 0.0075, 0.0, st, _lskin(ar, s))
 		_cuff(k, ar, 0.945, 0.995, 0.0105, st)
 		if sd == "Left":
-			_arm_spiral(k, ar, 0.2, 0.034, 0.0015, red)
+			_arm_spiral(k, ar, 0.235, 0.034, 0.0015, red)
 		var ad := _pant(k, le, dk.lightened(0.03), 0.011, 0.013, 0.76, 0.012, 3.1)
 		_shin(k, le, 0.73, 11, wr)
 		if sd == "Right":

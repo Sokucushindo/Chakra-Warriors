@@ -145,11 +145,18 @@ const OUTLINE_SHADER := """
 shader_type spatial;
 render_mode blend_mix, cull_front, unshaded, shadows_disabled, depth_draw_always;
 
+// 2026-12-10: kristal gövdesiyle AYNI sırada (örnek değişkenleri sıra numarasıyla paylaşılır; farklı sıra her örnekte uyarı = takılma)
 instance uniform float fade = 1.0;
-instance uniform float near_d = 2.5;
-instance uniform float ow = 0.035;
+instance uniform float alpha_k = 0.72;
 instance uniform float pal = 0.0;
+instance uniform float near_d = 2.5;
+instance uniform float seed = 0.0;
+instance uniform float fill_h = -1000.0;
+instance uniform float glow = 0.0;
 instance uniform float reveal_d = 100000.0;
+instance uniform float flash = 0.0;
+instance uniform float sheen = 0.0;
+instance uniform float ow = 0.035;
 
 varying float ly;
 

@@ -40,6 +40,7 @@ static func data() -> Dictionary:
 
 
 static func all() -> Dictionary:
+	_clean_signatures()
 	return data()["list"]
 
 
@@ -306,7 +307,7 @@ static func _learn(p: Dictionary) -> void:
 		var pool = []
 		for id in Data.jutsu:
 			var j = Data.jutsu[id]
-			if j is Dictionary and (String(j.get("learn", "")) == "kg:" + String(n) or String(j.get("element", "")) == String(n)):
+			if j is Dictionary and (String(j.get("learn", "")) == "kg:" + String(n) or (String(j.get("element", "")) == String(n) and ordinary_ok(String(id)))):
 				if int(Enemy.RANK_I.get(String(j.get("canon_rank", "")), 2)) <= cap:
 					pool.append(id)
 		pool.shuffle()
@@ -319,7 +320,7 @@ static func _learn(p: Dictionary) -> void:
 				js.append(id)
 	# köyünün eğitmeninin öğrettiği, kendi doğasına uyan teknikler (oyuncuyla aynı kaynak; ör. Kusagakure'nin Katon: Onidōrō'su)
 	var vt := "trainer:" + String(p.get("village", ""))
-	var vpool: Array = _pool([vt], cap).filter(func(id): return (Data.jutsu[id].get("elements", []) as Array).all(func(e): return e in p["els"]))
+	var vpool: Array = _pool([vt], cap).filter(func(id): return ordinary_ok(String(id)) and (Data.jutsu[id].get("elements", []) as Array).all(func(e): return e in p["els"]))
 	for id in vpool.slice(0, 1 + int(int(p["rank"]) >= 2)):
 		if not id in js:
 			js.append(id)
@@ -341,6 +342,44 @@ static func _learn(p: Dictionary) -> void:
 ## Kişinin gözü bu tekniği taşır mı (oyuncuyla aynı kural, 2026-12-02 bug: çift Rinnegan'lı yetim Susanoo kullanıyordu):
 ## göz tekniği kendi gözünün soyundan olmalı; Susanoo teknikleri Mangekyō / Ebedi Mangekyō ya da Ebedi Mangekyō'dan uyanan
 ## Rinnegan ister (kanon: Madara evet, Nagato hayır)
+## Sıradan bir ninjanın doğasından / köy eğitmeninden öğrenebileceği teknik mi: ünlü ninjaların imza teknikleri (Darui'nin
+## Kara Yıldırım'ı ve kara panterleri...), görev / yol / yasak / göz / başka klan / sözleşme teknikleri bu havuzlara girmez.
+## (2026-12-10: doğa havuzu bu süzgeci atlıyordu; en güçlüler önde tutulunca her Raiton ninjasında aynı iki imza teknik vardı)
+static func ordinary_ok(id: String) -> bool:
+	var j: Dictionary = Data.jutsu.get(id, {})
+	if id in Enemy.SIGNATURE or String(j.get("need", "")) != "":
+		return false
+	var lp := String(j.get("learn", "")).split(":")[0]
+	if lp in ["clan", "eye", "kinjutsu", "quest", "sage", "path", "beast", "contract"]:
+		return false
+	return not (bool(j.get("signature", false)) and lp == "trainer")
+
+
+## Eski kayıtlarda sıradan ninjalara düşmüş imza teknikleri bir kez temizlenir; boşalan yer kendi doğasından yeniden dolar
+static func _clean_signatures() -> void:
+	var d = data()
+	if d.get("sig_clean", 0) >= 1:
+		return
+	d["sig_clean"] = 1
+	var n_fix := 0
+	for id in d["list"]:
+		var p: Dictionary = d["list"][id]
+		if not p.has("jutsu"):
+			continue
+		var keep: Array = (p["jutsu"] as Array).filter(func(j):
+			var jd: Dictionary = Data.jutsu.get(String(j), {})
+			var own_clan := String(jd.get("clan", "")) != "" and String(jd.get("clan", "")) == String(p.get("clan", ""))
+			var lp := String(jd.get("learn", "")).split(":")[0]
+			return own_clan or not (String(j) in Enemy.SIGNATURE or (bool(jd.get("signature", false)) and lp in ["quest", "trainer"])))
+		if keep.size() != (p["jutsu"] as Array).size():
+			p["jutsu"] = keep
+			if p.has("level") and p.has("els"):
+				_learn(p)
+			n_fix += 1
+	if n_fix > 0:
+		print("WorldPeople: %d kişiden imza teknik temizlendi" % n_fix)
+
+
 static func eye_ok(p: Dictionary, jid: String) -> bool:
 	var k := int((p.get("eye", [0, 0]) as Array)[0])
 	var ems6: bool = k == 6 and (bool(p.get("ems_line", false)) or (String(p.get("clan", "")) == "uchiha" and not p.get("heir", false)))

@@ -4,9 +4,9 @@ extends RefCounted
 ## Her şey kullanılarak gelişir; azalan getiri (yükseldikçe yavaşlar ama hiç durmaz). Görünen "seviye" yok:
 ## eski seviye kontrolleri (jutsu şartı, düşman ölçeği) ustalıklardan türeyen GÜÇ değerini (profile["level"]) kullanır.
 
-const KEYS := ["ninjutsu", "taijutsu", "kenjutsu", "chakra", "dayaniklilik", "hiz", "genjutsu", "fuinjutsu", "iryo", "senjutsu", "kuchiyose", "shurikenjutsu"]
+const KEYS := ["ninjutsu", "taijutsu", "kenjutsu", "chakra", "dayaniklilik", "hiz", "genjutsu", "fuinjutsu", "iryo", "senjutsu", "kuchiyose", "shurikenjutsu", "gizlilik"]
 const NAMES := {"ninjutsu": "Ninjutsu", "taijutsu": "Taijutsu", "kenjutsu": "Kenjutsu", "chakra": "Chakra Kontrolü", "dayaniklilik": "Dayanıklılık", "hiz": "Hız",
-	"genjutsu": "Genjutsu", "fuinjutsu": "Fūinjutsu", "iryo": "Iryō Ninjutsu (Tıbbi)", "senjutsu": "Senjutsu", "kuchiyose": "Kuchiyose", "shurikenjutsu": "Shurikenjutsu"}
+	"genjutsu": "Genjutsu", "fuinjutsu": "Fūinjutsu", "iryo": "Iryō Ninjutsu (Tıbbi)", "senjutsu": "Senjutsu", "kuchiyose": "Kuchiyose", "shurikenjutsu": "Shurikenjutsu", "gizlilik": "Gizlilik"}
 ## Teknik kategorisi -> ustalık dalı (yapıldıkça o dal gelişir; yapabilme şartı da o dala bakar)
 const BRANCH := {"genjutsu": "genjutsu", "fuinjutsu": "fuinjutsu", "medical": "iryo", "senjutsu": "senjutsu", "summoning": "kuchiyose",
 	"kenjutsu": "kenjutsu", "taijutsu": "taijutsu"}
@@ -23,7 +23,20 @@ const SPEED := 0.155   # 2026-11-08: eğri yumuşadı (aşağıda), jōnin ~3.5 
 
 
 static func get_v(p: Dictionary, key: String) -> float:
-	return float(p.get("mastery", {}).get(key, 0.0))
+	return float(p.get("mastery", {}).get(key, 0.0)) + gen_bonus(p)
+
+
+## Nesil bonusu (2026-12-10 kullanıcı: "her çocuğa geçişte kalıcı fazladan mastery, yaşa göre, spamla fullenmesin; +10 pasif + normal
+## oyun"): her nesil geçişinde ölenin yaşına göre 0..10 eklenir, birikir, kalıcıdır. Antrenmanla kazanılan değerden AYRI durur
+## (kazanım hızı ham değerden hesaplanır, bonus onu yavaşlatmaz); her ustalık dalına aynı pay eklenir.
+const GEN_MAX := 10.0
+static func gen_bonus(p: Dictionary) -> float:
+	return float(p.get("gen_bonus", 0.0))
+
+
+## Ölenin yaşından bu nesle düşen pay: 16 yaşından önce 0, 60 yaşında tam (genç ölüp tekrar tekrar doğmak kazandırmaz)
+static func gen_bonus_for(years: float) -> float:
+	return GEN_MAX * clampf((years - 16.0) / 44.0, 0.0, 1.0)
 
 
 ## Ustalık kazan: azalan getiri; tam puan eşiklerinde bildirim, toplamdan yetenek puanı, güç değeri güncellenir

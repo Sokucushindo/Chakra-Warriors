@@ -320,10 +320,10 @@ static func _yirtik(k) -> void:
 	for e3 in [[0.75, C - 0.03, 4, -0.5], [-0.55, C - 0.16, 5, 0.6], [0.35, H + 0.04, 6, -0.3], [-0.95, H + 0.06, 4, 0.4], [PI - 0.6, C - 0.05, 5, 0.5], [-(PI - 0.9), H + 0.1, 4, -0.6], [1.0, H + 0.0, 5, 0.2]]:
 		var mp: Callable = Q._local(jk, jff, float(e3[0]), float(e3[1]))
 		_scratch(k, mp, int(e3[2]), 0.026, float(e3[3]), 0.006, dt, jsk)
-	# yüksek açık yaka: dışı ve içi mor
-	var cg: Dictionary = AJ._stand(k, nk, 0.105, 0.4, pu.lightened(0.05), pu.darkened(0.12), 0.036, 0.026)
+	# yüksek açık yaka: gömlekle aynı gri, içi biraz koyu (kullanıcı 2026-12-10: mor yaka yanlış)
+	var cg: Dictionary = AJ._stand(k, nk, 0.105, 0.4, sh, sh.darkened(0.2), 0.036, 0.026)
 	for e2 in [cg["ea"], cg["eb"]]:
-		P._cord(k, e2, 0.003, pu.lightened(0.1), false, func(p): return Q._nsk(k, p))
+		P._cord(k, e2, 0.003, sh.lightened(0.05), false, func(p): return Q._nsk(k, p))
 	# kollar: dirsek üstünde yırtık kısa kol, altı çıplak; bilek bantları
 	for sd in ["Left", "Right"]:
 		var ar: Dictionary = I._limb(k, sd, false)

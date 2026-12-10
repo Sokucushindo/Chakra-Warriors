@@ -726,18 +726,20 @@ static func tail(host: Node, node: Node3D, w: float, n := 10, pal := 0.0, curl :
 	var st = {"t": 0.0}
 	var tw = Game.safe_loops(mi.create_tween())
 	tw.tween_interval(1.0 / 60.0)
+	var wn = weakref(node)   # izlenen küre silinince lambda yakalaması her karede hata basıyordu
 	tw.tween_callback(func():
 		if not is_instance_valid(mi):
 			return
+		var nd = wn.get_ref()
 		st["t"] += 1.0 / 60.0
-		if is_instance_valid(node) and node.is_inside_tree():
-			hist.push_front(node.global_position)
+		if nd != null and is_instance_valid(nd) and nd.is_inside_tree():
+			hist.push_front(nd.global_position)
 			if hist.size() > n:
 				hist.pop_back()
 		elif hist.size() > 0:
 			hist.pop_back()
 		if hist.size() < 2:
-			if not (is_instance_valid(node) and node.is_inside_tree()):
+			if not (nd != null and is_instance_valid(nd) and nd.is_inside_tree()):
 				mi.queue_free()
 			else:
 				mi.mesh = null

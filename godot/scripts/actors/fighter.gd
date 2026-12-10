@@ -128,6 +128,8 @@ func add_buff(name: String, dur: float, mods: Dictionary) -> void:
 
 func buff_mod(key: String) -> float:
 	var v = 1.0
+	if key == "melee" and has_meta("limbs"):
+		v *= LazyFx.g("Limbs").melee_mul(self)   # tek kolla zayıf vuruş (oyuncu: Stats.melee_mult)
 	for b in buffs.values():
 		if b["mods"].has(key):
 			v *= float(b["mods"][key])

@@ -58,6 +58,8 @@ func _process(dt: float) -> void:
 func _can_start(p: Vector3) -> bool:
 	if int(ChuninExam.stage) != 0 or Exams.cur != "":
 		return false   # sınav sürerken yol karşılaşması (haydut, haraççı...) yok
+	if LazyFx.g("Awareness").pursuit_busy():
+		return false   # peşindeki ekip sahnedeyken / az önce geldiyse yol olayı üst üste binmez
 	if Missions.quiet():
 		return false   # görevdeyken intikamcı / takipçi / haydut çıkmaz (görevin önüne geçiyordu)
 	if not ClanWorld._village_here(p).is_empty():

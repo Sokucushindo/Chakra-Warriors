@@ -910,7 +910,7 @@ static func mazo_no_kusari(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.0)
 	var statue: Node3D = null
 	for g in pj.get_tree().get_nodes_in_group("gedo_mazo"):
-		if is_instance_valid(g) and g.get_meta("owner_f", null) == c and not g.has_meta("leaving"):
+		if is_instance_valid(g) and (g.get_meta("owner_f") if g.has_meta("owner_f") else null) == c and not g.has_meta("leaving"):
 			statue = g
 	var targets: Array = []
 	if statue:

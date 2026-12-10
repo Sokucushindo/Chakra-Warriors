@@ -129,6 +129,11 @@ func _room_for_cam() -> void:
 func enter(it: Dictionary) -> void:
 	if busy or inside != "" or Game.player == null:
 		return
+	var opx: Vector3 = it.get("out", it["pos"])
+	for z in WorldAssault.ruins():   # yıkılmış bina (saklanılan bina bombalandı / köy düştü): içine girilmez
+		if bool(z.get("total", false)) and not String(it.get("room", "")) in ["prison_cell", "akatsuki_cave"] and Vector2(opx.x - float(z["x"]), opx.z - float(z["z"])).length() < WorldAssault.ruin_r(z):
+			Hud.msg(Lang.t("Bina yıkık: içine girilemez."), Color(1, 0.6, 0.45))
+			return
 	busy = true
 	door = it
 	entry_yaw = Game.player.yaw
@@ -269,8 +274,56 @@ func _rain(on: bool) -> void:
 ## çiftinden kapıya en yakını; oyuncu a'ya, arkadaş b'ye oturur. Çift yoksa false (çağıran eski yerleşimi kullanır).
 func seat_pair(n: Node3D) -> bool:
 	var pl = Game.player
-	if pair_seats.is_empty() or pl == null:
+	if pl == null:
 		return false
+	if pair_seats.is_empty():
+		return _seat_pair_shapes(n)
+	return _seat_pair_list(n)
+
+
+## Odada hazır çift yoksa odanın kendi oturak çarpışmalarından (tabure / bank) oyuncuya en yakın oturak ve ona en yakın
+## ikinci oturak; ikisi masanın karşısında karşılıklı oturur (2026-12-10 Discord zzx.png: dost odanın beton taburesi
+## yerine yanında kurulan tahta tabureye oturuyordu)
+func _seat_pair_shapes(n: Node3D) -> bool:
+	var pl = Game.player
+	if seat_body == null or not is_instance_valid(seat_body):
+		return false
+	var pts: Array = []
+	for c in seat_body.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
+			var sz: Vector3 = ((c as CollisionShape3D).shape as BoxShape3D).size
+			if sz.x < 1.4 and sz.z < 1.4:   # tabure / tek kişilik oturak
+				var g: Vector3 = (c as CollisionShape3D).global_position
+				pts.append(Vector3(g.x, pl.global_position.y, g.z))
+	if pts.size() < 2:
+		return false
+	pts.sort_custom(func(p1, p2): return p1.distance_to(pl.global_position) < p2.distance_to(pl.global_position))
+	var a0: Vector3 = pts[0]
+	if a0.distance_to(pl.global_position) > 6.0:
+		return false
+	var b0 = null
+	for q in pts.slice(1):
+		var dq: float = (q as Vector3).distance_to(a0)
+		if dq > 0.6 and dq < 2.6 and (b0 == null or dq < (b0 as Vector3).distance_to(a0)):
+			b0 = q
+	if b0 == null:
+		return false
+	var ab: Vector3 = (b0 as Vector3) - a0
+	pl.global_position = a0
+	pl.velocity = Vector3.ZERO
+	pl.reset_physics_interpolation()
+	pl.facing = atan2(-ab.x, -ab.z)
+	pl.model.rotation.y = pl.facing
+	if n != null and is_instance_valid(n):
+		n.global_position = b0
+		n.facing = atan2(ab.x, ab.z)
+		if n.get("model"):
+			n.model.rotation.y = n.facing
+	return true
+
+
+func _seat_pair_list(n: Node3D) -> bool:
+	var pl = Game.player
 	var best: Dictionary = pair_seats[0]
 	for ps in pair_seats:
 		if (ps["a"] as Vector3).distance_to(pl.global_position) < (best["a"] as Vector3).distance_to(pl.global_position):

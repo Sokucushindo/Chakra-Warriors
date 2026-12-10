@@ -104,8 +104,14 @@ static func cid(fam: String, st: String) -> String:
 
 
 static func parse(id: String) -> Array:
-	var p := id.substr(3).split("_")
-	return [p[0], p[1] if p.size() > 1 else "orta"]
+	var w := ""
+	var core := id
+	var ti := id.find("~")
+	if ti >= 0:   # "wb_<aile>_<duruş>~<silah>": silaha özel Hafif / Ağır dizisi (2026-12-10)
+		w = id.substr(ti + 1)
+		core = id.substr(0, ti)
+	var p := core.substr(3).split("_")
+	return [p[0], p[1] if p.size() > 1 else "orta", w]
 
 
 # ===================================================================== duruşlar (temel = savaş duruşu anahtarı)
@@ -429,16 +435,208 @@ static func _fw(a: Array) -> Array:
 
 
 # ===================================================================== aile komboları (6 teknik)
-static func combo(fam: String, st: String) -> Array:
-	var k := "c_%s_%s" % [fam, st]
+static func combo(fam: String, st: String, wid := "") -> Array:
+	var k := "c_%s_%s_%s" % [fam, st, wid]
 	if _c.has(k):
 		return _c[k]
 	var b := base(fam, st)
-	var sp: Array = _spec(fam, st)
+	var sp: Array = _wspec(fam, st, wid) if wid != "" and st != "orta" else _spec(fam, st)
 	var out := []
 	for s in sp:
 		out.append(_mv(b, s))
 	_c[k] = out
+	return out
+
+
+# ===================================================================== SİLAHA ÖZEL HAFİF / AĞIR KOMBOLAR (2026-12-10)
+## Kullanıcı: "silahlara hafif ağır kombolar yap, hepsi birbirinden farklı olsun, aynı mantıkta yapmışsın". Eskiden 10 ailenin
+## Hafif / Ağır kombosu aynı altı yayı (üstten, çapraz, ters, saplama, yukarı, dönüş) farklı adla oynuyordu. Şimdi:
+## · her ailenin KENDİ hareket dağarcığı (kenjutsu: nukitsuke / tsubame-gaeshi..., kusari: makitsuke / hebi-uchi..., bō: ashi-barai /
+##   bō-kaiten...): yaylar, adımlar, çöküş, çok vuruş ve bitiriş etkisi aileden aileye başka
+## · Hafif = kısa yaylı hızlı 5 vuruş (son vuruş hafif bitiriş), Ağır = büyük kurulmalı 4 vuruş (her biri savurur / yere serer)
+## · her silah bu dağarcıktan KENDİ dizisini seçer (silah kimliğinden sabit tohum) ve kütlesine göre kendi temposunu alır:
+##   aynı ailedeki iki silah aynı kombo zincirini oynamaz. Oyuncu ve NPC aynı kimlikten (WeaponStance.combo_id) aynı komboyu alır.
+const NUKI := [Vector3(0.55, -0.55, 0.3), 0.45, Vector3(0.25, -0.15, 0.96)]      # sol kalçada kın çekişi (nukitsuke kurulması)
+const HOR_R := [Vector3(-0.82, 0.2, 0.52), 0.96, Vector3(-0.88, 0.15, 0.45)]     # yatay çekiş sonu sağda, göğüs hizası
+const HEAD_T := [Vector3(0.0, 0.48, 0.88), 0.95, Vector3(0.05, 0.12, 1.0)]       # kasumi: baş hizasında yatay ağızla saplama
+const NECK_L := [Vector3(0.5, 0.32, 0.8), 0.9, Vector3(0.92, 0.2, 0.3)]          # boğaz hizası sola kesik
+const NECK_R := [Vector3(-0.5, 0.32, 0.8), 0.9, Vector3(-0.92, 0.2, 0.3)]        # boğaz hizası sağa kesik
+const GROUND := [Vector3(0.0, -0.92, 0.4), 0.96, Vector3(0.0, -0.96, 0.25)]      # yere çakış (ağız yere)
+const BACK_LO := [Vector3(-0.62, -0.6, -0.48), 0.8, Vector3(-0.5, -0.7, -0.5)]   # sağ arkada alçak kurulma (yükselen savuruş)
+const WIDE_L := [Vector3(0.9, 0.05, 0.4), 0.98, Vector3(0.95, 0.0, 0.3)]         # sola sonuna kadar açılmış yatay
+const LOW_SW := [Vector3(0.05, -0.7, 0.7), 0.98, Vector3(0.7, -0.6, 0.38)]       # diz altı süpürme
+
+
+## Ailenin hareket dağarcığı: [ad, uzunluk, vuruş anı, kurulma, vuruş, devam, seçenekler, tür]  tür: "h" hafif, "a" ağır, "*" ikisi, "fh"/"fa" bitiriş
+static func _lib(fam: String) -> Array:
+	match fam:
+		"ken", "sopa":
+			return [
+				["Nukitsuke", 0.4, 0.15, NUKI, HOR_R, HOR_R, {"rot": -1.0, "step": 0.2, "lean": 6.0}, "*"],
+				["Tsubame-gaeshi", 0.5, 0.18, OVER, DOWN_F, UP_F, {"rot": 0.0, "step": 0.08, "x": [0.36], "lean": 12.0}, "h"],
+				["Hidari-dō", 0.42, 0.17, HI_R, LOW_SW, WIDE_L, {"rot": 1.0, "drop": 0.1, "step": 0.1}, "h"],
+				["Kasumi-zuki", 0.38, 0.15, PULL, HEAD_T, HEAD_T, {"rot": 0.6, "step": 0.22, "lean": 8.0}, "h"],
+				["Kote-uchi", 0.34, 0.12, HI_R, MID_R, R_OUT, {"rot": -0.6, "step": 0.04}, "h"],
+				["Kiri-kaeshi", 0.46, 0.17, L_SH, KESA, LO_L, {"rot": 1.0, "x": [0.3], "step": 0.08}, "h"],
+				["Shinkū-giri", 0.5, 0.2, CHEST, HOR_R, HOR_R, {"rot": -1.0, "step": 0.3, "lean": 10.0, "m": {"knock": 9.0}}, "fh"],
+				["Kirioroshi", 0.72, 0.36, OVER, HIGH_F, GROUND, {"rot": 0.0, "step": 0.22, "drop": 0.16, "lean": 24.0}, "a"],
+				["Kesa-giri", 0.66, 0.32, HI_R, KESA, LO_L, {"rot": 1.0, "step": 0.16, "drop": 0.08}, "a"],
+				["Gyaku-kesa", 0.64, 0.3, LO_L, [Vector3(-0.3, 0.6, 0.75), 0.95, Vector3(-0.6, 0.6, 0.5)], HI_R, {"rot": -1.0, "drop": 0.1, "lean": -4.0}, "a"],
+				["Morote-zuki", 0.6, 0.28, PULL, THR, THR, {"rot": 0.4, "step": 0.34, "lean": 16.0, "m": {"knock": 14.0}}, "a"],
+				["Ryūbi-giri", 0.86, 0.44, BACK_LO, UP_F, OVER, {"spin": 1.0, "drop": 0.14, "m": {"launch": 9.0, "knock": 8.0, "heavy": true}}, "fa"],
+				["Ichi-no-tachi", 0.9, 0.46, OVER, HIGH_F, GROUND, {"rot": 0.0, "step": 0.3, "drop": 0.2, "lean": 28.0, "m": {"down": true, "knock": 6.0, "heavy": true}}, "fa"],
+			]
+		"tan":
+			return [
+				["Kubi-kiri", 0.3, 0.11, NECK_R, NECK_L, NECK_L, {"rot": 1.0, "step": 0.08}, "h"],
+				["Ura-kubi", 0.3, 0.11, NECK_L, NECK_R, NECK_R, {"rot": -1.0, "step": 0.04}, "h"],
+				["Hara-zuki", 0.32, 0.12, PULL, THR_LO, THR_LO, {"rot": 0.8, "step": 0.16, "drop": 0.08, "lean": 12.0}, "h"],
+				["Sashi-age", 0.34, 0.13, LO_R, UP_F, UP_F, {"rot": 0.6, "drop": 0.06, "lean": -6.0}, "h"],
+				["Renzoku-zuki", 0.44, 0.14, PULL, THR, THR, {"rot": 0.5, "x": [0.24, 0.34], "step": 0.12}, "*"],
+				["Kage-nui", 0.46, 0.2, OVER, DOWN_F, DOWN_F, {"rot": 0.0, "step": 0.24, "drop": 0.14, "lean": 22.0, "m": {"knock": 6.0}}, "fh"],
+				["Tobikomi-zuki", 0.56, 0.26, PULL, THR, THR, {"rot": 1.0, "step": 0.42, "lean": 20.0}, "a"],
+				["Gyaku-giri", 0.56, 0.26, L_SH, MID_R, R_OUT, {"rot": -1.0, "step": 0.1, "drop": 0.08}, "a"],
+				["Ashi-kiri", 0.56, 0.28, HI_R, LOW_SW, LOW_SW, {"rot": 1.0, "drop": 0.26, "lean": 24.0, "m": {"down": true}}, "a"],
+				["Senpū-giri", 0.7, 0.36, CHEST, SPIN_H, SPIN_H, {"spin": -1.0, "drop": 0.08, "x": [0.5]}, "a"],
+				["Kage-gakure", 0.74, 0.4, BACK_LO, THR, THR, {"rot": 1.0, "step": 0.5, "drop": 0.1, "lean": 24.0, "m": {"knock": 16.0, "launch": 3.0, "heavy": true}}, "fa"],
+				["Shinobi-otoshi", 0.8, 0.42, OVER, HIGH_F, GROUND, {"rot": 0.0, "step": 0.2, "drop": 0.24, "lean": 30.0, "m": {"down": true, "heavy": true}}, "fa"],
+			]
+		"cift":
+			return [
+				["Jūji-giri", 0.36, 0.13, _fw(OVER), _fw(KESA), _fw(LO_L), {"rot": 0.0, "lh_hit": {"r": Vector3(-0.4, -0.3, 0.86), "e": 0.95}}, "*"],
+				["Hasami", 0.34, 0.12, _fw(R_OUT), _fw(MID_R), _fw(MID_R), {"rot": 1.0, "lh_hit": {"r": Vector3(-0.2, 0.0, 1.0), "e": 0.9}}, "h"],
+				["Kōgo-zuki", 0.3, 0.1, _fw(PULL), _fw(THR), _fw(THR), {"rot": 1.0, "x": [0.2], "lh_hit": {"r": Vector3(0.1, -0.05, 1.0), "e": 0.98}}, "h"],
+				["Nagi-barai", 0.38, 0.15, _fw(HI_R), _fw(LOW_SW), _fw(WIDE_L), {"rot": 1.0, "drop": 0.12}, "h"],
+				["Kaeshi-tsume", 0.34, 0.12, _fw(LO_R), _fw(UP_F), _fw(HI_L), {"rot": -1.0, "lean": -4.0}, "h"],
+				["Ryōtō Senpū", 0.52, 0.26, _fw(CHEST), _fw(SPIN_H), _fw(SPIN_H), {"spin": -1.0, "x": [0.36], "m": {"knock": 9.0}}, "fh"],
+				["Morote-otoshi", 0.6, 0.3, _fw(OVER), _fw(HIGH_F), _fw(GROUND), {"rot": 0.0, "step": 0.2, "drop": 0.18, "lean": 24.0, "lh_hit": {"r": Vector3(0.0, -0.6, 0.8), "e": 0.95}}, "a"],
+				["Jūji-kiriage", 0.58, 0.28, _fw(LO_R), _fw(UP_F), _fw(OVER), {"rot": 0.0, "drop": 0.12, "lean": -8.0, "lh_hit": {"r": Vector3(0.0, 0.6, 0.8), "e": 0.95}, "m": {"launch": 6.0}}, "a"],
+				["Sō-zuki", 0.54, 0.26, _fw(PULL), _fw(THR), _fw(THR), {"rot": 0.0, "step": 0.36, "lean": 16.0, "lh_hit": {"r": Vector3(-0.15, -0.1, 1.0), "e": 0.95}}, "a"],
+				["Kamaitachi", 0.82, 0.42, _fw(CHEST), _fw(SPIN_H), _fw(SPIN_H), {"spin": 1.0, "drop": 0.1, "x": [0.56, 0.66], "m": {"knock": 16.0, "launch": 4.0, "heavy": true}}, "fa"],
+			]
+		"kol":
+			return [
+				["Tsume-sarai", 0.34, 0.13, _fw(OVER), _fw(DOWN_F), _fw(DOWN_F), {"rot": 0.0, "lean": 14.0, "step": 0.08}, "h"],
+				["Shōtei", 0.3, 0.11, _fw(PULL), _fw([Vector3(0.0, 0.1, 1.0), 0.85, Vector3.ZERO]), _fw(THR), {"rot": 1.0, "step": 0.12}, "h"],
+				["Hiji-ate", 0.34, 0.12, _fw(CHEST), _fw([Vector3(0.55, 0.2, 0.8), 0.35, Vector3.ZERO]), _fw([Vector3(0.7, 0.1, 0.6), 0.35, Vector3.ZERO]), {"rot": -1.0, "step": 0.06}, "h"],
+				["Ura-ken", 0.32, 0.12, _fw(L_SH), _fw(R_OUT), _fw(R_OUT), {"rot": -1.0, "lh_hit": {"r": Vector3(-0.3, 0.1, 0.95), "e": 0.9}}, "*"],
+				["Kaki-age", 0.36, 0.14, _fw(LO_R), _fw(UP_F), _fw(HI_L), {"rot": 1.0, "drop": 0.08, "lean": -6.0}, "h"],
+				["Tora-tsume", 0.48, 0.22, _fw(HI_R), _fw(KESA), _fw(LO_L), {"rot": 1.0, "x": [0.3], "lh_hit": {"r": Vector3(-0.4, -0.2, 0.9), "e": 0.95}, "m": {"knock": 8.0}}, "fh"],
+				["Tettsui", 0.6, 0.3, _fw(OVER), _fw(HIGH_F), _fw(GROUND), {"rot": 0.0, "drop": 0.16, "lean": 22.0}, "a"],
+				["Kata-ate", 0.56, 0.26, _fw(CHEST), _fw([Vector3(0.5, 0.0, 0.85), 0.4, Vector3.ZERO]), _fw([Vector3(0.5, 0.0, 0.85), 0.4, Vector3.ZERO]), {"rot": -1.0, "step": 0.4, "lean": 16.0, "m": {"knock": 14.0}}, "a"],
+				["Mōko-age", 0.6, 0.3, _fw(LO_R), _fw(UP_F), _fw(OVER), {"rot": 1.0, "drop": 0.14, "lean": -8.0, "m": {"launch": 8.0}}, "a"],
+				["Hiza-kudaki", 0.6, 0.3, _fw(HI_R), _fw(LOW_SW), _fw(LOW_SW), {"rot": 1.0, "drop": 0.24, "lean": 20.0, "m": {"down": true}}, "a"],
+				["Gōtsume", 0.84, 0.44, _fw(BACK_LO), _fw(THR), _fw(THR), {"rot": 1.0, "step": 0.46, "drop": 0.08, "lean": 22.0, "lh_hit": {"r": Vector3(-0.15, -0.1, 1.0), "e": 0.95}, "m": {"knock": 22.0, "launch": 4.0, "heavy": true}}, "fa"],
+			]
+		"zincir":
+			return [
+				["Hebi-uchi", 0.4, 0.17, LO_R, LOW_SW, LOW_SW, {"rot": 1.0, "drop": 0.14, "lean": 14.0, "xr": 2.6}, "h"],
+				["Furi-uchi", 0.42, 0.18, OVER, HIGH_F, DOWN_F, {"rot": 0.0, "step": 0.08, "lean": 12.0, "xr": 2.8}, "h"],
+				["Nage-fundo", 0.4, 0.16, PULL, THR, THR, {"rot": 1.0, "step": 0.16, "lm": "p", "xr": 3.2}, "*"],
+				["Hachi-no-ji", 0.5, 0.18, HI_R, KESA, HI_L, {"rot": 1.0, "x": [0.32], "xr": 2.8}, "h"],
+				["Yoko-muchi", 0.42, 0.18, L_SH, MID_R, R_OUT, {"rot": -1.0, "xr": 2.8}, "h"],
+				["Makitsuke", 0.56, 0.26, LO_R, LOW_SW, PULL, {"rot": 1.0, "drop": 0.12, "xr": 3.0, "m": {"down": true, "launch": 1.5}}, "fh"],
+				["Furi-mawashi", 0.74, 0.38, OVER, SPIN_H, SPIN_H, {"spin": 1.0, "x": [0.5], "xr": 3.2}, "a"],
+				["Ue-nage", 0.66, 0.32, LO_R, UP_F, OVER, {"rot": 0.0, "drop": 0.14, "lean": -10.0, "xr": 3.0, "m": {"launch": 9.0}}, "a"],
+				["Tsuchi-muchi", 0.7, 0.36, OVER, HIGH_F, GROUND, {"rot": 0.0, "step": 0.2, "drop": 0.18, "lean": 24.0, "xr": 3.0}, "a"],
+				["Kaze-muchi", 0.66, 0.32, WIDE_L, R_OUT, R_OUT, {"rot": -1.0, "step": 0.1, "xr": 3.4, "m": {"knock": 14.0}}, "a"],
+				["Ryū-maki", 0.96, 0.5, BACK_LO, SPIN_H, OVER, {"spin": -1.0, "drop": 0.14, "x": [0.68, 0.8], "xr": 3.6, "m": {"knock": 20.0, "launch": 6.0, "heavy": true}}, "fa"],
+			]
+		"yelpaze":
+			return [
+				["Kaze-kiri", 0.42, 0.18, WIDE_L, R_OUT, R_OUT, {"rot": -1.0, "lm": "b", "xr": 2.6}, "h"],
+				["Ōgi-bari", 0.36, 0.14, CHEST, THR, THR, {"rot": 0.4, "step": 0.2, "lean": 10.0}, "h"],
+				["Hane-age", 0.4, 0.17, LO_R, UP_F, HI_L, {"rot": 1.0, "drop": 0.1, "lean": -8.0}, "h"],
+				["Kaeshi-ōgi", 0.42, 0.18, R_OUT, KESA, WIDE_L, {"rot": 1.0, "lm": "b"}, "*"],
+				["Mai-ōgi", 0.5, 0.2, HI_R, SPIN_H, SPIN_H, {"spin": 1.0, "x": [0.32], "xr": 2.6}, "h"],
+				["Ten-ōgi", 0.56, 0.26, LO_R, UP_F, OVER, {"rot": 0.0, "drop": 0.12, "lean": -10.0, "m": {"launch": 7.0}}, "fh"],
+				["Ōkaze-harai", 0.7, 0.36, BACK_LO, HOR_R, WIDE_L, {"rot": -1.0, "step": 0.12, "drop": 0.1, "xr": 3.2, "m": {"knock": 18.0}}, "a"],
+				["Tsuchi-ōgi", 0.72, 0.36, OVER, HIGH_F, GROUND, {"rot": 0.0, "drop": 0.18, "lean": 24.0, "xr": 3.0, "m": {"down": true}}, "a"],
+				["Tate-ōgi", 0.6, 0.3, CHEST, HEAD_T, HEAD_T, {"rot": 0.2, "step": 0.3, "lean": 12.0, "m": {"knock": 12.0}}, "a"],
+				["Tatsumaki-ōgi", 0.96, 0.5, CHEST, SPIN_H, OVER, {"spin": 1.0, "drop": 0.12, "x": [0.66, 0.78], "xr": 3.6, "m": {"knock": 20.0, "launch": 8.0, "heavy": true}}, "fa"],
+			]
+		"agir", "dev":
+			return [
+				["Kata-uchi", 0.56, 0.26, HI_R, KESA, LO_L, {"rot": 1.0, "step": 0.1, "tc": 0.7}, "h"],
+				["Tsuka-ate", 0.48, 0.2, CHEST, [Vector3(0.3, 0.05, 0.9), 0.45, Vector3(0.6, 0.3, 0.7)], R_OUT, {"rot": -1.0, "step": 0.2, "tc": 0.7}, "h"],
+				["Hiza-barai", 0.6, 0.28, HI_R, LOW_SW, WIDE_L, {"rot": 1.0, "drop": 0.18, "lean": 16.0, "tc": 0.7}, "h"],
+				["Kaeshi-age", 0.6, 0.28, LO_L, UP_F, HI_R, {"rot": -1.0, "drop": 0.1, "lean": -6.0, "tc": 0.7}, "*"],
+				["Oshi-dashi", 0.56, 0.26, PULL, THR, THR, {"rot": 0.3, "step": 0.3, "lean": 14.0, "tc": 0.7, "m": {"knock": 16.0}}, "fh"],
+				["Ishi-kudaki", 0.92, 0.48, OVER, HIGH_F, GROUND, {"rot": 0.0, "step": 0.24, "drop": 0.22, "lean": 30.0, "tc": 0.75, "m": {"down": true}}, "a"],
+				["Yoko-nagi", 0.9, 0.46, BACK_LO, HOR_R, WIDE_L, {"rot": -1.0, "step": 0.14, "drop": 0.12, "tc": 0.75, "xr": 3.0, "m": {"knock": 20.0}}, "a"],
+				["Furi-age", 0.86, 0.44, BACK_LO, UP_F, OVER, {"rot": 1.0, "drop": 0.16, "lean": -10.0, "tc": 0.75, "m": {"launch": 10.0}}, "a"],
+				["Kabuto-wari", 0.9, 0.46, OVER, HIGH_F, DOWN_F, {"rot": 0.0, "step": 0.2, "drop": 0.14, "lean": 24.0, "tc": 0.75}, "a"],
+				["Daichi-kudaki", 1.1, 0.6, BACK_LO, OVER, GROUND, {"rot": 0.0, "step": 0.34, "drop": 0.3, "lean": 34.0, "tc": 0.8, "xr": 3.4, "m": {"down": true, "knock": 10.0, "launch": 4.0, "heavy": true}}, "fa"],
+				["Daisenpū", 1.1, 0.58, CHEST, SPIN_H, SPIN_H, {"spin": 1.0, "drop": 0.14, "x": [0.8], "xr": 3.2, "tc": 0.8, "m": {"knock": 24.0, "launch": 4.0, "heavy": true}}, "fa"],
+			]
+		"asa":
+			var BUTT := [Vector3(-0.5, -0.3, 0.8), 0.8, Vector3(0.7, -0.3, 0.65)]
+			return [
+				["Tsuki", 0.38, 0.15, PULL, THR, THR, {"rot": 0.5, "step": 0.2, "lean": 10.0}, "h"],
+				["Ura-uchi", 0.4, 0.17, L_SH, BUTT, R_OUT, {"rot": -1.0, "step": 0.06}, "h"],
+				["Kote-uchi", 0.36, 0.14, HI_R, MID_R, MID_R, {"rot": -0.5}, "h"],
+				["Ashi-barai", 0.46, 0.2, HI_R, LOW_SW, LO_L, {"rot": 1.0, "drop": 0.2, "lean": 18.0, "m": {"down": true, "launch": 2.5}}, "*"],
+				["Bō-kaiten", 0.56, 0.2, CHEST, SPIN_H, SPIN_H, {"spin": 1.0, "x": [0.3, 0.4], "xr": 2.8}, "h"],
+				["Ten-tsuki", 0.5, 0.22, LO_R, HEAD_T, UP_F, {"rot": 0.4, "step": 0.18, "lean": -4.0, "m": {"launch": 6.0}}, "fh"],
+				["Nidan-tsuki", 0.66, 0.24, PULL, THR, THR, {"rot": 0.5, "step": 0.3, "x": [0.4], "lean": 14.0}, "a"],
+				["Bō-otoshi", 0.72, 0.36, OVER, HIGH_F, GROUND, {"rot": 0.0, "step": 0.2, "drop": 0.18, "lean": 24.0}, "a"],
+				["Gyaku-harai", 0.7, 0.34, BACK_LO, HOR_R, WIDE_L, {"rot": -1.0, "drop": 0.1, "xr": 3.0, "m": {"knock": 16.0}}, "a"],
+				["Ryōtan-uchi", 0.74, 0.36, L_SH, BUTT, KESA, {"rot": 1.0, "x": [0.52], "step": 0.12}, "a"],
+				["Senpū-bō", 0.94, 0.48, CHEST, SPIN_H, OVER, {"spin": -1.0, "drop": 0.14, "x": [0.64, 0.76], "xr": 3.2, "m": {"knock": 20.0, "launch": 7.0, "heavy": true}}, "fa"],
+			]
+	return []
+
+
+## Silahın kendi dizisi: aile dağarcığından silah kimliğiyle tohumlanmış seçim + silahın kütlesine göre tempo
+static func _wspec(fam: String, st: String, wid: String) -> Array:
+	var lib := _lib(fam)
+	if lib.is_empty():
+		return _spec(fam, st)
+	var Gear = LazyFx.g("Gear")
+	var w: Dictionary = Gear.ITEMS.get(wid, {}).get("weapon", {})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(wid + "|" + st)
+	var heavy := st == "agir"
+	var pool := []
+	var fins := []
+	for m in lib:
+		var kind := String(m[7])
+		if kind == ("fa" if heavy else "fh"):
+			fins.append(m)
+		elif kind == "*" or kind == ("a" if heavy else "h"):
+			pool.append(m)
+	# silah kimliğiyle karıştır (Fisher–Yates, sabit tohum): aynı ailede her silah başka sıra / başka hareketler
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var n := mini(4 if heavy else 5, pool.size())
+	var seq := pool.slice(0, n)
+	if not fins.is_empty():
+		seq.append(fins[rng.randi_range(0, fins.size() - 1)])
+	# tempo: duruş + silahın gerçek ağırlığı (hasar çarpanı / menzil büyük = ağır) + küçük kişisel sapma
+	var mass := clampf(float(w.get("dmg", 1.2)) * 0.35 + float(w.get("reach", 0.3)) * 0.25, 0.3, 1.2)
+	var T: float = (0.86 if not heavy else 1.12) * lerpf(0.92, 1.12, mass) * rng.randf_range(0.95, 1.05)
+	var W: float = (0.75 if not heavy else 1.5) * lerpf(0.9, 1.15, mass)
+	var two: bool = TWO.get(fam, false) or (fam == "ken" and heavy)
+	var lm := "s" if two else ("g" if not heavy else "b")
+	var out := []
+	for i in seq.size():
+		var m: Array = seq[i]
+		var o: Dictionary = (m[6] as Dictionary).duplicate(true)
+		if o.has("x"):
+			var xs := []
+			for xv in o["x"]:
+				xs.append(float(xv) * T)
+			o["x"] = xs
+		var d := {"n": String(m[0]), "len": float(m[1]) * T, "hit": float(m[2]) * T, "f": m[3], "h": m[4], "e": m[5], "two": two, "lm": lm, "wind": W}
+		d.merge(o, true)
+		if i == seq.size() - 1 and not d.has("m"):
+			d["m"] = {"knock": 12.0 if heavy else 7.0, "heavy": heavy, "launch": 3.0 if heavy else 0.0}
+		elif heavy and not d.has("m"):
+			d["m"] = {"knock": 10.0, "heavy": true}   # ağır duruşta her vuruş savurur
+		out.append(d)
 	return out
 
 
@@ -577,7 +775,7 @@ static func _spec(fam: String, st: String) -> Array:
 ## Adımın sayı değiştiricileri (KeyedCombos.mods): bitirişte savurma / yere serme; "lh_hit" sol yumruk vuruşu
 static func mods(id: String, i: int) -> Dictionary:
 	var p := parse(id)
-	var cs := combo(p[0], p[1])
+	var cs := combo(p[0], p[1], p[2])
 	if cs.is_empty():
 		return {}
 	return cs[i % cs.size()].get("mods", {})

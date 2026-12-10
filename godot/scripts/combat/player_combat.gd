@@ -1592,7 +1592,9 @@ func begin_cast(jid: String) -> void:
 	else:
 		p.chakra -= cost
 	LazyFx.g("ClanMech").pay(jid, j)
-	cooldowns[jid] = Combat.jutsu_cd(j)
+	cooldowns[jid] = Combat.jutsu_cd(j) * Combat.shuri_cd(jid, LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu"))
+	if jid in Combat.SHURI_J:   # alet atışı tekniği: attıkça shurikenjutsu gelişir (bekleme kısalır)
+		LazyFx.g("Mastery").gain(Game.profile, "shurikenjutsu", 0.12 * (1.0 + int(j.get("tier", 2)) * 0.3))
 	cd_max[jid] = cooldowns[jid]
 	_jdmg[jid] = 0.0
 	_jcast_t[jid] = Time.get_ticks_msec() / 1000.0
@@ -1616,7 +1618,7 @@ func begin_cast(jid: String) -> void:
 		p.facing = atan2(-f.x, -f.z)
 	# mühürler + jutsuya özel hazırlık/salınım koreografisi (CastAnim)
 	cast_anim = CastAnim.play(p, jid, 0.3 if from_combo else -1.0)
-	cast_time = cast_anim.release_t
+	cast_time = cast_anim.release_t * LazyFx.g("Limbs").seal_mul(p, seals.size())   # tek kolla mühür yavaş (NPC ile aynı)
 	Jutsu.jutsu_prep.emit(p, jid, cast_time)
 	if seals.size() > 0:
 		Hud.show_seals(seals)
@@ -1777,7 +1779,8 @@ func take_hit(info: Dictionary) -> void:
 		if not LazyFx.g("ClanMech").try_extra_life():
 			Progress.on_player_died()
 		return
-	LazyFx.g("Mastery").gain(Game.profile, "dayaniklilik", clampf(dmg / maxf(1.0, p.max_hp), 0.0, 0.5) * 1.2)   # dayak yedikçe dayanıklılık (2026-11-22: 0.4 çok yavaştı)
+	LazyFx.g("Mastery").gain(Game.profile, "dayaniklilik", clampf(dmg / maxf(1.0, p.max_hp), 0.0, 0.5) * 1.2)
+	LazyFx.g("Limbs").on_hit(p, info, dmg)   # nadir: ağır darbe kol / bacak koparır ya da kırar (NPC ile aynı kural)   # dayak yedikçe dayanıklılık (2026-11-22: 0.4 çok yavaştı)
 	last_hit_t = 0.0
 	# Jashin laneti: çemberdeyken sana gelen acı bağlı hedefe de gelir
 	if p.has_meta("jashin_link"):

@@ -669,10 +669,10 @@ static func _shark_pose(sh: Node3D, t: float, open: float, wag := 1.0) -> void:
 	if sh == null or not is_instance_valid(sh):
 		return
 	var ph = float(sh.get_meta("ph", 0.0))
-	var tl = sh.get_meta("tail", null)
+	var tl = (sh.get_meta("tail") if sh.has_meta("tail") else null)
 	if tl != null and is_instance_valid(tl):
 		tl.rotation.y = sin(t * 10.0 + ph) * 0.38 * wag
-	var jw = sh.get_meta("jaw", null)
+	var jw = (sh.get_meta("jaw") if sh.has_meta("jaw") else null)
 	if jw != null and is_instance_valid(jw):
 		jw.rotation.x = -open
 
@@ -951,7 +951,7 @@ static func _wave_step(h: Node, wave: Node3D, front: Vector3, d: Vector3, sd: Ve
 static func _wave_break(h: Node, wave: Node3D, at: Vector3, d: Vector3, sd: Vector3) -> void:
 	var g = L.ground(at)
 	if is_instance_valid(wave):
-		var cr = wave.get_meta("crest", null)
+		var cr = (wave.get_meta("crest") if wave.has_meta("crest") else null)
 		if cr != null and is_instance_valid(cr):
 			cr.emitting = false
 		_fade_out(wave, 0.0, 0.35, Vector3(1.1, 0.15, 1.3))

@@ -114,7 +114,7 @@ static func _add_paper(s: Dictionary) -> void:
 
 static func stick(who: Node3D, t: Node3D) -> void:
 	Sfx.play("th_paper", t.global_position, 1.1, 0.8)
-	var s = t.get_meta("fuin_s", null)
+	var s = (t.get_meta("fuin_s") if t.has_meta("fuin_s") else null)
 	if s is Dictionary and is_instance_valid(s.get("root")):
 		s["n"] = int(s["n"]) + 1
 		s["need"] = maxf(0.6, float(s["need"]) - STEP_DOWN)

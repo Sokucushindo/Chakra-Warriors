@@ -139,7 +139,7 @@ static func katon_tenro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	# kanon: damgayı vuran istediği an tutuşturur. Damgaladığın hedefe yeniden ya da yakında damgalanacak kimse yokken -> ateşle
 	var mine: Array = []
 	for f in c.get_tree().get_nodes_in_group("fighters"):
-		var rc = f.get_meta("tenro", null)
+		var rc = (f.get_meta("tenro") if f.has_meta("tenro") else null)
 		if rc is Dictionary and rc.get("by") == c and pj.live(f):
 			mine.append(f)
 	var tt = pj.tg(c, t, 14.0)
@@ -191,7 +191,7 @@ static func katon_tenro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 ## Damga: çapraz bantlar göğüs kemiğine iliştirilir, merkezden omuz / kalçaya yayılır; süre boyunca mühür + emme + menzil kuralı
 static func brand(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 	_mats()
-	var old = tt.get_meta("tenro", null)
+	var old = (tt.get_meta("tenro") if tt.has_meta("tenro") else null)
 	if old is Dictionary and is_instance_valid(old.get("node")):
 		(old["node"] as Node).queue_free()
 	var sage := _sage(tt)
@@ -221,13 +221,13 @@ static func brand(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 		stop[0] = true
 		if is_instance_valid(holder):
 			holder.queue_free()
-		if is_instance_valid(tt) and tt.get_meta("tenro", null) == rec:
+		if is_instance_valid(tt) and (tt.get_meta("tenro") if tt.has_meta("tenro") else null) == rec:
 			tt.remove_meta("tenro")
 	pj.every(dur, 0.1, func(_i, _k):
 		if stop[0]:
 			return
 		tk[0] += 0.1
-		if not pj.live(tt) or tt.get_meta("tenro", null) != rec:
+		if not pj.live(tt) or (tt.get_meta("tenro") if tt.has_meta("tenro") else null) != rec:
 			end_brand.call()
 			return
 		for q in bands:
@@ -255,7 +255,7 @@ static func ignite(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 	_mats()
 	if not pj.live(tt):
 		return
-	var rec = tt.get_meta("tenro", null)
+	var rec = (tt.get_meta("tenro") if tt.has_meta("tenro") else null)
 	if rec is Dictionary and is_instance_valid(rec.get("node")):
 		for q in (rec["node"] as Node).get_children():
 			if q is MeshInstance3D:

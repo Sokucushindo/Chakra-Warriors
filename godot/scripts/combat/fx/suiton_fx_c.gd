@@ -947,10 +947,12 @@ static func _syrup_thread(pj: PathJutsu, mo: Vector3, pr: Projectile) -> void:
 	var mi = L.wmi(null, {"pal": L.SYRUP, "alpha": 0.92, "foam": 0.0, "line": 0.12, "streak": 0.5, "flow": 0.6})
 	L.put(pj, mi, Vector3.ZERO)
 	var sv = {"end": mo, "drop": 0.0}
+	var wpr = weakref(pr)   # mermi silinince lambda yakalaması her karede hata basıyordu
 	var tw = mi.create_tween()
 	tw.tween_method(func(_tm: float):
-		if is_instance_valid(pr) and not pr.dead:
-			sv["end"] = pr.global_position
+		var p0 = wpr.get_ref()
+		if p0 != null and is_instance_valid(p0) and not p0.dead:
+			sv["end"] = p0.global_position
 		else:
 			sv["drop"] = minf(1.0, float(sv["drop"]) + 0.05)
 		var b: Vector3 = sv["end"]

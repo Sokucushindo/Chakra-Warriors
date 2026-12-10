@@ -381,7 +381,7 @@ static func _sodenashi(k) -> void:
 	var eR := func(y: float) -> float: return lerpf(0.04, -0.44, smoothstep(yv, top, y) * 0.3 + clampf(inverse_lerp(yv, top, y), 0.0, 1.0) * 0.7)
 	var ytop := func(a: float) -> float:
 		var aw: float = absf(wrapf(a, -PI, PI))
-		return top - exp(-pow((aw - PI * 0.5) / 0.42, 2.0)) * (top - (C - 0.075))
+		return top - 0.0 * aw   # kol oyuğu yok: kumaş omuz üstünden boyuna kadar kesintisiz (oyuk omuz şeridini kesiyordu)   # omuz üstünden ön ve arka birleşir (kullanıcı 2026-12-10: omuzda açık kalıyordu; eskiden C - 0.075 / 0.42)
 	var gcol := func(_a, _y, _v): return gr
 	var gR: Dictionary = P._cl(k, {"keys": keys, "ny": 30, "na": 50, "rng": func(v): return Vector2(-PI - 0.015, float(eR.call(lerpf(top, hem, float(v))))), "top": ytop, "hem": func(_a): return hem,
 		"fold": func(a, y, _v): return float(ff.call(float(a), float(y))) - 0.012 * smoothstep(-0.6, -0.2, float(a)), "col": gcol, "gain": 6.0, "th": 0.006, "inner": gr.darkened(0.3), "skin": tsk})

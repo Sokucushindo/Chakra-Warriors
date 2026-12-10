@@ -43,7 +43,7 @@ const WHISPERS := {
 	"gyuki": ["Yo... ritmin bozuk, bırak ben çalayım!", "Sekiz kolum boş duruyor, kafiye yok!", "Bırak da gerçek bir canavar ne yapar görsünler."],
 	"raiju": ["Gökgürültüsü... içinde kükrüyor."],
 }
-const TECH_NEED := [1, 3, 5, 6, 6, 6]
+const TECH_NEED := [1, 3, 5, 6, 6, 6, 2, 3, 4, 5]   # 6-10. teknikler: pelerin kademeleriyle açılır
 const ERUPT_R := [0.0, 5.0, 7.0, 9.0, 14.0, 18.0, 28.0]   # kademe açılış patlaması yarıçapı (1-3 kuyruk, 4. kuyruk, Sürüm 2, tam dönüşüm)   # 4-5: Bijū Ōgi epik teknikler yalnız Tam Dönüşümde; 6: canavara özgü ek (Byōen Hōka) yalnız Tam Dönüşümde
 
 
@@ -374,7 +374,7 @@ func set_level(l: int) -> void:
 	var tr = TailedBeasts.trust()
 	var col = chakra_col()
 	Buffs.add("beast", 9999.0, {"melee": 1.1 + level * 0.08, "speed": 1.05 + level * 0.04, "armor": maxf(0.6, 1.0 - level * 0.06), "jutsu": 1.05 + level * 0.06})
-	Hud.banner("JİNCHŪRİKİ: %s" % level_name(level).to_upper(), "Güven %d/100%s" % [int(tr), "  —  DİKKAT: canavar kontrolü ele geçirebilir!" if tr < SAFE_TRUST[level] else ""], col)
+	Hud.banner("JİNCHŪRİKİ: %s" % level_name(level).to_upper(), "Tam kontrol" if tr >= 100.0 else "Kontrol yok — DİKKAT: canavar kontrolü ele geçirebilir! (zihin dünyasında yen)", col)
 	var hint = tech_hint()
 	if hint != "":
 		Hud.msg(hint, col.lightened(0.3), 6.0)
@@ -782,7 +782,7 @@ func _tech(i: int) -> void:
 		return
 	var key: String = tdef["key"]
 	# kanon (Naruto): Bijūdama Rasengan, Rasenshuriken'in şekil dönüşümünü çözmüş olanın işi
-	if key == "bijudama_rasengan" and not (Game.profile.get("learned", []) as Array).any(func(j): return "rasenshuriken" in String(j) or "rasenrenshuriken" in String(j)):
+	if key in ["bijudama_rasengan", "biju_rasenshuriken"] and not (Game.profile.get("learned", []) as Array).any(func(j): return "rasenshuriken" in String(j) or "rasenrenshuriken" in String(j)):
 		Hud.msg("Bijūdama Rasengan için önce Rasenshuriken'i öğrenmelisin.", chakra_col())
 		return
 	if float(tech_cd.get(key, 0.0)) > 0.0:

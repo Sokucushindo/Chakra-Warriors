@@ -26,6 +26,20 @@ func _ready() -> void:
 	max_hp = 1.0
 	hp = 1.0
 	super._ready()
+	# 2026-12-10 FPS: çok klonlu tekniklerde (Tajū: 16 klon) her klonun gölgesi üçgeni ikiye katlıyordu; sahnede 4 klondan
+	# sonrakiler gölge düşürmez (yakındaki ilk klonlar yere basar görünür, kalabalığın gölgesi fark edilmez)
+	var n_cl := 0
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f is ShadowClone and f != self and not f.dead:
+			n_cl += 1
+	if n_cl >= 4:
+		_no_shadow.call_deferred()
+
+
+func _no_shadow() -> void:
+	if model and is_instance_valid(model):
+		for mi in model.find_children("*", "GeometryInstance3D", true, false):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _find_owner() -> Node3D:

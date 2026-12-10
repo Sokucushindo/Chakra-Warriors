@@ -137,10 +137,25 @@ static func plan(p: Dictionary, lead: float, vid := "") -> bool:
 	return true
 
 
+## Oyuncu bu köydeki bir binanın içinde mi (kapının dış konumu; değilse INF). Bina içindeki oyuncu iç mekân sahnesine
+## taşındığı için köyün dışında sayılıyordu: saklanmak saldırıyı "uzaklaştı" diye bitiriyordu.
+static func _hide_pos(vid: String) -> Vector3:
+	var I = Interiors.inst
+	if I == null or I.inside == "" or I.door.is_empty():
+		return Vector3.INF
+	var dp: Vector3 = I.door.get("out", I.door["pos"])
+	var v = Game.village(vid)
+	if v.is_empty() or Game.to_map(dp).distance_to(Vector2(v["x"], v["y"])) > float(v["r"]) * 1.15:
+		return Vector3.INF
+	return dp
+
+
 static func _player_in(vid: String, k := 1.15) -> bool:
 	var v = Game.village(vid)
 	if v.is_empty() or Game.player == null:
 		return false
+	if _hide_pos(vid) != Vector3.INF:
+		return true
 	return Game.to_map(Game.player.global_position).distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * k
 
 
@@ -397,6 +412,29 @@ static func _live_tick(dt: float) -> void:
 			d.state = "chase"
 		else:
 			d.wander_to = e.global_position
+	# saklanılan bina (2026-12-05 Cottos fikri): oyuncu bir binaya girip beklerse saldıran binayı dışarıdan yıkar
+	var hp0: Vector3 = _hide_pos(String(live["vid"]))
+	if hp0 != Vector3.INF:
+		var near_b: bool = e.global_position.distance_to(hp0) < 70.0
+		if near_b:
+			live["hide_t"] = float(live.get("hide_t", 0.0)) + dt
+		else:   # binaya yürür: oyuncu içerideyken uzaktaki dövüşçü uyur, bu yüzden saldıran saniyede ~9 m elle ilerletilir (içeriden görünmez)
+			live["hide_walk"] = float(live.get("hide_walk", 0.0)) - dt
+			if float(live["hide_walk"]) <= 0.0:
+				live["hide_walk"] = 1.0
+				var to2: Vector3 = hp0 - e.global_position
+				to2.y = 0.0
+				var nx: Vector3 = Missions.open_ground(e.global_position + to2.normalized() * minf(9.0, to2.length()), 6.0)
+				e.target = null
+				e.state = "idle"
+				e.global_position = nx
+				e.home = nx
+				e.wander_to = nx
+		if near_b and float(live["hide_t"]) > 6.0:
+			live["hide_t"] = -30.0
+			_bomb_hideout(e, hp0)
+		return
+	live["hide_t"] = 0.0
 	_march(dt, e)
 	if live.is_empty():
 		return   # köy düştü (sahne bitti)
@@ -411,6 +449,35 @@ static func _live_tick(dt: float) -> void:
 		if best != null:
 			e.target = best
 			e.state = "chase"
+
+
+## Saklanılan binayı yıkar: canavar taşıyan saldıran Kuyruklu Canavar Topu atar (canavarın kendi tekniği), öteki kendi
+## gücüyle duvarı indirir. Bina gerçekten yıkılır (önemli bina da: "total" yıkıntı bölgesi), oyuncu enkazın içinden fırlar.
+static func _bomb_hideout(e: Node3D, at: Vector3) -> void:
+	var vid := String(live["vid"])
+	var p = WorldPeople.get_p(String(live["who"]))
+	var nm := String(p.get("name", "?"))
+	var bijuu: bool = WorldAmbition.beast_of(p) != ""
+	var z = _add_ruin(vid, at, 16.0, nm, true)
+	z["total"] = true
+	var tr: Array = live.get("trail", [live["zone"]])
+	tr.append(z)
+	live["trail"] = tr
+	Hud.banner(Lang.t("BİNA YIKILIYOR"), (Lang.t("%s saklandığın binaya Kuyruklu Canavar Topu attı!") if bijuu else Lang.t("%s saklandığın binayı yıktı!")) % nm, Color(1.0, 0.3, 0.25))
+	Interiors.inst.exit()
+	var pl = Game.player
+	pl.get_tree().create_timer(1.15).timeout.connect(func():
+		if pl == null or not is_instance_valid(pl) or pl.is_dead():
+			return
+		if bijuu:
+			LazyFx.g("BijudamaFX").explode(at, 12.0)
+		if Game.world and Game.world.env:
+			Game.world.env.add_shake(1.6)
+		Sfx.play("boom", at, 0.8, 1.0)
+		pl.take_hit({"dmg": pl.max_hp * (0.45 if bijuu else 0.25), "attacker": e if is_instance_valid(e) else null, "kind": "heavy", "knock": 26.0, "launch": 10.0})
+		if is_instance_valid(e):
+			e.target = pl
+			e.state = "chase")
 
 
 ## Saldıran kapıda kalmaz (2026-12-06 Discord iyifiqirovic.png): dövüşmediği anlarda köyün merkezine doğru yürür, yıkım izi

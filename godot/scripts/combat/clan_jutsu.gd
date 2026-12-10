@@ -450,6 +450,7 @@ func decoy(c: Node3D, pos: Vector3, dur: float, on_pop := Callable()) -> Node3D:
 	d.team = c.team
 	d.look = c.model.look.duplicate() if c.get("model") else {}
 	d.life = dur
+	d.timed = true   # yem klon süresiyle söner (sahibine bağlanıp chakra bitene kadar kalıyordu: Uzumaki Rendan klonları)
 	get_tree().current_scene.add_child(d)
 	d.global_position = gp(pos)
 	if on_pop.is_valid():
@@ -1358,7 +1359,7 @@ func swarm_body(e: Node3D, dur: float, cover := 1.0, grow := 0.06) -> void:
 			var k := int(g.get_meta("swarm_n", 1)) - 1
 			g.set_meta("swarm_n", k)
 			if k <= 0:
-				g.material_overlay = g.get_meta("swarm_base", null)
+				g.material_overlay = (g.get_meta("swarm_base") if g.has_meta("swarm_base") else null)
 				g.remove_meta("swarm_base")
 				g.remove_meta("swarm_n"))
 

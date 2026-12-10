@@ -422,6 +422,8 @@ func trainer_options(kinds: Array, max_n := 8, own := "") -> Array:
 	for jid in list.slice(0, max_n):
 		var j: Dictionary = Data.jutsu[jid]
 		var price = [150, 300, 600, 1200, 2200, 4000][clampi(int(j.get("tier", 2)), 0, 5)]
+		if jid == "shousen":
+			price = 200   # ilk tıbbi teknik: hastanenin kendi fiyatı (kademe fiyatı seviye 4'te 2200 Ryō ediyordu)
 		opts.append({"label": "%s [%s] — %d Ryō" % [j["name"], j.get("canon_rank", "?"), price], "tip": j.get("desc", ""),
 			"cb": func(): _buy_learn(jid, price)})
 	return opts
@@ -672,6 +674,11 @@ func promote(rank: int) -> void:
 			Hud.msg("Kage adaylığın resmen ilan edildi.", Color(1, 0.85, 0.5))
 		6:
 			pass  # Kage.inaugurate cübbe ve şapkayı verir
+	# chūnin olan herkes Kage Bunshin bilir (2026-12-10 Discord oyuncusu: "chūnin'de ver, kanonda o seviyede çoğu kişi yapabiliyor";
+	# eski Yasak Parşömen görevi kalkınca tekniği öğrenmenin yolu kalmamıştı)
+	if rank >= 2 and not "bunshin" in pr["learned"]:
+		if learn("bunshin", false):
+			Hud.msg(LazyFx.g("Lang").t("Chūnin olarak Kage Bunshin no Jutsu'yu öğrendin."), Color(0.6, 0.9, 1.0))
 	LazyFx.g("Gear").apply_look(pr)
 	Hud.banner(Data.RANKS[rank].to_upper(), "Rütbe atladın!", Color(1, 0.6, 0.25))
 	Sfx.play("levelup", null, 0.7)
@@ -1114,6 +1121,7 @@ func interact(it: Dictionary) -> void:
 			var opts = []
 			if int(pr["level"]) >= 4 and not "shousen" in pr["learned"]:
 				opts.append({"label": "Tıbbi ninjutsu öğren (200 Ryō)", "cb": func(): _buy_learn("shousen", 200)})
+			opts.append_array(LazyFx.g("Limbs").hospital_options(String(it.get("vid", home()))))   # uzuv: kırık sarılır, protez / yenileme
 			opts.append_array(trainer_options(["hospital"], 5))
 			# kanon: köy hastanesi başkasının dōjutsusunu takmaz (klan gözü klanın malıdır; nakiller sahada ya da gizlice yapılır)
 			var jar = not EyeSurgery.options("black").is_empty()

@@ -641,15 +641,17 @@ static func follow(host: Node, target: Node3D, w: float, n: int, tint := AIR, o 
 	var off: Vector3 = o.get("offset", Vector3.ZERO)
 	var spin = float(o.get("spin", 0.0))
 	var st = {"hist": [], "t": 0.0, "cb": Callable()}
+	var wt = weakref(target)   # izlenen mermi silinince lambda yakalaması her karede hata basıyordu
 	st["cb"] = func():
+		var tg = wt.get_ref()
 		var hist: Array = st["hist"]
 		if not is_instance_valid(mi):
 			tree.process_frame.disconnect(st["cb"])
 			return
 		st["t"] = float(st["t"]) + tree.root.get_process_delta_time()
-		if is_instance_valid(target) and target.is_inside_tree():
+		if tg != null and is_instance_valid(tg) and tg.is_inside_tree():
 			var lo = off.rotated(Vector3.FORWARD, float(st["t"]) * spin) if spin != 0.0 else off
-			hist.push_front(target.global_transform * lo)
+			hist.push_front(tg.global_transform * lo)
 			if hist.size() > n:
 				hist.pop_back()
 		else:

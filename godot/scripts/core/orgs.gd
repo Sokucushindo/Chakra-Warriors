@@ -206,6 +206,31 @@ func anbu_world_missions() -> Array:
 				"steps": [{"kind": "stealth", "at": sp, "enemy": v, "n": 4, "goal": "Casus Raporları", "text": "Raporları fark edilmeden al [F]."},
 					{"kind": "kill", "at": Missions._near_spot(sp, 80, 140), "enemy": v, "n": 3, "text": "Casusları dağıt."}]})
 			break
+	# 3b) SESSİZ EMİR (gizlilik, 2026-12-10): gergin / savaştaki köyün casus şefi ya da köyün kaçak muhbiri, nöbetçilerinin ortasında
+	var foe := "rogue"
+	for v in WR.GREAT:
+		if v != vid and WR.rel(vid, v) <= WR.TENSE_AT:
+			foe = v
+			break
+	var asp2 = Missions._spot(vid, 450, 900)
+	var tn: String = ["Kagenui Sōma", "Yamiyo Kenta", "Shirabe Tōru", "Kurogane Hisa", "Utsuro Gen"].pick_random()
+	out.append({"title": "ANBU: Sessiz Emir", "rank": "S", "village": vid, "giver": "Kage", "hook": "Orgs.anbu_done", "anbu": "suikast", "foe": foe,
+		"brief": "%s köyümüzün ninjalarının adlarını satıyor. Gece kampına sız, nöbetçileri uyandırmadan onu sustur. Alarm çalarsa kaçar." % tn,
+		"steps": [{"kind": "goto", "at": Missions._near_spot(asp2, 90, 120), "r": 12.0, "night": true, "name": "Kampın Kıyısı", "text": "Gece kampın kıyısına git. Lay Low ile sin [Z]."},
+			{"kind": "stealth", "at": asp2, "enemy": foe if foe != "rogue" else "rogue", "n": 4, "vip": {"name": tn, "hp": 1800.0, "level": 46, "power": 2.6, "flee": true},
+				"text": "Hedefi fark edilmeden arkasından indir [F]."},
+			{"kind": "goto", "at": Missions._inside(vid, 0.0, 0.2), "r": 18.0, "name": "Kage Kulesi", "text": "Kage'ye rapor ver."}]})
+	# 3c) GÖLGE TAKİBİ: köyden gizlice çıkan şüpheliyi izle, kiminle buluştuğunu gör (fark edilirsen kaçar)
+	var ta = Missions._spot(vid, 150, 260)
+	var tb = Missions._near_spot(ta, 180, 240)
+	var sus: String = ["Hiyama Kōji", "Sugawa Ren", "Mizuchi Akane", "Tobe Haruo"].pick_random()
+	out.append({"title": "ANBU: Gölge Takibi", "rank": "A", "village": vid, "giver": "Kage", "hook": "Orgs.anbu_done", "anbu": "takip", "foe": foe,
+		"brief": "Arşiv memuru %s her gece köyden çıkıyor. Fark ettirmeden izle, kiminle buluştuğunu gör, buluşmayı dağıt." % sus,
+		"steps": [{"kind": "goto", "at": Missions._near_spot(ta, 30, 45), "r": 14.0, "night": true, "name": "Şüphelinin Çıkış Yolu", "text": "Şüphelinin çıktığı yola git."},
+			{"kind": "tail", "at": ta, "to": tb, "enemy": "rogue", "suspect": {"name": sus, "hp": 900.0, "level": 30, "power": 2.0, "flee": true},
+				"text": "Şüpheliyi uzaktan izle; arkasına baktığında görüş alanında kalma."},
+			{"kind": "kill", "at": tb, "enemy": foe if foe != "rogue" else "rogue", "n": 3, "text": "Buluşmayı dağıt."},
+			{"kind": "goto", "at": Missions._inside(vid, 0.0, 0.2), "r": 18.0, "name": "Kage Kulesi", "text": "Kage'ye rapor ver."}]})
 	# 4) Akatsuki izi (av sürüyorsa)
 	if is_hunting():
 		var am: Dictionary = AKATSUKI.pick_random()
@@ -252,6 +277,12 @@ func anbu_done(m: Dictionary, ok: bool) -> void:
 			Missions._rep(vid, 10)
 		"akatsuki":
 			Missions._rep(vid, 15)
+		"suikast":
+			Missions._rep(vid, 18 if bool(m.get("flags", {}).get("silent", false)) else 8)
+			if String(m.get("foe", "rogue")) != "rogue":
+				LazyFx.g("WorldRelations").change(vid, String(m["foe"]), -3)
+		"takip":
+			Missions._rep(vid, 6 if bool(m.get("flags", {}).get("detected", false)) else 14)
 		"kacak":
 			Missions._rep(vid, 12)
 
@@ -771,6 +802,7 @@ func rogue_job_done(m: Dictionary, ok: bool) -> void:
 
 ## Kaçak büyük gizli köye girerse köy düşman olur: muhafızlar dalga dalga saldırır (Chūnin → Jōnin → ANBU → en son Kage).
 ## Köyden çıkıp uzak durunca alarm söner. Kefaret görevinin son adımında (köye kanıtla dönüş) alarm çalmaz.
+const RAID_KAGE_AFTER := 600.0   # Kage baskının en erken 10. dakikasında gelir (2026-12-10 kullanıcı: "kage geliyor 3 dkda")
 const RAID_WAVES := [
 	{"title": "Köy Muhafızları", "kind": "chunin", "n": 3, "lv": 0, "hp": 1.1},
 	{"title": "Jōnin Takımı", "kind": "chunin", "n": 3, "lv": 6, "hp": 1.2},
@@ -910,8 +942,14 @@ func _village_ban(dt: float) -> void:
 			_end_raid()
 		return
 	_raid["out_t"] = 0.0
+	_raid["age"] = float(_raid.get("age", 0.0)) + dt
 	_raid["t"] = float(_raid["t"]) - dt
-	if float(_raid["t"]) > 0.0 or (_raid["nodes"] as Array).size() > 0:   # yeni dalga ancak öncekinin hepsi yenilince
+	if (_raid["nodes"] as Array).size() > 0:
+		# yeni dalga ancak öncekinin hepsi yenilince ve sonra nefes payı geçince (2026-12-10 kullanıcı: "daha ekibi dövmemişim
+		# diğer ekip geliyor"): kuşatmada 12 sn, alarmda 40 sn
+		_raid["t"] = maxf(float(_raid["t"]), 12.0 if LazyFx.g("VillageFall").siege(vid) else 40.0)
+		return
+	if float(_raid["t"]) > 0.0:
 		return
 	var w = int(_raid["wave"])
 	if LazyFx.g("VillageFall").siege(vid):
@@ -935,7 +973,7 @@ func _village_ban(dt: float) -> void:
 		_raid_wave(vid, RAID_WAVES[w])
 		_raid["wave"] = w + 1
 		_raid["t"] = 12.0
-	elif not _raid["kage"] and (_raid["nodes"] as Array).is_empty():
+	elif not _raid["kage"] and (_raid["nodes"] as Array).is_empty() and float(_raid.get("age", 0.0)) >= RAID_KAGE_AFTER:
 		_raid["kage"] = true
 		_raid_kage(vid)
 	elif _raid["kage"] and (_raid["nodes"] as Array).is_empty():
@@ -1106,12 +1144,12 @@ func _alarm_ninjas(dt: float) -> void:
 
 
 func _raid_wave(vid: String, wd: Dictionary) -> void:
-	var pp = Game.player.global_position
 	var vname = String(Game.village(vid).get("name", vid))
 	if String(wd["kind"]) == "clan":
 		_raid_clans(vid, int(wd["n"]))
 		return
-	Hud.banner(String(wd["title"]).to_upper(), "%s seni kuşatıyor!" % vname, Color(0.9, 0.35, 0.3))
+	Hud.banner(String(wd["title"]).to_upper(), "%s seni arıyor!" % vname, Color(0.9, 0.35, 0.3))
+	var ws: Array = []
 	for i in int(wd["n"]):
 		var a = _village_arch(vid, i, "anbu" if wd["kind"] == "anbu" else ("chunin" if int(wd["lv"]) == 0 else "jonin"))   # ANBU kendi kıyafetiyle (koyu takım, metal plaka, maske)
 		a["respawn"] = false
@@ -1123,11 +1161,19 @@ func _raid_wave(vid: String, wd: Dictionary) -> void:
 		e.set_meta("village_guard", vid)
 		e.set_meta("faction", vid)
 		get_tree().current_scene.add_child(e)
-		var q = Missions.open_ground(pp + Vector3(cos(i * 1.9), 0, sin(i * 1.9)) * 22.0, 15.0)
-		e.global_position = q
-		e.home = q
 		(_raid["nodes"] as Array).append(e)
 		_spawned.append(e)
+		ws.append(e)
+	_raid_seek(vid, ws)
+
+
+## Baskın savunanı senin yanında doğmaz: köyün içinden (görüş dışı, 70-100 m) gelir, son görüldüğün bölgeyi arar
+func _raid_seek(vid: String, ws: Array) -> void:
+	var v: Dictionary = Game.village(vid)
+	var dir := Vector3.ZERO
+	if v.has("x"):
+		dir = Game.from_map(Vector2(float(v["x"]), float(v["y"]))) - Game.player.global_position
+	LazyFx.g("Awareness").seek(ws, dir, 70.0, 100.0, false)
 
 
 ## Köyün klanları savunmaya gelir (2026-11-28: "o kadar klan var, savunsunlar; kolay olmasın"): hazır kalıp değil, köyün
@@ -1171,7 +1217,7 @@ func _raid_clans(vid: String, n: int) -> void:
 		Hud.banner("SON SAVUNMA", "%s — köyde %d klan ninjası kaldı." % [", ".join(names), WorldPeople.clans_left(vid)], Color(0.9, 0.35, 0.3))
 	else:
 		Hud.banner("KLANLAR AYAKLANDI", "%s köyü savunmaya geldi!" % ", ".join(names), Color(0.9, 0.35, 0.3))
-	var pp = Game.player.global_position
+	var cs2: Array = []
 	var i := 0
 	for p in picked:
 		var a = WorldPeople.arch_of(p, "jonin" if int(p["rank"]) >= 2 else "chunin")
@@ -1182,23 +1228,20 @@ func _raid_clans(vid: String, n: int) -> void:
 		get_tree().current_scene.add_child(e)
 		WorldPeople.after_spawn(e, p)
 		WorldPeople._active[String(p["id"])] = weakref(e)
-		var q = Missions.open_ground(pp + Vector3(cos(i * 1.3 + 0.6), 0, sin(i * 1.3 + 0.6)) * 24.0, 15.0)
-		e.global_position = q
-		e.home = q
 		(_raid["nodes"] as Array).append(e)
 		_spawned.append(e)
+		cs2.append(e)
 		i += 1
 	for fe in folk:
 		var e2: Enemy = CF.make_enemy(vid, String(fe[0]), fe[1])
 		e2.set_meta("village_guard", vid)
 		e2.set_meta("faction", vid)
 		get_tree().current_scene.add_child(e2)
-		var q2 = Missions.open_ground(pp + Vector3(cos(i * 1.3 + 0.6), 0, sin(i * 1.3 + 0.6)) * 24.0, 15.0)
-		e2.global_position = q2
-		e2.home = q2
 		(_raid["nodes"] as Array).append(e2)
 		_spawned.append(e2)
+		cs2.append(e2)
 		i += 1
+	_raid_seek(vid, cs2)
 
 
 func _on_stage(id: String) -> bool:
@@ -1218,12 +1261,10 @@ func _spared_person(p: Dictionary) -> bool:
 func _raid_kage(vid: String) -> void:
 	var title = Progress.kage_title(vid) if Progress.has_method("kage_title") else "Kage"
 	var e = kage_fighter(vid)
-	var q = Missions.open_ground(Game.player.global_position + Vector3(0, 0, -28), 15.0)
-	e.global_position = q
-	e.home = q
 	(_raid["nodes"] as Array).append(e)
 	_spawned.append(e)
-	Hud.banner(title.to_upper(), "Köyün lideri bizzat geldi!", Color(1, 0.6, 0.2))
+	_raid_seek(vid, [e])
+	Hud.banner(title.to_upper(), "Köyün lideri seni bizzat arıyor!", Color(1, 0.6, 0.2))
 
 
 ## Köyün gerçek Kage'si savaşçı olarak sahneye (baskında düşman, köy saldırısında savunan); yeri çağıran belirler
@@ -1333,6 +1374,8 @@ func _hunter_tick(dt: float) -> void:
 	_hunter_t += dt
 	if _hunter_t < _hunter_next:
 		return
+	if LazyFx.g("Awareness").pursuit_busy():
+		return   # başka bir ekip sahnede / az önce biri geldi: sıra bekler
 	# önceki av ekibi hâlâ ortalıktaysa yenisi gelmez; sığınakta güvendesin
 	for s in _spawned:
 		if is_instance_valid(s) and s.has_meta("hunter_nin") and not s.is_dead():
@@ -1347,8 +1390,12 @@ func _hunter_tick(dt: float) -> void:
 	_hunter_t = 0.0
 	_hunter_next = randf_range(600.0, 1200.0)
 	var vid = String(flags().get("rogue_from", "konoha"))
-	Hud.banner("AV-NİNJALARI", "%s seni buldu!" % Game.village(vid).get("name", vid), Color(0.9, 0.3, 0.3))
-	hunters_at(Game.player.global_position, 30.0)
+	Hud.banner("AV-NİNJALARI", "%s izini sürüyor! Saklan ya da yüzleş." % Game.village(vid).get("name", vid), Color(0.9, 0.3, 0.3))
+	var vv: Dictionary = Game.village(vid)
+	var vdir := Vector3.ZERO
+	if vv.has("x"):
+		vdir = Game.from_map(Vector2(vv["x"], vv["y"])) - Game.player.global_position
+	LazyFx.g("Awareness").seek(hunters_at(Game.player.global_position, 30.0), vdir)
 
 
 ## Köyünün av takımı verilen yerin çevresine çıkar (seni bulduklarında ya da barakanı bastıklarında aynı takım)

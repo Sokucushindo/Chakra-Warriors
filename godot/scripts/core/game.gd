@@ -1968,6 +1968,8 @@ func delete_slot(slot: int) -> void:
 ## binasında kaydedip yükleyen gökte doğuyordu
 func _save_pos() -> Array:
 	var p: Vector3 = player.global_position
+	if TailedBeasts.mind != null:   # zihin dünyasında kayıt: dışarıdaki gerçek yerin yazılır (yüklemede gökteki kafeste açılmasın)
+		p = TailedBeasts.mind_return
 	if Interiors.inst != null and Interiors.inst.inside != "" and not Interiors.inst.door.is_empty():
 		var d: Dictionary = Interiors.inst.door
 		p = Interiors.inst._exit_floor(d.get("out", d["pos"]))
@@ -2112,6 +2114,9 @@ func _migrate_jutsu_ids() -> void:
 		if String(j).begins_with("bashosen_") and not "bashosen" in LazyFx.g("Gear").owned_ids(profile):
 			LazyFx.g("Gear").grant(profile, "bashosen")
 			break
+	# 2026-12-10 kullanıcı: "bazı skiller çıkıp girince alt bardan yok oluyor" — göz / canavar / Kamui / Susanoo teknikleri çalışma anında
+	# tanımlanır (SpecialSlots); bu denetim onlardan önce koşup yuvayı boşaltıyordu, "görüldü" kaydı yüzünden de geri konmuyordu
+	LazyFx.g("SpecialSlots").refresh(profile)
 	var slots: Array = profile.get("slots", [])
 	for i in slots.size():
 		var sj = _alias_end(al, String(slots[i]))

@@ -508,7 +508,7 @@ func _blood_decal(p: Vector3, r: float, life := 100.0) -> Node3D:
 		var old = _blood_list.pop_front()
 		if is_instance_valid(old) and old.is_inside_tree() and not old.is_queued_for_deletion():
 			mi = old
-			var otw = mi.get_meta("tw", null)
+			var otw = (mi.get_meta("tw") if mi.has_meta("tw") else null)
 			if otw is Tween and otw.is_valid():
 				otw.kill()
 		elif is_instance_valid(old):

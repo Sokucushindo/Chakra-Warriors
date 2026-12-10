@@ -8,7 +8,7 @@ const PATH := "user://tuslar.cfg"
 const GROUPS := [
 	["Hareket", [["forward", "İleri", [KEY_W]], ["back", "Geri", [KEY_S]], ["left", "Sola", [KEY_A]], ["right", "Sağa", [KEY_D]],
 		["jump", "Zıpla / çift zıplama", [KEY_SPACE]], ["leap", "Süper zıplama / duvar atılımı", [KEY_CTRL]],
-		["dash", "Ninja koşusu / havada atılma", [KEY_SHIFT]], ["walk", "Yürüyüş (aç / kapa)", [KEY_CAPSLOCK]]]],
+		["dash", "Ninja koşusu / havada atılma", [KEY_SHIFT]], ["walk", "Yürüyüş (aç / kapa)", [KEY_CAPSLOCK]], ["lay_low", "Lay Low: sin / gizlen (aç / kapa)", [KEY_Z]]]],
 	["Dövüş", [["attack", "Saldırı", [-1]], ["guard", "Blok", [-2]], ["lock", "Hedefe kilitlen", [KEY_E, -3]],
 		["substitute", "Kawarimi (genjutsu'dayken: Kai)", [KEY_Q]], ["charge", "Chakra şarjı (basılı)", [KEY_C]],
 		["throw", "Alet fırlat", [KEY_R]], ["tool_next", "Fırlatılacak aleti değiştir", [KEY_T]],

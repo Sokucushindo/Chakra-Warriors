@@ -172,7 +172,7 @@ static func _fly(who: Node3D, side: String, T: float, path: Callable, tick := Ca
 	if root == null or w.is_empty() or other.is_empty() or rw.is_empty():
 		return
 	var n: Node3D = w["node"]
-	var ch = (rw["node"] as Node3D).get_meta("kf_chain", null)
+	var ch = ((rw["node"] as Node3D).get_meta("kf_chain") if (rw["node"] as Node3D).has_meta("kf_chain") else null)
 	if not is_instance_valid(ch):
 		return
 	var tok = int(who.get_meta("kf_tok", 0)) + 1

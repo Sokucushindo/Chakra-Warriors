@@ -219,6 +219,7 @@ func _generate(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 	var bufs := {}
 	var trees := []
 	var cands := int(DMAX * CH * CH)
+	var placed := []   # kabul edilen ağaçlar [x, z, taç yarıçapı]
 	var occ := {}   # ağaç ızgarası: hücre başına tek ağaç (düzenli yayılım)
 	var area_scale := 1.0 / DMAX
 	for i in cands:
@@ -329,6 +330,16 @@ func _generate(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 			var ock := Vector3i(floori(x / cs), floori(z / cs), 1 if t in [9, 5] else 0)
 			if occ.has(ock):
 				continue
+			# ızgara komşu hücrelerde sınırda yan yana düşebiliyordu, dev ağaç ile normal ağaç ayrı katmandaydı: gövdeler / dallar iç içe
+			var cr := s * (4.2 if t in [9, 5] else 2.0)
+			var crowd := false
+			for q in placed:
+				if Vector2(x - q[0], z - q[1]).length() < cr + float(q[2]):
+					crowd = true
+					break
+			if crowd:
+				continue
+			placed.append([x, z, cr])
 			occ[ock] = true
 		var bk := t * 100 + vi
 		if not bufs.has(bk):

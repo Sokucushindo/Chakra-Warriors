@@ -984,6 +984,10 @@ func _steal(f: Node3D) -> void:
 	# tıbbi ustalıkla (0 -> %15, 50 -> %60, 90 -> %96); beceriksiz el gözü parçalar. Her ameliyat tıbbi ustalığı da geliştirir.
 	var iryo: float = LazyFx.g("Mastery").get_v(Game.profile, "iryo")
 	var ok_ch: float = clampf(0.15 + iryo * 0.009, 0.15, 0.97)
+	# 2026-12-10 kullanıcı: "yanında tıbbi ninja varken oran artıyor mu?" — göz naklindeki gibi 30 m içindeki takım tıbbi ninjası
+	# ameliyatı yapar: ikinizden hangisinin eli daha iyiyse o oran (genin ~%35, usta tıbbi ninja %80)
+	if EyeSurgery.field_medic() != null:
+		ok_ch = maxf(ok_ch, EyeSurgery.medic_chance(EyeSurgery.medic_lv))
 	var got := 0
 	for i in n_eyes:
 		if randf() < ok_ch:
@@ -1103,8 +1107,8 @@ func _process(dt: float) -> void:
 	steal_target = null
 	for f in get_tree().get_nodes_in_group("dojutsu_bearers"):
 		if f != p and f.has_meta("eyes") and not f.has_meta("eyes_taken") and f.is_dead() and f.global_position.distance_to(p.global_position) < 4.5:
-			if not _salvage_ok(f, "eye_roll", EYE_SALVAGE, "Gözler savaşta zarar görmüş — alınamaz", Color(1, 0.6, 0.5)):
-				continue
+			# 2026-12-10 kullanıcı: "tek zara düşür": cesette ayrıca "gözler zarar görmüş" zarı yok (%80 cesette seçenek hiç çıkmıyordu);
+			# tek zar ameliyatın kendisi (tıbbi ustalığa bağlı, _steal)
 			steal_target = f
 			if not f.has_meta("eye_prompt"):
 				f.set_meta("eye_prompt", true)
@@ -1357,7 +1361,18 @@ const RINNE_NEED := 900.0   # EMS açıkken geçen saniye (15 dk): hücreler gö
 
 ## Bedende Senju (Ashura) DNA'sı: Senju kanı ya da nakledilmiş Senju hücresi
 static func has_senju_dna(pr: Dictionary) -> bool:
-	return String(pr.get("clan", "")) == "senju" or bool(pr.get("flags", {}).get("senju_cells", false))
+	return String(pr.get("clan", "")) == "senju" or "senju" in (pr.get("blood_clans", []) as Array) or "senju" in (pr.get("blood", []) as Array) \
+		or bool(pr.get("flags", {}).get("senju_cells", false)) or (is_same(pr, Game.profile) and _senju_parent())
+
+
+## Eski kayıt (iki klan bilgisi tutulmadan önce mirasçı olmuş yarı Senju): annen ya da baban Senju ise kanın Senju'dur
+static func _senju_parent() -> bool:
+	var fs: Dictionary = LazyFx.g("Friends").all()
+	for k in fs:
+		var f = fs[k]
+		if f is Dictionary and String(f.get("kin", "")) in ["anne", "baba"] and String(f.get("clan", "")) == "senju":
+			return true
+	return false
 
 
 ## Rinnegan uyanışı: EMS olan göz(ler) Rinnegan olur (tek göz EMS ise tek göz — Sasuke)
@@ -1428,18 +1443,22 @@ func evolve_tick(dt: float) -> void:
 	# kanon (Madara): Ebedi Mangekyō + Senju hücresi (Ashura chakrası) — Rinnegan zamanla uyanır. Senju hücresi olmadan ASLA.
 	if (_raw_kind("sag") == 5 or _raw_kind("sol") == 5) and has_senju_dna(pr) and lv >= 100:   # en az bir göz EMS (nakil göz başına: tek göz EMS de olur; kullanıcı) + Güç 100
 		var fl2: Dictionary = pr["flags"]
-		if active and ms_on:
+		# 2026-12-10 kullanıcı: "sürekli sorma, 5 saatte bir sor" — Hayır deyince 5 saat (gerçek) ne sayaç ne soru
+		var rwait: bool = Time.get_unix_time_from_system() < float(fl2.get("rinne_next", 0.0))
+		if active and ms_on and not rwait:
 			fl2["rinne_xp"] = float(fl2.get("rinne_xp", 0.0)) + 2.0   # bu blok 2 sn'de bir çalışır
 			var need = RINNE_NEED
 			if int(float(fl2["rinne_xp"]) / 60.0) != int((float(fl2["rinne_xp"]) - 2.0) / 60.0) and float(fl2["rinne_xp"]) < need:
 				Hud.msg("Gözlerinde Ashura'nın chakrası kımıldıyor... (%d / %d dk)" % [int(float(fl2["rinne_xp"]) / 60.0), int(need / 60.0)], Color(0.75, 0.65, 1.0), 3.0)
-		if float(fl2.get("rinne_xp", 0.0)) >= RINNE_NEED and not Hud.dialog_open():
+		if not rwait and float(fl2.get("rinne_xp", 0.0)) >= RINNE_NEED and not Hud.dialog_open():
 			# kullanıcı: 15 dk sonra sorsun — Evet: EMS göz Rinnegan olur; Hayır: EMS kalır, 15 dk daha EMS açık kalırsa yine sorar
 			fl2["rinne_xp"] = 0.0
 			Hud.dialog("Rinnegan", "Gözlerinde Indra ile Ashura'nın chakrası birleşmek üzere. Ebedi Mangekyō gözün Rinnegan'a dönüşsün mü?
-(Hayır dersen EMS kalır; EMS 15 dakika daha açık kalırsa yeniden sorulur.)", [
+(Hayır dersen EMS kalır; 5 saat sonra yeniden sorulur.)", [
 				{"label": "Evet, Rinnegan uyansın", "cb": func(): _awaken_rinnegan()},
-				{"label": "Hayır, EMS kalsın", "cb": func(): Hud.msg("Ebedi Mangekyō olduğu gibi kaldı.", Color(0.85, 0.3, 0.3))}])
+				{"label": "Hayır, EMS kalsın", "cb": func():
+					fl2["rinne_next"] = Time.get_unix_time_from_system() + 5.0 * 3600.0
+					Hud.msg("Ebedi Mangekyō olduğu gibi kaldı.", Color(0.85, 0.3, 0.3))}])
 	# 4) Rinne-Sharingan (alında üçüncü göz) kaldırıldı
 	# 5) Jōgan: Uzumaki soyunda nadir, Sv.20+ her 2 sn'de çok düşük olasılık (yalnız gözsüz sağ yuva)
 	if false and String(pr.get("clan", "")) == "uzumaki" and lv >= 20 and not pr.get("flags", {}).get("jogan_rolled_%d" % lv, false):   # Jōgan Ōtsutsuki bölümüne kadar kapalı

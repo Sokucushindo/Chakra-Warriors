@@ -1733,16 +1733,18 @@ static func serpent(host: Node, head: Node3D, n: int, spacing: float, r: float, 
 		segs.append(sg)
 	var cap = int(n * spacing / 0.25) + 8
 	var stt = {"hist": [head.global_position], "gone": -1.0, "cb": Callable()}
+	var whead = weakref(head)   # baş (mermi) silinince lambda yakalaması her karede hata basıyordu
 	var cb = func() -> void:
 		if not is_instance_valid(root):
 			if tree.process_frame.is_connected(stt["cb"]):
 				tree.process_frame.disconnect(stt["cb"])
 			return
 		var hist: Array = stt["hist"]
-		var alive = is_instance_valid(head) and head.is_inside_tree()
+		var hd = whead.get_ref()
+		var alive = hd != null and is_instance_valid(hd) and hd.is_inside_tree()
 		var now = Time.get_ticks_msec() / 1000.0
 		if alive:
-			var hp = head.global_position
+			var hp = hd.global_position
 			if hp.distance_to(hist[0]) > 0.25:
 				hist.push_front(hp)
 				if hist.size() > cap:

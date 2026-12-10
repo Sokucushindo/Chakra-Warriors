@@ -27,14 +27,47 @@ static func data() -> Dictionary:
 
 
 static func ids() -> Array:
-	return ["pu_0", "pu_1", "pu_2"]
+	var d = data()
+	return (d.get("ids", ["pu_0", "pu_1", "pu_2"]) as Array) if d is Dictionary else ["pu_0", "pu_1", "pu_2"]
+
+
+## Takımda hâlâ öğrenci olan (genin, yaşayan, köyde) üye mi
+static func _in_team(f: Dictionary) -> bool:
+	return not f.is_empty() and f.get("pupil", false) and int(f.get("rank", 0)) < 1 and String(f.get("status", "")) == ""
+
+
+## Chūnin olan öğrenci takımdan ayrılır (kanon: Takım 7 / Takım 10 chūnin olunca dağılır); hepsi ayrılınca köy hocaya yeni üç genin verir.
+## 2026-12-10 Discord: üç genin chūnin olduktan sonra da D/C görevlerine takım olarak gelmeye devam ediyordu
+static func _check_grad() -> void:
+	var d = data()
+	if d.is_empty() or String(d.get("state", "")) != "active":
+		return
+	var fs: Dictionary = LazyFx.g("Friends").all()
+	var left := 0
+	for id in ids():
+		var f: Dictionary = fs.get(id, {})
+		if not f.is_empty() and f.get("pupil", false) and int(f.get("rank", 0)) >= 1:
+			f["pupil"] = false
+			f["ex_pupil"] = true
+			f["title"] = "Eski öğrencin (Chūnin)"
+		if _in_team(f):
+			left += 1
+	if left == 0:
+		d["state"] = "graduated"
+		d["gen"] = int(d.get("gen", 0)) + 1
+		form(true)
 
 
 ## Takımı kur (Jōnin olunca; eski kayıtta Jōnin ama takımı yoksa yüklemede sessizce)
 static func form(announce: bool) -> void:
 	var p = pr()
-	if p.is_empty() or int(p.get("rank", 0)) < 3 or p.has("pupils") or Orgs.is_rogue():
+	if p.is_empty() or int(p.get("rank", 0)) < 3 or Orgs.is_rogue():
 		return
+	var prev: Dictionary = p.get("pupils", {})
+	if not prev.is_empty() and String(prev.get("state", "")) != "graduated":
+		return
+	var gen := int(prev.get("gen", 0))
+	var nids: Array = ["pu_0", "pu_1", "pu_2"] if gen == 0 else ["pu_%d_0" % gen, "pu_%d_1" % gen, "pu_%d_2" % gen]
 	var rng = RandomNumberGenerator.new()
 	rng.randomize()
 	var hairs = [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.95, 0.8, 0.25), Color(0.75, 0.25, 0.15), Color(0.9, 0.55, 0.7), Color(0.2, 0.3, 0.6), Color(0.85, 0.85, 0.88)]
@@ -54,12 +87,14 @@ static func form(announce: bool) -> void:
 		var nm = ChuninExam.gen_name(female, rng)
 		var clan = String(clans[rng.randi() % clans.size()]) if not clans.is_empty() and rng.randf() < 0.5 else ""
 		var look = {"gender": "f" if female else "m", "hair_style": styles[rng.randi() % styles.size()], "hair": hairs[rng.randi() % hairs.size()], "top": tops[rng.randi() % tops.size()], "age": "teen"}
-		fs[ids()[i]] = {"name": nm.split(" ")[-1], "role": "spar", "ninja": true, "look": LazyFx.g("Friends")._ser(look), "bond": 15, "village": vid, "party": false,
+		fs[nids[i]] = {"name": nm.split(" ")[-1], "role": "spar", "ninja": true, "look": LazyFx.g("Friends")._ser(look), "bond": 15, "village": vid, "party": false,
 			"last_talk": 0.0, "element": els[i], "clan": clan, "eye": [0, 0], "rank": 0, "family": LazyFx.g("Friends")._family(clan, female, 0), "status": "", "log": [],
 			"news": "", "title": "Öğrencin", "pupil": true, "pupil_lv": 6.0 + rng.randf_range(0.0, 2.0), "taught": []}
 		names.append(nm.split(" ")[-1])
-	p["pupils"] = {"state": "active", "follow": true, "missions": 0}
-	if announce:
+	p["pupils"] = {"state": "active", "follow": bool(prev.get("follow", true)), "missions": 0, "ids": nids, "gen": gen}
+	if announce and gen > 0:
+		Hud.dialog(String(Progress.home_info()["kage"]), "Öğrencilerinin hepsi Chūnin yeleğini giydi; takımın dağıldı, artık kendi yollarındalar. Akademiden yeni mezun üç genini sana veriyorum: %s, %s ve %s." % names, [])
+	elif announce:
 		Hud.dialog(String(Progress.home_info()["kage"]), "Artık bir Jōnin'sin. Akademiden yeni mezun üç genini sana veriyorum: %s, %s ve %s. Onları D ve C görevlerinde yanına al, idman yaptır, bildiklerini öğret. Bir gün Chūnin yeleğini giyecekler — senin sayende." % names, [])
 	else:
 		Hud.msg("Genin takımın: %s, %s, %s. Onları görevlere götürebilir, idman yaptırabilir, teknik öğretebilirsin." % names, Color(0.7, 0.95, 0.7), 7.0)
@@ -194,14 +229,22 @@ func _process(dt: float) -> void:
 	t = 0.4
 	if int(pr().get("rank", 0)) >= 3 and not pr().has("pupils"):
 		form(false)
+	_check_grad()
 	_mission_end_tick()
+	for m0 in members.duplicate():   # chūnin olan / takımdan ayrılan üye görevden çekilir
+		if not _in_team(LazyFx.g("Friends").all().get(m0["id"], {})):
+			var n0 = m0["node"]
+			if n0 != null and is_instance_valid(n0):
+				FX.smoke_puff(n0.global_position + Vector3.UP, 0.8, 10)
+				n0.queue_free()
+			members.erase(m0)
 	if not _active():
 		if not members.is_empty():
 			_despawn_all()
 		return
 	if members.is_empty():
 		for id in ids():
-			if LazyFx.g("Friends").all().has(id) and String(LazyFx.g("Friends").all()[id].get("status", "")) == "":
+			if _in_team(LazyFx.g("Friends").all().get(id, {})):
 				members.append({"id": id, "node": null, "down": 0.0})
 	var pp = Game.player.global_position
 	var i = 0
@@ -244,7 +287,7 @@ func _mission_end_tick() -> void:
 			var g = float(MISSION_GAIN.get(_mkey, 0.6))
 			for id in ids():
 				var f: Dictionary = LazyFx.g("Friends").all().get(id, {})
-				if not f.is_empty() and String(f.get("status", "")) == "":
+				if _in_team(f):
 					_grow(f, g)
 					LazyFx.g("Friends").add_bond(id, 3, true)
 			data()["missions"] = int(data().get("missions", 0)) + 1

@@ -492,7 +492,7 @@ static func on_bingo_killed(e: Dictionary) -> void:
 
 ## Konuşma seçenekleri (hastanede yatan yakın)
 static func opts(fid: String, node: Node) -> Array:
-	if node == null or not node.get_meta("bedside", false) or not is_instance_valid(node.get_meta("ward", null)):
+	if node == null or not node.get_meta("bedside", false) or not is_instance_valid((node.get_meta("ward") if node.has_meta("ward") else null)):
 		return []
 	var f: Dictionary = Friends.all().get(fid, {})
 	if float(f.get("visited_inj", 0.0)) == float(f.get("inj_away", -1.0)):

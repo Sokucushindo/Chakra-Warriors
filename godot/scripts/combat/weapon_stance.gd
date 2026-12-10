@@ -36,7 +36,7 @@ static func combo_id(wid: String, st: String) -> String:
 	st = valid(st)
 	if st == "orta":
 		return wid if KeyedCombos.TABLE.has(wid) else WeaponBM.cid(fam, "orta")
-	return WeaponBM.cid(fam, st)
+	return WeaponBM.cid(fam, st) + "~" + String(LazyFx.g("Gear").base_id(wid))   # silaha özel Hafif / Ağır dizisi
 
 
 static func rev_grip(wid: String, st: String) -> bool:

@@ -557,7 +557,7 @@ static func tick(dt: float) -> void:
 		if m.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]):
 			return
 	var cs = people().filter(func(p): return not p.get("missing", false) and not p.has("run") and _still_wants(p))
-	if cs.is_empty():
+	if cs.is_empty() or LazyFx.g("Awareness").pursuit_busy():
 		return
 	_hunt_t = 0.0
 	_hunt_next = randf_range(1200.0, 2400.0)
@@ -569,11 +569,7 @@ static func come(p: Dictionary) -> Enemy:
 	var e = Enemy.new()
 	e.setup(a)
 	Game.player.get_tree().current_scene.add_child(e)
-	var ang = randf() * TAU
-	var at = Missions.open_ground(Game.player.global_position + Vector3(cos(ang), 0, sin(ang)) * 45.0, 20.0)
-	e.global_position = at
-	e.home = at
-	e.target = Game.player
+	LazyFx.g("Awareness").seek([e])   # yerini bilmez: uzaktan gelir, arar
 	_hunter = weakref(e)
-	Hud.banner(String(p["name"]), "Seni buldu. %s" % _want_text(String(p["amb"].get("want", ""))), Color(0.95, 0.35, 0.35))
+	Hud.banner(String(p["name"]), "Seni arıyor. %s" % _want_text(String(p["amb"].get("want", ""))), Color(0.95, 0.35, 0.35))
 	return e

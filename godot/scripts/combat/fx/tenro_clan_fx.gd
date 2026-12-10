@@ -388,7 +388,7 @@ static func suppress(tt: Node) -> void:
 		LazyFx.g("EnemyJin").form_broken(tt)   # düşman jinchūriki'nin tam dönüşümü: form dağılır, jinchūriki bitkin geri gelir
 		gone = true
 	else:
-		var form = tt.get_meta("jin_form", null)
+		var form = (tt.get_meta("jin_form") if tt.has_meta("jin_form") else null)
 		if form != null and is_instance_valid(form):
 			LazyFx.g("EnemyJin").form_broken(form)
 			gone = true
@@ -448,7 +448,7 @@ static func kuchiyose_sototo_kaenken(pj: PathJutsu, c: Node3D, t: Node3D) -> voi
 		# iz sürme: çağıranın damgaladığı (kaçan) hedef önce
 		var prey: Node3D = null
 		for f in c.get_tree().get_nodes_in_group("fighters"):
-			var rc = f.get_meta("tenro", null)
+			var rc = (f.get_meta("tenro") if f.has_meta("tenro") else null)
 			if rc is Dictionary and rc.get("by") == c and pj.live(f):
 				prey = f
 		if prey == null and pj.live(t):
@@ -503,7 +503,7 @@ static func tenro_kai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			Hud.msg(LazyFx.g("Lang").t("Tenrō Kai: çözülecek bir mühür yok."), Color(1.0, 0.8, 0.5))
 		return
 	for f in who:
-		var rc = f.get_meta("tenro", null)
+		var rc = (f.get_meta("tenro") if f.has_meta("tenro") else null)
 		if rc is Dictionary and is_instance_valid(rc.get("node")):
 			var hn: Node = rc["node"]
 			for q in hn.get_children():

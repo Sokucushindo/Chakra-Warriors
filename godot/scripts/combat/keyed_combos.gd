@@ -263,7 +263,7 @@ static func has(id: String) -> bool:
 static func steps(id: String) -> Array:
 	if id.begins_with("wb_"):
 		var p := WeaponBM.parse(id)
-		return WeaponBM.combo(p[0], p[1])
+		return WeaponBM.combo(p[0], p[1], p[2])
 	if TaiStyles.has(id):
 		return TaiStyles.steps(id)   # taijutsu tarzı (ölçülmüş gövde mekaniği, jutsu yok)
 	var raw: Array = TABLE[id][0].steps()

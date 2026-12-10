@@ -161,7 +161,7 @@ static func _full_transform(e: Enemy, bid: String) -> void:
 	var info: Dictionary = BeastModels.INFO[bid]
 	b.height = maxf(16.0, float(info["height"]) * 0.32)   # jinchūriki dönüşümü: vahşi canavardan küçük (oyuncu dönüşümü gibi)
 	b.radius = b.height * 0.24
-	b.max_hp = e.max_hp * 3.0
+	b.max_hp = maxf(e.max_hp * 3.0, b.max_hp * 0.5)   # vahşi canavarın en az yarısı (taşıyıcının canının 3 katı kolay kesiliyordu)
 	b.hp = b.max_hp
 	b.power = e.power * 1.6
 	b.display_name = "%s (%s)" % [String(info["name"]).split(" — ")[0], e.display_name]

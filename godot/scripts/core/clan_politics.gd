@@ -157,6 +157,7 @@ static func _plot_tick(vid: String, c: String, r: Dictionary) -> void:
 			return
 		if player_kage_of(vid) and r.get("watch", false) and not r.get("told", false):
 			_tell_kage(vid, c)
+		_anbu_recruit(vid, c, r)
 		if Aging.clock() >= float(r["plot_at"]) and live.is_empty():
 			_coup(vid, c)
 
@@ -169,16 +170,43 @@ static func _tell_kage(vid: String, c: String) -> void:
 	LazyFx.g("ClanIssues").messenger(vid, c, LazyFx.g("Lang").t("Kage-sama, gözetimdeki %s klanı gizlice toplanıyor: darbe hazırlığı. Makamınızda ANBU komutanı ayrıntıları bekliyor.") % cn(c), true)
 
 
+## DARBECİ ANBU'YU YÖNETİR (2026-12-10, kanon: Danzō / Kök — darbe Kage'nin gölge birimini ele geçirmeden yürümez):
+## oyuncu ANBU ise ve başka bir klan darbe hazırlıyorsa, darbecilerin elindeki maskeli bir kaptan gece gelip onu ister.
+## Kabul: darbe gecesi Kage'nin nöbeti çekilir (darbe güçlenir). Ret: sır tutulur. İhbar: Kage önceden bastırır.
+static func _anbu_recruit(vid: String, c: String, r: Dictionary) -> void:
+	if r.has("anbu_ask") or int(Game.profile.get("rank", 0)) != 4 or Kage.is_kage() or Progress.home() != vid or String(Game.profile.get("clan", "")) == c or Orgs.is_rogue():
+		return
+	if not HomeLife.night() or Game.player == null or Hud.dialog_open() or not Missions.active().is_empty():
+		return
+	r["anbu_ask"] = true
+	var msg: String = LazyFx.g("Lang").t("Sesini alçalt. %s klanı Kage'yi devirecek ve ANBU'nun yarısı bizimle. Darbe gecesi Kage'nin nöbetini sen çekeceksin: kulenin batı kanadı boş kalacak. Karşılığında yeni düzende birliğin başına geçersin.") % cn(c)
+	var opts := [
+		{"label": LazyFx.g("Lang").t("Kabul et: nöbeti çekeceğim"), "cb": func():
+			r["anbu_turned"] = true
+			LazyFx.g("Journal").add("%s klanının darbesi için ANBU nöbetini çekmeyi kabul ettim." % cn(c))},
+		{"label": LazyFx.g("Lang").t("Reddet ve sus"), "cb": func(): r["anbu_refused"] = true},
+		{"label": LazyFx.g("Lang").t("Kage'ye ihbar et"), "cb": func(): _inform(vid, c)}]
+	LazyFx.g("ClanIssues").messenger(vid, c, msg, true, "", LazyFx.g("Lang").t("Maskeli ANBU Kaptanı"), Interiors.anbu_look("anbu_yilan", randi(), vid), opts)
+
+
 ## Oyuncu darbeci klandansa: katıl / reddet / ihbar et
 static func _invite_player(vid: String, c: String) -> void:
 	if Kage.is_kage() or Progress.home() != vid or String(Game.profile.get("clan", "")) != c or Orgs.is_rogue():
 		return
 	var head = members(vid, c)
 	var hn := String(head[0]["name"]) if not head.is_empty() else cn(c)
-	Hud.dialog("Klan Toplantısı", "%s seni gece toplantısına çağırdı: %s klanı, %s'i devirip köyün yönetimini almaya karar verdi. Darbe yakında. Klanın senden yanında olmanı bekliyor." % [hn, cn(c), Kage.kage_name(vid)], [
-		{"label": "Klanımın yanındayım (darbeye katıl)", "cb": func(): _join(vid, c)},
-		{"label": "Katılmayacağım", "cb": func(): change(vid, c, -5)},
-		{"label": "Kage'ye ihbar et", "cb": func(): _inform(vid, c)}])
+	var opts := [{"label": "Klanımın yanındayım (darbeye katıl)", "cb": func(): _join(vid, c)}]
+	if int(Game.profile.get("rank", 0)) == 4:   # oyuncu ANBU: darbeyi gölge birimle yönetir (Kage'nin nöbetini çeker)
+		opts.append({"label": "Katıl ve ANBU'yu yönet: darbe gecesi Kage'nin nöbetini çek", "cb": func(): _join_anbu(vid, c)})
+	opts.append({"label": "Katılmayacağım", "cb": func(): change(vid, c, -5)})
+	opts.append({"label": "Kage'ye ihbar et", "cb": func(): _inform(vid, c)})
+	Hud.dialog("Klan Toplantısı", "%s seni gece toplantısına çağırdı: %s klanı, %s'i devirip köyün yönetimini almaya karar verdi. Darbe yakında. Klanın senden yanında olmanı bekliyor." % [hn, cn(c), Kage.kage_name(vid)], opts)
+
+
+static func _join_anbu(vid: String, c: String) -> void:
+	_join(vid, c)
+	rec(vid, c)["anbu_turned"] = true
+	LazyFx.g("Journal").add("Darbe gecesi ANBU nöbetini çekecek, gölge birimi klanım için yöneteceğim.")
 
 
 static func _join(vid: String, c: String) -> void:
@@ -213,6 +241,8 @@ static func _abstract(vid: String, c: String) -> void:
 	var cp := power(vid, c) * randf_range(0.8, 1.2)
 	if bool(rec(vid, c).get("joined", false)):
 		cp += float(Game.profile.get("level", 1)) * 1.5   # oyuncu darbeye katıldı
+	if bool(rec(vid, c).get("anbu_turned", false)):
+		cp += 160.0   # ANBU nöbeti çekildi: Kage'nin gölge muhafızı darbe gecesi yok
 	var kp := 0.0
 	if player_kage_of(vid):
 		kp += float(Game.profile.get("level", 1)) * 1.5
@@ -357,8 +387,40 @@ static func _live_start(vid: String, c: String) -> void:
 		e.home = q
 		e.wander_to = Game.player.global_position
 		nodes.append(e)
+	# ANBU (2026-12-10): darbeciler gölge birimi ele geçirdiyse maskeliler onların yanında; yoksa sadık ANBU çatılardan iner
+	var r0 := rec(vid, c)
+	if not r0.has("anbu_side"):
+		r0["anbu_side"] = "coup" if (bool(r0.get("anbu_turned", false)) or randf() < clampf(0.15 - float(r0["rel"]) * 0.004, 0.1, 0.45)) else "kage"
+	var turned: bool = String(r0["anbu_side"]) == "coup" and not bool(r0.get("watch", false))   # gözetimdeki klan ANBU'yu devşiremez
+	for i in (2 if turned else 3):
+		var a: Dictionary = Orgs._village_arch(vid, i, "anbu")
+		a["respawn"] = false
+		a["look"] = Interiors.anbu_look(["anbu_kurt", "anbu_kedi", "anbu_kus", "anbu_ayi"][i % 4], randi(), vid)
+		a["name"] = "ANBU (darbeci)" if turned else "ANBU"
+		LazyFx.g("Stats").npc_ninja(a, randi_range(80, 100))
+		var ae := Enemy.new()
+		ae.setup(a)
+		if turned:
+			ae.set_meta("coup", c)
+		else:
+			ae.team = "player"
+			ae.set_meta("teammate", true)
+		Game.get_tree().current_scene.add_child(ae)
+		var aq: Vector3 = Missions.open_ground(at + Vector3(cos(i * 2.1 + 0.4) * 7.0, 0, sin(i * 2.1 + 0.4) * 7.0), 15.0)
+		ae.global_position = aq + Vector3.UP * 7.0   # çatıdan iner (Shunshin): düşüp yere konar
+		ae.home = aq
+		ae.state = "leap"
+		ae.velocity = Vector3(0, -2.0, 0)
+		if ae.nameplate and not turned:
+			ae.nameplate.modulate = Color(0.55, 0.85, 1.0)
+		if turned:
+			nodes.append(ae)
 	live = {"vid": vid, "clan": c, "nodes": nodes, "t": 0.0}
 	Hud.banner("DARBE!", "%s klanı Kage binasını kuşattı. Makamını savun!" % cn(c), Color(0.95, 0.2, 0.2))
+	if turned:
+		Hud.msg("ANBU'nun bir kısmı darbecilere katıldı! Gölge birimin sana ihanet etti.", Color(1, 0.5, 0.4))
+	else:
+		Hud.msg("ANBU çatılardan indi: \"Kage-sama, yanınızdayız!\"", Color(0.6, 0.85, 1.0))
 	Game.profile["waypoint"] = [at.x, at.y, at.z, "Kage binası"]
 	Game.profile["track"] = "waypoint"
 	Sfx.play("roar", null, 0.6, 0.5)

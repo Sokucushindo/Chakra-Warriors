@@ -45,11 +45,11 @@ func setup(beast_id: String) -> void:
 	# efsanevi canavarlar: Güç 100 (Shukaku) .. 180 (Kurama); can ve güç seviyeyle
 	level = 100 + (num - 1) * 10   # kullanıcı: bijūlar aşırı zayıftı -> en zayıfı (Shukaku) Güç 100, Kurama 180
 	display_name = String(info["name"])   # seviye yazısı yok (ustalık sistemi)
-	max_hp = 9000.0 + num * 4200.0 + (14000.0 if id == "kurama" else 0.0)
+	max_hp = (9000.0 + num * 4200.0 + (14000.0 if id == "kurama" else 0.0)) * 2.5   # 2026-12-10 kullanıcı: "yeni başlayan Kurama alıyor" -> x2.5 (Shukaku ~14 Güç 100 ninja, Kurama ~30 Kage)
 	hp = max_hp
 	if id == "jubi":   # dokuzunun toplamı: Kurama'nın (Güç 180) çok üstünde
 		level = 260
-		max_hp = 150000.0
+		max_hp = 400000.0   # Kurama (152k) çok üstünde
 		hp = max_hp
 	power = LazyFx.g("Stats").npc_power(level) * 1.2   # aynı Güç'teki ninjadan sert (eskiden Shukaku 4.7 < Güç 100 ninja 5.5)
 	poise = 99.0
@@ -87,7 +87,7 @@ func take_hit(inf: Dictionary) -> void:
 	if atk_node is Node3D and is_instance_valid(atk_node):
 		for w in rig.weak_points:
 			if is_instance_valid(w) and atk_node.global_position.distance_to(w.global_position) < maxf(6.0, height * 0.12):
-				dmg *= 3.0
+				dmg *= 2.0
 				Combat.popup_text(w.global_position + Vector3.UP * 2.0, "ZAYIF NOKTA!", Color(1, 0.85, 0.3))
 				LazyFx.g("BeastFX").weak_hit(w.global_position)
 				break
@@ -194,18 +194,23 @@ func _foe() -> Node3D:
 		if hold_pos == Vector3.INF:
 			hold_pos = global_position
 		for f in get_tree().get_nodes_in_group("fighters"):
-			if f != self and Combat.hostile(self, f) and not f.is_dead() and f.global_position.distance_to(hold_pos) < 12.0 + height:
+			if f != self and Combat.hostile(self, f) and not f.is_dead() and f.get("team") != "dummy" and f.global_position.distance_to(hold_pos) < 12.0 + height:
 				return f
 		return null
 	if ally_owner is Player and ally_owner.combat:
 		var lt = ally_owner.combat.lock_target
 		if lt != null and is_instance_valid(lt) and not lt.is_dead() and Combat.hostile(self, lt):
 			return lt   # kilitlediğin hedefe saldırır
+	if ally_owner is Enemy:
+		# düşman jinchūriki'nin canavar formu sahibinin hedefine saldırır (en yakındaki antrenman kuklasına dönüyordu)
+		var ot = ally_owner.target
+		if ot != null and is_instance_valid(ot) and not ot.is_dead() and Combat.hostile(self, ot):
+			return ot
 	var best = null
 	var bd = 160.0
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if f == self or not Combat.hostile(self, f) or f.is_dead():
-			continue
+		if f == self or not Combat.hostile(self, f) or f.is_dead() or f.get("team") == "dummy":
+			continue   # antrenman kuklası hedef değil
 		var d = global_position.distance_to(f.global_position)
 		if d < bd:
 			bd = d

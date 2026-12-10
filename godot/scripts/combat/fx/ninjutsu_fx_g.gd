@@ -2694,19 +2694,31 @@ static func oiroke_gyaku_haremu_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) ->
 		var q = pj.gp(at + sd * (k - 2) * 1.3 + fw * absf(k - 2) * -0.4)
 		flash(pj, q + Vector3.UP, Color(1.0, 0.75, 0.9), 1.2, 1.0, 0.25, true, 1.4, 1.5)
 		burst(pj, q + Vector3.UP, heart, hm, 6, 0.7, {"r": 0.3, "vmin": 1.5, "vmax": 3.0, "g": Vector3(0, 1, 0), "damp": 2.0, "smin": 0.6, "smax": 1.0, "spin": 90.0})
-		var d = ShadowClone.new()
-		d.team = c.team
-		var lk: Dictionary = c.model.look.duplicate() if c.get("model") else {}
-		lk["gender"] = "m"
-		lk["top"] = lk.get("skin", Color(0.96, 0.8, 0.66))   # ref: üstsüz
-		lk["hide_top"] = true
-		lk["hair"] = [Color(0.85, 0.75, 0.35), Color(0.15, 0.12, 0.1), Color(0.75, 0.75, 0.82), Color(0.5, 0.25, 0.15), Color(0.2, 0.2, 0.3)][k]
-		lk["hair_style"] = ["diken", "dağınık", "uzun", "kisa", "geriye"][k]
-		d.look = lk
-		d.life = 3.0
-		pj.get_tree().current_scene.add_child(d)
-		d.global_position = q
-		d.set_meta("decoy_only", true)
+		# 2026-12-10 FPS: beş klon (beş ayrı saç) aynı karede kuruluyordu — ilk atışta ~560 ms donma; kareye birer klon
+		pj.after(k * 0.05, func():
+			if not pj.live(c):
+				return
+			var lk: Dictionary = c.model.look.duplicate() if c.get("model") else {}
+			lk["gender"] = "m"
+			lk["top"] = lk.get("skin", Color(0.96, 0.8, 0.66))   # ref: üstsüz
+			lk["hide_top"] = true
+			lk.erase("own_hair")   # klonun saçı oyuncunun değil: NPC gibi hazır saçı uydurur (tam saç kurulumu ilk atışta donduruyordu)
+			lk["hair"] = [Color(0.85, 0.75, 0.35), Color(0.15, 0.12, 0.1), Color(0.75, 0.75, 0.82), Color(0.5, 0.25, 0.15), Color(0.2, 0.2, 0.3)][k]
+			lk["hair_style"] = ["diken", "dağınık", "uzun", "kisa", "geriye"][k]
+			# ilk atışta saç/gövde önbelleği soğuk: model sahne dışında kademeli kurulur, hazır olunca klon doğar (tek karede 200 ms donma)
+			var m = await CharacterModel.staged_model(c, lk)
+			if m == null or not pj.live(c):
+				if m != null:
+					m.queue_free()
+				return
+			var d = ShadowClone.new()
+			d.team = c.team
+			d.model = m
+			d.look = lk
+			d.life = 3.0
+			pj.get_tree().current_scene.add_child(d)
+			d.global_position = q
+			d.set_meta("decoy_only", true))
 	burst(pj, at + Vector3.UP * 2.0, _petal_mesh(), cel(Color(1.0, 0.55, 0.72), 0.0, INK, true, 1.5), 50, 1.8, {"r": 3.5, "dir": Vector3.UP, "spread": 80.0,
 		"vmin": 0.3, "vmax": 1.2, "g": Vector3(0, -0.8, 0), "damp": 0.5, "smin": 0.7, "smax": 1.3, "spin": 240.0, "hold": 0.8})
 	var sp := burst(pj, at + Vector3.UP * 1.6, _quad(), flare_mat(Color(1, 0.85, 0.95), 1.0, true, true, 1.5), 26, 1.0, {"r": 3.0, "vmin": 0.2, "vmax": 0.8,

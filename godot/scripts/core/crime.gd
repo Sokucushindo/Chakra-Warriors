@@ -87,15 +87,16 @@ static func attack_option(v: Node) -> Array:
 
 ## Oyuncunun vuruşu (yumruk/silah/jutsu) bir köylüye değdi: konuşmadaki "Saldır!" ile aynı suç (eskiden vuruşlar köylünün
 ## içinden geçiyordu, saldırı sayılmıyordu — köyden atılmıyordun)
-static func on_struck(v: Node) -> void:
+static func on_struck(v: Node) -> Node:
 	if v == null or not is_instance_valid(v) or v.is_queued_for_deletion() or v.has_meta("struck"):
-		return
+		return null
 	if attack_option(v).is_empty():
-		return
+		return null
 	v.set_meta("struck", true)
 	var c = inst()
 	if c:
-		c.attack(v)
+		return c.attack(v)
+	return null
 
 
 ## Köylü / klan üyesi -> gerçek düşman savaşçı (aynı yerde, aynı görünüşle).
@@ -162,6 +163,8 @@ func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin ken
 			if civ:
 				a["jutsu"] = []
 				a["power"] = 0.5
+				a["guard"] = 0.0   # sivil gard almaz: dövüş sisteminin blok kuralı köylüyü (çocuk dahil) ölümsüz yapıyordu (Discord: "invincible villagers")
+				a["skill"] = 0.05
 		a["look"] = v.look.duplicate()
 		e = Enemy.new()
 		e.setup(a)

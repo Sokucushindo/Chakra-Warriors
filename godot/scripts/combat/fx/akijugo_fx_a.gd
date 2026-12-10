@@ -1987,9 +1987,11 @@ static func _axe_blade(pj: PathJutsu, c: Node3D, dur: float) -> void:
 				var edge_th = 0.4 if a.y > 0.12 else 1.0
 				for p in [cen + off * 0.8, pa + off * edge_th, pb + off * edge_th]:
 					st.set_color(Color.WHITE)
+					st.set_uv(Vector2.ZERO)   # tüp parçası UV veriyor: bütün köşelerde olmalı (yoksa her köşede hata)
 					st.add_vertex(p)
 			for p in [pa + Vector3(th, 0, 0) * 0.4, pa - Vector3(th, 0, 0) * 0.4, pb - Vector3(th, 0, 0) * 0.4, pa + Vector3(th, 0, 0) * 0.4, pb - Vector3(th, 0, 0) * 0.4, pb + Vector3(th, 0, 0) * 0.4]:
 				st.set_color(Color(0.95, 0.9, 0.85))
+				st.set_uv(Vector2.ZERO)
 				st.add_vertex(p)
 		_tube_add(st, [Vector3(0, 0.0, 0.05), Vector3(0, 0.2, 0.07), Vector3(0, 0.36, 0.06)], [0.03, 0.04, 0.025], 6, Color.WHITE)
 		st.generate_normals()

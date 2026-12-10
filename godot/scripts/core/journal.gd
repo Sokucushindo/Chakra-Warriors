@@ -291,6 +291,9 @@ static func on_enemy_killed(e: Node) -> void:
 
 ## Eski kayıtlar: Naruto hikâye adımları (4..14) serbest oyuna çevrilir
 static func migrate(p: Dictionary) -> void:
+	# zaten chūnin ve üstü olan kayıtlar Kage Bunshin'i alır (terfide verilir; önce öğrenmenin yolu yoktu)
+	if int(p.get("rank", 0)) >= 2 and p.get("learned") is Array and not "bunshin" in p["learned"]:
+		(p["learned"] as Array).append("bunshin")
 	# Bijūgan oyundan kaldırıldı (kullanıcı 2026-11-23): eski kayıtlardaki kapsüller ve seçili alet temizlenir
 	if p.has("inventory") and (p["inventory"] as Dictionary).has("bijugan"):
 		p["inventory"].erase("bijugan")

@@ -131,8 +131,6 @@ static func _lock_core(id: String) -> String:
 				return "Kurama'nın jinchūriki'si olmalısın."
 			if not TailedBeasts.bound("kurama"):
 				return "Önce Kurama'nın chakrasını zihin dünyasında savaşarak al (mod kapalıyken [B] basılı: zihin dünyası)."
-			if TailedBeasts.trust("kurama") < 100.0:
-				return LazyFx.g("Lang").t("Kurama ile tam güven gerekir (güven %d/100): onunla konuş, görevlerde birlikte savaş.") % int(TailedBeasts.trust("kurama"))
 			return ""
 		"biju":
 			if jin == "" or jin == "raiju":

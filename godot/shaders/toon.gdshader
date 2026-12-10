@@ -409,6 +409,7 @@ void fragment() {
 		// elle yapılmış kıyafet giyiliyken yaka / omuz arasından görünen gövde her zaman ten: iç tişört rengi (siyah balıkçı vb.)
 		// yakadan taşıp boynu kalın ve kopuk gösteriyordu; yakayı kıyafetin kendisi çizer
 		if (layer == 0 && hand_box.x > -50.0 && rest.y > hand_box.y && rest.y < hand_box.x + 0.07 && abs(rest.x) < hand_box.z && slot >= 1 && slot <= 8 && slot != 6 && slot != 7) slot = 0;
+		if (slot == 6 || slot == 7) v_nospec = 1.0;   // sandalet / taban: sert parlama noktası koyu çorapta gri-bej leke gibi duruyordu, açıya göre çıkıp kayboluyordu (2026-12-10)
 		slot = clamp(slot, 0, 11);   // kenar yumuşatmada uzak (piksel altı) üçgenlerde değer üçgenin dışına taşar: renk tablosunun dışından okuma bazı kartlarda çöp / siyah verir
 		if (layer == 2) {
 			if (rest.y < rig_b.x + 0.03 || rest.y > rig_a.w - 0.01 || abs(rest.x) > rig_a.x * 1.08) discard;

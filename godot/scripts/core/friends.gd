@@ -23,6 +23,8 @@ static func rank_label(f: Dictionary) -> String:
 	var rk = clampi(int(f.get("rank", 0)), 0, RANKS.size() - 1)
 	if is_rogue(f):
 		return "Nukenin (%s-rank)" % ROGUE_CLASS[rk]
+	if f.get("anbu", false):
+		return "ANBU"   # maskeli Ansatsu Senjutsu Tokushu Butai (Discord bug.png: kendini Genin diye tanıtıyordu)
 	return RANKS[rk]
 ## Kaçak mı: rogue bayrağı ya da köyden kaçmış durumu (eskiden kaçış yalnız status yazıyordu: Chūnin/Jōnin görünüyor,
 ## köydeki gibi akademi/aile haberleri anlatıyordu)
@@ -1090,13 +1092,23 @@ static func _rank_of(v: Node, age: String) -> int:
 	for val in (v.look as Dictionary).values():
 		if val is String:
 			worn += " " + String(val)
-	if worn.contains("jonin") or v.role in ["teacher", "guard"]:
+	if _is_anbu(v) or worn.contains("jonin") or v.role in ["teacher", "guard"]:
 		return 2
 	if worn.contains("chunin") or v.look.get("vest") != null:
 		return 1
 	if worn.contains("genin"):
 		return 0
 	return randi_range(0, 1)
+
+
+## ANBU nöbetçisi / devriyesi (köy hayatı işi) ya da ANBU kıyafetli kişi
+static func _is_anbu(v: Node) -> bool:
+	if String(v.get("job")) .begins_with("anbu_") or String(v.get("oarch")) == "anbu":
+		return true
+	for val in (v.look as Dictionary).values():
+		if val is String and String(val).contains("anbu"):
+			return true
+	return false
 
 
 static func _meet(v: Node, name_over := "", silent := false) -> void:
@@ -1124,6 +1136,7 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 		given = "%s %s" % [ClanWorld.clan_name(clan), given]   # aynı adlı başka tanıdık var: soyadıyla ayrılır
 	var age = String(v.look.get("age", "adult"))
 	var rank = 2 if not jh.is_empty() else _rank_of(v, age)
+	var is_anbu := _is_anbu(v)
 	var id = "f%d" % (int(pr().get("friend_seq", 0)) + 1)
 	pr()["friend_seq"] = int(pr().get("friend_seq", 0)) + 1
 	var lk: Dictionary = v.look.duplicate()
@@ -1133,7 +1146,7 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 	var start = clampi(rep / 10, -25, 20)
 	fs[id] = {"name": given, "role": v.role, "ninja": true, "look": _ser(lk), "bond": start, "village": Progress.home(), "party": false,
 		"last_talk": Time.get_unix_time_from_system(), "element": ELS.pick_random(), "clan": clan, "eye": eye, "rank": rank,
-		"family": _family(clan, female, rank), "status": "", "log": [], "news": "",
+		"family": _family(clan, female, rank), "status": "", "log": [], "news": "", "anbu": is_anbu,
 		"title": ("%s klanı" % ClanWorld.clan_name(clan)) if clan != "" else "%s ninjası" % String(Game.village(Progress.home()).get("name", "Köy"))}
 	if v.role == "nurse" or (v.role == "job" and String(v.job) in ["heal", "supply", "stretcher", "chart"]):
 		# iryō-nin (hastane / sahra şifacısı): dost olunca da şifacı kalır (unvan, iryō-nin kıyafeti, Shōsen) — 2026-12-08 Discord
@@ -2975,6 +2988,7 @@ func graduation() -> void:
 			var id = _make_friend(String(kid["name"]), String(cl[0]) if not cl.is_empty() else "", lk, 80, "Senin %s" % ("kızın" if fem else "oğlun"))
 			LazyFx.g("KidLife").graduate_into(kid, all()[id])   # doğası, verdiğin derslerle kazandığı Güç, klan gözü
 			all()[id]["loyalty"] = 95
+			all()[id]["blood"] = cl.duplicate()   # iki ebeveynin klanı (yarı Senju vb.): Senju kanı nakil / Rinnegan için sayılır
 			all()[id]["family"] = [{"rel": "Ebeveyni", "name": "%s (sen)" % pr().get("name", ""), "alive": true}]
 			if kid.get("sib", false):   # miras sonrası: evdeki küçük kardeşin mezun oldu
 				all()[id].erase("child")

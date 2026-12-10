@@ -16,12 +16,12 @@ const ANIM := {
 	"slash_c": "b/Sword_Regular_C", "fin_c": "b/Sword_Regular_C_IP", "throw": "b/OverhandThrow", "cast_in": "a/Spell_Simple_Enter",
 	"cast": "a/Spell_Simple_Idle", "cast_out": "a/Spell_Simple_Shoot", "hit": "a/Hit_Chest", "hit_head": "a/Hit_Head",
 	"knock": "b/Hit_Knockback", "death": "a/Death01", "getup": "b/LayToIdle", "slide": "b/Slide",
-	"block": "b/Sword_Block", "crouch": "a/Crouch_Idle", "sit": "a/Sitting_Idle", "swim": "a/Swim_Fwd",
+	"block": "b/Sword_Block", "crouch": "a/Crouch_Idle", "sneak": "a/Crouch_Fwd", "sit": "a/Sitting_Idle", "swim": "a/Swim_Fwd",
 	"swim_idle": "a/Swim_Idle", "talk": "a/Idle_Talking", "push": "a/Push", "fold": "b/Idle_FoldArms",
 	"eat": "b/Consume", "interact": "a/Interact", "dance": "a/Dance", "yes": "b/Yes", "no": "b/Idle_No",
 	"pickup": "a/PickUp_Table", "fall": "b/NinjaJump_Idle", "sword_idle": "a/Sword_Idle", "dash": "b/Slide_Start",
 }
-const LOOPS := ["idle", "walk", "jog", "run", "air", "cast", "crouch", "sit", "swim", "swim_idle", "talk", "fold", "dance", "block", "sword_idle", "fall"]
+const LOOPS := ["idle", "walk", "jog", "run", "air", "cast", "crouch", "sneak", "sit", "swim", "swim_idle", "talk", "fold", "dance", "block", "sword_idle", "fall"]
 
 static var _libs = {}
 
@@ -244,7 +244,7 @@ static func _scene(n: String) -> PackedScene:
 
 
 static var _build_frame := -1
-static var PROF := false   # TEMP: kurulum adımı süreleri
+static var PROF := OS.has_environment("CMPROF")   # TEMP: kurulum adımı süreleri
 
 
 ## Ortam NPC'leri (yolcu, gezgin takım) için model kurma sırası: karede en fazla bir model kurulur, gerisi sonraki karelere
@@ -269,6 +269,13 @@ static func staged_model(n, l: Dictionary) -> CharacterModel:
 	if not is_instance_valid(n) or not n.is_inside_tree() or OS.get_environment("VL_NOSTAGE") != "":
 		return null
 	var tree: SceneTree = n.get_tree()
+	# 2026-12-10: yüz / saç önce arka planda hazırlanır (en çok ~1,5 sn); yoksa soğuk saç tek aşamada 190-240 ms donduruyordu
+	var tries := 0
+	while tries < 90 and is_instance_valid(n) and n.is_inside_tree() and not prepare(l):
+		tries += 1
+		await tree.process_frame
+	if not is_instance_valid(n) or not n.is_inside_tree():
+		return null
 	if _stage_holder == null or not is_instance_valid(_stage_holder):
 		_stage_holder = Node3D.new()
 		_stage_holder.visible = false
@@ -1985,7 +1992,7 @@ var hair_mats: Array = []
 
 
 ## Yürüme/koşu döngüsünde ayakların yere bastığı ilerleme oranları (tests/dbg_footphase.gd ile ölçüldü)
-const FOOT_PHASES := {"walk": [0.05, 0.55], "jog": [0.0, 0.53], "run": [0.0, 0.5]}
+const FOOT_PHASES := {"sneak": [0.0, 0.5], "walk": [0.05, 0.55], "jog": [0.0, 0.53], "run": [0.0, 0.5]}
 
 
 ## Önceki karedeki ilerlemeden bu kareye bir ayak teması geçildi mi
@@ -8793,8 +8800,9 @@ static func hair_prepare(l: Dictionary) -> bool:
 static var _hp_why := ""
 static func _hair_prepare(l: Dictionary) -> bool:
 	hair_pump_s()
-	if l.get("own_hair", false):
-		return true
+	# kendi saçı (oyuncu, oyuncunun klonu): ödünç saç kullanılmaz, tam saçı arka planda hazırlanır (2026-12-10: atlanıyordu,
+	# Oiroke klonlarının saçı kurulumda 190-240 ms donduruyordu)
+	var exact: bool = l.get("own_hair", false)
 	var g = String(l.get("gender", "m"))
 	var st = String(HAIR_ALIAS.get(l.get("hair_style", "diken"), l.get("hair_style", "diken")))
 	if g == "m" and MALE_SWAP.has(st):
@@ -8820,7 +8828,7 @@ static func _hair_prepare(l: Dictionary) -> bool:
 	if _hair_cache.has(hk):
 		_hp_why += " cached"
 		return true
-	for key in _hair_cache.keys():
+	for key in ([] if exact else _hair_cache.keys()):
 		var ks = String(key).split("|")
 		if ks.size() >= 5 and ks[1] == String(hd[2]) and ks[2] == g and (ks.size() == 6) == banded and _skull_cache.has("%s|%s|%s" % [ks[2], ks[3], ks[4]]):
 			_hp_why += " borrow " + String(key)
@@ -8838,7 +8846,7 @@ static func _hair_prepare(l: Dictionary) -> bool:
 			if p2.size() == 3 and p2[0] == g and _radial_cache.has(String(k2) + "|" + g):
 				if alt == "" or p2[2] == age:
 					alt = String(k2)
-		if alt == "":
+		if alt == "" or exact:   # tam saç başka kafatasına hazırlanamaz
 			_hp_why += " noalt"
 			return true
 		sk_key = alt
@@ -9692,10 +9700,19 @@ func _hitai_head(bc: Color) -> void:
 ## Alın koruyucu KAFADA mı (saç bandın altında sıkışık tutamlarla kurulur). Bele / kola / boyna / göğse takılınca saç serbest
 ## (2026-12-02 kullanıcı: "bele taktım ama saç alına takılı gibi içine göçmüş")
 const BAND_OFF_HEAD := ["boyun", "bel", "kol", "kusak"]
+const HEAD_ON_FOREHEAD := ["hachimaki", "bandaj", "samuray_k"]   # alın bandı hizasına sarılan kafalıklar
+const BAND_OVER_HAIR := ["sakura", "zabuza"]   # kafada ama alında değil: saç serbest, bant saçın dış yüzeyinde
 static func band_on_head(l: Dictionary) -> bool:
+	if str(l.get("head_style", "")) in HEAD_ON_FOREHEAD:
+		return true   # 2026-12-10 (Discord): alına sarılan kumaş kafalıkta da saç bandın altında toplanır (eskiden bant saçı kesiyor, altından perçem parçaları sarkıyordu)
 	if l.get("band") == null or not String(l.get("band_style", "none")) in ["head", "slashed"]:
 		return false
-	return not String(l.get("band_wear", "alin") if l.get("band_wear") != null else "alin") in BAND_OFF_HEAD
+	var w = String(l.get("band_wear", "alin") if l.get("band_wear") != null else "alin")
+	if w == "sakura" and l.get("gender") == "m" and not l.get("own_hair", false):
+		w = "alin"   # NPC erkekte saç bandı alına çevrilir (bkz. bant kurulumu)
+	# 2026-12-10 (Discord): saç bandı (tepeden) ve yana yatık takılışta alın serbest: saç alın bandına göre sıkıştırılmaz,
+	# bant saçın üstüne oturur (eskiden saç alında bant varmış gibi ezilip perçemsiz kalıyordu)
+	return not (w in BAND_OFF_HEAD or w in BAND_OVER_HAIR)
 
 
 ## Tek eşya (Alın Koruyucu), takılış oyuncunun seçimi: look["band_wear"]
@@ -9709,7 +9726,7 @@ const BAND_WEAR_NAMES := {"alin": "Alında", "kakashi": "Göze Eğik", "kakashi_
 
 
 ## Eğik düzlemde kafa (+ saç) çevresi: B yerel X/Z düzlemi bant düzlemi, Y normali; bins açı (yerel atan2(z, x) + PI)
-func _plane_ring_head(p0: Vector3, B: Basis, bins := 48) -> PackedFloat32Array:
+func _plane_ring_head(p0: Vector3, B: Basis, bins := 48, over_hair := false) -> PackedFloat32Array:
 	var _sgrid = _radial_cached()   # kafa yüzeyi: saç modülünün ortak durumuna dokunulmaz (arka plandaki saç hesabı beklenmez)
 	var rad = PackedFloat32Array()
 	rad.resize(bins)
@@ -9745,6 +9762,39 @@ func _plane_ring_head(p0: Vector3, B: Basis, bins := 48) -> PackedFloat32Array:
 	if offs.size() > 8:
 		offs.sort()
 		pad = clampf(float(offs[int(offs.size() * 0.35)]) + 0.004, 0.006, 0.022)
+	if over_hair and _anime_hair_vs.is_empty():
+		pad = 0.03   # hazır (VRoid) saç: köşe verisi yok; bant saç kütlesinin üstünde kalsın diye sabit kalınlık payı
+	if over_hair and not _anime_hair_vs.is_empty():
+		# saç sıkıştırılmadı: bant saçın dış yüzeyine oturur (açı dilimi başına bant genişliğindeki saç köşelerinin ~%93 dış değeri;
+		# tek tük diken bandın üstünden taşar, gerçek saç bandı gibi)
+		var outs = []
+		outs.resize(bins)
+		for k in bins:
+			outs[k] = []
+		var bx = B.x.normalized(); var bz = B.z.normalized()
+		for q in _anime_hair_vs:
+			var v = q - p0
+			if absf(v.dot(nrm)) > 0.022:
+				continue
+			var lx = v.dot(bx); var lz = v.dot(bz)
+			var l = Vector2(lx, lz).length()
+			var k = int(floor((atan2(lz, lx) + PI) / TAU * bins)) % bins
+			if l > rad[k] and l < rad[k] + 0.09:
+				outs[k].append(l)
+		var orad = PackedFloat32Array()
+		orad.resize(bins)
+		for k in bins:
+			var a: Array = outs[k]
+			if a.size() >= 3:
+				a.sort()
+				orad[k] = maxf(rad[k] + pad, float(a[mini(a.size() - 1, int(a.size() * 0.93))]) + 0.005)
+			else:
+				orad[k] = rad[k] + pad
+		var so = PackedFloat32Array()
+		so.resize(bins)
+		for k in bins:
+			so[k] = maxf(orad[k], (orad[(k + bins - 1) % bins] + orad[k] * 2.0 + orad[(k + 1) % bins]) * 0.25)
+		return so
 	var sm = PackedFloat32Array()
 	sm.resize(bins)
 	for k in bins:
@@ -9956,7 +10006,7 @@ func _band_wear(bc: Color, wear: String) -> void:
 				"sakura":   # ref sakura_0/2/4: saç bandı gibi tepeden geçer, plaka tepe-önde, arkada saçın altından enseye iner
 					B = Basis(Vector3(1, 0, 0), deg_to_rad(-58.0))
 					p0 = skull_c + Vector3(0, 0.0, -0.005)
-			var ring = _plane_ring_head(p0, B)
+			var ring = _plane_ring_head(p0, B, 48, wear in BAND_OVER_HAIR)
 			_hitai("Head", p0, ring, bc, 0.036, ph, 0.6, 0.0, Vector3(-0.22 if wear == "kakashi_sag" else 0.22, -1.0, -0.62), true, 0.15 if wear != "sakura" else 0.1, 0.03, 0.004, 0.0, B)
 		"bel":   # ref Ino / Gai: belde kemer gibi, plaka önde
 			var hp = _bp("Hips")

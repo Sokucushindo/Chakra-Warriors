@@ -240,7 +240,8 @@ const SIGNATURE := ["raiton_armor", "kuroi_kaminari", "joki_boi", "raiton_chidor
 	"kusanagi_no_tsurugi_chidorigatana", "raiton_hebi_ikazuchi", "katon_ryuen_hoka_no_jutsu", "raiton_raiju_tsuiga", "bashosen_hi_no_maki", "bashosen_kaze_no_maki",
 	"kaze_no_yaiba", "byoen_hoka", "kumo_ryu_kaengiri", "mujin_meisai", "doton_kajugan_no_jutsu", "doton_chokajugan_no_jutsu", "fang_s_rush", "katon_goka_messhitsu",
 	"futon_rasengan", "cho_biburato_raitonto", "nezumi_kedama", "ukojizai_no_jutsu", "raiton_kage_bunshin_no_jutsu", "raiton_shiden", "kakuzu_maske_katon",
-	"raiton_jibashi", "nadeshiko_ryu_koha_reppuken", "raiton_sandageto", "katon_goka_senpu"]
+	"raiton_jibashi", "nadeshiko_ryu_koha_reppuken", "raiton_sandageto", "katon_goka_senpu",
+	"raiton_kuropansa", "daburu_kuropansa", "kokuton_kuro_pansa"]   # Darui'nin kara pantherleri (2026-12-10: her Raiton ninjasında çıkıyordu)
 
 
 static func _lv_cap(lv: int) -> int:
@@ -624,7 +625,7 @@ func _physics_process(dt: float) -> void:
 	if not (guarding and _wguard()):   # silahla blok tutarken nefes dolmaz (oyuncuyla aynı)
 		stamina = minf(100.0, stamina + (3.0 if _stam_rest < 2.0 else 7.0) * dt)
 	var pl = Game.player
-	var far = pl == null or global_position.distance_to(pl.global_position) > 170.0
+	var far = pl == null or global_position.distance_to(pl.global_position) > (400.0 if has_meta("seeker") else 170.0)   # seni arayan ekip uzaktan yürür
 	if far:
 		return
 	# kalabalık savaş (2026-11-27): 14+ dövüşçü ve kare hızı 40'ın altındayken, kovalayan / bekleyen ve oyuncuyla yüz yüze
@@ -729,7 +730,8 @@ func _physics_process(dt: float) -> void:
 		_wall_end()   # duvardayken vuruldu / sersemledi: model duvar eğiminde kalmasın
 	match state:
 		"idle":
-			_patrol(dt)
+			if not (has_meta("aw_st") and LazyFx.g("Awareness").idle_step(self, dt)):
+				_patrol(dt)
 		"chase":
 			_chase(dt)
 		"wall":
@@ -826,11 +828,16 @@ func _physics_process(dt: float) -> void:
 			away.y = 0
 			step_move(away.normalized() * arch["speed"], dt)
 			model.play("run", 0.15)
+			if has_meta("limb_flee") and LazyFx.g("Limbs").flee_tick(self):
+				return   # uzvunu kaybeden ninja çekiliyor
 			if state_t > 2.0:
 				state = "chase"
 
 
 func _think(dt: float) -> void:
+	if not has_meta("lb_ck"):
+		set_meta("lb_ck", true)
+		LazyFx.g("Limbs").load_npc(self)   # kalıcı kişinin önceki dövüşte kaybettiği uzuv
 	# jinchūriki: dövüşte can azaldıkça pelerin aşamaları ve tam dönüşüm (oyuncuyla aynı kurallar — EnemyJin)
 	if arch.has("beast") and ((target != null and is_instance_valid(target)) or hp < max_hp * 0.999):
 		LazyFx.g("EnemyJin").tick(self)
@@ -860,6 +867,8 @@ func _think(dt: float) -> void:
 			target = prev
 		# görüş: ninja düşmanlar uzaktan fark eder (eskiden 26 m, yanına kadar gelmek gerekiyordu)
 		var best = (55.0 if not (arch.get("jutsu", []) as Array).is_empty() else 40.0) if not Buffs.has("henge") else 0.0
+		var aw_d := INF
+		var aw_r: float = best
 		for f in (get_tree().get_nodes_in_group("fighters") if target == null else []):
 			if not Combat.hostile(self, f) or f.is_dead():
 				continue
@@ -870,11 +879,17 @@ func _think(dt: float) -> void:
 				continue   # gizlenme tekniği: fark edilmez
 			if f == pl and Buffs.has("henge"):
 				continue
+			if f == pl and LazyFx.g("Awareness").applies(self):
+				aw_d = d   # oyuncu: kademeli fark etme (görüş, ses, kıyafet, Lay Low) — aşağıda
+				continue
 			if f == pl:
 				d /= maxf(0.35, 1.0 - LazyFx.g("Stats").skill(Game.profile, "stealth"))  # gizlilik: daha yakından fark edilir
 			if d < best:
 				best = d
 				target = f
+		if target == null and pl != null and is_instance_valid(pl) and not pl.is_dead() and (aw_d < INF or has_meta("aw")) and LazyFx.g("Awareness").applies(self):
+			if LazyFx.g("Awareness").tick(self, pl, aw_d, aw_r, 0.25):
+				target = pl
 		if target and state == "idle":
 			state = "chase"
 			Combat.popup_text(global_position + Vector3.UP * (height + 0.8), "!", Color(1, 0.3, 0.2))
@@ -931,6 +946,10 @@ func _patrol(dt: float) -> void:
 		return
 	if follower and v.length() > 9.0:   # geride kaldı: koşarak yetişir (yürüyerek yetişemeyip uzaklaşınca ışınlanıyordu)
 		step_move(v.normalized() * 7.5, dt)
+		model.play("run", 0.2)
+		return
+	if has_meta("seeker") and v.length() > 25.0:   # seni arayan ekip arama bölgesine koşar
+		step_move(v.normalized() * 6.5, dt)
 		model.play("run", 0.2)
 		return
 	step_move(v.normalized() * 3.0, dt)
@@ -1071,12 +1090,12 @@ func _chase(dt: float) -> void:
 				_stam_rest = 0.0
 			else:
 				chakra -= jutsu_cost(pick)
-			jcd[pick] = nowj + Combat.jutsu_cd(Data.jutsu.get(pick, {})) * randf_range(1.0, 1.25)
+			jcd[pick] = nowj + Combat.jutsu_cd(Data.jutsu.get(pick, {})) * randf_range(1.0, 1.25) * Combat.shuri_cd(pick, LazyFx.g("Stats").npc_avg_mastery(level))   # aynı Güçteki oyuncunun shurikenjutsu karşılığı
 			_jdmg[pick] = 0.0
 			_jcast_t[pick] = nowj
 			_jhold = 0.0
 			var ca = CastAnim.play(self, pick, -1.0)   # mühür + atma koreografisi: oyuncuyla aynı süre (mühür sayısı ve ustalık)
-			cast_release = clampf(ca.release_t, 0.45, 2.6)
+			cast_release = clampf(ca.release_t * (LazyFx.g("Limbs").seal_mul(self, (Data.jutsu.get(pick, {}).get("seals", []) as Array).size()) if has_meta("limbs") else 1.0), 0.45, 3.6)   # tek kolla mühür yavaş (oyuncuyla aynı)
 			jgap = nowj + cast_release + randf_range(2.5, 4.0) / (1.0 + skill * 1.5 + gap)   # usta ninja mühürü hızlı dizer: Güç 30 1.7-2.8 sn, Güç 80 1.3-2.1 sn
 			set_meta("cast_id", pick)
 			state = "cast"
@@ -1462,6 +1481,11 @@ func _ws_think(dt: float) -> void:
 		fg = bool(target.get("guarding"))
 	var fl := target.get("hp") != null and target.get("max_hp") != null and float(target.max_hp) > 0.0 and float(target.hp) / float(target.max_hp) < 0.3
 	var nst := WeaponStance.ai_pick(int(get_instance_id() % 997), fg, fl)
+	# kendi kanon kombosu olan özel silah (Shibuki patlaması, Samehada emişi...): gücü Orta duruştaki kendi kombosunda;
+	# usta takım arkadaşı / düşman onu bırakıp etkisiz Hafif / Ağır diziye geçmiyordu (Discord: "Shibuki patlamıyor")
+	var wbase := String(LazyFx.g("Gear").base_id(String(look.get("weapon_r", ""))))
+	if KEYED.TABLE.has(wbase) and wbase in LazyFx.g("Gear").LEGENDARY:
+		nst = "orta"
 	if nst != wstance:
 		wstance = nst
 		_kid_t = -1.0   # kombo kimliği yeniden seçilsin
@@ -1596,9 +1620,10 @@ func _attack(dt: float) -> void:
 func _attack_keyed() -> void:
 	# ek darbeler (Samehada rendesi vb.): oyuncuyla aynı — çevrede hafif, savurmasız
 	var xh: Array = key_step.get("extra", [])
-	if not key_step.has("extra_done"):
+	if not xh.is_empty() and not key_step.has("extra_done"):
+		key_step = key_step.duplicate()   # salt okunur adım sözlüğü: sayaç yazılamıyordu (her vuruşta betik hatası)
 		key_step["extra_done"] = 0
-	while int(key_step["extra_done"]) < xh.size() and state_t >= float(xh[int(key_step["extra_done"])]):
+	while not xh.is_empty() and int(key_step.get("extra_done", 0)) < xh.size() and state_t >= float(xh[int(key_step["extra_done"])]):
 		key_step["extra_done"] = int(key_step["extra_done"]) + 1
 		var w0 = LazyFx.g("Gear").weapon_of(self)
 		Combat.hit_sphere(self, global_position + Vector3.UP * 0.9, float(key_step["extra_r"]),
@@ -1813,6 +1838,8 @@ func threat_color() -> Color:
 
 
 func take_hit(info: Dictionary) -> void:
+	if has_meta("kokun_until") and Game.now() < float(get_meta("kokun_until")):
+		return   # Chōmei kozası: içindeyken vurulamaz (oyuncuda combat.invuln)
 	Combat.landed(info, self)   # vuran oyuncunun savaş duruşu (isabette)
 	if Combat.other_space(self, info):
 		return   # başka uzaydaki saldırganın hasarı geçmez (oyuncuyla aynı)
@@ -2116,7 +2143,10 @@ func take_hit(info: Dictionary) -> void:
 		_tok_add(-1)
 	var was_cast = state == "cast"
 	var st0 = state_t
+	var hp0 = hp
 	super.take_hit(info)
+	if not dead and hp0 - hp > 0.0:
+		LazyFx.g("Limbs").on_hit(self, info, hp0 - hp)   # nadir: kol / bacak kopar ya da kırılır (oyuncuyla aynı kural)
 	if was_cast and not dead:
 		# düz vuruş da mührü bozar (oyuncuda olduğu gibi); yalnız süper zırhlı boss ve Kage dayanır
 		if state == "cast" and float(info.get("dmg", 0.0)) > 0.0 and poise <= 0.0 and not has_meta("kage_of") and String(get_meta("elite_boss", "")) != "S":
@@ -2240,6 +2270,10 @@ func die(info: Dictionary) -> void:
 	if info.get("execute", false) and not Combat.execute_ok(info.get("attacker"), self):
 		take_hit(info)   # hedef saldırandan güçlü: anında ölüm yerine kırpılmış darbe (cap_one_shot)
 		return
+	if has_meta("pain_path"):   # Pein bedeni: ağır yıkımla düşerse (büyük darbe, Amaterasu, Jinton, patlama) kalıcı yok olur
+		var el := String(info.get("element", ""))
+		if float(info.get("dmg", 0.0)) >= max_hp * 0.35 or el in ["jinton", "bakuton", "amaterasu"] or bool(info.get("amaterasu", false)):
+			set_meta("pain_destroyed", true)
 	var kamui_gone = info.get("kamui", false)   # Kamui boyutuna yutuldu: ölmedi, boyutta tutsak (ceset / ganimet / yeniden doğuş yok)
 	if not kamui_gone:
 		fallen.append({"arch": arch, "pos": global_position, "team": String(team), "teammate": bool(get_meta("teammate", false)), "friend_id": String(get_meta("friend_id", "")),

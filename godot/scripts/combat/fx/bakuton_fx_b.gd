@@ -625,7 +625,7 @@ static func kibaku_jirai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.scene_add(dragon, body)
 	dragon.look_at(body + d, Vector3.UP)
 	L.pop_in(dragon, 0.3, 1.0)
-	var head = dragon.get_meta("head", null)
+	var head = (dragon.get_meta("head") if dragon.has_meta("head") else null)
 	if head is Node3D and is_instance_valid(head):
 		var th = (head as Node3D).create_tween().set_loops(5)
 		th.tween_property(head, "rotation:x", -0.35, 0.12)

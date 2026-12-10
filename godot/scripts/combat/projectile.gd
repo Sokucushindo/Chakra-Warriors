@@ -177,7 +177,7 @@ func _check_clash(pt: Vector3) -> bool:
 	for w in get_tree().get_nodes_in_group("element_walls"):
 		if not is_instance_valid(w) or not w.is_inside_tree():
 			continue
-		var owner_ = w.get_meta("owner", null)
+		var owner_ = (w.get_meta("owner") if w.has_meta("owner") else null)
 		if owner_ != null and is_instance_valid(owner_) and not Combat.hostile(shooter, owner_):
 			continue
 		var lp: Vector3 = w.global_transform.affine_inverse() * pt - w.get_meta("center", Vector3.ZERO)

@@ -1102,12 +1102,17 @@ static func _rogue_alarm(g: Dictionary) -> void:
 	if g.get("alarm", false) or not Orgs.is_rogue() or Missions.quiet() or Game.player.hp <= 0.0:
 		return
 	var seen = false
+	# gerçekten görmeli: arada duvar / kaya yoksa; sinerek (Lay Low) geçen ancak çok yakından fark edilir (2026-12-10 kullanıcı:
+	# "elleriyle koymuş gibi bulurlarsa ben nasıl stealth yapacam")
+	var AW = LazyFx.g("Awareness")
+	var rr := 22.0 * (0.4 if bool(Game.player.get("lay_low")) else 1.0)
 	for n in g["nodes"]:
-		if is_instance_valid(n) and n.global_position.distance_to(Game.player.global_position) < 22.0:
+		if is_instance_valid(n) and n.global_position.distance_to(Game.player.global_position) < rr and AW._sees(n, Game.player):
 			seen = true
 			break
 	if not seen:
 		return
+	AW.mark_pursuit()
 	g["alarm"] = true
 	g["said"] = true
 	var first = true
@@ -1161,6 +1166,8 @@ static func _road(dt: float) -> void:
 	if village_of(pp) != "" or Game.player.hp <= 0.0 or Game.player.get("scene_hold"):
 		return
 	_road_t = 30.0
+	if Orgs.is_rogue() and LazyFx.g("Awareness").pursuit_busy():
+		return   # kaçakken: peşindeki ekip sahnedeyken yol takımı (seni görünce saldıracak) üst üste gelmez
 	var pm = Game.to_map(pp)
 	var best = {}
 	var bd = ROAD_NEAR

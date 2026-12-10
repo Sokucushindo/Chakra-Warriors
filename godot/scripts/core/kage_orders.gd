@@ -287,7 +287,8 @@ static func _absorb_menu(vid: String) -> void:
 	for vc in absorb_candidates(vid):
 		var v := String(vc[0])
 		var c := String(vc[1])
-		opts.append({"label": L().t("%s klanı (%s, %d kişi) — %d Ryō") % [CP().cn(c), WR().vn(v), CP().pop(v, c), absorb_cost(v, c)], "cb": func(): absorb(vid, v, c)})
+		var paid := absorb_paid(v, c)
+		opts.append({"label": (L().t("%s klanı (%s, %d kişi) — %d Ryō") % [CP().cn(c), WR().vn(v), CP().pop(v, c), absorb_cost(v, c)]) + ((L().t(" (ödenen %d)") % paid) if paid > 0 else ""), "cb": func(): absorb(vid, v, c)})
 	if opts.is_empty():
 		Hud.dialog(L().t("Kıdemli Danışman"), L().t("Şu an başka köyde Kage'sine küsmüş, yurt arayan bir klan yok. Klanların dertleri büyüdükçe kapımızı çalan olur."), [])
 		return
@@ -295,13 +296,49 @@ static func _absorb_menu(vid: String) -> void:
 	Hud.dialog(L().t("Kıdemli Danışman"), L().t("Kage'sine küsmüş klanlar sığınak arıyor. Onlara ev, mahalle ve koruma sözü veririz; geldikleri köy bunu unutmaz."), opts)
 
 
+## Sığınma bedeli parça parça ödenebilir (2026-12-10 Discord: "Uchiha 800k, bir kerede imkânsız"): hazineden ya da kendi cebinden
+## ödenen pay klan başına birikir (kayıtta), tamamlanınca klan yerleşir.
+static func absorb_paid(fr: String, c: String) -> int:
+	return int((Kage.st().get("absorb_paid", {}) as Dictionary).get(fr + "|" + c, 0))
+
+
+static func _absorb_pay(vid: String, fr: String, c: String, from_treasury: bool) -> void:
+	var k: Dictionary = Kage.st()
+	if not k.has("absorb_paid"):
+		k["absorb_paid"] = {}
+	if not CP().clans_of(fr).has(c):   # klan çoktan yerleşti / dağıldı
+		return
+	var key := fr + "|" + c
+	var left := absorb_cost(fr, c) - absorb_paid(fr, c)
+	var have: int = int(k["funds"]) if from_treasury else int(Game.profile.get("ryo", 0))
+	var pay := mini(left, have)
+	if pay <= 0:
+		Hud.msg(L().t("Ödeyecek para yok."), Color(1, 0.6, 0.4))
+		return
+	if from_treasury:
+		k["funds"] = int(k["funds"]) - pay
+	else:
+		Game.profile["ryo"] = int(Game.profile["ryo"]) - pay
+	k["absorb_paid"][key] = absorb_paid(fr, c) + pay
+	Hud.msg(L().t("%s klanının sığınağına %d Ryō ödendi (%d / %d).") % [CP().cn(c), pay, absorb_paid(fr, c), absorb_cost(fr, c)], Color(0.95, 0.85, 0.5))
+	absorb(vid, fr, c)
+
+
 static func absorb(vid: String, fr: String, c: String) -> void:
 	var cost := absorb_cost(fr, c)
 	var k: Dictionary = Kage.st()
-	if int(k["funds"]) < cost:
-		Hud.dialog(L().t("Kıdemli Danışman"), L().t("Hazinede yeterli para yok (%d Ryō gerekiyor).") % cost, [])
+	var paid := absorb_paid(fr, c)
+	if paid < cost:
+		var left := cost - paid
+		var po := []
+		if int(k["funds"]) > 0:
+			po.append({"label": L().t("Hazineden öde (%d Ryō)") % mini(left, int(k["funds"])), "cb": func(): _absorb_pay(vid, fr, c, true)})
+		if int(Game.profile.get("ryo", 0)) > 0:
+			po.append({"label": L().t("Kendi cebinden öde (%d Ryō)") % mini(left, int(Game.profile.get("ryo", 0))), "cb": func(): _absorb_pay(vid, fr, c, false)})
+		po.append({"label": L().t("Sonra"), "cb": func(): pass})
+		Hud.dialog(L().t("Kıdemli Danışman"), L().t("%s klanının sığınma bedeli %d Ryō; şimdiye dek %d ödendi, %d kaldı. Parça parça ödeyebilirsiniz; ödenen kaybolmaz.") % [CP().cn(c), cost, paid, left], po)
 		return
-	k["funds"] = int(k["funds"]) - cost
+	(k.get("absorb_paid", {}) as Dictionary).erase(fr + "|" + c)
 	var n: int = CP().pop(fr, c)
 	LazyFx.g("ClanFolk").move_clan(c, fr, vid)
 	var pd: Dictionary = CP().D()

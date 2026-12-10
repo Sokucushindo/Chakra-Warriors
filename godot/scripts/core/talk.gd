@@ -329,7 +329,7 @@ static func label(f: Dictionary, key: String, base: String) -> String:
 	return String(LABEL.get(rel(f), {}).get(key, base))
 
 
-const BRANCH := {"taijutsu": "taijutsu", "ninjutsu": "ninjutsu", "genjutsu": "genjutsu", "kenjutsu": "kılıç", "shurikenjutsu": "atış", "chakra": "chakra kontrolü",
+const BRANCH := {"taijutsu": "taijutsu", "ninjutsu": "ninjutsu", "genjutsu": "genjutsu", "kenjutsu": "kılıç", "shurikenjutsu": "atış", "gizlilik": "gizlilik", "chakra": "chakra kontrolü",
 	"hiz": "hız", "dayaniklilik": "dayanıklılık", "fuinjutsu": "mühür"}
 const EL_NAME := {"katon": "Katon", "suiton": "Suiton", "fuuton": "Fūton", "doton": "Doton", "raiton": "Raiton"}
 

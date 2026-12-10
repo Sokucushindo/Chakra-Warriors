@@ -513,8 +513,41 @@ static func _burst(pj, at: Vector3, id: String) -> void:
 	_param(mi, "prog", 0.0, 1.0, 0.75, true)
 
 
-## Kuyruk: eğri, sivrilen tüp
+## Canavar modeli havuzu: model kurulumu ağır (canavar başı onlarca ms; dokuz canavar art arda kare takılması yapıyordu, 2026-12-10 FPS taraması).
+## Kurulan model silinmez, sahneden çıkarılıp saklanır; sonraki atış hazır modeli kullanır
+static var _rig_pool := {}
+static func _rig_get(bid: String) -> Node3D:
+	var a: Array = _rig_pool.get(bid, [])
+	while not a.is_empty():
+		var r = a.pop_back()
+		if is_instance_valid(r):
+			r.scale = Vector3.ONE
+			return r
+	var nr = BeastModels.build(bid, 8.5)
+	nr.remove_colliders()
+	return nr
+
+
+static func _rig_put(r: Node3D, bid: String) -> void:
+	if not is_instance_valid(r):
+		return
+	if r.get_parent() != null:
+		r.get_parent().remove_child(r)
+	if not _rig_pool.has(bid):
+		_rig_pool[bid] = []
+	(_rig_pool[bid] as Array).append(r)
+
+
+static var _tail_cache := {}
+## Kuyruk: eğri, sivrilen tüp (renge göre bir kez kurulur)
 static func _tail_mesh(col: Color) -> ArrayMesh:
+	var ck := col.to_html()
+	if not _tail_cache.has(ck):
+		_tail_cache[ck] = _tail_mesh_make(col)
+	return _tail_cache[ck]
+
+
+static func _tail_mesh_make(col: Color) -> ArrayMesh:
 	var b = MB.new()
 	var n = 12
 	var prev: Vector3 = Vector3.ZERO
@@ -552,8 +585,7 @@ static func biju_soshingeki(pj, c: Node3D, t: Node3D) -> void:
 			var a = k * TAU / n + 0.4
 			var from: Vector3 = pj.gp(at + Vector3(cos(a), 0, sin(a)) * 10.0)
 			var near: Vector3 = at + (from - at).normalized() * 3.4
-			var rig = BeastModels.build(bid, 8.5)
-			rig.remove_colliders()
+			var rig = _rig_get(bid)
 			pj.scene_add(rig, from)
 			pj.toward(rig, Vector3(at.x - from.x, 0.0, at.z - from.z))
 			rig.play_action(str(BEAST_ACT[bid]), 0.55)
@@ -561,7 +593,7 @@ static func biju_soshingeki(pj, c: Node3D, t: Node3D) -> void:
 			tw.tween_property(rig, "global_position", near, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_interval(0.26)
 			tw.tween_property(rig, "scale", Vector3.ONE * 0.01, 0.18)
-			tw.tween_callback(rig.queue_free)
+			tw.tween_callback(_rig_put.bind(rig, bid))
 			pj.after(0.24, func():
 				var c2 = cw.get_ref()
 				if c2 == null or not pj.live(c2):

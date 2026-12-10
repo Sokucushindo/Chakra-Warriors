@@ -206,6 +206,11 @@ static func npc_power(lv: float) -> float:
 ## NPC ninjanın chakra ustalığı karşılığı: jutsu kullanan ninja chakrasını oyuncu gibi yaptıkça büyütür — gerçek oyuncu kaydında
 ## chakra ustalığı ortalamanın ~2.4 katı (Güç 107: ortalama 110, chakra 262). Eskiden havuz 80 + Güç x 3.5 idi: Güç 80 ninja
 ## 3 jutsuda kuruyup 50 sn'de bir jutsu atabiliyordu (aynı Güçteki oyuncunun dörtte biri).
+## Güç L'deki oyuncunun ortalama ustalığı (Mastery.power'ın tersi): NPC'nin dal ustalığı karşılığı (shurikenjutsu bekleme kısalması vb.)
+static func npc_avg_mastery(lv: float) -> float:
+	return 100.0 * pow(maxf(lv, 1.0) / 100.0, 1.0 / 0.7)
+
+
 static func npc_chakra_mastery(lv: float) -> float:
 	return 100.0 * pow(maxf(lv, 1.0) / 100.0, 1.0 / 0.7) * 2.0
 
@@ -252,7 +257,7 @@ static func melee_mult(p: Dictionary) -> float:
 	var armed = String(Gear.weapon(p).get("style", "fist")) != "fist" and bool(p.get("weapon_drawn", false))
 	# ustalık başına %4.5: aynı Güç'teki NPC'nin vuruş eğrisiyle (1.3 + Güç x 0.035) eşit — eskiden %2.5 ile aynı Güç'teki
 	# NPC oyuncudan %50 sert vuruyordu, ustalık kasmak hissedilmiyordu (ustalık 50 -> x3.25, NPC Güç 62 -> x3.47)
-	var m = 1.0 + Mastery.get_v(p, "kenjutsu" if armed else "taijutsu") * 0.045
+	var m = (1.0 + Mastery.get_v(p, "kenjutsu" if armed else "taijutsu") * 0.045) * (LazyFx.g("Limbs").melee_mul_p(p) if p.has("limbs") else 1.0)
 	m += skill(p, "melee")
 	m += clan_bonus(p, "melee")
 	m *= Buffs.mod("melee") * (1.0 + Gear.stat(p, "melee") * 0.6)

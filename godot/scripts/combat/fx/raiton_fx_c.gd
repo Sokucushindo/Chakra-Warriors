@@ -524,7 +524,7 @@ static func _panther_shot(pj: PathJutsu, c: Node3D, tt: Node3D, from: Vector3, d
 	pa.position.y = -0.9
 	pan.add_child(pa)
 	dir.y = 0.0
-	var pr = pj.shot(c, from, dir.normalized(), 24.0, pan, pj.inf(c, id, mul, {"knock": 14.0, "kind": "heavy", "element": "raiton", "stun": 1.5, "hitstop": 0.1}), tt, false, 2.0, func(p, _h):
+	var pr = pj.shot(c, from, dir.normalized(), 24.0, pan, pj.inf(c, id, mul, {"knock": 14.0, "kind": "heavy", "element": "raiton", "stun": 0.7 if twin else 1.5, "hitstop": 0.1}), tt, false, 2.0, func(p, _h):
 		if twin:
 			_twin_burst(pj, p)
 		else:
@@ -596,7 +596,7 @@ static func daburu_kuropansa(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			var side = c.face_dir().cross(Vector3.UP).normalized() * sgn
 			var from = pj.gp(c.global_position + c.face_dir() + side * 2.0) + Vector3.UP * 0.9
 			L.flash(from, 1.8, col, 0.12, 6.0)
-			var pr = _panther_shot(pj, c, tt, from, (pj.aim_at(c, _safe(tt), from) + side * 0.5).normalized(), "daburu_kuropansa", 1.5, 2.1, true)
+			var pr = _panther_shot(pj, c, tt, from, (pj.aim_at(c, _safe(tt), from) + side * 0.5).normalized(), "daburu_kuropansa", 0.75, 2.1, true)   # 2026-12-10 "tek atıyor": iki panter x1.5 + iki sersemletme -> panter başı x0.75
 			pair.append(pr)
 			if pair.size() == 2:
 				_twin_link(pair[0], pair[1]))

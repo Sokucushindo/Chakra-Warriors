@@ -95,6 +95,9 @@ var on_water = false
 var swimming = false
 var land_t = 0.0
 var input_locked = 0.0
+var _lb_t := 0.0
+var lay_low := false   # Lay Low (Z): eğilip sinmek — yavaş, sessiz, chakra izi küçük (Awareness)
+var _aw_t := 0.0
 var scene_hold := false   # ev sahneleri (HomeLife): kilitliyken duruş/animasyon sahneye bırakılır
 var combat: Node = null  # Combat bileşeni (dövüş)
 
@@ -129,6 +132,7 @@ func _ready() -> void:
 	model.keep_legacy = true
 	add_child(model)
 	model.setup(_look_with_age())
+	preload("res://scripts/actors/proto_body.gd").hook(model)   # test sürümü: deneme gövdesi (F10)
 	_fit_capsule()
 	# fizik 60 Hz, ekran daha hızlı olabilir: sadece oyuncu gövdesi kareler arası yumuşatılır (dünyanın geri kalanı _process'te
 	# hareket ettiği için kökte kapalı), kamera her karede yumuşatılmış konumu izler -> takılma/titreme olmaz
@@ -169,6 +173,9 @@ func apply_profile_stats() -> void:
 
 # ------------------------------------------------------------------ girdi
 func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("lay_low") and not e.is_echo() and not Game.paused and not Game.ui_open:
+		lay_low = not lay_low
+		Hud.msg("Lay Low: sinip sessizce ilerliyorsun" if lay_low else "Lay Low kapandı", Color(0.75, 0.8, 0.95), 1.4)
 	if e.is_action_pressed("walk") and not e.is_echo():
 		walking = not walking
 		Hud.msg("Yürüyüş" if walking else "Koşu", Color(0.85, 0.9, 1.0), 1.0)
@@ -352,7 +359,7 @@ func _jump() -> void:
 		model.play("jump", 0.05, 1.4, true)
 		return
 	if grounded or swimming:
-		velocity.y = JUMP * Cheats.jump_mul()
+		velocity.y = JUMP * Cheats.jump_mul() * (LazyFx.g("Limbs").jump_mul(self) if Game.profile.has("limbs") else 1.0)
 		grounded = false
 		swimming = false
 		jumps = 1
@@ -672,6 +679,22 @@ func _physics_process(dt: float) -> void:
 		sprint_t = 0.0
 	input_locked -= dt
 	wall_cd -= dt
+	if lay_low and (swimming or (combat != null and combat.busy()) or fly_src != ""):
+		lay_low = false   # saldırı / jutsu / yüzme / uçuş sinmeyi bozar
+	_aw_t -= dt
+	_lb_t -= dt
+	if _lb_t <= 0.0:
+		_lb_t = 1.0
+		if Game.profile.has("limbs") and not (Game.profile["limbs"] as Dictionary).is_empty():
+			LazyFx.g("Limbs").tick(self, 1.0)   # uzuv kaybı: model yenilenince kütük / protez yeniden, kırık kaynar
+	if _aw_t <= 0.0:
+		_aw_t = 0.12
+		LazyFx.g("Awareness").scan(self)   # arkasında durduğun, fark etmemiş düşman: [F] sessiz suikast
+		if lay_low and Vector2(velocity.x, velocity.z).length() > 0.5:
+			for f in get_tree().get_nodes_in_group("fighters"):
+				if f is Enemy and not f.is_dead() and f.target == null and Combat.hostile(f, self) and f.global_position.distance_to(global_position) < 22.0:
+					LazyFx.g("Mastery").gain(Game.profile, "gizlilik", 0.004)   # düşmanın burnunun dibinden fark edilmeden geçmek
+					break
 	_tick_status(dt)
 	land_t -= dt
 	var regen = 1.5 * (1.0 + LazyFx.g("Stats").skill(Game.profile, "regen_chakra")) * (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "chakra") * 0.02)
@@ -729,7 +752,8 @@ func _ground_air_move(dt: float) -> void:
 	var shift_down = Input.is_action_pressed("dash") and Keys.held("dash") and not Game.ui_open
 	if Input.is_action_pressed("dash") and not shift_down:
 		Input.action_release("dash")
-	var sprint = shift_down and grounded and wish.length() > 0.1
+	var limp: bool = Game.profile.has("limbs") and not (Game.profile["limbs"] as Dictionary).is_empty()
+	var sprint = shift_down and grounded and wish.length() > 0.1 and not lay_low and not (limp and LazyFx.g("Limbs").no_sprint(self))   # sinmişken / topal bacakla depar yok
 	# Shift 5 sn basılı: ikinci depar kademesi (büyük harita için)
 	if sprint:
 		sprint_t += dt
@@ -750,9 +774,13 @@ func _ground_air_move(dt: float) -> void:
 		spd_mul *= Cheats.speed_mul()
 		var target = wish * ((DASH * 1.35 if turbo else DASH) if sprint else (WALK if walking else RUN)) * spd_mul   # tam hız (5 sn Shift) 2x; Caps Lock: yürüyüş
 		if walking and not sprint:
-			target = wish * WALK * minf(1.0, status_speed())   # Caps Lock: hız statı / buff yürüyüşü hızlandırmaz (yüksek hızda yürüyüş koşuya dönüyordu); yavaşlatma etkiler
+			target = wish * WALK * minf(1.0, status_speed())
+		if lay_low:
+			target = wish * LazyFx.g("Awareness").low_speed() * minf(1.0, status_speed())   # gizlilik ustalığıyla hızlanır   # Caps Lock: hız statı / buff yürüyüşü hızlandırmaz (yüksek hızda yürüyüş koşuya dönüyordu); yavaşlatma etkiler
 		if swimming:
 			target *= 0.35
+		if limp:
+			target *= LazyFx.g("Limbs").speed_mul(self)   # kopan / kırık bacak: topallar (NPC ile aynı)
 		var hv = Vector3(velocity.x, 0, velocity.z)
 		# ağırlık hissi: kalkışta yavaş ivmelen, durunca çabuk ama kaymalı dur
 		var accel = (6.5 if target.length() > hv.length() else 9.0) if grounded else 2.8
@@ -1539,7 +1567,7 @@ func _footstep(_sp: float, sprint: bool) -> void:
 	var wl = Game.water_level(global_position.x, global_position.z, Game.terrain_height(global_position.x, global_position.z)) if on_water else 0.0
 	var surf = on_water and global_position.y < wl + 0.12   # köprü tabliyesinde halka / şıpırtı yok
 	if model.footstep_cross(_step_ph):
-		Game.play_step(global_position, randf_range(0.92, 1.08), 0.32 if sprint else 0.26)
+		Game.play_step(global_position, randf_range(0.92, 1.08), 0.06 if lay_low else (0.32 if sprint else 0.26))
 		LazyFx.g("GroundMarks").step(self, surf, wl)   # suda halka dalga, kumda/karda ayak izi
 	_step_ph = model.anim_progress() if model.current in CharacterModel.FOOT_PHASES else -1.0
 	# suyun üstünde dururken de ayak altından ara ara halka yayılır
@@ -1591,6 +1619,13 @@ func _animate(sp: float, sprint: bool) -> void:
 		if mantle_t < 0.0 and flip_t < 0.0:
 			ov.tuck = 0.0
 	if land_t > 0.0:
+		return
+	if lay_low and grounded and not swimming:
+		if sp > 0.6:
+			model.play("sneak", 0.2, clampf(sp / 2.6, 0.75, 1.5))
+		else:
+			model.play("crouch", 0.25)
+		ov.set_pose("ninja_run", 0.0)
 		return
 	if sp > 0.6:
 		var run_anim = "run" if sp > 8.0 else ("walk" if sp < 3.5 else "jog")
@@ -1908,6 +1943,7 @@ func rebuild_model() -> void:
 	model.keep_legacy = true
 	add_child(model)
 	model.setup(_look_with_age())
+	preload("res://scripts/actors/proto_body.gd").hook(model)
 	_fit_capsule()
 	model.rotation.y = facing
 	# 2026-12-08 kullanıcı: "mod açıkken kıyafet değişirsen modun efekti gidiyor"

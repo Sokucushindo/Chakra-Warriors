@@ -46,6 +46,12 @@ static func dress(b: Builder, cx: float, front_n: float, half_w: float, depth: f
 			VL.sites[vid] = []
 		VL.sites[vid].append(d)
 	var tree = func(x: float, n: float, t: int, sc: float) -> void:
+		# 2026-12-10 (oyuncu ekran görüntüsü: akademi sahasının arkasında ağaçlar iç içe): köyün ortak ağaç ızgarasına bakar ve kaydolur
+		var wq: Vector3 = b.w(Vector3(x, 0.0, n))
+		if Builder.tree_crowded(Vector2(wq.x, wq.z), sc):
+			rng.randf()   # zar sırası korunur (sonraki yerleşimler kaymasın)
+			return
+		Builder.tree_mark(Vector2(wq.x, wq.z), sc)
 		b.pack_mesh(_vm(t), Vector3(x, g.call(x, n) - 0.15, n), rng.randf() * 360.0, sc, 1.0)
 		b._collide_cyl(b.w(Vector3(x, g.call(x, n) + 2.5 * sc, n)), 0.4 * sc, 5.0 * sc)
 	var green = climate != "desert"

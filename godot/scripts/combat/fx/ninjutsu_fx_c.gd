@@ -948,8 +948,10 @@ static func _wire(pj: PathJutsu, a_fn: Callable, b_fn: Callable, dur: float, col
 	var mi = _mi(im, m)
 	pj.get_tree().current_scene.add_child(mi)
 	mi.global_transform = Transform3D.IDENTITY
+	var wmi = weakref(mi)   # ip silinince lambda yakalaması her karede hata basıyordu
 	var upd = func(_i, _k):
-		if not is_instance_valid(mi):
+		var mi2 = wmi.get_ref()
+		if mi2 == null or not is_instance_valid(mi2):
 			return
 		im.clear_surfaces()
 		var a: Vector3 = a_fn.call()
@@ -975,8 +977,9 @@ static func _wire(pj: PathJutsu, a_fn: Callable, b_fn: Callable, dur: float, col
 		im.surface_end()
 	upd.call(0, 0.0)
 	pj.every(dur, 1.0 / 30.0, upd, func():
-		if is_instance_valid(mi):
-			mi.queue_free())
+		var mi2 = wmi.get_ref()
+		if mi2 != null and is_instance_valid(mi2):
+			mi2.queue_free())
 	return mi
 
 
@@ -1383,8 +1386,9 @@ static func soshujin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		kn.create_tween().tween_property(kn, "global_position", q, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		knives.append(kn)
 		var side = k % 2 == 0
+		var wk = weakref(kn)   # kunai fırlatılınca silinir: doğrudan yakalama her karede hata basıyordu
 		_wire(pj, func(): return pj.hand_pos(c, side) if pj.live(c) else Vector3.ZERO,
-			func(): return kn.global_position if is_instance_valid(kn) else Vector3.ZERO, 0.55, Color(0.75, 0.88, 1.0, 0.8), 0.014, 0.05)
+			func(): return (wk.get_ref().global_position if wk.get_ref() != null else Vector3.ZERO), 0.55, Color(0.75, 0.88, 1.0, 0.8), 0.014, 0.05)
 		pj.after(0.3, func():
 			if is_instance_valid(kn):
 				_glint(pj, kn.global_position))
@@ -1410,8 +1414,9 @@ static func soshujin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				pr.homing_turn = 7.0
 				_tail(pr, Color(0.85, 0.92, 1.0, 0.85), 1.4, 0.07)
 				var side = randf() < 0.5
+				var wp = weakref(pr)
 				_wire(pj, func(): return pj.hand_pos(c, side) if pj.live(c) else Vector3.ZERO,
-					func(): return pr.global_position if is_instance_valid(pr) else Vector3.ZERO, 0.5, Color(0.75, 0.88, 1.0, 0.7), 0.012))
+					func(): return (wp.get_ref().global_position if wp.get_ref() != null else Vector3.ZERO), 0.5, Color(0.75, 0.88, 1.0, 0.7), 0.012))
 	Sfx.play("throw_kunai", c.global_position, 1.4)
 
 

@@ -39,7 +39,7 @@ static var tree_grid := {}   # dünya xz 16 m hücre -> [[Vector2 gövde, ölçe
 
 ## Bu noktaya ağaç dikilirse başka bir ağacın gövdesiyle iç içe mi (taçlar birbirine girer, gövdeler yapışık görünür)
 ## gap: ölçek başına gereken gövde arası (m); street: yalnız sokak ağaçlarına karşı ek en kısa mesafe
-static func tree_crowded(p: Vector2, s: float, gap := 1.9, street_min := 0.0) -> bool:
+static func tree_crowded(p: Vector2, s: float, gap := 2.6, street_min := 0.0) -> bool:   # 2026-12-10: 1.9 -> 2.6 (yayvan dallı köy ağaçlarının gövde/dalları iç içe giriyordu: Akademi arkası)
 	var c = Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
 	for gx in range(-1, 2):
 		for gz in range(-1, 2):

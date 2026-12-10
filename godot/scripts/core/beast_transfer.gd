@@ -19,6 +19,22 @@ static func knows_seal() -> bool:
 	return false
 
 
+## Kuyruklu canavar mühürleyebilen kanon teknikleri (2026-12-10 kullanıcı: "millet çerez gibi canavar topluyor"): Shiki Fūjin
+## (Minato), Shishō Fūin / Hakke no Fūin Shiki (Minato -> Naruto), Bijū Fūin, Genryū Kyū Fūjin (Akatsuki'nin canavar söküm
+## mühürü), Uzumaki mühürleri + Kongō Fūsa (Kushina). Fūin Kai gibi çözme / küçük mühürler canavar mühürlemez.
+const BEAST_SEALS := ["shiki_fujin", "shisho_fuin", "hakke_no_fuin_shiki", "biju_fuin", "fuinjutsu_genryu_kyufujin", "uzumaki_fuinjutsu", "kongo_fuin_enyo_fusatsu"]
+
+
+static func can_seal_beast() -> bool:
+	if String(Game.profile.get("clan", "")) == "uzumaki":
+		return true
+	var ln: Array = Game.profile.get("learned", [])
+	for j in BEAST_SEALS:
+		if ln.has(j):
+			return true
+	return false
+
+
 static func jar() -> Array:
 	return TB().jarred()
 
@@ -134,6 +150,21 @@ static func _done(nm: String, bid: String) -> void:
 static func on_extracted(h: Dictionary, bn: String, why := "") -> void:
 	if why == "":
 		why = "İçindeki %s Akatsuki tarafından söküldü" % bn
+	# 2026-12-10 Discord: "aynı adamı 5 kez öldürdüm, her seferinde jinchūriki olarak döndü" — ölen taşıyıcının adı bir daha verilmez
+	var dh: Array = Game.profile.get("dead_hosts", [])
+	if not String(h.get("name", "")) in dh:
+		dh.append(String(h.get("name", "")))
+	Game.profile["dead_hosts"] = dh
+	# dünya kişisi taşıyıcı (hırslı rakip, aranan jin): kayıtta da ölür. Eskiden yaşamaya devam edip intikam peşine düşüyor,
+	# yeniden canavar avlayıp tekrar jinchūriki oluyordu (2026-12-10 Discord)
+	var hw: Dictionary = WorldPeople.get_p(String(h.get("wp", "")))
+	if not hw.is_empty() and WorldPeople.alive(hw):
+		hw.erase("beast")
+		WorldPeople._die(hw, why)
+		var bg: Dictionary = WorldPeople.bingo_of(hw)
+		if not bg.is_empty():
+			bg["status"] = "dead"
+			bg["tracked"] = false
 	if h.has("friend"):
 		var f: Dictionary = LazyFx.g("Friends").all().get(String(h["friend"]), {})
 		if not f.is_empty():

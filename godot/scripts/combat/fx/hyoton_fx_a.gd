@@ -496,7 +496,7 @@ static func _run(model: Node3D, ph: float, amp: float) -> void:
 		var n: Node3D = lg[0]
 		if is_instance_valid(n):
 			n.rotation.x = sin(ph + float(lg[1])) * amp
-	var tl = model.get_meta("tail", null)
+	var tl = (model.get_meta("tail") if model.has_meta("tail") else null)
 	if tl != null and is_instance_valid(tl):
 		tl.rotation.y = sin(ph * 0.5) * 0.35
 
@@ -982,8 +982,8 @@ static func _flap(sw: Node3D, ph: float) -> void:
 	if not is_instance_valid(sw):
 		return
 	var a = sin(ph) * 0.6
-	var wl = sw.get_meta("wl", null)
-	var wr = sw.get_meta("wr", null)
+	var wl = (sw.get_meta("wl") if sw.has_meta("wl") else null)
+	var wr = (sw.get_meta("wr") if sw.has_meta("wr") else null)
 	if wl != null and is_instance_valid(wl):
 		wl.rotation.z = -a
 	if wr != null and is_instance_valid(wr):

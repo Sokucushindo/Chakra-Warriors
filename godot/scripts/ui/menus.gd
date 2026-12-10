@@ -180,7 +180,7 @@ static func _beast_row(main: Node, id: String, where: String, active: bool) -> C
 	h.add_child(tv)
 	tv.add_child(LazyFx.g("UI").label(String(inf.get("name", id)) + ("   — AKTİF" if active else ""), 20, col, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var tr = TailedBeasts.trust(id)
-	tv.add_child(LazyFx.g("UI").label(("Güven %d / 100" % int(tr)) if where == "held" else ("Sharingan'ınla bağlı; Bijū Kuchiyose ile çağırırsın." if where == "ms" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (güven sıfırdan başlar)."), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	tv.add_child(LazyFx.g("UI").label(("Tam kontrol" if tr >= 100.0 else "Kontrol yok: zihin dünyasında canavarı yen") if where == "held" else ("Sharingan'ınla bağlı; Bijū Kuchiyose ile çağırırsın." if where == "ms" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (güven sıfırdan başlar)."), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	if where == "held" and not active:
 		h.add_child(LazyFx.g("UI").button("Aktif yap", func():
 			TailedBeasts.set_active(id)
@@ -492,7 +492,22 @@ static func _tab_eyes(main: Node, body: Control) -> void:
 static func _eye_panel(main: Node, dv: VBoxContainer, pr: Dictionary) -> void:
 	var cur = LazyFx.g("Gear").equipped(pr, _eq_slot)
 	var side = "Sağ" if _eq_slot == "sag_goz" else "Sol"
-	if cur.is_empty():
+	var gone_here: bool = bool((pr.get("eye_gone", {}) as Dictionary).get(_eq_slot, false))
+	if cur.is_empty() and gone_here:
+		# 2026-12-10 kullanıcı: göz çıkarılınca kör kalıyor — Iryō ustalığı 10 olan tıbbi ninja yuvaya NORMAL göz yeniler (göz tekniği değil)
+		dv.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("%s göz yuvan boş: bu gözün görmüyor.") % side, 16, Color(1, 0.6, 0.5), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var hs: String = _eq_slot
+		var self_ok: bool = LazyFx.g("Mastery").get_v(pr, "iryo") >= 10.0
+		var fm = EyeSurgery.field_medic()
+		if self_ok or fm != null:
+			dv.add_child(LazyFx.g("UI").button(LazyFx.g("Lang").t("Gözü iyileştir (kendi tıbbi ninjutsunla)") if self_ok else LazyFx.g("Lang").t("Gözü iyileştir (takımındaki tıbbi ninja)"), func():
+				(pr.get("eye_gone", {}) as Dictionary).erase(hs)
+				_eye_refresh(pr)
+				Hud.msg(LazyFx.g("Lang").t("Yeşil chakra göz yuvasını sardı; yerinde normal bir göz yenilendi."), Color(0.6, 1, 0.7))
+				ninja_menu(main, "eyes"), 380, "eye"))
+		else:
+			dv.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Normal gözü yenilemek için en az 10 Iryō (tıbbi) ustalığı ya da yanında tıbbi ninja olan bir takım gerekir."), 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	elif cur.is_empty():
 		dv.add_child(LazyFx.g("UI").label("%s gözün normal bir göz." % side, 16, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 		var cl = Data.clans.get(String(pr.get("clan", "")), {})
 		if cl.has("dojutsu"):
@@ -3784,7 +3799,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 	rv.add_child(top)
 	var stats = LazyFx.g("UI").hbox(22)
 	stats.add_child(LazyFx.g("UI").icon_label("chakra", _cost_text(j), 15, Color(1.0, 0.75, 0.4) if LazyFx.g("Stats").is_taijutsu(j) else Color(0.55, 0.78, 1.0)))
-	stats.add_child(LazyFx.g("UI").icon_label("hourglass", "%.1f sn" % Combat.jutsu_cd(j), 15, LazyFx.g("UI").MUTED))
+	stats.add_child(LazyFx.g("UI").icon_label("hourglass", "%.1f sn" % (Combat.jutsu_cd(j) * Combat.shuri_cd(String(picked), LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu"))), 15, LazyFx.g("UI").MUTED))
 	rv.add_child(stats)
 	var seals: Array = j.get("seals", [])
 	if not seals.is_empty():
@@ -3905,7 +3920,7 @@ static func _jutsu_card(jid: String, selected: bool, cb: Callable) -> Button:
 
 " + fx.replace("  •  ", "
 ") if fx != "" else "") + "
-%s   •   Bekleme: %.1f sn" % [_cost_text(j), Combat.jutsu_cd(j)]
+%s   •   Bekleme: %.1f sn" % [_cost_text(j), Combat.jutsu_cd(j) * Combat.shuri_cd(String(jid), LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu"))]
 	b.pressed.connect(func():
 		Sfx.play("click")
 		cb.call())
@@ -3957,7 +3972,7 @@ static func _tab_skills(_main: Node, body: Control) -> void:
 		"dayaniklilik": "Hasar aldıkça, taijutsu tekniği yaptıkça, asılı kütükle (Tsuri Maruta) ve kaya tırmanarak. Can ve stamina.",
 		"hiz": LazyFx.g("Lang").t("Ninja koşusunda (%s) koştukça. Hareket hızı.") % Keys.name("dash"),
 		"genjutsu": "Genjutsu yaptıkça. Genjutsu gücü + sana atılan genjutsunun etkisi azalır.", "fuinjutsu": "Mühürleme teknikleri yaptıkça. Fūinjutsu gücü.", "iryo": "Tıbbi teknikler yaptıkça (Shōsen...). İyileştirme gücü.",
-		"senjutsu": "Senjutsu teknikleri yaptıkça. Senjutsu gücü + Sage Modu güçlenir.", "kuchiyose": "Çağırma teknikleri yaptıkça. Çağrının canı ve hasarı artar.", "shurikenjutsu": "Kunai, shuriken, senbon attıkça. Atış hasarı + alet bekleme süresi kısalır."}
+		"senjutsu": "Senjutsu teknikleri yaptıkça. Senjutsu gücü + Sage Modu güçlenir.", "kuchiyose": "Çağırma teknikleri yaptıkça. Çağrının canı ve hasarı artar.", "shurikenjutsu": "Kunai, shuriken, senbon ve shurikenjutsu teknikleri attıkça. Atış hasarı artar, alet ve teknik bekleme süresi kısalır.", "gizlilik": "Fark edilmeden sızdıkça, şüpheden sıyrıldıkça, sorgudan kurtuldukça, sessiz suikastla. Lay Low hızlanır, sessizleşir, chakra izin küçülür; sorguda inandırıcı olursun."}
 	# 12 dal: iki sütun + kaydırma (tek sütunda alttakiler ekranın dışına taşıyordu)
 	var sc = ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

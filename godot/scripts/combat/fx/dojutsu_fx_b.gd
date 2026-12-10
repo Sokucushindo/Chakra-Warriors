@@ -1581,7 +1581,7 @@ static func kuchiyose_gedo_mazo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	if c is Player:
 		c.input_locked = 1.6
 	for g in pj.get_tree().get_nodes_in_group("gedo_mazo"):   # tek heykel: önceki çağrı sona erer
-		if is_instance_valid(g) and g.get_meta("owner_f", null) == c:
+		if is_instance_valid(g) and (g.get_meta("owner_f") if g.has_meta("owner_f") else null) == c:
 			g.set_meta("end", true)
 	var host = _host(pj)
 	var fd: Vector3 = c.face_dir()

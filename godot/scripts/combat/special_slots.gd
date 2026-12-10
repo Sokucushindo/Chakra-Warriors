@@ -5,7 +5,7 @@ extends RefCounted
 ## (gözler açık / pelerin seviyesi) yoksa atmaz ve sebebini söyler. Eskiden Z/X ve R/T/C tuşlarına bağlıydı.
 
 const EYE_IDS := ["goz_sag", "goz_sol"]
-const BIJUU_IDS := ["bijuu_t0", "bijuu_t1", "bijuu_t2", "bijuu_t3", "bijuu_t4"]
+const BIJUU_IDS := ["bijuu_t0", "bijuu_t1", "bijuu_t2", "bijuu_t3", "bijuu_t4", "bijuu_t5", "bijuu_t6", "bijuu_t7", "bijuu_t8", "bijuu_t9"]   # her canavar 10 teknik (2026-12-10)
 const SUS_IDS := ["susanoo_t0", "susanoo_t1", "susanoo_t2"]
 const MS_BIJUU_ID := "ms_bijuu_kuchiyose"
 const KAMUI_ID := "kamui_kukan"

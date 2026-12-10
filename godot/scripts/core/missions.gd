@@ -93,6 +93,8 @@ func _spot(vid: String, dmin: float, dmax: float) -> Array:
 			continue
 		if Game.terrain_height(q.x, -q.y) < 0.8 or Game.in_village_wall(q.x, -q.y):
 			continue
+		if i < 26 and not _open_ground(q.x, -q.y):
+			continue   # dağın / kayanın içi ya da dik yamaç (Iwa'nın dış kaya dağları köy sınırının ötesine taşıyor; görevler dağın içine düşüyordu)
 		var bad = false
 		for o in Game.world_info["villages"]:
 			if q.distance_to(Vector2(o["x"], o["y"])) < float(o["r"]) * 1.1:
@@ -100,6 +102,21 @@ func _spot(vid: String, dmin: float, dmax: float) -> Array:
 		if not bad:
 			return [q.x, q.y]
 	return [c.x + maxf(r + dmin, r0), c.y]
+
+
+## Nokta açık zeminde mi: yamaç dik değil (6 m'de 5 m'den az fark) ve üstünde katı yapı / kaya yok (yüklü çarpışmaya yukarıdan ışın)
+func _open_ground(x: float, z: float) -> bool:
+	var h0: float = Game.terrain_height(x, z)
+	for k in 8:
+		var a := TAU * k / 8.0
+		if absf(Game.terrain_height(x + cos(a) * 6.0, z + sin(a) * 6.0) - h0) > 5.0:
+			return false
+	var pl = Game.player
+	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree():
+		return true
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, h0 + 600.0, z), Vector3(x, h0 - 2.0, z), 1)
+	var hit: Dictionary = pl.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty() or float(hit["position"].y) < h0 + 2.5
 
 
 ## Köy içinde (sokakta) bir nokta
@@ -1348,7 +1365,23 @@ func _begin_step() -> void:
 				st["cones"].append(cone)
 			st["detect"] = 0.0
 			st["alarm"] = false
-			MissionWork.I().make("book", open_ground(c + Vector3(2.6, 0, 1.4), 6.0), randf() * TAU, 0, "[F] %s" % s.get("goal", "Şifre kitabını al"), {"look": String(s.get("goal", ""))})
+			if s.has("vip"):
+				# ANBU suikast emri (2026-12-10): hedef nöbetçilerin ortasında; fark edilmeden arkasından indirilir. Alarm çalarsa hedef kaçar.
+				var vp: Enemy = _spawn_boss(s["vip"], String(s["enemy"]), open_ground(c + Vector3(1.5, 0, -2.0), 6.0))
+				vp.blind_t = 1e9
+				vp.set_meta("q", _key())
+				step_nodes.append(vp)
+				gs.append(vp)
+				var vcone = _cone_mesh()
+				root.add_child(vcone)
+				step_nodes.append(vcone)
+				st["cones"].append(vcone)
+				st["vip"] = vp
+				target_marker = vp.global_position
+			else:
+				MissionWork.I().make("book", open_ground(c + Vector3(2.6, 0, 1.4), 6.0), randf() * TAU, 0, "[F] %s" % s.get("goal", "Şifre kitabını al"), {"look": String(s.get("goal", ""))})
+		"tail":
+			_setup_tail(s)
 		"chase":
 			var c = _w(s["at"])
 			var a = Enemy.archetype("bandit", 1)
@@ -2617,6 +2650,20 @@ func on_kill(e: Node) -> void:
 				_next_step()
 		"boss":
 			_next_step()
+		"stealth":
+			if st.get("vip") == e:
+				if bool(st.get("alarm", false)):
+					Hud.msg("Hedef öldü, ama alarm çaldı: emir yarım kaldı.", Color(1, 0.75, 0.5))
+				else:
+					Hud.banner("SESSİZ EMİR", "Hedef kimse fark etmeden indirildi.", Color(0.75, 0.8, 0.95))
+					LazyFx.g("Mastery").gain(Game.profile, "gizlilik", 3.0)
+					active()["flags"]["silent"] = true
+				_next_step()
+		"tail":
+			if st.get("suspect") == e:
+				Hud.msg("Şüpheli öldü; bağlantısı kim, öğrenemedin.", Color(1, 0.75, 0.5))
+				active()["flags"]["tail_lost"] = true
+				_next_step()
 
 
 func on_dummy_broken() -> void:
@@ -2665,6 +2712,8 @@ func work_done(it: Dictionary) -> void:
 		return
 	if s["kind"] == "stealth":
 		Hud.msg("%s alındı!" % s.get("goal", "Şifre kitabı"), Color(0.6, 1, 0.6))
+		if not bool(st.get("alarm", false)):
+			LazyFx.g("Mastery").gain(Game.profile, "gizlilik", 2.0)   # fark edilmeden sızma: gizlilik ustalığı
 		_next_step()
 		return
 	if s["kind"] == "chase":
@@ -3120,9 +3169,13 @@ func _process_steps(dt: float) -> void:
 						best = d; target_marker = pk.global_position
 		"escort":
 			_tick_escort(s)
+		"tail":
+			_tick_tail(dt, s)
 		"stealth", "points":
 			if st.has("guards"):
 				_tick_stealth(dt, s)
+			if st.get("vip") != null and is_instance_valid(st["vip"]) and not st["vip"].dead:
+				target_marker = st["vip"].global_position
 			if String(s.get("work", "")) == "hunt" and is_instance_valid(MissionWork.inst):
 				target_marker = MissionWork.inst.hunt_marker(_w(s["at"]))
 		"chase":
@@ -3244,12 +3297,12 @@ func _tick_stealth(dt: float, s: Dictionary) -> void:
 			continue
 		var to = pl.global_position - e.global_position
 		var d = to.length()
-		if d < 2.5:
+		# 2026-12-10: ortak kademeli algı (Awareness): görüş açısı + duvar ardı, ses, gece, Lay Low, kıyafet, chakra izi, gizlilik ustalığı.
+		# Vurulan / sessiz suikastten sağ çıkan nöbetçi alarm verir.
+		if not e.hit_times.is_empty() or float(e.get_meta("aw", 0.0)) >= 1.0:
 			seen = 10.0
-		elif Combat.hidden_from(e, pl):
-			pass   # gizlenme tekniği (Kakuremino vb.): gözcü göremez (Combat.hidden_from)
-		elif d < rng and absf(to.y) < 6.0 and e.face_dir().dot(Vector3(to.x, 0, to.z).normalized()) > cos(deg_to_rad(38.0)):
-			seen = maxf(seen, (1.0 - d / rng) * 2.2 + 0.6)
+		elif absf(to.y) < 6.0:
+			seen = maxf(seen, LazyFx.g("Awareness").rate(e, pl, d, rng * 1.6) * 1.2)
 	if st["alarm"]:
 		return
 	if seen > 0.0:
@@ -3269,6 +3322,88 @@ func _tick_stealth(dt: float, s: Dictionary) -> void:
 				e.target = pl
 				e.state = "chase"
 				e.home = pl.global_position
+
+
+## GÖLGE TAKİBİ (ANBU, 2026-12-10): şüpheli buluşma yerine yürür, ara ara durup arkasına bakar. 70 m'den uzak kalırsan izini
+## kaybedersin, fark edilirsen (kademeli algı, Awareness) kaçar ve kovalamaca olur. Varınca bağlantısını görürsün: sonraki adım.
+func _setup_tail(s: Dictionary) -> void:
+	var a: Vector3 = _w(s["at"])
+	var b: Vector3 = _w(s["to"])
+	var e: Enemy = _spawn_boss(s["suspect"], String(s.get("enemy", "rogue")), open_ground(a, 10.0))
+	e.blind_t = 1e9
+	e.state = "tail"   # kendi durum makinesi yok: bu adım yürütür
+	e.set_meta("q", _key())
+	e.set_meta("no_stealth", true)
+	step_nodes.append(e)
+	st["suspect"] = e
+	st["dest"] = open_ground(b, 12.0)
+	st["look_t"] = randf_range(9.0, 14.0)
+	st["looking"] = 0.0
+	st["far_t"] = 0.0
+	st["seen"] = false
+	e.set_meta("aw", 0.0)
+	target_marker = e.global_position
+
+
+func _tick_tail(dt: float, s: Dictionary) -> void:
+	var e = st.get("suspect")
+	var pl = Game.player
+	if e == null or not is_instance_valid(e) or e.dead or pl == null:
+		return
+	target_marker = e.global_position
+	target_name = e.display_name
+	if bool(st["seen"]):
+		return   # fark etti: kaçıyor / dövüşüyor (kill sayacı adımı bitirir)
+	var dest: Vector3 = st["dest"]
+	var to_d: Vector3 = dest - e.global_position
+	to_d.y = 0.0
+	var d: float = e.global_position.distance_to(pl.global_position)
+	# arkasına bakma: durur, döner, 2 sn bakar (anime: takip edilen sezip arkasını kollar)
+	st["look_t"] = float(st["look_t"]) - dt
+	if float(st["looking"]) > 0.0:
+		st["looking"] = float(st["looking"]) - dt
+		var bk: Vector3 = pl.global_position - e.global_position
+		e.facing = lerp_angle(e.facing, atan2(-bk.x, -bk.z) if float(st["looking"]) > 0.4 else atan2(-to_d.x, -to_d.z), minf(1.0, dt * 4.0))
+		e.model.rotation.y = e.facing
+		e.step_move(Vector3.ZERO, dt)
+		e.model.play("idle", 0.25)
+	elif to_d.length() > 3.0:
+		e.facing = lerp_angle(e.facing, atan2(-to_d.x, -to_d.z), minf(1.0, dt * 6.0))
+		e.model.rotation.y = e.facing
+		e.step_move(to_d.normalized() * 2.7, dt)
+		e.model.play("walk", 0.2)
+		if float(st["look_t"]) <= 0.0:
+			st["look_t"] = randf_range(9.0, 15.0)
+			st["looking"] = 2.4
+			Combat.popup_text(e.global_position + Vector3.UP * 2.4, "...", Color(0.85, 0.85, 0.75))
+	else:
+		Hud.msg("Şüpheli buluşma yerine vardı. Bağlantısını gördün.", Color(0.7, 1, 0.7))
+		LazyFx.g("Mastery").gain(Game.profile, "gizlilik", 2.5)
+		e.state = "idle"
+		e.blind_t = 0.0
+		_next_step()
+		return
+	var aw: float = float(e.get_meta("aw", 0.0)) + LazyFx.g("Awareness").rate(e, pl, d, 45.0) * dt
+	aw = maxf(0.0, aw - (0.0 if LazyFx.g("Awareness").rate(e, pl, d, 45.0) > 0.0 else dt * 0.1))
+	e.set_meta("aw", aw)
+	if d > 70.0:
+		st["far_t"] = float(st["far_t"]) + dt
+	else:
+		st["far_t"] = 0.0
+	var bars = int(clampf(aw, 0.0, 1.0) * 10)
+	Hud.objective_progress(("Fark edilme: [%s%s]  •  " % ["█".repeat(bars), "·".repeat(10 - bars)]) + ("Mesafe %d m" % int(d)) + ("  (izini kaybediyorsun!)" if float(st["far_t"]) > 0.0 else ""))
+	if aw >= 1.0 or not e.hit_times.is_empty():
+		st["seen"] = true
+		active()["flags"]["detected"] = true
+		Combat.popup_text(e.global_position + Vector3.UP * 2.4, "!", Color(1, 0.3, 0.2))
+		Hud.banner("FARK ETTİ!", "Şüpheli takip edildiğini anladı ve kaçıyor. Yakala!", Color(1, 0.4, 0.3))
+		e.blind_t = 0.0
+		e.target = pl
+		e.state = "flee"
+		e.state_t = 0.0
+		e.set_meta("flee", true)
+	elif float(st["far_t"]) > 12.0:
+		fail("Şüpheliyi gözden kaybettin.")
 
 
 func _tick_chase(s: Dictionary) -> void:

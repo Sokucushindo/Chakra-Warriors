@@ -1563,7 +1563,7 @@ static func shop_stock(kind: String, vid: String) -> Array:
 	if kind == "c":   # alınamayacak (başka köy / klan / cinsiyet) mallar raftaki yeri doldurmasın
 		var me: Dictionary = Game.profile
 		var gn = str((me.get("look", {}) as Dictionary).get("gender", me.get("gender", "m")))
-		picks = picks.filter(func(i): return (String(item(i).get("village", "")) == "" or String(item(i).get("village", "")) == Progress.home()) and sex_ok(i, gn) and (clan_req(i) == "" or clan_req(i) == String(me.get("clan", ""))))
+		picks = picks.filter(func(i): return (String(item(i).get("village", "")) == "" or String(item(i).get("village", "")) == Progress.home()) and sex_ok(i, gn))   # klan şartı oyuncu için yok
 	for i in range(picks.size() - 1, 0, -1):
 		var j = rng.randi() % (i + 1)
 		var t = picks[i]; picks[i] = picks[j]; picks[j] = t
@@ -1625,6 +1625,30 @@ static func grant(p: Dictionary, id: String, equip_slot := "", c1 = null, c2 = n
 ## Kanon takım: silahla birlikte taşınan araçlar (Shichiseiken -> Kōkinjō, Benihisago, Kohaku no Jōhei; Hōken -> takımı).
 ## Silah hangi yoldan gelirse gelsin (sahibini yenmek, görev, eski kayıt) eşlikçileri de çantaya girer; çantanda olan ya da
 ## bir dostuna / örgüt üyene verdiğin araç yeniden verilmez.
+## Kanon takım hazineleri (Kin / Gin: Shichiseiken + Kōkinjō + Benihisago + Kohaku) bir bütündür (2026-12-10 Discord: "birine sahipsen
+## hepsi garanti olsun; mirasta biri kayboldu"): takımdan biri sende (ya da senin verdiğin birinde) ise eksikler her yüklemede çantana
+## tamamlanır. Başkasına verdiğin parça kopyalanmaz.
+static func complete_treasures(p: Dictionary) -> void:
+	var own: Array = owned_ids(p)
+	for wid in WH.INFO:
+		var grp: Array = [String(wid)]
+		for x in WH.INFO[wid].get("set", []):
+			grp.append(String(x))
+		if grp.size() < 2:
+			continue
+		var have := false
+		for g in grp:
+			if g in own or LazyFx.g("Friends").given_away(g):
+				have = true
+				break
+		if not have:
+			continue
+		for g2 in grp:
+			if not g2 in own and not LazyFx.g("Friends").given_away(g2):
+				grant(p, g2)
+				own = owned_ids(p)   # kılıç verilince ek parçaları da kendiliğinden gelir
+
+
 static func grant_companions(p: Dictionary, id: String) -> void:
 	if not WH.INFO.has(id):
 		return
@@ -1746,9 +1770,7 @@ static func req_text(id: String, p: Dictionary) -> String:
 		return "Yalnızca %s ninjaları giyebilir" % String(Game.village(iv).get("name", iv))
 	if KAGE_VID.has(id) and (String(KAGE_VID[id]) != String(p.get("village", "konoha")) or int(p.get("rank", 0)) < 6 or Orgs.is_rogue()):
 		return "Yalnızca %s Kage'si giyebilir" % String(Game.village(String(KAGE_VID[id])).get("name", KAGE_VID[id]))   # kaçak S sınıfı Kage sayılmaz: gerçek Kage olmalı
-	var cl = clan_req(id)
-	if cl != "" and cl != String(p.get("clan", "")):
-		return "Yalnızca %s klanı giyebilir" % Data.clans.get(cl, {}).get("name", cl.capitalize())
+	# klan şartı OYUNCU için yok (kullanıcı 2026-12-10: "oyuncu istediğini giysin"); NPC kıyafet seçimi clan_req ile süzülmeye devam eder
 	var lv = int(it.get("level", 0))
 	if lv > int(p.get("level", 1)):
 		return "Güç %d gerekli" % lv
@@ -1765,8 +1787,6 @@ static func req_summary(id: String) -> String:
 		parts.append("%s rütbesi" % Data.RANKS[mini(int(it["rank"]), Data.RANKS.size() - 1)])
 	if not KAGE_VID.has(id) and String(it.get("village", "")) != "":   # köye özel üniforma (Shinsedai Jōnin = Konoha)
 		parts.append(String(Game.village(String(it["village"])).get("name", it["village"])))
-	if clan_req(id) != "":
-		parts.append("%s klanı" % Data.clans.get(clan_req(id), {}).get("name", clan_req(id).capitalize()))
 	if int(it.get("level", 0)) > 0:
 		parts.append("Güç %d" % int(it["level"]))
 	return ("Gerekli: " + ", ".join(parts)) if not parts.is_empty() else ""
@@ -1784,12 +1804,8 @@ static func ensure(p: Dictionary) -> void:
 			p["flags"]["uchiha_gunbai"] = true
 			if not (p["gear"] as Array).any(func(g): return String(g.get("id", "")) == "uchiha_gunbai"):
 				grant(p, "uchiha_gunbai")   # eski Uchiha kaydı: aile gunbai'si bir kez çantaya
-		if is_same(p, Game.profile) and not p.get("flags", {}).get("wh_companions", false):
-			p["flags"] = p.get("flags", {})
-			p["flags"]["wh_companions"] = true
-			for wid in WH.INFO:   # eski kayıt: kılıcı var ama eşlikçi araçları (Kohaku küpü...) yoksa bir kez çantaya
-				if String(wid) in owned_ids(p):
-					grant_companions(p, String(wid))
+		if is_same(p, Game.profile):
+			complete_treasures(p)
 		var ch = _migrate_sets(p)
 		if _ensure_eyes(p) or ch:
 			apply_look(p)
@@ -1831,7 +1847,7 @@ static func sex_ok(id: String, gender: String) -> bool:
 
 ## Karakter yaratmada seçilebilen setler: temel setler + Striker'ın temel (C sırası) setleri, cinsiyete göre
 static func start_sets(gender: String, clan := "") -> Array:
-	return (START_SETS + STRIKER.START.filter(func(i): return sex_ok(i, gender))).filter(func(i): return clan_req(i) == "" or clan_req(i) == clan)
+	return (START_SETS + STRIKER.START.filter(func(i): return sex_ok(i, gender)))   # oyuncu: klan şartı yok (clan bağımsız)
 ## Dükkân önizlemesi: oyuncunun kopyası bu eşyayı giymiş hâlde (asıl kayda dokunmaz)
 static func try_on_look(id: String) -> Dictionary:
 	var pr: Dictionary = Game.profile
@@ -1872,7 +1888,7 @@ static func set_head(L: Dictionary, sid: String) -> void:
 		if sh.get("band_c") is Color:
 			L["band"] = sh["band_c"]   # setin kendi bant rengi (Mū: siyah)
 		L["band_style"] = "slashed" if slashed else "head"
-		L["band_wear"] = "alin"
+		L["band_wear"] = String(sh.get("band_wear", "alin"))   # setin kendi takılışı (Kankurō çocuk: kulaklı başlık)
 	else:
 		L["band"] = null
 		L["band_style"] = "none"
@@ -1923,7 +1939,7 @@ static func anbu_set_of(vid: String) -> String:
 
 static func _starter_set(p: Dictionary) -> String:
 	var chosen = String(p.get("look", {}).get("start_set", ""))
-	if chosen != "" and (SETS.has(chosen) or STRIKER.SETS.has(chosen)) and int(p.get("rank", 0)) < 2 and (clan_req(chosen) == "" or clan_req(chosen) == String(p.get("clan", ""))):
+	if chosen != "" and (SETS.has(chosen) or STRIKER.SETS.has(chosen)) and int(p.get("rank", 0)) < 2:   # oyuncu: klan şartı yok
 		return chosen
 	if String(p.get("clan", "")) == "uchiha":
 		return "set_uchiha"
@@ -2362,6 +2378,8 @@ static func weapon_of(actor) -> Dictionary:
 	if lk is Dictionary:
 		var wid = lk.get("weapon_r")
 		if wid != null and String(wid) != "" and item(String(wid)).has("weapon"):
+			if actor.has_meta("limbs") and String(item(String(wid))["weapon"].get("style", "")) in ["heavy", "staff", "dual"] and LazyFx.g("Limbs").no_two_hand(actor):
+				return {"dmg": 1.0, "reach": 0.0, "style": "fist"}   # tek kolla iki elli silah tutulmaz (oyuncuyla aynı)
 			return item(String(wid))["weapon"]
 	return {"dmg": 1.0, "reach": 0.0, "style": "fist"}
 
@@ -2370,6 +2388,8 @@ static func weapon(p: Dictionary) -> Dictionary:
 	for s in ["sag", "sol"]:
 		var g = equipped(p, s)
 		if not g.is_empty() and item(g["id"]).has("weapon"):
+			if p.has("limbs") and String(item(g["id"])["weapon"].get("style", "")) in ["heavy", "staff", "dual"] and LazyFx.g("Limbs").no_two_hand_p(p):
+				return {"dmg": 1.0, "reach": 0.0, "style": "fist"}   # kopan / kırık kol: iki elli silah tutulmaz
 			var w: Dictionary = item(g["id"])["weapon"].duplicate()
 			# iki elde de silah varsa küçük bonus
 			var other = equipped(p, "sol" if s == "sag" else "sag")

@@ -80,10 +80,12 @@ static func _tenro_tick(dt: float) -> void:
 	_tenro_t += dt
 	if _tenro_t < _tenro_next:
 		return
+	if LazyFx.g("Awareness").pursuit_busy():
+		return   # başka bir ekip seni arıyor / dövüşüyorsun: sıra bekler
 	_tenro_t = 0.0
 	_tenro_next = randf_range(480.0, 900.0)
 	var SU = LazyFx.g("SecretUnits")
-	Hud.banner(L().t("TENRŌ-SHŪ"), L().t("Kusagakure'nin gözcüleri izini buldu. Hōzuki-jō'nun damgacıları geliyor!"), Color(0.85, 0.45, 0.25))
+	Hud.banner(L().t("TENRŌ-SHŪ"), L().t("Kusagakure'nin gözcüleri izini buldu. Hōzuki-jō'nun damgacıları bölgeyi arıyor!"), Color(0.85, 0.45, 0.25))
 	for i in 2:
 		var a: Dictionary = Enemy.archetype("rogue", i)
 		var fem := randf() < 0.3
@@ -104,13 +106,9 @@ static func _tenro_tick(dt: float) -> void:
 		e.set_meta("tenro", true)
 		e.set_meta("faction", "kusa")
 		pl.get_tree().current_scene.add_child(e)
-		var q: Vector3 = Missions.open_ground(pl.global_position + Vector3(cos(i * 2.6), 0, sin(i * 2.6)) * 28.0, 12.0)
-		e.global_position = q
-		e.home = q
 		e.team = "enemy"
-		e.target = pl
-		e.state = "chase"
 		_tenro.append(e)
+	LazyFx.g("Awareness").seek(_tenro.filter(func(x): return is_instance_valid(x) and not x.has_meta("seeker") and x.target == null))
 
 
 static func L():

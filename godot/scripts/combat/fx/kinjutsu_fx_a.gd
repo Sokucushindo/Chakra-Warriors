@@ -1784,23 +1784,26 @@ static func odama_rasen_tairengan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	for k in 10:
 		var a = k * TAU / 10.0
 		var q = pj.gp(c.global_position + Vector3(cos(a), 0, sin(a)) * 3.0)
-		_clone_flicker(pj, q + UP)
-		var cl = pj.decoy(c, q, 2.0)
-		if cl:
-			var r = _rasen_ball()
-			cl.add_child(r)
-			r.position = UP * 1.2 + Vector3(0, 0, 0.6)
-			_rasen_live(r)
-			var land = at + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
-			var tw = cl.create_tween()
-			tw.tween_interval(0.5 + k * 0.08)
-			tw.tween_property(cl, "global_position", land + UP * 4.0, 0.3)
-			tw.tween_property(cl, "global_position", pj.gp(land), 0.2)
-			var boom = func():
-				_rasen_grind(pj, pj.gp(land))
-				pj.hit(c, pj.gp(land) + UP, 3.5, pj.inf(c, "odama_rasen_tairengan", 0.8, {"knock": 14.0, "launch": 5.0, "kind": "heavy"}))
-				cl.queue_free()
-			tw.tween_callback(boom)
+		pj.after(k * 0.03, func():   # 2026-12-10 FPS: on klon tek karede kuruluyordu (her atışta ~60 ms)
+			if not pj.live(c):
+				return
+			_clone_flicker(pj, q + UP)
+			var cl = pj.decoy(c, q, 2.0)
+			if cl:
+				var r = _rasen_ball()
+				cl.add_child(r)
+				r.position = UP * 1.2 + Vector3(0, 0, 0.6)
+				_rasen_live(r)
+				var land = at + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+				var tw = cl.create_tween()
+				tw.tween_interval(0.5 + k * 0.05)
+				tw.tween_property(cl, "global_position", land + UP * 4.0, 0.3)
+				tw.tween_property(cl, "global_position", pj.gp(land), 0.2)
+				var boom = func():
+					_rasen_grind(pj, pj.gp(land))
+					pj.hit(c, pj.gp(land) + UP, 3.5, pj.inf(c, "odama_rasen_tairengan", 0.8, {"knock": 14.0, "launch": 5.0, "kind": "heavy"}))
+					cl.queue_free()
+				tw.tween_callback(boom))
 	Sfx.play("wind", c.global_position, 0.6)
 
 
@@ -1977,7 +1980,7 @@ static func _caster_mesh(c: Node3D) -> Array:
 static func _crowd(pj: PathJutsu, center: Vector3, c: Node3D = null) -> void:
 	var cm: Array = _caster_mesh(c)
 	# atanın gerçek ağı: kalabalık onun kopyaları (ağır modelde sayı azalır); model yoksa eski silüet
-	var n = 110 if cm.is_empty() else clampi(int(2400000 / maxi(1, int(cm[1]))), 40, 90)
+	var n = 110 if cm.is_empty() else clampi(int(1500000 / maxi(1, int(cm[1]))), 16, 90)   # 2026-12-10 FPS taraması: alt sınır 40 ağır modelde 6-17 milyon üçgen ekliyordu (13 FPS)
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _figure_mesh() if cm.is_empty() else cm[0]

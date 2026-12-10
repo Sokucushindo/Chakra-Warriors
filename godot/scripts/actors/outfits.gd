@@ -607,14 +607,14 @@ static func village_near(pos = null) -> String:
 ## Plaj, pijama, eşofman, gelinlik, okul, kostüm gibi setler bu listelerde YOK (kaçağa yakışmaz).
 const ROGUE_CLAN := {
 	"uchiha": ["set_uchiha", "ss_yelpaze", "ss_yelpaze_kolsuz", "ss_yelpaze_takim", "ss_yelpaze_b", "ss_yelpaze_yirtik", "ss_yelpaze_kilic", "ss_yelpaze_zirh",
-		"ss_kizil_fermuar", "ss_kizil_elbise", "ss_karga_tunik", "ss_karga_cubbe", "ss_savas_reisi3", "ss_savas_reisi"],
+		"ss_kizil_fermuar", "ss_kizil_elbise", "ss_karga_tunik", "ss_karga_cubbe", "ss_savas_reisi3", "ss_savas_reisi", "ss_uchiha_tabibito"],
 	"inuzuka": ["ss_inuzuka_ceket"], "nara": ["ss_golge_jonin", "ss_golge_genc"], "akimichi": ["ss_kizil_zirh", "ss_yemek"],
 	"hyuga": ["ss_kader_genc", "ss_mor_uzun", "ss_mor_etek"], "sabaku": ["ss_kizil_palto", "ss_kizil_palto2", "ss_demir_kum", "ss_ruzgar_kimono", "ss_ruzgar_zirh", "ss_ruzgar_elbise2"],
 	"shirogane": ["ss_kukla", "ss_kukla_genc", "ss_kizil_palto"], "momochi": ["ss_iblis"], "kurosuki": ["ss_iblis", "ss_kiri_genin"],
 	"yuki": ["ss_buz_kimono", "ss_buz_kimono2"], "uzumaki": ["ss_turuncu_maske", "ss_kagit_melek"], "senju": ["ss_orman_zirh", "ss_orman_zirh_genc", "ss_su_zirh", "ss_kumarbaz"],
 	"sarutobi": ["ss_sigara_jonin", "ss_ates_pelerin"], "hatake": ["ss_maskeli_gaiden", "ss_maskeli_jonin", "ss_ic_giysi"], "namikaze": ["ss_sari_simsek", "ss_sari_simsek_genc"],
 	"yotsuki": ["set_kumo_uta"], "kaguya": ["set_kaguya", "ss_yilan_kimono"], "yuhi": ["set_genso"], "mitarashi": ["ss_tehlike_ceket"], "shimura": ["ss_kok_reisi", "set_ne"],
-	"karatachi": ["set_kiri_atki"], "terumi": ["ss_su_elbise"], "tsuchigumo": ["set_awa"], "aburame": ["set_aburame", "set_anbu_byakue"], "gekko": ["set_kenshi"],
+	"karatachi": ["set_kiri_atki"], "terumi": ["ss_su_elbise"], "tsuchigumo": ["set_awa"], "aburame": ["set_aburame", "set_anbu_byakue", "ss_aburame_naga", "ss_kochu_paka"], "gekko": ["set_kenshi"],
 	"hozuki": ["ss_su_zirh", "ss_iblis"], "hoshigaki": ["ss_iblis", "ss_kiri_genin"], "jugo": ["ss_kabuk_yirtik"], "fuma": ["set_kage_no"]}
 const ROGUE_NAT := {"hyoton": ["ss_buz_kimono", "ss_buz_kimono2"], "yoton": ["set_yogan"], "futton": ["set_joki"], "jiton": ["ss_demir_kum"], "mokuton": ["ss_orman_zirh"],
 	"shakuton": ["ss_ates_pelerin"], "ranton": ["ss_simsek_kiyafet"]}
@@ -624,6 +624,10 @@ const ROGUE_VILLAGE := {"konoha": ["ss_konoha_genin", "ss_son_savas"], "suna": [
 	"ame": ["set_ame"]}
 const ROGUE_ANY := ["set_oto", "set_oto", "set_anbu_byakue", "ss_kara_palto", "ss_karga_cubbe", "ss_maske_pelerin", "ss_kurucu_palto", "ss_gezgin_palto", "ss_kabuk_yirtik", "ss_bes_kalp", "ss_yilan_cubbe",
 	"ss_kizil_kayis", "ss_siyah_tulum", "ss_genis_yaka", "set_ronin", "set_tabibito", "set_kage_no", "set_kenshi"]
+## Elle yapılmış gezgin / savaşçı setleri (2026-12-10, kullanıcı: kaçak ve görev NPC'leri hep aynı giyiniyor): okul, ev, çocuk kesimleri YOK
+const ROGUE_HAND := ["ss_ao_choshan", "ss_kon_osode", "ss_murasaki_kaji", "ss_fuji_obi", "ss_hai_kunoichi", "ss_midori_dogubukuro", "ss_kuro_udewa", "ss_cha_kunoichi",
+	"ss_midori_hirosode", "ss_aka_kappa", "ss_kon_kosode", "ss_kanazuchi_maedare", "ss_shima_haori", "ss_kuro_sodenashi", "ss_shiro_daikoto", "ss_midori_hanten",
+	"ss_akanawa_munaate", "ss_naname_munaate", "ss_uzu_haori", "ss_kuro_akamaki", "ss_hai_jaketto", "ss_fuji_hansode", "ss_murasaki_tare", "ss_kon_hakama", "ss_tabi_manto"]
 ## Görünüşün kimlik kısmı (set giyilince korunur)
 const LOOK_SELF := ["gender", "hair", "hair_style", "skin", "eye", "face", "face_id", "face_cut", "face_v", "eye_art", "beard", "face_mark", "face_paint", "face_paint_col",
 	"keep_hair", "own_hair", "age", "years", "age_seed", "fat", "mus", "band", "band_style", "band_wear", "village", "eye_l", "eye_r", "size"]
@@ -653,6 +657,7 @@ static func rogue_set(clan: String, village: String, els: Array, nat: Array, fem
 	pools.append([1.0, el_l])
 	pools.append([2.0, ROGUE_VILLAGE.get(village, [])])
 	pools.append([2.0, ROGUE_ANY])
+	pools.append([4.0, ROGUE_HAND])
 	var tot := 0.0
 	var ok: Array = []
 	for pw in pools:

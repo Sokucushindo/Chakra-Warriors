@@ -382,7 +382,16 @@ func _process(dt: float) -> void:
 		if out.has(p) and _alive(p) == null:
 			var e0 = out[p]
 			out.erase(p)
-			if e0 != null and is_instance_valid(e0) and not e0.has_meta("pain_gone"):
+			if e0 != null and is_instance_valid(e0) and e0.has_meta("pain_destroyed") and not e0.has_meta("pain_gone"):
+				# 2026-12-10 kullanıcı: "Pein 6 path'e beden yok etme": ağır yıkımla düşen beden parçalandı — arşivden silinir, Jigokudō da geri getiremez
+				var bid := slot_id(p)
+				Combat.popup_text((e0 as Node3D).global_position + Vector3.UP * 2.6, LazyFx.g("Lang").t("%s bedeni yok edildi!") % NAMES[p], Color(1, 0.45, 0.4))
+				Hud.msg(LazyFx.g("Lang").t("%s bedeni parçalandı: arşivden silindi. Yerine yeni bir ceset bağlamalısın.") % NAMES[p], Color(1, 0.55, 0.45), 6.0)
+				lost.erase(p)
+				down.erase(p)
+				if bid != 0:
+					discard.call_deferred(bid)
+			elif e0 != null and is_instance_valid(e0) and not e0.has_meta("pain_gone"):
 				down[p] = now + DOWN_T
 				lost[p] = {"t": now, "pos": (e0 as Node3D).global_position}
 	var n := count_out()

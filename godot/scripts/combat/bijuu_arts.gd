@@ -13,6 +13,11 @@ const TECHS := {
 		{"key": "suna_tate", "name": "Suna no Tate", "desc": "Kum kubbesi: gelen mermileri yutar, hasarı yarıya indirir", "cd": 16.0, "cost": 22.0},
 		{"key": "ryusa_soso", "name": "Ryūsa Bakuryū: Sabaku Sōsō", "desc": "Yer kum seline döner: alandaki herkes kuma gömülür, kum sıkışıp ezer; alan uzun süre bataklık kum kalır", "cd": 22.0, "cost": 60.0, "epic": true},
 		{"key": "renkudan_rensha", "name": "Fūton: Renkūdan Rensha", "desc": "Art arda beş dev hava mermisi yelpaze gibi", "cd": 16.0, "cost": 45.0, "epic": true},
+		{"key": "suna_sasandan", "name": "Fūton: Sasandan", "desc": "Rüzgârla saçma gibi kum taneleri: kanına giren kum hedefi ağırlaştırır", "cd": 7.0, "cost": 20.0},
+		{"key": "suna_shuriken", "name": "Suna Shuriken", "desc": "Hedefe kıvrılarak uçan altı dönen kum yıldızı", "cd": 8.0, "cost": 22.0},
+		{"key": "sabaku_kyu", "name": "Sabaku Kyū", "desc": "Yerden dev kum eli fışkırır, hedefi avucuna alıp sıkar", "cd": 14.0, "cost": 34.0},
+		{"key": "tanuki_neiri", "name": "Tanuki Neiri no Jutsu", "desc": "Bilerek uyursun (savunmasız), Shukaku uyanır: 14 sn güç + kum yaraları kapatır", "cd": 30.0, "cost": 30.0},
+		{"key": "suna_shigure", "name": "Suna Shigure", "desc": "Hedefin üstüne kum yağmuru: alan yavaşlar, taneler yaralar", "cd": 16.0, "cost": 36.0, "epic": true},
 	],
 	"matatabi": [
 		{"key": "neko_pounce", "name": "Bakeneko Sıçrayışı", "desc": "Mavi alevli kedi sıçrayışı + üç pençe yarığı", "cd": 5.0, "cost": 14.0},
@@ -21,6 +26,10 @@ const TECHS := {
 		{"key": "aobi_rinkaku", "name": "Ao-bi Rinkaku", "desc": "Hedefin çevresine kaçış yolu bırakmayan mavi alev halkası; ortası patlar", "cd": 22.0, "cost": 55.0, "epic": true},
 		{"key": "bakeneko_rengeki", "name": "Bakeneko Rengeki", "desc": "Hedefe üç kez art arda mavi alevli sıçrayış, ardında alev izi", "cd": 16.0, "cost": 45.0, "epic": true},
 		{"key": "byoen_hoka", "name": "Byōen Hōka", "desc": "Ağızdan binayı yıkıp betonu eriten dev ateş topu (kanon: Yugito, Matatabi'ye dönüşmüşken)", "cd": 10.0, "cost": 30.0},
+		{"key": "daibyo_sogeki", "name": "Daibyō Sōgeki", "desc": "İki dev mavi alevli pençe çapraz iner, hedef havaya savrulur", "cd": 6.0, "cost": 18.0},
+		{"key": "nibi_rengokuen", "name": "Nibi: Rengokuen", "desc": "Hedefin altından sarmal mavi alev hortumu: içe çeker, yakar, patlar", "cd": 22.0, "cost": 55.0, "epic": true},
+		{"key": "nezumi_kedama", "name": "Nezumi Kedama", "desc": "Mavi alevli kıl yumağı fareler zikzak koşup hedefe yapışır ve patlar", "cd": 10.0, "cost": 24.0},
+		{"key": "hiso", "name": "Hisō", "desc": "Yüksek sıçrayış, pençeler açık dalış: yere çakar", "cd": 9.0, "cost": 22.0},
 	],
 	"isobu": [
 		{"key": "sango", "name": "Sango: Mercan Büyütme", "desc": "Yerden mercan fışkırır: hedefi hapseder, mercan duvar olarak kalır", "cd": 9.0, "cost": 22.0},
@@ -28,6 +37,11 @@ const TECHS := {
 		{"key": "kiri_genjutsu", "name": "Kiri no Genjutsu", "desc": "Yanılsama sisi: düşmanlar hedef şaşırır, yavaşlar", "cd": 15.0, "cost": 26.0},
 		{"key": "sango_mori", "name": "Sango Mori", "desc": "Sarmal büyüyen mercan ormanı: yakalananlar sıkışır, mercanlar siper olarak kalır", "cd": 22.0, "cost": 55.0, "epic": true},
 		{"key": "suiro_kyudan", "name": "Suirō Kyūdan", "desc": "Hedef dev su küresine hapsolur, nefessiz kalır; küre patlayınca savrulur", "cd": 18.0, "cost": 50.0, "epic": true},
+		{"key": "chodan_koro", "name": "Chōdan Kōro", "desc": "Yükseğe sıçrar, kabuğuyla hedefe çakılır: mercan dikenleri fışkırır", "cd": 14.0, "cost": 32.0},
+		{"key": "daikaisuidan", "name": "Suiton: Daikaisuidan", "desc": "Ağızdan dev su kütlesi mermisi: çarpınca dalga olup geri iter, ıslatır", "cd": 10.0, "cost": 26.0},
+		{"key": "kagenade", "name": "Kagenade", "desc": "Kuyrukla yeri süpüren yarım daire: yerdekileri biçip düşürür", "cd": 7.0, "cost": 18.0},
+		{"key": "daibakufu", "name": "Suiton: Daibakufu", "desc": "Önüne dev şelale dalgası kopar, yolundakileri sürükler", "cd": 20.0, "cost": 50.0, "epic": true},
+		{"key": "ko_bunshin", "name": "Sanbi Ko-Bunshin", "desc": "Dört minik dikenli kaplumbağa klon koşup ısırır, yavaşlatır", "cd": 12.0, "cost": 24.0},
 	],
 	"son_goku": [
 		{"key": "kakogan", "name": "Yōton: Kakōgan", "desc": "Lav kaya mermileri: düştüğü yerde lav gölü kalır", "cd": 6.0, "cost": 18.0},
@@ -35,6 +49,11 @@ const TECHS := {
 		{"key": "yoton_yoroi", "name": "Yōton no Yoroi", "desc": "Lav zırhı: hasar azalır, değen düşman yanar", "cd": 18.0, "cost": 24.0},
 		{"key": "kazan_u", "name": "Yōton: Kazan-u", "desc": "Gökten lav kayası yağmuru: düştükleri yer lav gölüne döner", "cd": 22.0, "cost": 60.0, "epic": true},
 		{"key": "yoton_funka", "name": "Yōton: Funka", "desc": "Yer çizgi hâlinde yarılır, art arda lav sütunları fışkırır", "cd": 18.0, "cost": 50.0, "epic": true},
+		{"key": "kakazan", "name": "Yōton: Kakazan", "desc": "Beden yanardağ olur: çevreye yay çizen lav bombaları, düştükleri yer lav gölü", "cd": 24.0, "cost": 58.0, "epic": true},
+		{"key": "enen_hoka", "name": "En'en Hōka", "desc": "Ağızdan lavlı alev seli: düştüğü çizgide yer yarılıp tutuşur", "cd": 9.0, "cost": 24.0},
+		{"key": "shakugaryugan", "name": "Yōton: Shakugaryūgan", "desc": "Art arda yay çizen kızgın lav kayaları", "cd": 8.0, "cost": 22.0},
+		{"key": "yoken_rengeki", "name": "Yōken Rengeki", "desc": "Lav kaplı yumruklarla dört darbe; sonuncusu savurur", "cd": 6.0, "cost": 16.0},
+		{"key": "yoganryu", "name": "Yōton: Yōganryū", "desc": "Yer yarılır, önüne lav nehri akar: içinde kalan yanar, yavaşlar", "cd": 15.0, "cost": 36.0},
 	],
 	"kokuo": [
 		{"key": "futton_boil", "name": "Futton: Kaishin", "desc": "Kaynar buhar bulutu: içindekiler haşlanır, savunması erir", "cd": 10.0, "cost": 24.0},
@@ -42,6 +61,11 @@ const TECHS := {
 		{"key": "steam_burst", "name": "Jōki Bōi: Buhar Patlaması", "desc": "Bedenden çevreye buhar patlaması", "cd": 9.0, "cost": 20.0},
 		{"key": "futton_mojo", "name": "Futton: Mōjō", "desc": "Bedenden dev kaynar buhar fırtınası: yakındakiler haşlanıp savrulur, alan kaynar", "cd": 22.0, "cost": 55.0, "epic": true},
 		{"key": "gokaku_totsugeki", "name": "Gōkaku Totsugeki", "desc": "Buhar itişli üç boynuz hücumu art arda", "cd": 16.0, "cost": 45.0, "epic": true},
+		{"key": "tsunoori", "name": "Tsunoori", "desc": "Boynuzla yukarı savurma: korumayı kırar, sersemletir", "cd": 6.0, "cost": 16.0},
+		{"key": "kairiki_muso", "name": "Futton: Kairiki Musō", "desc": "Chakra kaynar: 10 sn yakın dövüş çok ağırlaşır, hızlanırsın", "cd": 22.0, "cost": 28.0},
+		{"key": "joki_no_yoroi", "name": "Jōki no Yoroi", "desc": "Buhar zırhı: yakına gelen her saldırgan haşlanıp savrulur", "cd": 20.0, "cost": 26.0},
+		{"key": "fungokyaku", "name": "Fungōkyaku", "desc": "Buharla atılıp tek tekmeyle hedefi uzağa uçurur", "cd": 8.0, "cost": 20.0},
+		{"key": "joki_ho", "name": "Futton: Jōki Hō", "desc": "Ağızdan basınçlı buhar topu: çarptığı yerde haşlayan bulut", "cd": 9.0, "cost": 22.0},
 	],
 	"saiken": [
 		{"key": "fukuso", "name": "Fukuso: Asit Baloncukları", "desc": "Süzülen baloncuklar patlayınca aşındırır (zırh erir)", "cd": 7.0, "cost": 18.0},
@@ -49,6 +73,11 @@ const TECHS := {
 		{"key": "acid_mist", "name": "Asit Sisi", "desc": "Yakıcı yeşil sis bulutu", "cd": 13.0, "cost": 24.0},
 		{"key": "fukuso_arashi", "name": "Fukuso Arashi", "desc": "Gökyüzünü dolduran asit baloncuğu fırtınası", "cd": 20.0, "cost": 55.0, "epic": true},
 		{"key": "nenko_shinshoku", "name": "Nenkō Shinshoku", "desc": "Öne yayılan sümük seli: yollar yapışır, değen zırh erir", "cd": 18.0, "cost": 50.0, "epic": true},
+		{"key": "hiruma", "name": "Hiruma", "desc": "Sülük gibi sümük iplikleri yapışır: hedefin chakrasını ve canını emer", "cd": 12.0, "cost": 24.0},
+		{"key": "chirokyu", "name": "Chirōkyū", "desc": "Ağızdan yoğun asit gazı konisi: değdiğini çürütür", "cd": 11.0, "cost": 26.0},
+		{"key": "mizuame_nabara", "name": "Suiton: Mizuame Nabara", "desc": "Yere yapışkan şurup yayılır: basan saplanıp kalır", "cd": 14.0, "cost": 26.0},
+		{"key": "shabondama", "name": "Shabondama no Ninjutsu", "desc": "Hedef dev sabun köpüğüne hapsolur, süzülür, patlayınca yere çakılır", "cd": 16.0, "cost": 30.0},
+		{"key": "homatsu", "name": "Suiton: Hōmatsu no Jutsu", "desc": "Yüzlerce küçük köpük: görüşü kapatır, yavaşlatır", "cd": 14.0, "cost": 24.0, "epic": true},
 	],
 	"chomei": [
 		{"key": "hane_flight", "name": "Hane: Böcek Kanatları", "desc": "Kanatlanıp havada süzül (Boşluk: yüksel)", "cd": 14.0, "cost": 20.0},
@@ -56,6 +85,11 @@ const TECHS := {
 		{"key": "mushi_swarm", "name": "Mushi Dama: Böcek Sürüsü", "desc": "Güdümlü böcek sürüsü ısırır, chakra emer", "cd": 8.0, "cost": 18.0},
 		{"key": "rinpun_kosen", "name": "Rinpun Kōsen", "desc": "Alanı pul tozu sisi kaplar, art arda kör eden ışık patlamaları", "cd": 22.0, "cost": 55.0, "epic": true},
 		{"key": "mushi_arashi", "name": "Mushi Arashi", "desc": "Beş güdümlü böcek sürüsü birden", "cd": 18.0, "cost": 50.0, "epic": true},
+		{"key": "mushikui", "name": "Mushikui", "desc": "Çenelerle atılıp ısırır: yara kanar", "cd": 6.0, "cost": 16.0},
+		{"key": "gekito_yokaku", "name": "Gekitō Yōkaku", "desc": "Parlayan boynuzla düz çizgide delip geçen hücum", "cd": 9.0, "cost": 22.0},
+		{"key": "kokun", "name": "Kokūn", "desc": "İpek kozaya kapanırsın: içindeyken vurulamazsın, çıkınca yaraların kapanmış", "cd": 28.0, "cost": 30.0},
+		{"key": "chakra_kyushu", "name": "Chakura Kyūshū", "desc": "Çevredeki düşmanların chakrası ışık zerreleri olarak sana akar", "cd": 18.0, "cost": 10.0},
+		{"key": "hane_arashi", "name": "Fūton: Hane Arashi", "desc": "Altı kanat bir kez çırpılır: önündeki her şey savrulur", "cd": 12.0, "cost": 30.0, "epic": true},
 	],
 	"gyuki": [
 		{"key": "sumi", "name": "Sumi Fūin: Mürekkep Püskürtme", "desc": "Mürekkep jeti: kör eder, yavaşlatır, zemini kaplar", "cd": 8.0, "cost": 18.0},
@@ -63,6 +97,11 @@ const TECHS := {
 		{"key": "tako_bunshin", "name": "Tako Bunshin", "desc": "Mürekkep bulutunda klonlar bırakıp kaçış", "cd": 16.0, "cost": 26.0},
 		{"key": "sumi_nami", "name": "Sumi Nami", "desc": "Öne kopan mürekkep tsunamisi: kör eder, yavaşlatır, zemini mürekkebe boğar", "cd": 20.0, "cost": 55.0, "epic": true},
 		{"key": "hachi_ude", "name": "Hachibi Ude Rengeki", "desc": "Sekiz dokunaç hedefin çevresine art arda iner, yeri yarar", "cd": 16.0, "cost": 50.0, "epic": true},
+		{"key": "manjigatame", "name": "Fūinjutsu: Manjigatame", "desc": "Mürekkep hedefi sarar, üç saniyede mühürler: chakrası emilir, teknik yapamaz", "cd": 24.0, "cost": 40.0, "epic": true},
+		{"key": "hachimaki", "name": "Bijū Hachimaki", "desc": "Kuyruklar hedefi sarıp düğümler, sıkıştırıp ezer", "cd": 14.0, "cost": 30.0},
+		{"key": "sumi_bunshin", "name": "Sumi Bunshin no Jutsu", "desc": "Üç mürekkep klonu koşup vurur, değince mürekkep olup kör eder", "cd": 12.0, "cost": 26.0},
+		{"key": "tsuno_tsuki", "name": "Tsuno Tsuki", "desc": "Boğa boynuzlarıyla tosla: önündekini havaya fırlatır", "cd": 6.0, "cost": 16.0},
+		{"key": "hachibi_kaiten", "name": "Hachibi Kaiten", "desc": "Sekiz kuyrukla bir tur dön: yakındaki herkes savrulur", "cd": 8.0, "cost": 20.0},
 	],
 	"kurama": [
 		{"key": "chakra_kaina", "name": "Chakra Kolu", "desc": "Dev chakra eli uzanır, yakalar, çekip ezer", "cd": 6.0, "cost": 18.0},
@@ -70,6 +109,11 @@ const TECHS := {
 		{"key": "bijudama_rasengan", "name": "Bijūdama Rasengan", "desc": "Dönen canavar topu: dev kubbe patlaması, çoklu vuruş (Rasenshuriken bilmek gerekir)", "cd": 14.0, "cost": 36.0},
 		{"key": "kyubi_biso", "name": "Kyūbi Bisō", "desc": "Dokuz kuyruk sırayla yeri döver: önündeki her şey savrulur", "cd": 18.0, "cost": 55.0, "epic": true},
 		{"key": "bijudama_rendan", "name": "Bijūdama Rendan", "desc": "Art arda üç dev Kuyruklu Canavar Topu", "cd": 28.0, "cost": 90.0, "epic": true},
+		{"key": "kokuho", "name": "Kokuhō", "desc": "Ağızdan art arda üç hızlı sıkıştırılmış chakra mermisi", "cd": 8.0, "cost": 26.0},
+		{"key": "kyubi_tatsumaki", "name": "Kyūbi no Tatsumaki", "desc": "Hedefin yerinde chakra hortumu: içe çeker, sonunda savurur", "cd": 18.0, "cost": 44.0},
+		{"key": "fu_kanchi", "name": "Fu no Kanjō Kanchi", "desc": "Düşmanlık sezisi: saklananlar açığa çıkar, gizlenme bozulur", "cd": 25.0, "cost": 12.0},
+		{"key": "kyubi_soga", "name": "Kyūbi Sōga", "desc": "İki pençe art arda biçer, ikincisi yere çakar", "cd": 6.0, "cost": 18.0},
+		{"key": "biju_rasenshuriken", "name": "Bijū Rasenshuriken", "desc": "Canavar chakrasıyla dev Rasenshuriken: hedefte rüzgâr bıçaklı fırtına (Rasenshuriken şart)", "cd": 30.0, "cost": 85.0, "epic": true},
 	],
 	# On Kuyruk (kanon): dağları silen dev Bijūdama, kükreme şok dalgası, Tenpenchii (doğal afetler: yıldırım, hortum, deprem)
 	"jubi": [
@@ -114,6 +158,9 @@ const ANIM := {
 	"gokaku_totsugeki": ["charge", 1.0, 0.0], "hane_flight": ["charge", 1.0, 0.0],
 	"kyubi_biso": ["tails", 1.2, 0.45], "hachi_ude": ["tails", 1.2, 0.45], "tako_ude": ["tails", 1.2, 0.45], "chakra_kaina": ["tails", 1.2, 0.45],
 	"kakogan": ["slam", 1.1, 0.5],
+	# 6-10. teknikler (BijuuArtsB, 2026-12-10)
+	"suna_sasandan": ["cast", 1.0, 0.36], "suna_shuriken": ["cast", 1.0, 0.36], "sabaku_kyu": ["rear", 1.4, 0.58], "tanuki_neiri": ["guard", 1.3, 0.25], "suna_shigure": ["rear", 1.4, 0.58], "daibyo_sogeki": ["charge", 1.0, 0.0], "nibi_rengokuen": ["rear", 1.4, 0.58], "nezumi_kedama": ["cast", 1.0, 0.36], "hiso": ["charge", 1.0, 0.0], "chodan_koro": ["charge", 1.0, 0.0], "daikaisuidan": ["cast", 1.0, 0.36], "kagenade": ["tails", 1.2, 0.45], "daibakufu": ["breath", 1.6, 0.18], "ko_bunshin": ["cast", 1.0, 0.36], "kakazan": ["rear", 1.4, 0.58], "enen_hoka": ["breath", 1.6, 0.18], "shakugaryugan": ["cast", 1.0, 0.36], "yoken_rengeki": ["charge", 1.0, 0.0], "yoganryu": ["slam", 1.1, 0.5], "tsunoori": ["charge", 1.0, 0.0], "kairiki_muso": ["guard", 1.3, 0.25], "joki_no_yoroi": ["guard", 1.3, 0.25], "fungokyaku": ["charge", 1.0, 0.0],
+	"joki_ho": ["breath", 1.6, 0.18], "hiruma": ["breath", 1.6, 0.18], "chirokyu": ["breath", 1.6, 0.18], "mizuame_nabara": ["cast", 1.0, 0.36], "shabondama": ["cast", 1.0, 0.36], "homatsu": ["breath", 1.6, 0.18], "mushikui": ["charge", 1.0, 0.0], "gekito_yokaku": ["charge", 1.0, 0.0], "kokun": ["guard", 1.3, 0.25], "chakra_kyushu": ["breath", 1.6, 0.18], "hane_arashi": ["breath", 1.6, 0.18], "manjigatame": ["breath", 1.6, 0.18], "hachimaki": ["tails", 1.2, 0.45], "sumi_bunshin": ["cast", 1.0, 0.36], "tsuno_tsuki": ["charge", 1.0, 0.0], "hachibi_kaiten": ["tails", 1.2, 0.45], "kokuho": ["roar", 1.2, 0.3], "kyubi_tatsumaki": ["tails", 1.2, 0.45], "fu_kanchi": ["roar", 1.2, 0.3], "kyubi_soga": ["charge", 1.0, 0.0], "biju_rasenshuriken": ["cast", 1.0, 0.36],
 }
 
 
@@ -193,6 +240,9 @@ static func use(user: Node3D, id: String, key: String, ctx: Dictionary) -> void:
 		"hachi_ude": _hachi_ude(user, c)
 		"kyubi_biso": _kyubi_biso(user, c)
 		"bijudama_rendan": _bijudama_rendan(user, c)
+		_:
+			if LazyFx.g("BijuuArtsB").has(key):
+				LazyFx.g("BijuuArtsB").use(user, key, c)   # 6-10. teknikler
 	var t = tech(id, key)
 	if not t.is_empty() and user is Player:
 		Combat.popup_text(user.global_position + Vector3.UP * (2.6 + c["s"]), t["name"], MELEE.get(id, MELEE["kurama"])[1].lightened(0.3))
@@ -2202,7 +2252,7 @@ static func pick_key(id: String, dist: float, s: float) -> String:
 		_epic_t[id] = now
 		return String(epics.pick_random()["key"])
 	l = l.filter(func(t): return not t.get("epic", false))
-	var near_keys = ["neko_pounce", "shell_roll", "horn_ram", "steam_burst", "yoton_yoroi", "suna_tate", "tako_bunshin", "slime", "biju_hoko", "funkatsu"]
+	var near_keys = ["neko_pounce", "shell_roll", "horn_ram", "steam_burst", "yoton_yoroi", "suna_tate", "tako_bunshin", "slime", "biju_hoko", "funkatsu", "daibyo_sogeki", "hiso", "kagenade", "yoken_rengeki", "tsunoori", "fungokyaku", "joki_no_yoroi", "mushikui", "tsuno_tsuki", "hachibi_kaiten", "kyubi_soga"]
 	var opts = []
 	for t in l:
 		var k: String = t["key"]

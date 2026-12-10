@@ -86,6 +86,8 @@ func _ready() -> void:
 			Game.profile["learned"].append(jid)
 		if pl.global_position.distance_to(at) > 3.0:
 			pl.respawn(at)
+		for f in get_tree().get_nodes_in_group("fighters").filter(func(x): return x is ShadowClone):   # önceki tekniğin klonları (sınırsız chakrayla kalıyorlardı) ölçümü kirletmesin
+			f.queue_free()
 		pl.hp = pl.max_hp
 		pl.chakra = pl.max_chakra
 		pl.facing = 0.0
@@ -119,13 +121,26 @@ func _ready() -> void:
 		var peak = {"nodes": 0, "light": 0, "part": 0, "mesh": 0, "mm": 0}
 		var last = Time.get_ticks_usec()
 		var samples = [0.15, 0.5, 0.9, 1.4]
+		var prim = 0.0
+		var dcall = 0.0
+		var pms = 0.0
 		while Time.get_ticks_usec() - t0 < int(meas * 1e6):
 			await get_tree().process_frame
 			var now = Time.get_ticks_usec()
 			worst = maxi(worst, now - last)
+			if OS.has_environment("JP_PF"):
+				var pfd: Dictionary = Engine.get_meta("pf", {})
+				if now - last > 80000:
+					var ks = pfd.keys()
+					ks.sort_custom(func(x, y): return pfd[x] > pfd[y])
+					print("JPF %s kare %.0f ms: %s" % [jid, (now - last) / 1000.0, ", ".join(ks.slice(0, 6).map(func(k): return "%s %.0f" % [k, pfd[k] / 1000.0]))])
+				Engine.set_meta("pf", {})
 			last = now
 			n += 1
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vrid)
+			prim = maxf(prim, Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+			dcall = maxf(dcall, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			pms = maxf(pms, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 			if not samples.is_empty() and (now - t0) / 1e6 >= samples[0]:
 				samples.pop_front()
 				var c = _count_alive()
@@ -136,7 +151,7 @@ func _ready() -> void:
 		var left = _count_alive()
 		var jxr = Engine.get_meta("jx").get(jid, [0, 0, 0])
 		Engine.get_meta("jx").erase(jid)
-		print("JP %s | kur %.1f | idle %.0f | ort %.0f | kotu %.0f | gpu %.1f | dugum %d | isik %d | parca %d | mesh %d | mm %d | kalan %d" % [jid, jxr[1] / 1000.0, idle, avg, 1e6 / maxf(1.0, worst), gpu / maxi(1, n), peak["nodes"], peak["light"], peak["part"], peak["mesh"], peak["mm"], left["nodes"]])
+		print("JP %s | kur %.1f | idle %.0f | ort %.0f | kotu %.0f | gpu %.1f | dugum %d | isik %d | parca %d | mesh %d | mm %d | kalan %d | ucgen %.0fk | cizim %d | betik %.0f" % [jid, jxr[1] / 1000.0, idle, avg, 1e6 / maxf(1.0, worst), gpu / maxi(1, n), peak["nodes"], peak["light"], peak["part"], peak["mesh"], peak["mm"], left["nodes"], prim / 1000.0, int(dcall), pms])
 	if Engine.has_meta("fx_pf"):
 		var fd: Dictionary = Engine.get_meta("fx_pf")
 		var fk = fd.keys()

@@ -1998,13 +1998,17 @@ static func _dragon_body(pj: PathJutsu, pr: Node3D, from: Vector3) -> void:
 	L.put(pj, body, Vector3.ZERO)
 	var hist = [from]
 	var st = {"t": 0.0}
+	var wb = weakref(body)   # gövde / mermi silinince lambda yakalaması her karede hata basıyordu
+	var wpr = weakref(pr)
 	pj.every(3.0, 1.0 / 30.0, func(_i, _k):
-		if not is_instance_valid(body):
+		var bo = wb.get_ref()
+		var pp = wpr.get_ref()
+		if bo == null or not is_instance_valid(bo):
 			return
 		st["t"] += 1.0 / 30.0
-		if is_instance_valid(pr) and not pr.dead:
-			var hp: Vector3 = pr.global_position + pr.global_basis.z * 0.6
-			var sway: Vector3 = pr.global_basis.x * sin(float(st["t"]) * 11.0) * 0.35 + Vector3.UP * cos(float(st["t"]) * 7.0) * 0.2
+		if is_instance_valid(pp) and not pp.dead:
+			var hp: Vector3 = pp.global_position + pp.global_basis.z * 0.6
+			var sway: Vector3 = pp.global_basis.x * sin(float(st["t"]) * 11.0) * 0.35 + Vector3.UP * cos(float(st["t"]) * 7.0) * 0.2
 			for j in hist.size():
 				var hv: Vector3 = hist[j]
 				hist[j] = hv + sway * 0.04 * float(j + 1) / hist.size()
@@ -2018,7 +2022,7 @@ static func _dragon_body(pj: PathJutsu, pr: Node3D, from: Vector3) -> void:
 			if hist.size() > 2:
 				hist.remove_at(0)
 		else:
-			body.queue_free()
+			bo.queue_free()
 			return
 		if hist.size() >= 2:
 			var rad = []
@@ -2026,9 +2030,10 @@ static func _dragon_body(pj: PathJutsu, pr: Node3D, from: Vector3) -> void:
 			for i in n:
 				var u = float(i) / maxf(1.0, n - 1)
 				rad.append(0.08 + 0.48 * pow(u, 0.7))
-			body.mesh = L.tube_mesh(hist, rad, 10, 0.85, Vector3.UP), func():
-		if is_instance_valid(body):
-			_fade_out(body, 0.0, 0.3))
+			bo.mesh = L.tube_mesh(hist, rad, 10, 0.85, Vector3.UP), func():
+		var bd = wb.get_ref()
+		if bd != null and is_instance_valid(bd):
+			_fade_out(bd, 0.0, 0.3))
 
 
 ## Ketsueki Henkan: rakibin kanı iki kıvrık kırmızı akış halinde ele çekilir; elin önünde berrak suya döner, avuçta su
