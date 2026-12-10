@@ -18317,5 +18317,11 @@
 "Öğrencilerinin hepsi Chūnin yeleğini giydi; takımın dağıldı, artık kendi yollarındalar. Akademiden yeni mezun üç genini sana veriyorum: %s, %s ve %s.": "All of your students now wear the Chūnin vest; your team has disbanded and they walk their own paths. I am giving you three freshly graduated genin from the Academy: %s, %s and %s.",
 " (Chūnin)": " (Chūnin)",
 "Kafesin ardından devasa gözler sana bakıyor.": "Behind the cage, enormous eyes are staring at you.",
-"Önü derin açık beyaz kimono üst (dirseğe inen geniş kollar), altında koyu kol, dize inen lacivert bel örtüsü, kalın mor burgu ip kuşak ve sarkan ilmekler, siyah bol pantolon, koyu baldırlık.": "White kimono top open deep at the front (wide sleeves to the elbow) over dark sleeves, knee-length navy waist wrap, thick twisted purple rope belt with hanging loops, loose black trousers, dark shin guards."
+"Önü derin açık beyaz kimono üst (dirseğe inen geniş kollar), altında koyu kol, dize inen lacivert bel örtüsü, kalın mor burgu ip kuşak ve sarkan ilmekler, siyah bol pantolon, koyu baldırlık.": "White kimono top open deep at the front (wide sleeves to the elbow) over dark sleeves, knee-length navy waist wrap, thick twisted purple rope belt with hanging loops, loose black trousers, dark shin guards.",
+"SENJU HÜCRESİ (%d)": "SENJU CELLS (%d)",
+"Bedenin Senju hücresini zaten taşıyor.": "Your body already carries Senju cells.",
+"Nakledilirse Mokuton uyanır, yaralar hızla kapanır, Ebedi Mangekyō zamanla Rinnegan'a dönüşebilir. Beden reddederse canın yarısı gider, doku ölür.": "If transplanted, Mokuton awakens, wounds close fast and an Eternal Mangekyō can turn into the Rinnegan over time. If your body rejects it, you lose half your health and the tissue dies.",
+"Kendin nakil yap (tutma %%%d)": "Transplant it yourself (success %%%d)",
+"Takımının tıbbi ninjası naklet (tutma %%%d)": "Have your team's medical ninja transplant it (success %%%d)",
+"Nakli takımındaki tıbbi ninja ya da Kara Cerrah yapar; kendin yapmak için Shōsen ve en az 50 Iryō ustalığı gerekir.": "A medical ninja on your team or the Black Surgeon can do the transplant; to do it yourself you need Shōsen and at least 50 Iryō mastery."
 }

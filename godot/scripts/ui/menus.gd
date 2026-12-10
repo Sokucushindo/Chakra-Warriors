@@ -587,6 +587,26 @@ static func _eye_panel(main: Node, dv: VBoxContainer, pr: Dictionary) -> void:
 					_eye_destroy(pr, juid)
 					ninja_menu(main, "eyes")},
 				{"label": "Vazgeç", "cb": func(): ninja_menu(main, "eyes")}]), 200, "close"))
+	# Senju hücresi kavanozu (Discord: "Senju hücresi Gözler sekmesinde görünmüyor"): burada görünür, nakil buradan yapılır
+	var sjar := int(pr.get("flags", {}).get("senju_jar", 0))
+	if sjar > 0:
+		dv.add_child(HSeparator.new())
+		dv.add_child(LazyFx.g("UI").label("SENJU HÜCRESİ (%d)" % sjar, 16, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+		if Eyes.has_senju_dna(pr):
+			dv.add_child(LazyFx.g("UI").label("Bedenin Senju hücresini zaten taşıyor.", 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+		else:
+			dv.add_child(LazyFx.g("UI").label("Nakledilirse Mokuton uyanır, yaralar hızla kapanır, Ebedi Mangekyō zamanla Rinnegan'a dönüşebilir. Beden reddederse canın yarısı gider, doku ölür.", 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+			var sg: Dictionary = EyeSurgery.surgeons(pr)
+			var any_s := false
+			for sk in ["self", "medic"]:
+				if (sk == "self" and not EyeSurgery.can_self(pr)) or (sk == "medic" and EyeSurgery.field_medic() == null):
+					continue
+				any_s = true
+				var kk: String = sk
+				var c2 := clampf(float(sg[kk]["chance"]) - 0.25, 0.1, 0.9)
+				dv.add_child(LazyFx.g("UI").button(("Kendin nakil yap (tutma %%%d)" if kk == "self" else "Takımının tıbbi ninjası naklet (tutma %%%d)") % int(round(c2 * 100.0)), func(): EyeSurgery.operate(-1, "senju", kk), 340, "eye"))
+			if not any_s:
+				dv.add_child(LazyFx.g("UI").label("Nakli takımındaki tıbbi ninja ya da Kara Cerrah yapar; kendin yapmak için Shōsen ve en az 50 Iryō ustalığı gerekir.", 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	# takımdaki dosta nakil (tek göz / iki göz): kendi tıbbi ninjutsunla burada, yoksa Kara Cerrah'a götür
 	if not jars.is_empty() and not LazyFx.g("Friends").party_ids().is_empty():
 		dv.add_child(LazyFx.g("UI").button("Takımdaki bir dosta nakil yap", func(): EyeSurgery.friend_offer(), 300, "eye"))
