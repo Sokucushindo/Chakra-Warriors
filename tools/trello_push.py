@@ -121,4 +121,7 @@ if cur.strip():
     parts.append(cur)
 for i, pt in enumerate(parts, 1):
     put('05 · Learning Jutsu', 'Techniques with special requirements (%d/%d)' % (i, len(parts)), pt.strip())
+for t, d in cards_of('updates_en.md'):
+    ln, _, tt = t.partition(' || ')
+    put(ln.strip(), tt.strip(), d)
 print('bitti')

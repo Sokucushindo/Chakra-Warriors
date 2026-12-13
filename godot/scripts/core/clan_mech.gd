@@ -206,11 +206,24 @@ static func steal_heart(tt: Node3D) -> void:
 	if not pr.has("kakuzu_hearts"):
 		pr["kakuzu_hearts"] = []
 	var hs: Array = pr["kakuzu_hearts"]
-	if hs.size() >= HEART_MAX:
-		hs.pop_front()
+	if hs.size() >= HEART_MAX:   # dört maske doluyken yenisi eskisinin yerine geçmez: maske ancak yok edilince (kalp kırılınca) yer açılır (oyuncu 2026-12-12: seçtiği doğalar değişiyordu)
+		Hud.msg("Dört maske de dolu — bir kalp kırılmadan yenisi takılmaz.", Color(0.8, 0.5, 0.5))
+		return
 	hs.append(el)
+	_masks_refresh()
 	Hud.banner("KALP ÇALINDI", "%s kalbi göğsünde atıyor (%d/%d) — maskesi uyandı" % [Elements.NAMES.get(el, el), hs.size(), HEART_MAX], Color(0.8, 0.2, 0.25))
 	Sfx.play("heartbeat", Game.player.global_position, 1.0)
+
+
+## Kalp sayısı değişti: sırttaki maskeler yenilenir (duman olmadan)
+static func _masks_refresh() -> void:
+	var pl = Game.player
+	if pl == null or not pl.has_method("rebuild_model"):
+		return
+	var hold = pl.scene_hold
+	pl.scene_hold = true
+	pl.rebuild_model()
+	pl.scene_hold = hold
 
 
 ## Ölüm anı: çalınmış kalp varsa biri kırılır, beden iplerle dikilip kalkar
@@ -222,6 +235,7 @@ static func try_extra_life() -> bool:
 	if hs.is_empty() or Game.player == null:
 		return false
 	var el = hs.pop_back()
+	_masks_refresh()
 	var pl = Game.player
 	pl.hp = pl.max_hp * 0.5
 	if pl.combat:

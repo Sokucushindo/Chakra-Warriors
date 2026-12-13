@@ -344,7 +344,7 @@ const EXTRA_JUTSU := {
 	"kakuzu_kalp_calma": {"name": "Jiongu: Shinzō Ubai (Kalp Çalma)", "cost": 50, "cd": 40, "element": "", "level": 15, "rank": 2, "tier": 5, "shape": "melee", "learn": "path:kakuzu", "category": "kinjutsu",
 		"seals": [], "desc": "İplikli el göğse dalar ve kalbi söker: güçlü hedefin kalbi (canı %30 altına inen ya da ölen) senin olur. En fazla 4 çalınmış kalp: her biri sahibinin doğasının maskeli tekniğini açar ve seni bir kez ölümden döndürür."},
 	"hiraishin_kunai": {"name": "Hiraishin Kunai (Uçan Yıldırım Kunaisi)", "cost": 20, "cd": 6, "element": "", "level": 16, "rank": 2, "tier": 3, "shape": "projectile", "learn": "path:hiraishin", "category": "ninjutsu",
-		"seals": [], "desc": "Mühürlü üç kollu kunai fırlatılır; saplandığı yere 0.3 sn sonra ışınlanıp kesersin."},
+		"seals": [], "desc": "Mühürlü üç kollu kunai fırlatılır: vurduğu hedefi işaretler, ıskalarsa saplandığı yerde 2 dakika işaret olarak kalır (en çok 5). Hiraishin no Jutsu hedef yokken en yakın kunaine ışınlar."},
 	"hiraishin_ranbu": { "dmg_k": 2.0,"name": "Hiraishin Ranbu (Uçan Yıldırım Dansı)", "cost": 40, "cd": 14, "element": "", "level": 20, "rank": 3, "tier": 4, "shape": "melee", "learn": "path:hiraishin", "category": "ninjutsu",
 		"seals": [], "desc": "Çevredeki düşmanlar arasında sarı şimşek gibi zıplayıp her birini art arda kesersin."},
 	"hiraishin_rasengan": {"name": "Hiraishin Rasengan (Uçan Yıldırım Rasengan)", "cost": 50, "cd": 16, "element": "", "level": 26, "rank": 4, "tier": 5, "shape": "melee", "learn": "path:hiraishin", "category": "ninjutsu",

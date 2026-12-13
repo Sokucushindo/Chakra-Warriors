@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_toon, specular_toon;
 #include "res://shaders/hair_mask.gdshaderinc"
 
+global uniform float g_dark_night;
 global uniform float g_shade;   // güneş gölgesinin koyuluğu: gündüz < 1 (gölge tabanı kısılır), akşam / gece 1
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool use_vertex_color = true;
@@ -144,6 +145,7 @@ uniform float leg_open = 0.0;   // önü açık uzun giysi: açıklıktan görü
 uniform int outer_cover = 0;  // yelek katmanı: 1 önü açık dış giysi altında (yalnız ön şerit görünür), 2 kapalı pelerin altında (gizli)
 uniform vec4 scalp_cut = vec4(99.0, -99.0, 99.0, 0.0);  // x: bu yüksekliğin üstü, y/z: bu derinliğin arkasında z yüksekliğinin üstü  // saçlıyken gövdenin kafa derisi bu yüksekliğin üstünde çizilmez (saç arasından "kel" görünmesin)  // -, göz y, göz z
 varying float v_nospec;   // kafa derisi (saç arası) parlamasın: gri leke
+uniform float head_off = 99.0;
 uniform vec4 scalp_col = vec4(0.0);   // a>0: kesim bölgesi atılmaz, saç rengine boyanır (ensede delik / saç arasında kel yok)
 uniform float fold_amount = 0.0032;
 varying vec3 rest;
@@ -402,6 +404,7 @@ void fragment() {
 	if (layer == 2 && outer_cover == 2) discard;
 	if (layer == 2 && outer_cover == 1 && !(rest.z > 0.0 && abs(rest.x) < outer_gap)) discard;   // dış giysinin altından taşmasın
 	if (leg_cover_hem > -50.0 && layer < 2 && rest.y < rig_b.x - 0.02 && rest.y > max(leg_cover_hem + (leg_open > 0.0 ? 0.012 : 0.07), (outer_cover != 1 && leg_cover_hem < rig_b.z + 0.25) ? rig_b.z + 0.1 : rig_b.y + 0.02) && !(outer_cover == 1 && rest.z > 0.0 && abs(rest.x) < max(outer_gap, 0.04) + 0.075) && !(rest.z > -0.01 && abs(rest.x) < leg_open)) discard;
+	if (layer == 0 && rest.y > head_off) discard;   // yeni kafa takılıyken eski bedenin kafası çizilmez
 	bool scalp = layer == 0 && (rest.y > scalp_cut.x || (rest.z < scalp_cut.y && rest.y > scalp_cut.z));
 	if (scalp && scalp_col.a < 0.5) discard;
 	if (palette_mode) {
@@ -1261,7 +1264,7 @@ void fragment() {
 	ROUGHNESS = 0.8;
 	EMISSION = emission_color.rgb * emission_color.a + vec3(hit_flash) * 0.6;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION += rim * rim_amount * 0.35 * ALBEDO;
+	EMISSION += rim * rim_amount * 0.35 * ALBEDO * mix(1.0, 0.4, g_night) * mix(1.0, 0.025, g_dark_night);
 	if (use_vertex_color) {
 		// taş fener / kâğıt fener ateş odası: alacakaranlıkta da yanar, sıcak güçlü sarı (muhafız feneri gibi)
 		vec3 vl = COLOR.rgb;

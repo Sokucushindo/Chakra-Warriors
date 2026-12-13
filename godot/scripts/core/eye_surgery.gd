@@ -638,7 +638,7 @@ static func _finish_friend(fid: String, uids: Array, sis: Array, kind: String) -
 			if int(q[0]) in [1, 4, 5]:
 				drain += 1
 	if drain > 0:
-		f["eye_drain"] = 0.5 * drain
+		f["eye_drain"] = 0.75 * drain   # oyuncuyla aynı (Eyes kapalı nakil emişi 0.75/sn göz başına)
 	else:
 		f.erase("eye_drain")
 	if String(f.get("wid", "")) != "":   # dünya kaydı da aynı gözü taşısın

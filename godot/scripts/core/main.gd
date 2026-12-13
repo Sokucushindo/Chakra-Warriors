@@ -232,6 +232,8 @@ func start_creator(slot: int) -> void:
 
 func _creator_look() -> Dictionary:
 	var s = creator_state
+	if CharacterModel.VROID_ON:
+		Menus._vr_ensure(s)   # oyuncunun VRoid yüzü / saçı baştan belli (kayda girer)
 	var eye: Color = s["eye"]
 	if Data.clans.has(s["clan"]) and s["clan"] in ["uchiha", "hyuga", "aburame", "otsutsuki"]:
 		var e: Array = Data.clans[s["clan"]]["eye"]
@@ -245,11 +247,16 @@ func _creator_look() -> Dictionary:
 	L["set_dye"] = [(s["top"] as Color).to_html(false) if s.get("dyed_top", false) else "", (s.get("pants", Color.BLACK) as Color).to_html(false) if s.get("dyed_pants", false) else ""]
 	L["face_id"] = int(s.get("face_base", 0))
 	L["face_cut"] = 0
-	L["eye_art"] = maxi(0, CharacterModel.eye_art_names().find(String(s.get("eye_art", "Yuvarlak"))))
+	L["eye_art"] = maxi(0, CharacterModel.eye_art_names().find(String(s.get("eye_art", ""))))
 	L["face_v"] = CharacterModel.face_from_parts(String(s.get("face_eye", "Sade")), String(s.get("face_brow", "Sade")), String(s.get("face_head", "Sade")),
 		String(s.get("face_iris", "Normal")), String(s.get("face_mouth", "Normal")))
+	for fk in ["mouth_art", "fs_eg", "fs_eh", "fs_es", "fs_nh", "fs_mh", "fs_jw", "fs_ch"]:   # yeni model yüz ayarları
+		if s.has(fk):
+			L[fk] = int(s[fk])
 	L["face_paint"] = String(s.get("face_paint", CharacterModel.CLAN_FACE_PAINT.get(String(s["clan"]), "yok")))
 	L["face_paint_col"] = CharacterModel.FACE_PAINT_COLORS.get(String(s.get("face_paint_col_name", "Doğal")), Color(0, 0, 0, 0))
+	if CharacterModel.VROID_ON and s.get("vr") is Dictionary:
+		L["vr"] = (s["vr"] as Dictionary).duplicate(true)   # VRoid yüz / göz / beden ayarları (kayda JSON olarak girer)
 	return L
 
 
@@ -276,8 +283,10 @@ func _update_preview() -> void:
 
 ## Yaratıcıda değiştirilen ayar -> kameranın yaklaşacağı bölge
 const CREATOR_FOCUS := {"eye_art": "eye", "face_eye": "eye", "face_iris": "eye", "eye": "eye", "face_brow": "brow", "face_mouth": "mouth",
-	"face_base": "face", "face_head": "face", "face_paint": "face", "face_paint_col_name": "face", "skin": "face",
-	"hair_style": "hair", "hair": "hair", "top": "top", "pants": "pants"}
+	"face_base": "face", "face_head": "face", "mouth_art": "mouth", "fs_mh": "mouth", "fs_nh": "face", "fs_eg": "eye", "fs_eh": "eye", "fs_es": "eye", "fs_jw": "face", "fs_ch": "face", "face_paint": "face", "face_paint_col_name": "face", "skin": "face",
+	"hair_style": "hair", "hair": "hair", "top": "top", "pants": "pants",
+	"vr_Hazır Takımlar": "face", "vr_Saç": "hair", "vr_Yüz": "face", "vr_Göz": "eye", "vr_Kaş": "brow", "vr_Burun": "face", "vr_Ağız": "mouth", "vr_Kulak": "face",
+	"vr_Beden": "body", "vr_Renk": "face"}
 
 
 ## Odak noktası ve uzaklık: baş / boyun / kalça kemiklerinden (çocuk-yetişkin ölçeği kendiliğinden doğru); [hedef, uzaklık]
@@ -313,6 +322,8 @@ func _creator_focus() -> Array:
 			return [c + Vector3(0, lerpf(hips.y, neck.y, 0.55), 0), 1.75]
 		"pants":
 			return [Vector3(base.x, lerpf(base.y, hips.y, 0.6), base.z), 2.0]
+		"body":
+			return [base + Vector3(0, 0.78, 0), 3.4]
 	return [base + Vector3(0, 1.12, 0), 2.3]
 
 
@@ -583,9 +594,9 @@ func _route(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F10 and player != null and OS.get_executable_path().get_file().to_upper().contains("TEST"):
 		# test sürümü: kendi kurduğumuz deneme gövdesi (kapalı -> kadın -> erkek), oyunun tüm animasyonlarıyla
 		var PB = preload("res://scripts/actors/proto_body.gd")
-		PB.mode = (PB.mode + 1) % 3
+		PB.mode = 0 if PB.mode != 0 else -1   # yeni model varsayılan; F10 eski bedenle karşılaştırma
 		player.rebuild_model()
-		Hud.banner("Deneme gövdesi", ["Kapalı", "Kadın", "Erkek"][PB.mode], Color(0.7, 0.85, 1.0))
+		Hud.banner("Model", "Eski beden" if PB.mode == 0 else "Yeni model", Color(0.7, 0.85, 1.0))
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F9 and player != null:   # görünmez yapı teşhisi (oyuncu raporu)
 		preload("res://scripts/core/inv_check.gd").run(get_tree(), player.global_position)
@@ -677,6 +688,8 @@ func _route(e: InputEvent) -> void:
 		use_item("pill")
 	elif e.is_action_pressed("pill_next"):
 		LazyFx.g("ClanMech").next_pill()
+	elif e.is_action_pressed("build_next") and not (Game.player != null and Game.player.combat != null and Game.player.combat.modes != null and Game.player.combat.modes.seal_mode):
+		preload("res://scripts/core/builds.gd").next()   # sonraki kurulum (jutsu çubuğu); savaşta da
 
 
 func _toggle_panel(open: Callable) -> void:

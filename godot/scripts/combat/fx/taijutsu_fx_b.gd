@@ -895,29 +895,68 @@ static func _pow_star(pj: PathJutsu, host: Node, p: Vector3, col: Color, s: floa
 	tw.tween_callback(mi.queue_free)
 
 
+## Hareketin tamamı (kanon: hedefin arkasında çömelir, kenetli ellerde işaret + orta parmak uzun (kaplan mührü), sonra gövde yukarı
+## yaylanırken kollar dümdüz öne-yukarı dürter). Poz her kare buradan yazılır: genel atış koreografisi başka eyleme geçilince pozu bıraktığı
+## için hedefin arkasındaki bekleme görünmüyordu. hold = çömelip bekleme süresi (vuruş anı), sonra 0.07 sn dürtüş, 0.45 sn tutuş.
+static func _sg_anim(c: Node3D, hold: float) -> void:
+	var md = c.get("model")
+	if md == null or md.get("overlay") == null:
+		return
+	var ov = md.overlay
+	var ca = c.get_node_or_null("CastAnim")   # genel atış koreografisi biter: pozu bundan sonra yalnız bu teknik yazar
+	if ca != null and ca.has_method("finish"):
+		ca.finish()
+		ca.name = "CastAnimOld"
+	var fing := [0.0, 0.0, 1.5, 1.5, 0.9]
+	var a := {"RightUpperArm": Vector3(-0.3, -0.86, 0.3), "RightLowerArm": Vector3(0.38, 0.05, 0.92), "RightHand": Vector3(0.12, 0.15, 0.98)}
+	var b := {"RightUpperArm": Vector3(-0.16, 0.22, 0.96), "RightLowerArm": Vector3(0.14, 0.3, 0.94), "RightHand": Vector3(0.02, 0.4, 0.92)}
+	var total := hold + 0.07 + 0.45
+	var put := func(tm: float):
+		if not is_instance_valid(c) or not is_instance_valid(md):
+			return
+		var u := smoothstep(hold, hold + 0.07, tm)
+		var arms := []
+		for bn in ["RightUpperArm", "RightLowerArm", "RightHand"]:
+			arms.append([bn, (a[bn] as Vector3).lerp(b[bn], u).normalized()])
+		for bn in ["RightUpperArm", "RightLowerArm", "RightHand"]:
+			var d2: Vector3 = (a[bn] as Vector3).lerp(b[bn], u).normalized()
+			arms.append([bn.replace("Right", "Left"), Vector3(-d2.x, d2.y, d2.z)])
+		ov.cast_pose = {"arms": arms, "fL": fing, "fR": fing, "spine": lerpf(10.0, 20.0, u), "neck": lerpf(-12.0, -22.0, u), "crouch": lerpf(0.85, 0.5, u)}   # dürtüşte gövde öne-yukarı uzanır (kapsüller 0.8 m ayrık: dik gövdeyle parmak hedefe yetişmiyordu)
+		ov.set_pose("cast", 1.0)
+	put.call(0.0)
+	ov.snap("cast", 1.0)   # duman dağılınca çoktan çömelmiş olsun (ağırlık yavaş açılınca bekleme ayakta geçiyordu)
+	var tw = md.create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_method(put, 0.0, total, total)
+	tw.tween_callback(func():
+		if is_instance_valid(md) and md.get("overlay") != null:
+			md.overlay.set_pose("cast", 0.0)
+			md.overlay.cast_pose = {})
+
+
 static func sennen_goroshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var tt = pj.tg(c, t, 10.0)
 	if tt == null:
 		if c is Player:
 			Hud.msg("Arkasına geçecek hedef yok", Color(1, 0.7, 0.5))
 		return
-	pj.busy(c, 0.8)
+	pj.busy(c, 1.05)
 	var host = _host(pj)
 	_poof(host, c.global_position + Vector3.UP, 0.6)
 	var away = (tt.global_position - c.global_position)
 	away.y = 0
-	c.global_position = pj.gp(tt.global_position + away.normalized() * 1.1)
+	c.global_position = pj.gp(tt.global_position + away.normalized() * 0.8)   # uzanan parmaklar hedefe değsin (1.1 m: dürtüş havada kalıyordu)
 	if c is Player:
 		c.combat.face_to(tt)
-	pj.anim(c, "crouch", 1.5)
+	pj.anim(c, "idle", 1.0)
+	_sg_anim(c, 0.45)
 	Combat.popup_text(c.global_position + Vector3.UP * 2.2, "Bin Yıllık Ölüm!!", Color(1, 0.6, 0.7))
 	_poof(host, c.global_position + Vector3.UP * 0.9, 0.45)
 	# kenetlenen parmaklara doğru toplanan ince pembe çizgiler (komik hazırlık)
 	_lines_in(host, c.global_position + Vector3.UP * 0.85 + c.face_dir() * 0.45, 6, 0.7, 0.4, Color(1, 0.8, 0.88, 0.9), 0.035)
-	pj.after(0.45, func():
+	pj.after(0.5, func():
 		if not pj.live(tt) or not pj.live(c):
 			return
-		pj.anim(c, "jab", 1.6)
 		tt.take_hit(pj.inf(c, "sennen_goroshi", 0.8, {"knock": 2.0, "launch": 14.0, "kind": "heavy"}))
 		pj.st(tt, "stun", 1.5)
 		var pp = tt.global_position + Vector3.UP * 0.9

@@ -2277,17 +2277,67 @@ static func kusanagi_kuchi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			_air_split(pj, mouth, d)
 			pj.shake(0.4)))
 	_shrink_free(head, 1.0, 0.2)
-	# kılıç 15 sn sağ elde: vuruşlar uzar ve güçlenir
-	if c is Player:
-		Buffs.add("kusanagi", 15.0, {"melee": 1.18, "reach": 1.6})
-		var ba = pj.bone_attach(c, "RightHand")
-		if ba:
-			var hb = pj.kusanagi_blade(1.15)
-			ba.add_child(hb)
-			hb.position = Vector3(0, 0.05, 0)
-			hb.rotation_degrees = Vector3(-90, 0, 0)
-			pj.free_after(15.0, ba)
-			_pop(pj, 9, pj.hand_pos(c), Vector2(0.8, 0.8), 0.1, 0.1, 0.15, {"c1": KUSA_W, "c2": KUSA_B, "nf": 1.0})
+	# kanon (Orochimaru): kılıç ele geçmez — ağızdan çıkan yılanın dişlerinde kalır ve 8 sn boyunca yakındaki düşmana kendi
+	# uzanıp saplanır (oyuncu 2026-12-12: "yılana bağlı çıksın, kendi saldırsın; şimdi elimdeki silahın üstüne biniyor")
+	pj.after(1.15, func():
+		if not pj.live(c):
+			return
+		var m0: Vector3 = Jutsu._mouth(c)
+		var h2 = pj.make_snake(m0, Color(0.55, 0.45, 0.6), 0.4, 8)
+		var b2 = pj.kusanagi_blade(1.1)
+		h2.add_child(b2)
+		b2.position = Vector3(0, -0.05, -0.3)
+		var st := {"ph": "idle", "t": 0.0, "cd": 0.35, "tgt": null, "to": m0}
+		var step := 1.0 / 30.0
+		var tick := func(_i, _k):
+			if not is_instance_valid(h2):
+				return
+			if not pj.live(c):
+				h2.queue_free()
+				return
+			var mo: Vector3 = Jutsu._mouth(c)
+			var fw: Vector3 = c.face_dir() if c.has_method("face_dir") else Vector3.FORWARD
+			var rest: Vector3 = mo + fw * 0.95 + UP * 0.05
+			st["t"] = float(st["t"]) + step
+			var ph := String(st["ph"])
+			if ph == "idle":
+				h2.global_position = h2.global_position.lerp(rest, 0.5)
+				pj.toward(h2, fw)
+				st["cd"] = float(st["cd"]) - step
+				if float(st["cd"]) <= 0.0:
+					var best = null
+					var bd := 11.0
+					for e in pj.enemies_near(c, c.global_position, 11.0):
+						var de: float = e.global_position.distance_to(c.global_position)
+						if de < bd:
+							bd = de
+							best = e
+					if best != null:
+						st["tgt"] = best
+						st["ph"] = "out"
+						st["t"] = 0.0
+						Sfx.play("whoosh", mo, 1.6, 0.5)
+			elif ph == "out":
+				var tg = st["tgt"]
+				if tg != null and is_instance_valid(tg):
+					st["to"] = tg.global_position + UP * 1.0
+				var to: Vector3 = st["to"]
+				var q := minf(1.0, float(st["t"]) / 0.16)
+				h2.global_position = rest.lerp(to, q)
+				pj.toward(h2, to - rest)
+				if q >= 1.0:
+					for h in pj.hit(c, to, 1.0, pj.inf(c, "kusanagi_kuchi", 0.5, {"knock": 3.0, "kind": "light", "pierce_guard": true, "hitstop": 0.05})):
+						_pierce_glint(pj, h.global_position + UP)
+					st["ph"] = "back"
+					st["t"] = 0.0
+			elif ph == "back":
+				var q2 := minf(1.0, float(st["t"]) / 0.22)
+				h2.global_position = (st["to"] as Vector3).lerp(rest, q2)
+				if q2 >= 1.0:
+					st["ph"] = "idle"
+					st["cd"] = 0.75
+		pj.every(8.0, step, tick, func():
+			_shrink_free(h2, 0.0, 0.2)))
 
 
 ## Uzayan kılıcın hattı: ağızdan 26 m'ye çapraz ince ışık çizgisi, hızla akar, kısa durur, söner

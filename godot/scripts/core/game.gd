@@ -17,7 +17,7 @@ var biome_img: Image
 
 var settings := {
 	"sens": 1.0, "ui_scale": 1.0, "fov": 70.0, "music": 0.5, "sfx": 0.8, "view": 1.0, "fullscreen": false, "display": "", "win_mode": "", "resolution": "",
-	"shadows": true, "outline": false, "dreamy": false, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
+	"shadows": true, "outline": false, "dreamy": false, "dark_night": false, "atmosphere_quality": 1, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
 	"vsync": true, "max_fps": 60, "frame_v": 1,   # dikey eşitleme, FPS sınırı (0: sınırsız; 2026-12-02 varsayılan 60: kart boşuna 144 çizip ısınıyordu)
 	"master": 1.0,   # ana ses düzeyi (müzik ve efektlerin üstünde)
 	"ui_vol": 1.0, "bg_mute": false,   # arayüz tık sesleri; pencere arka plandayken sessiz
@@ -1654,15 +1654,8 @@ func apply_graphics() -> void:
 		return
 	var env = world.get("env")
 	if env:
-		env.sun.shadow_enabled = bool(settings["shadows"])
-		env.sun.directional_shadow_max_distance = [80.0, 120.0, 170.0][q]
-		env.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # her kalitede 2 kademe (4 kademe gölge geçişini ikiye katlıyordu)
-		env.sun.directional_shadow_split_1 = 0.1   # 2 kademede tek sınır: dar tutulursa geri kalan alan bulanır
-		# yüksek kalitede gölge süzgeci bir kademe yukarı: orta kademe gölge içinde kumlanma (parazit) yapıyordu (~1.5-2 ms)
-		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 2 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+		env.apply_sun_shadow_profile(q, bool(settings["shadows"]))   # keskin güneş gölgesi: tek kaynak (Environment)
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)   # ev içi lamba gölgesi: düşük kademe kenarı noktalı yapıyordu
-		# güneş gölge haritası: 4096 Konoha'da ekran kartı süresinin ~üçte birini yiyordu (2048'de 43 -> 58 FPS, görüntü farkı seçilmiyor)
-		RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048][q], true)
 		if env.post:
 			env.post.visible = bool(settings["outline"])
 			# normal dokusu yalnız Forward+'ta: telefonda (Mobile / Uyumluluk) derinlik çizgili kopya; derlenemeyen gölgelendirici çiziciyi çökertiyordu

@@ -831,7 +831,9 @@ func _process(dt: float) -> void:
 			if bmm is ShaderMaterial and absf(Color(bmm.get_shader_parameter("skin_tint")).a - gate_red_k(gates)) > 0.01:
 				rm.set_skin_tint(GATE_RED, gate_red_k(gates))
 	if gates > 0 and gates < 8 and not free_modes:   # Ölüm Kapısı can emmez: bedel süre sonunda (beden kül olur)
-		p.hp -= [0.0, 1.5, 3.0, 5.5, 9.0, 13.0, 18.0, 25.0][gates] * dt * maxf(0.3, 1.0 - LazyFx.g("Stats").skill(Game.profile, "gates") * 0.8)
+		# 2026-12-13 oyuncu şikâyeti ("5. kapıda bile ölümcül"): bedel düz can/sn idi (5. kapı 9/sn) -> Güç 8-20 kapı öğrencisinde
+		# canın %3/sn'si. Şimdi azami canın yüzdesi: her güçte aynı oran; 5. kapı %0.35/sn (~4 dk'da %10'a), 7. kapı %1.2/sn (~75 sn)
+		p.hp -= p.max_hp * [0.0, 0.0006, 0.001, 0.0016, 0.0025, 0.0035, 0.006, 0.012][gates] * dt * maxf(0.3, 1.0 - LazyFx.g("Stats").skill(Game.profile, "gates") * 0.8)
 		if p.hp <= p.max_hp * 0.1:
 			gates = 0
 			Buffs.remove("gates")

@@ -1576,12 +1576,27 @@ static func burn_patch(host: Node, p: Vector3, r: float, dur: float, pal := 0.0,
 	var root = Node3D.new()
 	put(host, root, floor_at(p))
 	scorch(host, p, r * 1.15, dur + 2.0, 0.0, pal)
+	# yanan zeminin kendi ışığı (2026-12-13 kullanıcı: "yerde çıkan ateşin ışığı yok"): titreyen sıcak ışık, sönerken kısılır.
+	# Aynı anda en çok 6 yama ışıklı (çok katon arka arkaya: ışık sayısı FPS'i yemesin), gölge yok.
+	var fl: OmniLight3D = null
+	var lit := (Engine.get_main_loop() as SceneTree).get_nodes_in_group("burn_patch_light")
+	if lit.size() < 6:
+		fl = OmniLight3D.new()
+		fl.light_color = pal_col(pal, 1).lerp(pal_col(pal, 2), 0.4)   # alevin kendi paleti (mavi alev mavi ışık)
+		fl.omni_range = 3.0 + r * 1.6
+		fl.omni_attenuation = 1.4
+		fl.shadow_enabled = false
+		fl.position = Vector3.UP * 0.6
+		fl.add_to_group("burn_patch_light")
+		root.add_child(fl)
 	var n = maxi(1, int(dur / rate))
 	var tw = root.create_tween()
 	for i in n:
 		tw.tween_callback(func():
 			var k = float(i) / n
 			var dying = clampf((1.0 - k) * 1.6, 0.25, 1.0)
+			if is_instance_valid(fl):
+				fl.light_energy = (1.4 + 0.25 * r) * dying * randf_range(0.8, 1.15) * minf(1.0, k * 8.0 + 0.3)
 			for q in 2:
 				var a = randf() * TAU
 				var rr = sqrt(randf()) * r

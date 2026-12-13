@@ -619,7 +619,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if not has_meta("shoten_copy"):   # Shōten kopyası: aktarılan pay yenilenmez, bitince teknik çözülür
 		chakra = minf(max_chakra, chakra + 1.5 * (1.0 + LazyFx.g("Stats").npc_chakra_mastery(level) * 0.02) * dt)   # oyuncuyla aynı yenilenme (ustalık x0.02)
-	if has_meta("eye_drain"):   # oyuncuyla aynı kanon (Kakashi): Uchiha olmayan bedende nakil Sharingan kapanmaz, chakrayı emer (göz başına 0.5/sn)
+	if has_meta("eye_drain"):   # oyuncuyla aynı kanon (Kakashi): Uchiha olmayan bedende nakil Sharingan kapanmaz, chakrayı emer (göz başına 0.75/sn)
 		chakra = maxf(0.0, chakra - float(get_meta("eye_drain")) * dt)
 	_stam_rest += dt
 	if not (guarding and _wguard()):   # silahla blok tutarken nefes dolmaz (oyuncuyla aynı)
@@ -776,7 +776,7 @@ func _physics_process(dt: float) -> void:
 		"attack":
 			_attack(dt)
 		"cast":
-			step_move(Vector3.ZERO, dt, false)
+			step_move(_cast_wish(), dt, false)
 			if state_t > cast_release:
 				model.overlay.set_pose("seal", 0.0)
 				# oyuncuyla aynı kural: tekniğin rütbe şartının altındaki ninja mühürü bozabilir
@@ -869,12 +869,19 @@ func _think(dt: float) -> void:
 		var best = (55.0 if not (arch.get("jutsu", []) as Array).is_empty() else 40.0) if not Buffs.has("henge") else 0.0
 		var aw_d := INF
 		var aw_r: float = best
+		var my_pos: Vector3 = global_position
 		for f in (get_tree().get_nodes_in_group("fighters") if target == null else []):
+			if not is_instance_valid(f) or f == self:
+				continue
+			var d2: float = my_pos.distance_squared_to(f.global_position)
+			# Oyuncu awareness/stealth yolundan geçer; onu mesafeye göre burada eleme.
+			if f != pl and d2 >= best * best:
+				continue
 			if not Combat.hostile(self, f) or f.is_dead():
 				continue
 			if f.get("team") == "dummy":
 				continue
-			var d = global_position.distance_to(f.global_position)
+			var d: float = sqrt(d2)
 			if Combat.hidden_from(self, f):
 				continue   # gizlenme tekniği: fark edilmez
 			if f == pl and Buffs.has("henge"):
@@ -1099,6 +1106,7 @@ func _chase(dt: float) -> void:
 			jgap = nowj + cast_release + randf_range(2.5, 4.0) / (1.0 + skill * 1.5 + gap)   # usta ninja mühürü hızlı dizer: Güç 30 1.7-2.8 sn, Güç 80 1.3-2.1 sn
 			set_meta("cast_id", pick)
 			state = "cast"
+			_cast_loco = ""
 			Jutsu.jutsu_prep.emit(self, pick, cast_release)
 			state_t = 0.0
 			model.play("idle", 0.05)
@@ -1835,6 +1843,36 @@ func threat_color() -> Color:
 	if diff >= -8.0:
 		return Color(0.92, 0.78, 0.2)
 	return Color(0.55, 0.75, 0.45)
+
+
+## Hareket ederken mühür (oyuncuyla aynı eşikler, PlayerCombat._cast_move): Güç 70 yürüyerek, 120 koşarak hedefin çevresinde
+## dolaşır, 200 havadaysa hızını korur. Altında durup mühür yapar.
+var _cast_side := 1.0
+var _cast_loco := ""
+func _cast_wish() -> Vector3:
+	var lv := float(level)
+	if lv < PlayerCombat.CAST_MOVE_WALK or state_t >= cast_release:
+		return Vector3.ZERO
+	if not grounded:
+		return Vector3(velocity.x, 0, velocity.z) if lv >= PlayerCombat.CAST_MOVE_AIR else Vector3.ZERO
+	if not (target is Node3D and is_instance_valid(target)):
+		return Vector3.ZERO
+	var to: Vector3 = target.global_position - global_position
+	to.y = 0.0
+	if to.length() < 0.5:
+		return Vector3.ZERO
+	if state_t < 0.05:
+		_cast_side = 1.0 if randf() < 0.5 else -1.0
+	var sp := Player.RUN * 0.45
+	if lv >= PlayerCombat.CAST_MOVE_RUN:
+		sp = Player.RUN
+	var side := to.normalized().cross(Vector3.UP) * _cast_side
+	var w := (side + to.normalized() * (0.3 if to.length() > 9.0 else -0.2)).normalized() * sp
+	var clip := "walk" if sp < 8.0 else "run"
+	if clip != _cast_loco and model:
+		model.play(clip, 0.15, clampf(sp / 2.4, 0.7, 1.3) if clip == "walk" else 1.1)
+		_cast_loco = clip
+	return w
 
 
 func take_hit(info: Dictionary) -> void:

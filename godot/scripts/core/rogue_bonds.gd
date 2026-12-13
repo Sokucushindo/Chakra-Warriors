@@ -60,7 +60,10 @@ static func yield_to(e: Enemy) -> void:
 			e.add_to_group("fighters")
 			e.team = "enemy"
 			e.hp = 1.0
-			e.take_hit({"dmg": 99999.0, "attacker": Game.player, "kind": "heavy", "dir": Game.player.face_dir(), "melee": true})}]
+			e.sub_inv = 0.0
+			e.remove_meta("kawa_armed_until")
+			# pes edenin infazı kesin vuruştur (Kawarimi / göz okuması / yan adım almaz; 2026-12-13: "Öldür" deyince kaçak 1 canda kalıyor, Mangekyō açılmıyordu)
+			e.take_hit({"dmg": 99999.0, "attacker": Game.player, "kind": "heavy", "dir": Game.player.face_dir(), "melee": true, "sure": true})}]
 	# kaçaksan köy muhafızına teslim edemezsin (seni de yakalarlar); Bingo ödülü ise kanondaki gibi ödül toplama noktasında bozdurulur (Kakuzu)
 	if not (Orgs.is_rogue() and not e.has_meta("bingo_id")):
 		opts.append({"label": ("Ödül noktasına teslim et (Bingo ödülü)" if Orgs.is_rogue() else "Teslim et (ödül)") if e.has_meta("bingo_id") else "Muhafızlara teslim et", "cb": func():

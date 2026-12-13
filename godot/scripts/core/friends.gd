@@ -847,6 +847,8 @@ static func _romance_opts(id: String) -> Array:
 		return opts   # öldü / hapiste / kaçak; yanında konuştuğun kişi kısa "köy dışında" süresindeyse bile flört açık (eskiden tüm ♡ seçenekleri kayboluyordu)
 	if f.get("pupil", false) or int(f.get("rank", 0)) == 0:
 		return opts   # genin (çocuk) ve öğrencin: flört yok
+	if not romance_age_ok(f) and romance_of(id) in ["", "flört"]:
+		return opts   # 2026-12-13 kullanıcı: flört / evlilik iki taraf da 18 ve üstüyken; oyuncu 18 olunca kendiliğinden açılır
 	# niyet en baştan seçilir: flört (başkasıyla evlenmez, hemen flört aşaması) ya da sadece arkadaş
 	var wed = (f.get("family", []) as Array).any(func(m): return String(m["rel"]) in ["Karısı", "Kocası"])
 	if romance_of(id) == "" and not wed and String(f.get("intent", "")) == "":
@@ -968,7 +970,7 @@ static func _romance_opts(id: String) -> Array:
 
 static func _flirt_stage(id: String) -> void:
 	var f: Dictionary = all()[id]
-	if romance_of(id) == "" and int(f.get("love", 0)) >= 30:
+	if romance_of(id) == "" and int(f.get("love", 0)) >= 30 and romance_age_ok(f):
 		f["romance"] = "flört"
 		log_event(f, "Aranızda bir şeyler başladı")
 		Hud.banner("FLÖRT", "%s ile aranızda bir şeyler başlıyor..." % f["name"], Color(1, 0.65, 0.8))
@@ -1088,6 +1090,16 @@ static func _family(clan: String, female: bool, rank: int) -> Array:
 static func _rank_of(v: Node, age: String) -> int:
 	if age == "teen":
 		return 0
+	# 2026-12-13 Discord: bazıları yanlış rütbeyle tanışıyordu (tüm görünüm yazılarında "jonin" / "chunin" aranıyordu; set adları
+	# karışıyordu). Önce kişinin kendi kıyafet arketipi ve ad etiketi ("Iwa Jōnin") — bunlar ne diyorsa o
+	var arch := String(v.get("oarch")) if v.get("oarch") != null else ""
+	var disp := String(v.get("display")) if v.get("display") != null else ""
+	if arch == "jonin" or disp.ends_with("Jōnin") or _is_anbu(v):
+		return 2
+	if arch == "chunin" or disp.ends_with("Chūnin") or disp.ends_with("Chunin"):
+		return 1
+	if arch == "genin":
+		return 0
 	var worn = String(v.get("oarch")) if v.get("oarch") != null else ""
 	for val in (v.look as Dictionary).values():
 		if val is String:
@@ -1142,9 +1154,16 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 	var lk: Dictionary = v.look.duplicate()
 	lk.erase("age")
 	# köydeki itibarın ilk bakışı belirler (kötü şöhretliysen soğuk başlar)
-	var rep = int(pr().get("rep", {}).get(Progress.home(), 0))
+	# 2026-12-13 Discord: başka köyün ninjası "senin köyünden" yazılıyordu (köy hep oyuncunun köyüydü). Kişinin köyü: alın
+	# bandındaki köy, yoksa tanışılan yer, o da yoksa oyuncunun köyü
+	var vil := String(v.look.get("village", "")) if v.look.get("village") is String else ""
+	if vil == "" or Game.village(vil).is_empty():
+		vil = LazyFx.g("VillageFall").vid_at(v.global_position, 1.3)
+	if vil == "":
+		vil = Progress.home()
+	var rep = int(pr().get("rep", {}).get(vil, 0))
 	var start = clampi(rep / 10, -25, 20)
-	fs[id] = {"name": given, "role": v.role, "ninja": true, "look": _ser(lk), "bond": start, "village": Progress.home(), "party": false,
+	fs[id] = {"name": given, "role": v.role, "ninja": true, "look": _ser(lk), "bond": start, "village": vil, "party": false,
 		"last_talk": Time.get_unix_time_from_system(), "element": ELS.pick_random(), "clan": clan, "eye": eye, "rank": rank,
 		"family": _family(clan, female, rank), "status": "", "log": [], "news": "", "anbu": is_anbu,
 		"title": ("%s klanı" % ClanWorld.clan_name(clan)) if clan != "" else "%s ninjası" % String(Game.village(Progress.home()).get("name", "Köy"))}
@@ -2279,6 +2298,12 @@ static func on_mission_done(rank: String) -> void:
 
 
 ## Seninle flört/sevgili aşamasında olan başkasıyla evlenmez (diğerleri normal evlenir)
+## flört / sevgili / evlilik yaşı: oyuncu da karşı taraf da 18 ve üstü
+const ROMANCE_AGE := 18.0
+static func romance_age_ok(f: Dictionary) -> bool:
+	return Aging.player_years() >= ROMANCE_AGE and Aging.person_years(f) >= ROMANCE_AGE
+
+
 static func likes_you(f: Dictionary) -> bool:
 	return String(f.get("romance", "")) != ""
 

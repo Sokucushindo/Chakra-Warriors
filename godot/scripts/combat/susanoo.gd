@@ -55,9 +55,11 @@ static func max_tier(pr: Dictionary) -> int:
 	if not (kr in [4, 5, 6] and kl in [4, 5, 6] and (kr in [4, 5] or kl in [4, 5])):
 		return 0
 	# Ebedi Mangekyō (+ Rinnegan): tam beden (Zırhlı Savaşçı / Mükemmel Susanoo) hemen açık; Mangekyō ustalıkla en fazla İnsansı'ya çıkar
-	if kr in [5, 6] and kl in [5, 6]:
-		return 5
 	var m = float(config(pr).get("mastery", 0.0))
+	if kr in [5, 6] and kl in [5, 6]:
+		# Ebedi Mangekyō: tam beden (Zırhlı Savaşçı) hemen açık, Mükemmel Susanoo yine ustalıkla gelir ama yarı sürede
+		# (oyuncu 2026-12-12: "İskelet kademesindeydim, nakil Ebedi Mangekyō ile anında Mükemmel oldu")
+		return 5 if m >= MASTERY_STEPS[5] * 0.5 else 4
 	var cap = 3
 	var t = 1
 	for i in range(2, 6):

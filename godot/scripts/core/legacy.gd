@@ -960,6 +960,9 @@ static func inherit(fid: String) -> String:
 	p["soy"] = ""
 	p["blood_clans"] = (cf.get("blood", [nclan]) as Array).duplicate()   # yarı Senju çocuk: Senju kanı sayılır
 	p["elements"] = [String(cf.get("element", "katon"))]
+	for kge in cf.get("kg_els", []):   # kanla gelen kekkei genkai doğası
+		if not String(kge) in p["elements"]:
+			p["elements"].append(String(kge))
 	p["element_known"] = true
 	p["rank"] = clampi(int(cf.get("rank", 0)), 0, 3)
 	p["missions_done"] = {"D": 0, "C": 0, "B": 0, "A": 0, "S": 0}
@@ -970,7 +973,8 @@ static func inherit(fid: String) -> String:
 	p["look"] = lk
 	# --- ustalık: bir kısmı miras, çocuğun kendi emeğinden az değil
 	var m: Dictionary = p.get("mastery", {})
-	var floor_v = _avg_for(float(cf.get("pupil_lv", 6.0)))
+	# 2026-12-12 oyuncu: "çocuk sıfırdan başlamasın, ~50 güç": taban = çocuğun kendi emeği ya da 50 güç (ebeveyn daha zayıfsa onun gücü)
+	var floor_v = _avg_for(maxf(float(cf.get("pupil_lv", 6.0)), minf(50.0, float(old_power))))
 	for k in Mastery.KEYS:
 		var nv = float(m.get(k, 0.0)) * KEEP
 		if k in ["ninjutsu", "taijutsu", "chakra", "dayaniklilik"]:
@@ -1008,7 +1012,9 @@ static func inherit(fid: String) -> String:
 	for jid in p.get("learned", []):
 		var j: Dictionary = Data.jutsu.get(jid, {})
 		var lp = String(j.get("learn", ""))
-		if lp.begins_with("eye:") or lp.begins_with("path:") or lp.begins_with("sage") or lp.begins_with("kg:"):
+		if lp.begins_with("kg:") and lp.substr(3) in p["elements"]:
+			pass   # kanla geçen kekkei genkai: o doğanın teknikleri çocukta da kalır
+		elif lp.begins_with("eye:") or lp.begins_with("path:") or lp.begins_with("sage") or lp.begins_with("kg:"):
 			continue
 		var jc = String(j.get("clan", ""))
 		if lp.begins_with("clan") and jc != "" and jc != String(p["clan"]) and lp != "clan:" + String(p["clan"]):

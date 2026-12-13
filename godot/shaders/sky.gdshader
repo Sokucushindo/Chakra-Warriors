@@ -5,6 +5,11 @@ uniform vec3 zenith : source_color = vec3(0.24, 0.52, 0.92);
 uniform vec3 horizon : source_color = vec3(0.70, 0.84, 0.97);
 uniform vec3 sun_tint : source_color = vec3(1.0, 0.95, 0.85);
 uniform float night = 0.0;
+uniform float cinematic_day : hint_range(0.0, 1.0) = 0.0;
+uniform float golden_hour : hint_range(0.0, 1.0) = 0.0;
+uniform float dark_night : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 solar_dir = vec3(0.0, 0.6, 0.8);
+uniform vec3 lunar_dir = vec3(0.0, 0.6, -0.8);
 uniform float clouds = 0.55;
 uniform float overcast = 0.0;
 
@@ -35,12 +40,23 @@ void sky() {
 	vec3 d = EYEDIR;
 	float y = max(d.y, -0.1);
 	vec3 col = mix(horizon, zenith, pow(clamp(y, 0.0, 1.0), 0.5));
-	col = mix(col, horizon * 0.85, smoothstep(0.0, -0.1, d.y));
-	vec3 sd = LIGHT0_DIRECTION;
+	col = mix(col, horizon * 0.85, (1.0 - smoothstep(-0.1, 0.0, d.y)));
+	vec3 sd = normalize(solar_dir);
+	vec3 md = normalize(lunar_dir);
 	float s = max(dot(d, sd), 0.0);
-	col += sun_tint * (pow(s, 1200.0) * 8.0 + pow(s, 14.0) * 0.28) * (1.0 - night);
-	float m = max(dot(d, -sd), 0.0);
-	col += vec3(0.9, 0.95, 1.0) * (pow(m, 2500.0) * 6.0 + pow(m, 30.0) * 0.12) * night;
+	// Ufukta ince Rayleigh/Mie benzeri renk tabakası; yalnız mevcut gök geçişinde. Yeni tam ekran pass yok, geceye katkı yok.
+	if (cinematic_day > 0.001 && d.y > -0.05) {
+		float horizon_band = exp(-max(d.y, 0.0) * 8.0);
+		float forward_glow = pow(s, 7.0);
+		vec3 sky_haze = mix(horizon, vec3(0.98, 0.63, 0.35), golden_hour * 0.55);
+		col = mix(col, sky_haze, horizon_band * cinematic_day * 0.18 * (1.0 - overcast * 0.5));
+		col += sun_tint * forward_glow * cinematic_day * (0.035 + golden_hour * 0.13) * (1.0 - overcast * 0.7);
+	}
+	float sun_vis = smoothstep(-0.025, 0.035, sd.y) * (1.0 - night);
+	col += sun_tint * (pow(s, 1200.0) * 8.0 + pow(s, 14.0) * 0.28) * sun_vis;
+	float m = max(dot(d, md), 0.0);
+	float moon_vis = smoothstep(-0.025, 0.035, md.y) * night * (1.0 - overcast * 0.8);
+	col += vec3(0.82, 0.90, 1.0) * (pow(m, 2500.0) * 3.0 + pow(m, 30.0) * 0.065) * moon_vis;
 	if (night > 0.01 && d.y > -0.02) {
 		// yıldızlar: 3B hücrelerde rastgele konumlu noktalar (düzlem ızgarası sıra sıra diziyordu)
 		float stars = 0.0;
@@ -86,5 +102,6 @@ void sky() {
 		col = mix(col, cc, dens * smoothstep(0.0, 0.12, d.y) * 0.97 * (1.0 - night * 0.75 * (1.0 - overcast)));   // gece bulut saydam: yıldızlar görünsün
 		col = mix(col, vec3(dot(col, vec3(0.33))) * 0.8, overcast * 0.6);
 	}
-	COLOR = col;
+	// Göğü ve gökten gelen yansıma/ortam katkısını karart; sahnedeki lokal ışıklara dokunma.
+	COLOR = col * mix(1.0, 0.3, dark_night);
 }

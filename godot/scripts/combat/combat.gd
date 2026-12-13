@@ -494,7 +494,8 @@ func capsule_hit(point: Vector3, f: Node3D, extra: float) -> bool:
 	var h: float = f.height
 	var y = clampf(point.y, base.y + f.radius, base.y + h - f.radius)
 	var c = Vector3(base.x, y, base.z)
-	return point.distance_to(c) <= f.radius + extra
+	var reach: float = f.radius + extra
+	return reach >= 0.0 and point.distance_squared_to(c) <= reach * reach
 
 
 ## Yere devirme kuralı (oyuncu + NPC ortak): yalnız tekniği gerçekten havaya kaldıran (launch >= 3) ya da çok sert iten
@@ -1076,6 +1077,10 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 			var fp0: Vector3 = f.global_position
 			if absf(fp0.x - center.x) > reach0 or absf(fp0.z - center.z) > reach0:
 				continue
+		# Mevcut fizik hurtbox sorgusu kesin olarak dışarıda bıraktıysa
+		# pahalı takım/düşmanlık ve dar faz sorgusuna girme.
+		if f.has_meta("_hurt") and not hq.has(f):
+			continue
 		if f in exclude or not hostile(attacker, f) or f.is_dead():
 			continue
 		if body_hit(hq, center, f, radius):
@@ -1178,7 +1183,7 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 			if is_instance_valid(n) and not n.dead and (n.global_position - origin).length() < reach + 1.0:
 				provoke(n)
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if f in exclude or not hostile(attacker, f) or f.is_dead():
+		if not is_instance_valid(f) or f == attacker or f in exclude:
 			continue
 		var v: Vector3 = f.global_position - origin
 		var fr: float = f.radius if "radius" in f else 0.5
@@ -1191,6 +1196,8 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 		if dh > reach + fr:
 			continue
 		if dir != Vector3.ZERO and dh > fr + reach * 0.15 and vh.normalized().dot(dir) < cmin:
+			continue
+		if not hostile(attacker, f) or f.is_dead():
 			continue
 		var inf = info.duplicate()
 		inf["attacker"] = attacker
@@ -1205,13 +1212,18 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 
 func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0) -> Node3D:
 	var best: Node3D = null
-	var bd = max_d
+	if max_d < 0.0:
+		return null
+	var bd2: float = max_d * max_d
+	var origin: Vector3 = from.global_position
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if not hostile(from, f) or f.is_dead():
+		if not is_instance_valid(f) or f == from:
 			continue
-		var v: Vector3 = f.global_position - from.global_position
-		var d = v.length()
-		if d > bd:
+		var v: Vector3 = f.global_position - origin
+		var d2: float = v.length_squared()
+		if d2 > bd2:
+			continue
+		if not hostile(from, f) or f.is_dead():
 			continue
 		if get_tree().has_group("kemuri_bulut") and load("res://scripts/combat/fx/kemuridama_fx.gd").veiled(from, f):
 			continue
@@ -1219,7 +1231,7 @@ func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0
 			var vf = Vector3(v.x, 0, v.z).normalized()
 			if vf.dot(dir) < cone:
 				continue
-		bd = d
+		bd2 = d2
 		best = f
 	return best
 

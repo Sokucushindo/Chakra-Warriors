@@ -84,6 +84,10 @@ g_night={
 "type": "float",
 "value": 0.0
 }
+g_dark_night={
+"type": "float",
+"value": 0.0
+}
 g_shade={
 "type": "float",
 "value": 1.0

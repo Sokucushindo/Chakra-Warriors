@@ -1370,6 +1370,7 @@ func _begin_step() -> void:
 				var vp: Enemy = _spawn_boss(s["vip"], String(s["enemy"]), open_ground(c + Vector3(1.5, 0, -2.0), 6.0))
 				vp.blind_t = 1e9
 				vp.set_meta("q", _key())
+				vp.set_meta("silent_kill", true)
 				step_nodes.append(vp)
 				gs.append(vp)
 				var vcone = _cone_mesh()

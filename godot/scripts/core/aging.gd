@@ -4,7 +4,6 @@ class_name Aging
 ## Güce ya da ölüme etkisi YOK (yalnız görünüş).
 
 const YEAR := 2400.0   # sn / yıl (oyunda 2 gün): 450'de karakter günde ~2.7 yaş büyüyordu (kullanıcı: çok hızlı yaşlanıyor)
-const RANK_MIN := [0.0, 12.0, 16.0, 20.0, 20.0]     # rütbe atlayınca en az bu yaş
 const RANK_START := [8.0, 12.0, 16.0, 22.0, 26.0]   # yaşı bilinmeyen eski kayıt
 const GREY := Color(0.7, 0.7, 0.72)
 const WHITE := Color(0.94, 0.94, 0.95)
@@ -70,12 +69,8 @@ static func player_years() -> float:
 		set_years(pr, float(RANK_START[rk]))
 	var y = years(pr)
 	var b0 = float(pr.get("born_t", 0.0))
-	if y < float(RANK_MIN[rk]):   # rütbe atladı: en az o rütbenin yaşı
-		y = float(RANK_MIN[rk])
-		set_years(pr, y)
-	if rk == 0 and y > 11.9:      # Akademi öğrencisi mezun olana dek çocuk
-		y = 11.9
-		set_years(pr, y)
+	# 2026-12-11 kullanıcı: rütbe atlayınca yaş sıçraması / akademide yaşın donması yok — kanonda Itachi 7'de mezun, 10'da chūnin,
+	# 13'te ANBU; karakter yalnız oyun saatiyle doğal büyür (RANK_MIN artık kullanılmıyor)
 	var shift = b0 - float(pr.get("born_t", 0.0))
 	if absf(shift) > 0.01:
 		_kin_shift(shift)   # senin yaşın sıçradı / durdu: aile aynı farkla kayar (ağabey senden küçük kalmasın)
@@ -186,6 +181,7 @@ static func tick(dt: float) -> void:
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl) or pl.get("model") == null or _shown.is_empty():
 		return
+	preload("res://scripts/core/vessel.gd").tick(pl)   # Fushi Tensei: beden reddi
 	var y = player_years()
 	if y >= lifespan() - 3.0:
 		LazyFx.g("Legacy").old_age(y, lifespan())

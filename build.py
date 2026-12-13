@@ -47,7 +47,12 @@ def _el_key():
     files += ['loft.gd', 'mb.gd']
     acc = ''.join(f + hashlib.md5(open(os.path.join(d, f), 'rb').read()).hexdigest() for f in files if os.path.exists(os.path.join(d, f)))
     return hashlib.md5(acc.encode('utf-8')).hexdigest()[:12]
-json.dump({'build': mode, 'version': version, 'world': _world_key(), 'el': _el_key()}, open(build_json, 'w'))
+def _pb_key():
+    # yeni model (proto beden) saç / kıyafet disk önbelleği anahtarı: beden + saç kodunun içerik özeti
+    d = os.path.join(PROJ, 'scripts', 'actors')
+    acc = ''.join(hashlib.md5(open(os.path.join(d, f), 'rb').read()).hexdigest() for f in ['proto_body.gd', 'anime_hair.gd'])
+    return hashlib.md5(acc.encode('utf-8')).hexdigest()[:12]
+json.dump({'build': mode, 'version': version, 'world': _world_key(), 'el': _el_key(), 'pb': _pb_key()}, open(build_json, 'w'))
 
 # Başlangıç köylerini pakete hazır koy: oyuncunun ilk açılışı ~20 sn kısalır (village_bake.gd try_load res://data/bake yedeği).
 # Önbellek bu dünya anahtarıyla yoksa oyun bir kez gizli masaüstünde kurulup köyler pişirilir (tests/test_bake_villages.gd).
@@ -90,7 +95,7 @@ if mode != 'test':
 
 # Elle yapılmış kıyafetler pakete pişmiş girer (2026-12-02 kullanıcı: "boyut önemli değil, performans"): oyunda set kurulumu
 # (set başına 200-750 ms donma) hiç olmaz. Kıyafet kodu değişmediyse (_el_key aynı) eski pişirim kullanılır.
-_elk = _el_key()
+_elk = _el_key() + _pb_key()   # yeni model (saç + kıyafet) pişirimi de aynı koşuda: beden / saç kodu değişince de yenilenir
 _eld = os.path.join(PROJ, 'data', 'el')
 _elstamp = os.path.join(_eld, 'key.txt')
 if not (os.path.exists(_elstamp) and open(_elstamp).read().strip() == _elk):
@@ -98,12 +103,21 @@ if not (os.path.exists(_elstamp) and open(_elstamp).read().strip() == _elk):
     _pj2 = open(os.path.join(PROJ, 'project.godot'), encoding='utf8').read()
     _cu2 = re.search(r'custom_user_dir_name="([^"]+)"', _pj2)
     _src = os.path.join(os.environ.get('APPDATA', ''), *(_cu2.group(1).split('/') if _cu2 else ['Godot', 'app_userdata', 'Shinobi Yolu']), 'el_prebake')
+    _psrc = os.path.join(os.path.dirname(_src), 'pb_prebake')
     shutil.rmtree(_src, ignore_errors=True)
+    shutil.rmtree(_psrc, ignore_errors=True)
     _env2 = dict(os.environ)
     _env2['EL_PREBAKE'] = '1'
-    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'hd.py'), '1500', os.path.join(ROOT, '_tmp', 'el_prebake.txt'), '--log-file',
-                    os.path.join(ROOT, '_tmp', 'el_prebake.log'), '--path', PROJ, '--resolution', '1280x720', '--',
-                    '--test=res://tests/el_prebake.gd'], cwd=PROJ, env=_env2)
+    # parça parça (her açılış 200 kurulum, bellek her açılışta sıfırlanır; tek açılış 10 GB'a çıkıp derlemeyi öldürüyordu)
+    for _try in range(20):
+        if os.path.exists(os.path.join(_src, 'done.txt')):
+            break
+        subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'hd.py'), '900', os.path.join(ROOT, '_tmp', 'el_prebake.txt'), '--log-file',
+                        os.path.join(ROOT, '_tmp', 'el_prebake.log'), '--path', PROJ, '--resolution', '1280x720', '--',
+                        '--test=res://tests/el_prebake.gd'], cwd=PROJ, env=_env2)
+        print('  pişirme: %s' % (open(os.path.join(_src, 'progress.txt')).read() if os.path.exists(os.path.join(_src, 'progress.txt')) else '?'), flush=True)
+    if not os.path.exists(os.path.join(_src, 'done.txt')):
+        print('UYARI: kıyafet / saç pişirmesi bitmedi, eksik kalanlar oyunda ilk görüşte kurulur')
     shutil.rmtree(_eld, ignore_errors=True)
     os.makedirs(_eld, exist_ok=True)
     _n = 0
@@ -111,9 +125,17 @@ if not (os.path.exists(_elstamp) and open(_elstamp).read().strip() == _elk):
         if f.endswith('.res'):
             shutil.copy(os.path.join(_src, f), _eld)
             _n += 1
-    if _n > 0:
+    _pbd = os.path.join(PROJ, 'data', 'pbhair')
+    shutil.rmtree(_pbd, ignore_errors=True)
+    os.makedirs(_pbd, exist_ok=True)
+    _np = 0
+    for f in (os.listdir(_psrc) if os.path.isdir(_psrc) else []):
+        if f.endswith('.res'):
+            shutil.copy(os.path.join(_psrc, f), _pbd)
+            _np += 1
+    if _n > 0 and os.path.exists(os.path.join(_src, 'done.txt')):
         open(_elstamp, 'w').write(_elk)
-    print('Kıyafet pişirimi pakete: %d set' % _n)
+    print('Kıyafet pişirimi pakete: %d set, yeni model saç / kıyafet %d dosya' % (_n, _np))
 
 name = {'test': 'ShinobiYolu_TEST', 'arena': 'ShinobiYolu_ARENA'}.get(mode, 'ChakraWarriors')
 out_dir = os.path.join(ROOT, {'test': 'Test', 'arena': 'Arena'}.get(mode, 'Oyun'))

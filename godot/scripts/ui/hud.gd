@@ -226,6 +226,8 @@ func _refresh_portrait() -> void:
 	for kk in ["years", "fat", "mus"]:
 		if kl.has(kk):
 			kl[kk] = snappedf(float(kl[kk]), 0.5 if kk == "years" else 0.1)
+	if pl.get("model") != null and is_instance_valid(pl.model):
+		kl["_eyes_now"] = str(pl.model.get("_eye_kinds"))   # göz açılıp kapanınca portre yenilenir
 	var key = str(kl).md5_text()
 	if key == _portrait_key:
 		return

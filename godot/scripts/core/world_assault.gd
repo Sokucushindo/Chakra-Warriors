@@ -181,6 +181,13 @@ static func tick(dt: float) -> void:
 			return   # oyuncu o köyde bir işin ortasında: saldıran iş bitene dek kapıya dayanmaz (görev sırasında olay yok)
 		_live(p, pl)
 	else:
+		# saldıran o anda oyuncunun yanında, köyden uzakta sahnedeyse (oyuncu onu kovalıyor / dövüşüyor) aynı anda köyü yıkamaz:
+		# kişi gerçek yerindedir, saldırı ertelenir (oyuncu 2026-12-12: "lideri Konoha'dan uzakta kovalarken Konoha'yı ekran dışında yok etti")
+		var w = WorldPeople._active.get(String(pl["who"]))
+		var body = w.get_ref() if w != null else null
+		if body != null and is_instance_valid(body) and not body.is_dead():
+			pl["at"] = Aging.clock() + 60.0
+			return
 		_abstract(p, pl, 1.0, {})
 	D()["plan"] = {}
 

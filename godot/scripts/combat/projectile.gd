@@ -63,11 +63,15 @@ func _physics_process(dt: float) -> void:
 	var reach = step.length() + radius
 	var cands: Array = []
 	for f in get_tree().get_nodes_in_group("fighters"):
+		if not is_instance_valid(f) or f == shooter:
+			continue
 		if not f.has_method("hit_test"):
 			var fh = f.get("height")
 			var fr = f.get("radius")
-			if fh != null and fr != null and from.distance_to(f.global_position) > reach + float(fh) + float(fr):
-				continue
+			if fh != null and fr != null:
+				var limit: float = reach + float(fh) + float(fr)
+				if limit < 0.0 or from.distance_squared_to(f.global_position) > limit * limit:
+					continue
 		if f in hit_list or not Combat.hostile(shooter, f) or f.is_dead():
 			continue
 		cands.append(f)

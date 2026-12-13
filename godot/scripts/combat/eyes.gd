@@ -166,7 +166,7 @@ func _transplant_mult() -> float:
 	for s in ["sag", "sol"]:
 		var e = eye(s)
 		if e != null and e.get("origin", "dogustan") == "nakil":
-			m += 0.75
+			m += 1.1   # 2026-12-13 kullanıcı: sonradan edinilen göz biraz daha çok chakra yesin (0.75 -> 1.1)
 	return m
 
 
@@ -1100,7 +1100,7 @@ func _process(dt: float) -> void:
 			if ee != null and _raw_kind(sd) in [1, 4, 5]:
 				open_n += 1
 		if open_n > 0 and p.chakra > 0.0:
-			p.chakra = maxf(0.0, p.chakra - 0.5 * open_n * dt)
+			p.chakra = maxf(0.0, p.chakra - 0.75 * open_n * dt)
 	if _raw_kind("sag") == 6 or _raw_kind("sol") == 6:
 		LazyFx.g("SixPaths").ensure()   # Pein Rikudō: ceset alma + sahadaki bedenlerin yönetimi
 	# göz çalma: yakında gözleri alınmamış düşmüş dōjutsu sahibi
@@ -1521,7 +1521,7 @@ func _blind_tick(dt: float) -> void:
 	var b = blind() if (_raw_kind("sag") == 4 or _raw_kind("sol") == 4) else 0.0
 	if absf(b - _blind_vis) > 0.01 and Game.world and Game.world.env.get("post_mat"):
 		_blind_vis = b
-		Game.world.env.post_mat.set_shader_parameter("vignette", 0.55 + b * 2.5)
+		Game.world.env.post_mat.set_shader_parameter("vignette", 0.55 + b * 2.5 + smoothstep(0.85, 1.0, b) * 40.0)   # tam körlükte ekran kararır, ortada dar bulanık bir tünel kalır (oyuncu 2026-12-12: "kör deniyor ama siyah ekran yok")
 
 
 # ------------------------------------------------------------------ İzanagi bedeli (yasak Uchiha tekniği)

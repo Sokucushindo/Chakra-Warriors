@@ -444,19 +444,22 @@ static func _suna(k, ve: Color, jonin: bool) -> void:
 	var cc := Vector3(0.0, C, 0.0)
 	var zc: float = (ch.y + ch.z) * 0.5
 	var wing_x: float = UA + (0.235 if jonin else 0.2)
+	var proto: bool = SE.tag != ""   # yeni beden kollar aşağıda bağlı: kanat yatay şapka kenarı gibi kalıyordu -> omuzdan aşağı eğik (ref Baki / Kankurō)
+	if proto:
+		wing_x = UA + (0.19 if jonin else 0.165)
 	for sd in ["Left", "Right"]:
 		var sg := 1.0 if sd == "Left" else -1.0
 		var e: Dictionary = L[sd]
 		_shin_tape(k, e["le"], e["pf"], float(e["le"]["kn"]) + 0.2, 13, san if not jonin else san.darkened(0.14))
 		var S: Vector3 = k.m._bp(sd + "UpperArm")
-		var y_tip: float = S.y + 0.03
+		var y_tip: float = S.y + (-0.035 if proto else 0.03)
 		var surf := func(u, v) -> Vector3:
 			var uu := float(u)
 			var q := float(v) * 2.0 - 1.0
 			var hw := 0.128 * pow(maxf(0.0, 1.0 - pow(uu, 2.5)), 0.72) + 0.0015
 			var y: float = lerpf(N + 0.004, y_tip, pow(uu, 1.15)) - 0.03 * q * q * (1.0 - uu * 0.65)
 			return Vector3(sg * lerpf(nk.x + 0.02, wing_x, uu), y, zc + 0.012 + 0.018 * uu + q * hw)
-		var sk: Callable = _ssk(k, sd, ch.x * 0.75, UA + 0.14, 0.32)
+		var sk: Callable = _ssk(k, sd, ch.x * 0.75, UA + 0.14, 0.06 if proto else 0.32)   # yeni bedende kol savrulunca kanat kalkıp yüzü kapatıyordu
 		_slab(k, surf, 22, 10, 0.013, 0.012, ve.lightened(0.04), cc + Vector3(0, -0.15, 0), sk, func(u, v):
 			var d2: float = absf(float(v) - 0.5)
 			return ve.lightened(0.09).darkened(0.3 if d2 > 0.42 else 0.0) if float(u) > 0.12 else ve)

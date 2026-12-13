@@ -884,6 +884,7 @@ static func _slot_delete_ask(main: Node, new_game: bool, slot: int, who: String)
 
 # ================================================================== karakter yaratma
 static var _ctab := "kimlik"
+static var _cvsec := "Hazır Takımlar"   # VRoid yaratıcısında açık bölüm
 static var _cfocus := ""   # yaratıcıda en son değiştirilen ayar (kamera o bölgeye yaklaşır: göz, kaş, ağız, saç, gövde...)
 
 
@@ -1118,18 +1119,20 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 				for e in need:
 					parts.append((LazyFx.g("Lang").t("%s (1 teknik)") % LazyFx.g("Lang").t(el_names[e])) if int(need[e]) == 1 else (LazyFx.g("Lang").t("%s (%d teknik)") % [LazyFx.g("Lang").t(el_names[e]), need[e]]))
 				note.call(ec, LazyFx.g("Lang").t("⚠ Bu doğayla bazı klan teknikleri kilitli kalır: ") + ", ".join(parts) + LazyFx.g("Lang").t(". O doğayı ikinci doğa olarak alınca açılır."), Color(1, 0.7, 0.4))
+		"gorunum" when CharacterModel.VROID_ON:
+			_creator_vroid(state, card, carousel, swatches, on_change, redraw)
 		"gorunum":
 			var hks = CharacterModel.hair_styles_for(String(state["gender"]))
 			if not hks.has(state["hair_style"]):
 				state["hair_style"] = hks[0]
 			carousel.call("Saç Stili", "hair_style", hks, hks.map(func(h): return CharacterModel.HAIR_STYLES[h]))
 			# yüz: hazır yüz + yüz hatları (çene, yanak, göz biçimi, kaş)
-			var fbn = (CharacterModel.FACE_DONORS_F if String(state["gender"]) == "f" else CharacterModel.FACE_DONORS_M).size()
+			var fbn = (CharacterModel.FACE_DONORS_F if String(state["gender"]) == "f" else CharacterModel.FACE_DONORS_M).size() if preload("res://scripts/actors/proto_body.gd").mode == 0 else preload("res://scripts/actors/proto_body.gd").FACE_TYPES.size()   # yeni model: anime yüz tipleri
 			state["face_base"] = clampi(int(state.get("face_base", 0)), 0, fbn - 1)
 			carousel.call("Yüz", "face_base", range(fbn), range(fbn).map(func(i): return "Yüz %d" % (i + 1)))
-			var eans: Array = CharacterModel.eye_art_names()
+			var eans: Array = CharacterModel.eye_art_names(String(state["gender"]))   # cinse göre göz takımı
 			if not eans.has(state.get("eye_art")):
-				state["eye_art"] = "Kirpikli" if String(state["gender"]) == "f" else "Yuvarlak"
+				state["eye_art"] = eans[0]
 			carousel.call("Göz", "eye_art", eans, eans)
 			for fr in [["Yüz Şekli", "face_head", CharacterModel.FACE_HEADS, "Sade"], ["Göz Ayarı", "face_eye", CharacterModel.FACE_EYES, "Sade"], ["İris", "face_iris", CharacterModel.FACE_IRIS, "Normal"],
 					["Kaş", "face_brow", CharacterModel.FACE_BROWS, "Sade"], ["Ağız", "face_mouth", CharacterModel.FACE_MOUTHS, "Normal"]]:
@@ -1137,6 +1140,16 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 				if not fks.has(state.get(fr[1])):
 					state[fr[1]] = fr[3]
 				carousel.call(fr[0], fr[1], fks, fks)
+			if preload("res://scripts/actors/proto_body.gd").mode != 0:   # yeni model: ağız tipi + yüz kaydırıcıları (◀ ▶ adım adım)
+				var mts: Array = range(10)
+				if not mts.has(state.get("mouth_art")):
+					state["mouth_art"] = 0
+				carousel.call("Ağız Tipi", "mouth_art", mts, mts.map(func(i): return "Ağız %d" % (i + 1)))
+				var sv: Array = range(-5, 6)
+				for sl in preload("res://scripts/actors/proto_body.gd").CREATOR_SLIDERS:
+					if not sv.has(state.get(sl[1])):
+						state[sl[1]] = 0
+					carousel.call(sl[0], sl[1], sv, sv.map(func(i): return ("+%d" % i) if i > 0 else str(i)))
 			swatches.call("Saç Rengi", "hair", [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.18, 0.12, 0.1), Color(0.95, 0.8, 0.25), Color(0.98, 0.92, 0.6), Color(0.75, 0.25, 0.15),
 				Color(0.95, 0.4, 0.15), Color(0.9, 0.9, 0.92), Color(0.6, 0.6, 0.65), Color(0.2, 0.3, 0.6), Color(0.15, 0.18, 0.35), Color(0.9, 0.55, 0.7), Color(0.55, 0.3, 0.6), Color(0.25, 0.45, 0.25)])
 			if state["clan"] == "hoshigaki":
@@ -1158,7 +1171,7 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 				var pck: Array = CharacterModel.FACE_PAINT_COLORS.keys()
 				carousel.call("Boya Rengi", "face_paint_col_name", pck, pck)
 			if not state["clan"] in ["uchiha", "hyuga", "aburame"]:
-				swatches.call("Göz Rengi", "eye", [Color(0.25, 0.45, 0.8), Color(0.3, 0.2, 0.12), Color(0.25, 0.55, 0.3), Color(0.1, 0.1, 0.1), Color(0.6, 0.4, 0.15), Color(0.55, 0.55, 0.6), Color(0.6, 0.25, 0.55)])
+				swatches.call("Göz Rengi", "eye", CharacterModel.EYE_COLORS.values())
 		"kiyafet":
 			# kıyafet artık set olarak giyilir (parçalar iç içe geçmesin)
 			var ss = LazyFx.g("Gear").start_sets(String(state.get("gender", "m")), String(state.get("clan", "")))
@@ -1541,11 +1554,184 @@ static func _arrow_btn(text: String, cb: Callable) -> Button:
 
 
 ## Rastgele görünüm (köy/klan/doğa korunur)
+## VRoid yaratıcısı (2026-12-13): VRoid Studio'nun yüz / göz / kaş / burun / ağız / kulak / makyaj / saç parçaları ve beden
+## ayarları; bölüm seçici ◀ ▶, her ayar ◀ ▶ adım adım. Kıyafet / aksesuar burada yok (oyunun kendi setleri).
+const VR_SECTIONS := ["Hazır Takımlar", "Saç", "Yüz", "Göz", "Kaş", "Burun", "Ağız", "Kulak", "Beden", "Renk"]
+
+
+static func _vr_ensure(state: Dictionary) -> void:
+	var VF = preload("res://scripts/actors/vroid_face.gd")
+	if not (state.get("vr") is Dictionary) or String(state.get("vr_g", "")) != String(state["gender"]):
+		state["vr"] = VF.random_vr(str(randi()), String(state["gender"]))
+		state["vr_g"] = String(state["gender"])
+		state["hair_style"] = VF.random_hair(str(randi()), String(state["gender"]))
+	if not String(state.get("hair_style", "")).begins_with("vh:") and String(state.get("hair_style", "")) != "kel":
+		state["hair_style"] = VF.random_hair(str(randi()), String(state["gender"]))
+
+
+static func _creator_vroid(state: Dictionary, card: Callable, carousel: Callable, swatches: Callable, on_change: Callable, redraw: Callable) -> void:
+	var VF = preload("res://scripts/actors/vroid_face.gd")
+	var UI = LazyFx.g("UI")
+	var Lang = LazyFx.g("Lang")
+	_vr_ensure(state)
+	var vr: Dictionary = state["vr"]
+	var changed = func(sec: String) -> void:
+		_cfocus = "vr_" + sec
+		on_change.call()
+		redraw.call()
+	# tek ◀ ▶ satırı (yaratıcının öteki seçicileriyle aynı sütunlar)
+	var arow = func(cv: VBoxContainer, title: String, n: int, idx: int, label: String, setter: Callable) -> void:
+		var row = UI.hbox(10)
+		row.custom_minimum_size = Vector2(0, 40)
+		var tl = UI.label(Lang.upper(Lang.t(title)), 13, UI.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+		tl.custom_minimum_size = Vector2(170, 0)
+		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(tl)
+		row.add_child(_arrow_btn("◀", func(): setter.call(posmod(idx - 1, n))))
+		var mid = UI.vbox(2)
+		mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mid.add_child(UI.label(label, 17, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
+		if n > 1:
+			mid.add_child(UI.label("%d / %d" % [idx + 1, n], 11, UI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		row.add_child(mid)
+		row.add_child(_arrow_btn("▶", func(): setter.call(posmod(idx + 1, n))))
+		cv.add_child(row)
+	# bölüm seçici
+	var sc: VBoxContainer = card.call()
+	var si = maxi(0, VR_SECTIONS.find(_cvsec))
+	arow.call(sc, "Bölüm", VR_SECTIONS.size(), si, Lang.t(VR_SECTIONS[si]), func(i):
+		_cvsec = VR_SECTIONS[i]
+		_cfocus = "vr_" + _cvsec
+		on_change.call()
+		redraw.call())
+	var sec: String = VR_SECTIONS[si]
+	var cv: VBoxContainer = card.call()
+	var p: Dictionary = vr.get("p", {})
+	vr["p"] = p
+	# hazır parça / doku seçicisi
+	var part_row = func(title: String, c: String) -> void:
+		var opts: Array = VF.parts(c)
+		if c in VF.OPTIONAL:
+			opts.push_front("")
+		if opts.is_empty():
+			return
+		var cur = String(p.get(c, ""))
+		var idx = maxi(0, opts.find(cur))
+		var lab = Lang.t("Yok") if String(opts[idx]) == "" else (Lang.t("Varsayılan") if opts[idx] == "Default" else (Lang.t("Erkek") if opts[idx] == "Preset_M" else (Lang.t("Kadın") if opts[idx] == "Preset_F" else "%s %d" % [Lang.t(title), idx + (0 if c in VF.OPTIONAL else 1)])))
+		arow.call(cv, title, opts.size(), idx, lab, func(i):
+			if String(opts[i]) == "":
+				p.erase(c)
+			else:
+				p[c] = opts[i]
+				# parçanın kendi kaydırıcıları elle ayarın üstüne yazılsın (hazır şekil görünsün)
+				var o: Dictionary = vr.get("s", {})
+				for k in VF.part(c, String(opts[i])).get("s", {}):
+					o.erase(k)
+			changed.call(sec))
+	# kaydırıcı çifti: -1..+1 (tek yönlü 0..1), 0.1 adım
+	var slide_row = func(pr: Array) -> void:
+		var steps: Array = []
+		var lo = -10 if String(pr[2]) != "" else 0
+		for i in range(lo, 11):
+			steps.append(i)
+		var x = VF.pair_value(vr, pr[1], pr[2])
+		var idx = clampi(roundi(x * 10.0) - lo, 0, steps.size() - 1)
+		var val: int = steps[idx]
+		arow.call(cv, pr[0], steps.size(), idx, ("+%d" % (val * 10)) if val > 0 else str(val * 10), func(i):
+			VF.set_pair(vr, pr[1], pr[2], float(steps[i]) / 10.0)
+			changed.call(sec))
+	match sec:
+		"Hazır Takımlar":
+			for hs in [["Yüz Takımı", "FaceSet"], ["Göz Takımı", "EyeSet"], ["Göz Küresi", "EyeballSet"]]:
+				var ks: Array = VF.sets(hs[1]).keys()
+				ks.sort()
+				var ck = "vr_set_" + hs[1]
+				var idx = maxi(0, ks.find(state.get(ck, "")))
+				arow.call(cv, hs[0], ks.size(), idx, ("%s %d" % [Lang.t(hs[0]), idx + 1]) if state.has(ck) else "—", func(i):
+					state[ck] = ks[i]
+					VF.apply_set(vr, hs[1], ks[i])
+					if hs[1] == "FaceSet":
+						vr["s"] = {}   # takımın yüzü olduğu gibi görünsün
+						if String(state["gender"]) == "m":
+							for k in ["faceMale", "eyeShapeMale", "eyebrowShapeMale", "noseShapeMale", "mouthShapeMale"]:
+								vr["s"][k] = 0.8   # erkek karakterde takımın dokuları + erkeksi hatlar
+					changed.call(sec))
+			var hks: Array = VF.sets("HairSet").keys()
+			hks.sort()
+			var hidx = maxi(0, hks.map(func(k): return VF.hair_set(k)).find(String(state.get("hair_style", ""))))
+			arow.call(cv, "Saç Takımı", hks.size(), hidx, "%s %d" % [Lang.t("Saç Takımı"), hidx + 1], func(i):
+				state["hair_style"] = VF.hair_set(hks[i])
+				changed.call("Saç"))
+			var rb = UI.button(Lang.t("Rastgele Yüz"), func():
+				state["vr"] = VF.random_vr(str(randi()), String(state["gender"]))
+				changed.call(sec), 220)
+			rb.custom_minimum_size = Vector2(0, 40)
+			cv.add_child(rb)
+		"Saç":
+			var hp: Dictionary = VF.hair_parts_of(String(state.get("hair_style", "")))
+			for h in VF.HAIR_PICKS:
+				var opts: Array = [""] + VF.cat_parts_hair(String(h[1]))
+				var idx = maxi(0, opts.find(String(hp.get(h[1], ""))))
+				arow.call(cv, h[0], opts.size(), idx, Lang.t("Yok") if idx == 0 else "%s %d" % [Lang.t(h[0]), idx], func(i):
+					if i == 0:
+						hp.erase(h[1])
+					else:
+						hp[h[1]] = opts[i]
+						if h[1] == "AllHair":   # tam saç ön / arka saçın yerine geçer
+							hp.erase("Front"); hp.erase("Back")
+						elif h[1] in ["Front", "Back"]:
+							hp.erase("AllHair")
+					state["hair_style"] = VF.hair_style_of(hp)
+					changed.call(sec))
+		"Beden":
+			var b: Dictionary = vr.get("b", {})
+			vr["b"] = b
+			for bp in VF.BODY:
+				var x = float(b.get(bp[1], 0.0))
+				var idx = clampi(roundi(x * 10.0) + 10, 0, 20)
+				var val = idx - 10
+				arow.call(cv, bp[0], 21, idx, ("+%d" % (val * 10)) if val > 0 else str(val * 10), func(i):
+					b[bp[1]] = float(i - 10) / 10.0
+					changed.call(sec))
+		"Renk":
+			swatches.call("Saç Rengi", "hair", [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.18, 0.12, 0.1), Color(0.95, 0.8, 0.25), Color(0.98, 0.92, 0.6), Color(0.75, 0.25, 0.15),
+				Color(0.95, 0.4, 0.15), Color(0.9, 0.9, 0.92), Color(0.6, 0.6, 0.65), Color(0.2, 0.3, 0.6), Color(0.15, 0.18, 0.35), Color(0.9, 0.55, 0.7), Color(0.55, 0.3, 0.6), Color(0.25, 0.45, 0.25)])
+			if state["clan"] == "hoshigaki":
+				if not ClanWorld.HOSHIGAKI_SKINS.has(state["skin"]):
+					state["skin"] = ClanWorld.HOSHIGAKI_SKINS[0]
+				swatches.call("Ten", "skin", ClanWorld.HOSHIGAKI_SKINS)
+			else:
+				var skins := [Color(0.98, 0.88, 0.8), Color(0.96, 0.8, 0.66), Color(0.86, 0.68, 0.52), Color(0.68, 0.5, 0.36), Color(0.5, 0.36, 0.26), Color(0.37, 0.25, 0.18), Color(0.25, 0.17, 0.12)]
+				if ClanWorld.HOSHIGAKI_SKINS.has(state["skin"]):
+					state["skin"] = skins[1]
+				swatches.call("Ten", "skin", skins)
+			if not state["clan"] in ["uchiha", "hyuga", "aburame"]:
+				swatches.call("Göz Rengi", "eye", CharacterModel.EYE_COLORS.values())
+			if not state.has("face_paint"):
+				state["face_paint"] = CharacterModel.CLAN_FACE_PAINT.get(state["clan"], "yok")
+			var fpk: Array = CharacterModel.FACE_PAINTS.keys()
+			carousel.call("Yüz Boyası", "face_paint", fpk, fpk.map(func(k): return CharacterModel.FACE_PAINTS[k]))
+			if String(state.get("face_paint", "yok")) != "yok":
+				var pck: Array = CharacterModel.FACE_PAINT_COLORS.keys()
+				carousel.call("Boya Rengi", "face_paint_col_name", pck, pck)
+		_:
+			for pp in VF.PART_PICKS.get(sec, []):
+				part_row.call(pp[0], pp[1])
+			for pr in VF.GROUPS.get(sec, []):
+				slide_row.call(pr)
+
+
 static func _creator_random(state: Dictionary) -> void:
 	state["gender"] = ["m", "f"].pick_random()
+	if CharacterModel.VROID_ON:
+		var VF = preload("res://scripts/actors/vroid_face.gd")
+		state["vr"] = VF.random_vr(str(randi()), String(state["gender"]))
+		state["vr_g"] = String(state["gender"])
+		state["hair_style"] = VF.random_hair(str(randi()), String(state["gender"]))
 	state["hair_style"] = CharacterModel.hair_styles_for(state["gender"]).filter(func(h): return h != "kel").pick_random()
-	state["face_base"] = randi() % 4
-	state["eye_art"] = CharacterModel.eye_art_names().pick_random()
+	state["face_base"] = randi() % (4 if preload("res://scripts/actors/proto_body.gd").mode == 0 else preload("res://scripts/actors/proto_body.gd").FACE_TYPES.size())
+	state["eye_art"] = CharacterModel.eye_art_names(String(state["gender"])).pick_random()
 	state["face_head"] = CharacterModel.FACE_HEADS.keys().pick_random()
 	state["face_eye"] = CharacterModel.FACE_EYES.keys().pick_random()
 	state["face_iris"] = CharacterModel.FACE_IRIS.keys().pick_random()
@@ -2479,6 +2665,10 @@ static func settings(back: Callable) -> void:
 				choose.call(g, "Yükseltme kipi", "up_mode", [0, 1, 2, 3, 4, 5], Game.UPSCALE_MODE_NAMES, 2)
 			toggle.call(g, "Anime çizgileri", "outline", true)
 			toggle.call(g, "Yumuşak filtre", "dreamy", false)
+			choose.call(g, "Atmosfer", "atmosphere_quality", [0, 1, 2], ["Klasik", "Sinematik", "Hacimsel ışık"], 1)
+			note.call(g, "Sinematik: güneş ve uzak pus. Hacimsel ışık: gerçek ışık huzmeleri (Forward+, daha yüksek GPU yükü).")
+			choose.call(g, "Gece karanlığı", "dark_night", [false, true], ["Normal", "Zifiri"], false)
+			note.call(g, "Zifiri: gece ışık kaynaklarından uzakta neredeyse hiçbir şey görünmez.")
 			var w = _set_section(body, "tree", "Dünya")
 			slider.call(w, "Görüş mesafesi", "view", 0.4, 1.6, 0.05, false)
 			choose.call(w, "Çimen yoğunluğu", "grass", [0, 1, 2, 3], ["Kapalı", "Az", "Orta", "Çok"], 3)
@@ -3488,6 +3678,11 @@ static func _preview_eyes(m: CharacterModel, look: Dictionary) -> void:
 			kr = dk
 		if kl == 0:
 			kl = dk
+	# oyuncunun kendi önizlemesi (portre, envanter): sahip olduğu göz değil o anki durum (2026-12-12 oyuncu: "sharingan kapalıyken portrede açık")
+	if bool(look.get("own_hair", false)) and Game.player != null and is_instance_valid(Game.player) and Game.player.get("model") != null and is_instance_valid(Game.player.model):
+		var ek: Vector2i = Game.player.model.get("_eye_kinds") if Game.player.model.get("_eye_kinds") is Vector2i else Vector2i.ZERO
+		kr = ek.x
+		kl = ek.y
 	if kr == 0 and kl == 0:
 		return
 	m.set_dojutsu_eyes(kr, lr, kl, ll, false)
@@ -3670,6 +3865,10 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 	left.add_child(bar)
 	var bv = LazyFx.g("UI").vbox(8)
 	bar.add_child(bv)
+	# kurulumlar: dört ayrı çubuk, savaşta [0] ile sırayla
+	bv.add_child(_arrow_row("Kurulum", range(preload("res://scripts/core/builds.gd").N).map(func(k): return preload("res://scripts/core/builds.gd").label(k)), preload("res://scripts/core/builds.gd").index(), func(k):
+		if preload("res://scripts/core/builds.gd").switch_to(k):
+			(func(): ninja_menu(main, "jutsu", picked)).call_deferred()))
 	var tipl = LazyFx.g("UI").label("Jutsu kartını bir slota sürükle-bırak (ya da seç ve slota tıkla). Slotlar arasında sürükleyerek yer değiştir, slottan çıkarmak için çöpe sürükle ya da sağ tıkla.", 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
 	tipl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bv.add_child(tipl)
@@ -3758,7 +3957,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 	var ec: Color = LazyFx.g("UI").ELEMENT_COLORS.get(el, LazyFx.g("UI").GOLD)
 	if not picked in learned:
 		var why = Progress.can_learn(picked) if Progress.has_method("can_learn") else ""
-		var how = {"academy": "Akademide öğrenilir", "scroll": "Köydeki Parşömenci'den parşömeni alınır (doğana uygunsa)", "clan": "Klan tekniği",
+		var how = {"academy": "Akademide öğrenilir (mezun olduktan sonra Akademi hocasıyla konuş)", "scroll": "Köydeki Parşömenci'den parşömeni alınır (doğana uygunsa)", "clan": "Klan tekniği",
 			"kinjutsu": "Yasak teknik: Yeraltı Simsarı'ndan parşömenin izini al, saklandığı yerden çıkar", "element": "Element başlangıç tekniği",
 			"shrine:uzumaki": "Uzushio harabesindeki Uzumaki maske tapınağında (Uzumaki klanı ya da Kage)",
 			"shrine:hozuki": "Hōzuki-jō'nun yer altı laboratuvarında (Tenrō klanı ya da Kusa'nın Osa'sı)"}

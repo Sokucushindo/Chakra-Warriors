@@ -171,6 +171,12 @@ func _written_done(r: Dictionary) -> void:
 		Hud.objective_changed()
 		Hud.dialog("Baş Gözetmen", "Çekilmeyi seçtin. Bu da bir karardır... ama bir chūnin, takımı için bilinmezliğe adım atabilmeli. Bir sonraki dönem tekrar dene.", [])
 		return
+	st["w_ok"] = true
+	_forest_gate()
+
+
+## Yazılıdan sonra orman kapısı penceresi (ESC ile kapatılırsa _process yeniden açar)
+func _forest_gate() -> void:
 	Hud.dialog("Baş Gözetmen", "Onuncu soru... yoktu. Asıl soru, bilinmeyen bir tehlikeye takımını götürme cesaretiydi. Kalan herkes GEÇTİ! (Yazılı puanın: %d)\n\n2. AŞAMA — %s. Takımına bir parşömen veriyoruz; diğerini rakiplerden alıp 5 gün içinde %s ortasındaki kuleye ulaşın. Parşömenleri kulede açın, önce değil!" % [st["written"], area_name().to_upper(), AREA.get(host, AREA["konoha"])[2]], [{"label": "%s gir" % AREA.get(host, AREA["konoha"])[3], "cb": _forest}])
 
 
@@ -673,6 +679,13 @@ func _forest_tick(dt: float) -> void:
 		_fail("Beş gün doldu. Kuleye ulaşamadınız; elendiniz.")
 
 
+## Kule salonundan çıkış noktası: kulenin önünde, kaya / ağaç / duvar içinde olmayan açık zemin
+## (oyuncu 2026-12-12: "Chūnin sınavı çıkışı kayanın içinde" — sabit 40 m güney bazı köylerde kayaya denk geliyordu)
+func _tower_out() -> Vector3:
+	var q: Vector3 = Missions.open_ground(st["tower"] + Vector3(0, 0, 46), 24.0)
+	return q + Vector3(0, 0.3, 0)
+
+
 ## Ölüm Ormanı kulesinin kapısı ([F] Merkez Kule)
 func enter_tower() -> void:
 	if stage == 3 and not _duel_live():
@@ -706,7 +719,7 @@ func _prelims() -> void:
 	# kanon: ön elemeler kulenin içindeki salonda (dev el mührü heykeli, balkonlardan izleyen adaylar)
 	var arena = st["tower"] + Vector3(0, 0, 60)
 	if Interiors.inst:
-		Interiors.inst.enter({"pos": st["tower"], "out": st["tower"] + Vector3(0, 0, 40), "room": "chunin_hall", "kind": "enter"})
+		Interiors.inst.enter({"pos": st["tower"], "out": _tower_out(), "room": "chunin_hall", "kind": "enter"})
 		await get_tree().create_timer(1.6).timeout
 		if stage != 3:
 			return
@@ -745,7 +758,7 @@ func _resume_exam() -> void:
 			if it.inside != "" or it.busy:
 				_resuming = false
 				return
-			await it.enter({"pos": st["tower"], "out": st["tower"] + Vector3(0, 0, 40), "room": "chunin_hall", "kind": "enter"})
+			await it.enter({"pos": st["tower"], "out": _tower_out(), "room": "chunin_hall", "kind": "enter"})
 			if it.inside == "chunin_hall":
 				st["arena"] = it.origin + Vector3(0, 0, -Interiors.HALL_D * 0.5)
 		if stage == 3 and not _duel_live():
@@ -978,6 +991,7 @@ func on_technique(id: String) -> void:
 
 ## Sınav aşaması kayda yazılmaz (rakipler/takım sahnede yaşar): oyun yeniden yüklenince stage 0 olur ama görev
 ## ("parşömeni al") kayıtta kalıyordu — ormanda kaçaklar doğuyor, ölünce sınav bitmiyordu. Yarım kalan sınav iptal edilir.
+var _idle1 := 0.0
 var _stale_t = 0.0
 func _stale_check(dt: float) -> void:
 	_stale_t -= dt
@@ -1015,6 +1029,19 @@ func _process(dt: float) -> void:
 	if stage == 0 or Game.player == null or Game.paused:
 		return
 	match stage:
+		1:
+			# yazılı aşamanın penceresi ESC / "sonra" ile kapatılınca sınav boşta kalıyordu (oyuncu 2026-12-12: "stadyuma git diyor,
+			# hiçbir şey olmuyor"): ekranda pencere yokken birkaç saniye sonra kaldığı yerden yeniden açılır
+			if Hud.dialog_open() or Game.ui_open:
+				_idle1 = 0.0
+			else:
+				_idle1 += dt
+				if _idle1 > 3.0:
+					_idle1 = 0.0
+					if bool(st.get("w_ok", false)):
+						_forest_gate()
+					else:
+						_written()
 		9:
 			if Game.player.global_position.distance_to(stadium_pos()) < 120.0:
 				_written()

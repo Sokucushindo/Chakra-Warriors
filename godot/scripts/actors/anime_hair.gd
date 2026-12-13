@@ -21,6 +21,10 @@ static var _kind := "shard"
 static var _flow_kind := "flow"
 static var _taper := 1.0
 static var _curtain_banded := false   # true: bantlıyken de perde (bandın altından düz dökülen uzun saç)
+static var back_k := 0.0   # arka açı uzatma: yeni kafanın arka kafatası daha aşağı iner (0 = oyun kafası; açı arkada pitch*(1+k))
+static var back_k2 := 0.0
+static var bang_k := 1.0   # yan kâkül yayılım çarpanı (yeni kafa denemesi; oyunda 1)
+static var uv_out := false   # true: tutam boyu/kenar bilgisi UV'ye yazılır (saç gölgelendiricisi: tutam çizgileri, parlak şerit)
 static var _lift0 := 0.014   # tutamın deriden taban uzaklığı (göz örten kâkülde göz/kirpik geometrisinin önünde kalsın diye büyür)   # >1: tutam uca kadar geniş kalır, en sonda sivrilir (göz örten kâkül perdesi)   # "lie": kafaya taranmış tutam (ikincil harekette sabit; salınırsa kafadan kalkar)
 static var sculpt := OS.get_environment("HAIR_SCULPT") != ""   # DENEME 2026-12-09: sırt eşyası gibi hacimli (yuvarlak kesit, kalın kütle)
 static var _band_drop := 0.0   # bant arkaya doğru iner (CharacterModel.BAND_DROP)   # model uzayı bant yüksekliği (takılıysa): o şeritteki saç kafaya sıkışır, bant ince kalır
@@ -32,6 +36,12 @@ static func has(style: String) -> bool:
 
 ## Elipsoit üstünde yön (birim) ve nokta
 static func _dir(yaw_deg: float, pitch_deg: float) -> Vector3:
+	if back_k != 0.0:
+		var bb = smoothstep(45.0, 150.0, absf(wrapf(yaw_deg, -180.0, 180.0)))
+		# 115 dereceye kadar eskisi gibi orantılı; aşağıda söner (uzun saçta açı 180'i aşıp kafanın altından öne dolanıyor, arka saç yüzü örtüyordu)
+		var p0 := pitch_deg
+		pitch_deg = p0 + back_k * bb * minf(p0, 115.0) * (1.0 - smoothstep(130.0, 175.0, p0)) + back_k2 * smoothstep(80.0, 160.0, absf(wrapf(yaw_deg, -180.0, 180.0))) * smoothstep(80.0, 115.0, p0) * (1.0 - smoothstep(125.0, 145.0, p0))   # k2: saç çizgisi (alt kenar) ayrıca iner, tepe yerinde
+		pitch_deg = minf(pitch_deg, maxf(p0, 178.0))
 	var yw = deg_to_rad(yaw_deg); var pt = deg_to_rad(pitch_deg)
 	return Vector3(sin(yw) * sin(pt), cos(pt), cos(yw) * sin(pt))
 
@@ -92,7 +102,23 @@ static func _surf(yaw_deg: float, pitch_deg: float, k := 1.0) -> Vector3:
 	return _c + d * _rr(d) * k
 
 
-static func build(style: String, c: Vector3, r: Vector3, banded := false, band_y := -INF, grid := PackedFloat32Array(), band_drop := 0.0) -> ArrayMesh:
+## Saç kurucusu tek ortak çalışma alanı kullanır (_st, _c, _grid, strands...): aynı anda iki kurulum (arka plan saç işi + ana
+## iş parçacığında yeni model) birbirinin verisini bozup oyunu sessizce kapatıyordu (2026-12-12). Kurulum bu kilitle sıralanır;
+## kurulumdan sonra strands / last_arrays okuyan da kilidi tutar (Mutex iç içe alınabilir).
+static var lock := Mutex.new()
+## bk: arka açı uzatma (back_k, back_k2) bu kurulum için — kilidin içinde verilir, arka plandaki başka kafa saçına sızmaz
+static func build(style: String, c: Vector3, r: Vector3, banded := false, band_y := -INF, grid := PackedFloat32Array(), band_drop := 0.0, bk := Vector2.ZERO) -> ArrayMesh:
+	lock.lock()
+	var ob := Vector2(back_k, back_k2)
+	if bk != Vector2.ZERO:
+		back_k = bk.x; back_k2 = bk.y
+	var m := _build(style, c, r, banded, band_y, grid, band_drop)
+	back_k = ob.x; back_k2 = ob.y
+	lock.unlock()
+	return m
+
+
+static func _build(style: String, c: Vector3, r: Vector3, banded := false, band_y := -INF, grid := PackedFloat32Array(), band_drop := 0.0) -> ArrayMesh:
 	_c = c; _r = r
 	_band_drop = band_drop
 	_grid = grid
@@ -397,16 +423,29 @@ static func _mass(hairline: Callable, off: float, zig_deg := 4.0, zig_n := 26, t
 		outer.append(ro); inner.append(ri)
 	for i in NY:
 		for j in NP:
-			_quad(outer[i][j], outer[i + 1][j], outer[i + 1][j + 1], outer[i][j + 1])
-			_quad(inner[i][j + 1], inner[i + 1][j + 1], inner[i + 1][j], inner[i][j])   # iç yüz (ters)
+			var u0 = Vector2(-1.0 - float(i) / NY, float(j) / NP); var u1 = Vector2(-1.0 - float(i + 1) / NY, float(j) / NP)
+			var u2 = Vector2(-1.0 - float(i + 1) / NY, float(j + 1) / NP); var u3 = Vector2(-1.0 - float(i) / NY, float(j + 1) / NP)
+			_quad_uv(outer[i][j], outer[i + 1][j], outer[i + 1][j + 1], outer[i][j + 1], u0, u1, u2, u3)
+			_quad_uv(inner[i][j + 1], inner[i + 1][j + 1], inner[i + 1][j], inner[i][j], u3, u2, u1, u0)   # iç yüz (ters)
 		# alt kenar: dış ve iç yüzü birleştir (kalınlık)
 		_quad(outer[i][NP], outer[i + 1][NP], inner[i + 1][NP], inner[i][NP])
 
 
 ## Godot ön yüzü saat yönünde: dışa bakan (sağ el) a-b-c-d dörtgeni ters sırayla yazılır
 static func _quad(a: Vector3, b: Vector3, cc: Vector3, d: Vector3) -> void:
+	if uv_out:
+		_st.set_uv(Vector2(-3, 0))
 	_st.add_vertex(a); _st.add_vertex(cc); _st.add_vertex(b)
 	_st.add_vertex(a); _st.add_vertex(d); _st.add_vertex(cc)
+
+
+## UV'li dörtgen (uv_out): x = kesit kenarı (0..1 çevre; 0.25 sırt), negatif = kütle; y = kökten uca
+static func _quad_uv(a: Vector3, b: Vector3, cc: Vector3, d: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
+	if not uv_out:
+		_quad(a, b, cc, d)
+		return
+	_st.set_uv(ua); _st.add_vertex(a); _st.set_uv(uc); _st.add_vertex(cc); _st.set_uv(ub); _st.add_vertex(b)
+	_st.set_uv(ua); _st.add_vertex(a); _st.set_uv(ud); _st.add_vertex(d); _st.set_uv(uc); _st.add_vertex(cc)
 
 
 # ---------------------------------------------------------------- tutam
@@ -538,8 +577,11 @@ static func _ribbon(pts: Array, width: float, thick: float, side_ref := Vector3.
 		var A: Array = rings[k]; var B: Array = rings[k + 1]
 		for e in NE:
 			var f = (e + 1) % NE
-			_quad(A[e], B[e], B[f], A[f])
+			var ea = float(e) / NE; var eb = float(e + 1) / NE; var ka = float(k) / N; var kb = float(k + 1) / N
+			_quad_uv(A[e], B[e], B[f], A[f], Vector2(ea, ka), Vector2(ea, kb), Vector2(eb, kb), Vector2(eb, ka))
 	var R0: Array = rings[0]
+	if uv_out:
+		_st.set_uv(Vector2(0.25, 0.0))
 	for e in range(1, NE - 1):
 		_st.add_vertex(R0[0]); _st.add_vertex(R0[e + 1]); _st.add_vertex(R0[e])
 	_st.set_uv2(Vector2(-1, 0))
@@ -2007,8 +2049,8 @@ static func _long(o: Dictionary) -> void:
 			_taper = 3.0
 			var sgn = -signf(part) if part != 0.0 else -1.0
 			for k in 7:
-				var ye = part * 0.3 + sgn * lerpf(0.0, 50.0, k / 6.0)
-				_flow(part, 24.0, ye, bl - absf(ye - part) * 0.08 + j.call(3), 0.13, 0.45, 0.3)
+				var ye = part * lerpf(0.3, 0.75, 1.0 - bang_k) + sgn * lerpf(0.0, 50.0 * bang_k, k / 6.0)
+				_flow(part, 24.0, ye, bl - absf(ye - part) * 0.08 + j.call(3), 0.13 * sqrt(bang_k), 0.45, 0.3)
 			_taper = 1.0
 		"center":
 			for sx in [-1.0, 1.0]:

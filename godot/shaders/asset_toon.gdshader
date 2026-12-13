@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_toon, specular_disabled;
 
+global uniform float g_night;
+global uniform float g_dark_night;
 global uniform float g_shade;   // güneş gölgesinin koyuluğu: gündüz < 1 (gölge tabanı kısılır), akşam / gece 1
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
@@ -50,7 +52,7 @@ void fragment() {
 		ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	}
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
-	EMISSION = rim * rim_amount * 0.3 * ALBEDO;
+	EMISSION = rim * rim_amount * 0.3 * ALBEDO * mix(1.0, 0.4, g_night) * mix(1.0, 0.025, g_dark_night);
 	// bozuk piksel güvenliği: geçersiz (NaN / sonsuz) renk ya da sıfır normal ekran efektlerinde (ortam gölgesi, bulanıklık) siyah karelere büyür
 	if (any(isnan(ALBEDO)) || any(isinf(ALBEDO))) ALBEDO = vec3(0.4);
 	if (any(isnan(EMISSION)) || any(isinf(EMISSION))) EMISSION = vec3(0.0);

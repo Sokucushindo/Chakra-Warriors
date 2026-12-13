@@ -1193,7 +1193,7 @@ Tıbbi ninja kavanozuna bakıp başını salladı: \"Başkasının gözünü bur
 		"contract_keeper":
 			LazyFx.g("Contracts").keeper_interact(it)
 		"valley":
-			Hud.dialog("Sonun Vadisi", "İki dev heykelin arasında nehir köpürüyor. Burada bir zamanlar büyük bir savaş olmuş... (Güç 35'te gizli bir uyanış seni bekliyor)", [])
+			_valley_meditate()
 		"anbu":
 			Exams.anbu_offer()
 		_:
@@ -1383,6 +1383,18 @@ func _academy() -> void:
 					if not "genjutsu" in pr["skills"]:
 						pr["skills"].append("genjutsu")
 					_buy_learn("narakumi", 250)})
+			# akademi dersleri (2026-12-12 Discord: "Akademide öğrenilir" yazan teknikler hiçbir yerden alınamıyordu, ör. Sennen Goroshi):
+			# mezuniyetten sonra hoca öğretir; ücretsiz, Güç / doğa şartı tutanlar, bir seferde en çok altısı
+			var _ac := 0
+			for ajid in Data.jutsu.keys():
+				if _ac >= 6:
+					break
+				var aj = Data.jutsu[ajid]
+				if not (aj is Dictionary) or String(aj.get("learn", "")) != "academy" or ajid in pr["learned"] or can_learn(ajid) != "":
+					continue
+				_ac += 1
+				var aid := String(ajid)
+				opts.append({"label": Lang.t("Akademi dersi: %s") % String(aj.get("name", aid)), "tip": String(aj.get("desc", "")), "cb": func(): learn(aid)})
 			opts.append_array(LazyFx.g("Friends")._teacher_opts())   # Chūnin+: akademide öğretmenlik (başla / ders ver / bırak)
 			var line = Lang.t("Seninle gurur duyuyorum %s. Yolun açık olsun — hangi yolu seçersen seç, temeli unutma.") % pr["name"]   # önce çevir sonra ad: ad eklenmiş cümle çeviride eşleşmiyordu (yarım Türkçe kalıyordu)
 			if int(pr.get("rank", 0)) < 2:
@@ -1455,6 +1467,50 @@ func _training_ground() -> void:
 		opts.append({"label": "Karyuu Endan eğitimi (1200 Ryō)", "cb": func(): _buy_learn("katon_karyuu", 1200)})
 	opts.append_array(village_trainer_options(home()))
 	Hud.dialog("Antrenman Alanı 3", "Kuklalarla kombolarını çalışabilirsin. Chakra şarjı [C], blok [Sağ tık], Kawarimi [Q].", opts)
+
+
+## Sonun Vadisi meditasyonu: Güç 35'te bir kez, iki heykelin arasında ikinci chakra doğası uyanır (oyuncu 2026-12-12: "meditasyon hiçbir şey yapmıyor").
+## Öncesinde ve sonrasında oturup dinlenmek chakrayı doldurur.
+func _valley_meditate() -> void:
+	var pr = p()
+	var pl = Game.player
+	if pl == null:
+		return
+	var ready: bool = int(pr["level"]) >= 35 and not bool(pr.get("flags", {}).get("valley_awake", false)) and (pr["elements"] as Array).size() < 5
+	pl.input_locked = maxf(pl.input_locked, 4.2)
+	if pl.model:
+		pl.model.play("sit", 0.3)
+	Sfx.play("chakra", pl.global_position, 0.7)
+	await get_tree().create_timer(4.0).timeout
+	if not is_instance_valid(pl):
+		return
+	pl.chakra = pl.max_chakra
+	if pl.model:
+		pl.model.play("idle", 0.3)
+	if not ready:
+		var txt := "İki dev heykelin arasında nehir köpürüyor. Burada bir zamanlar büyük bir savaş olmuş... Suyun sesinde chakran duruldu ve doldu."
+		if int(pr["level"]) < 35:
+			txt += " (Güç 35'te gizli bir uyanış seni bekliyor)"
+		Hud.dialog("Sonun Vadisi", txt, [])
+		return
+	var opts = []
+	for e in ["katon", "suiton", "fuuton", "doton", "raiton"]:
+		if e in pr["elements"]:
+			continue
+		opts.append({"label": String(LazyFx.g("Elements").NAMES.get(e, e.capitalize())), "cb": func():
+			if not pr.has("flags"):
+				pr["flags"] = {}
+			pr["flags"]["valley_awake"] = true
+			pr["elements"].append(e)
+			var starter = {"katon": "katon_goukakyuu", "suiton": "suiton_suikoudan", "fuuton": "fuuton_shinkuu", "doton": "doton_doryuusou", "raiton": "raiton_nagashi"}[e]
+			learn(starter)
+			clan_unlocks(true)
+			if Game.player:
+				Game.player.apply_profile_stats()
+			Hud.banner("YENİ CHAKRA DOĞASI", String(LazyFx.g("Elements").NAMES.get(e, e.capitalize())), Color(0.9, 0.75, 0.3))
+			Sfx.play("levelup", null, 0.6)
+			Game.save_game()})
+	Hud.dialog("Sonun Vadisi", "İki heykelin gölgesinde chakran ikiye ayrılıp yeniden birleşti: içinde ikinci bir doğa kıpırdıyor. Hangisini uyandıracaksın?", opts)
 
 
 func _sage_falls() -> void:

@@ -47,9 +47,13 @@ const FOOT_PITCH_F := 0.0
 ## VRoid glb'lerinin kök kemiği 180° çevrildi (model +Z ön); ek dönüşüm gerekmiyor
 static var FLIP := Transform3D.IDENTITY
 const FACE_DONORS_M := ["masc_vroid", "AvatarSample_C", "HairSample_Male", "Sakurada_Fumiriya"]
-const FACE_DONORS_F := ["fem_vroid", "AvatarSample_A", "AvatarSample_B", "Sendagaya_Shibu", "Darkness_Shibu", "HairSample_Female"]
+const FACE_DONORS_F := ["fem_vroid", "AvatarSample_A", "AvatarSample_B", "Sendagaya_Shibu", "Darkness_Shibu", "HairSample_Female", "VR_F1"]
 ## saç stili -> [VRoid modeli, mesh adı] (saç kafaya sabitlenir, renk oyuncunun saç rengi)
 const AnimeHair = preload("res://scripts/actors/anime_hair.gd")   # sıfırdan anime saçı
+const VroidHair = preload("res://scripts/actors/vroid_hair.gd")
+const VroidFace = preload("res://scripts/actors/vroid_face.gd")
+## 2026-12-13: herkesin kafası VRoid (yüz kaydırıcıları + VRoid dokuları + parça saç). VROID_OFF=1 eski bağış yüzleri
+static var VROID_ON := OS.get_environment("VROID_OFF") == ""
 const HAIR_DONORS := {
 	# taban her zaman gerçek bir VRoid saçı (eski düz "buzz" başlık kel gibi görünüyordu); tutam eklentisi üstüne gelir
 	"kısa": ["Sakurada_Fumiriya", "Hair001", ""], "diken": ["HairSample_Male", "Hair001", "diken"], "dağınık": ["HairSample_Male", "Hair001", "dağınık"],
@@ -489,9 +493,18 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 	if _donor_cache.has(key):
 		return _donor_cache[key]
 	var out = {}
-	var inst: Node = _scene(donor).instantiate()
+	var vh_keys := []   # "VH:Front/043+Back/012": VRoid saç parçaları oyunda üretilir (VroidHair); iskelet / bind / doku VR_F1'den
+	var real_donor := donor
+	if donor.begins_with("VH:"):
+		vh_keys = Array(donor.substr(3).split("+", false))
+		real_donor = "VR_F1"
+		if mesh_name != "Hair001":
+			vh_keys = []
+	var inst: Node = _scene(real_donor).instantiate()
 	var sk: Skeleton3D = inst.find_child("GeneralSkeleton", true, false)
 	var mi: MeshInstance3D = sk.get_node_or_null(mesh_name) if sk else null
+	if mi == null and sk and mesh_name == "Hair001":
+		mi = sk.get_node_or_null("Hair")   # VRM 1.0 dışa aktarımında saç düğümü "Hair"
 	if mi == null or mi.skin == null:
 		inst.free()
 		_donor_cache[key] = out
@@ -508,6 +521,19 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 			break
 	var groups = {}
 	var mesh: Mesh = mi.mesh
+	# VRoid şablon yüzünün kendi "A" ağız açma şekli: konuşurken yüzün KENDİ dudağı açılır (2026-12-13: ayrı çizilen ağız
+	# bazı yüzlerde dudağın altına / yanına düşüyordu)
+	var talk_bi := -1
+	if mesh_name == "Face" and mesh is ArrayMesh:
+		for bi in (mesh as ArrayMesh).get_blend_shape_count():
+			if String((mesh as ArrayMesh).get_blend_shape_name(bi)).ends_with("MTH_A"):
+				talk_bi = bi
+				break
+	if not vh_keys.is_empty():
+		var hmat: Material = mesh.surface_get_material(0)
+		mesh = VroidHair.build(vh_keys)
+		if mesh.get_surface_count() > 0:
+			mesh.surface_set_material(0, hmat)
 	for si in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(si)
 		var mname = mat.resource_name if mat else ""
@@ -515,15 +541,21 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 			continue
 		var arr = MeshArr.get_arrays(mesh, si)
 		if not groups.has(mname):
-			groups[mname] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "i": PackedInt32Array(), "mat": mat}
+			groups[mname] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "i": PackedInt32Array(), "mat": mat, "gi": PackedInt32Array(), "td": PackedVector3Array()}
 		var gr = groups[mname]
 		var base = gr["v"].size()
 		var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var tdl := VroidFace.talk_delta(mesh, si, talk_bi, vv)
+		for k in vv.size():
+			gr["td"].append(hb.basis * tdl[k] if not tdl.is_empty() else Vector3.ZERO)
 		var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var uu = arr[Mesh.ARRAY_TEX_UV]
+		var rec_gi = donor == VroidFace.TEMPLATE and mesh_name == "Face"   # VRoid kaydırıcıları için şablon köşe no'su
 		for k in vv.size():
 			gr["v"].append(hb * vv[k])
 			gr["n"].append((hb.basis * nn[k]).normalized())
+			if rec_gi:
+				gr["gi"].append(VroidFace.gidx(vv[k]))
 			gr["uv"].append(uu[k] if uu != null else Vector2.ZERO)
 		var ii = arr[Mesh.ARRAY_INDEX]
 		if ii == null:
@@ -533,7 +565,18 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 			for k in ii:
 				gr["i"].append(base + k)
 	var am = ArrayMesh.new()
+	var tds = []   # konuşma ağzı şekli (yüzey başına köşe kaymaları); boşsa yüzde şekil yok
+	var has_talk := false
+	for mname in groups:
+		for q in groups[mname]["td"]:
+			if q != Vector3.ZERO:
+				has_talk = true
+				break
+	if has_talk:
+		am.add_blend_shape("talk")
 	var mats = []
+	var gis = []
+	var arrs = []   # VRoid şablonu: yüz kaydırıcıları bu dizilerden kurar (iş parçacığında surface_get_arrays çöker)
 	var aabb := AABB()
 	var first = true
 	var iris := AABB()
@@ -546,8 +589,11 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 		a[Mesh.ARRAY_NORMAL] = gr["n"]
 		a[Mesh.ARRAY_TEX_UV] = gr["uv"]
 		a[Mesh.ARRAY_INDEX] = gr["i"]
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, VroidFace.talk_arrs(a, gr["td"]) if has_talk else [])
 		mats.append(gr["mat"])
+		gis.append(gr["gi"])
+		tds.append(gr["td"])
+		arrs.append(a)
 		for q in gr["v"]:
 			if first:
 				aabb = AABB(q, Vector3.ZERO); first = false
@@ -580,6 +626,12 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 				iris_c = [c0, c1, (sides[0][3] - sides[0][2]) * 0.5, (sides[0][5] - sides[0][4]) * 0.5, uvb[0], uvb[1]]
 	inst.free()
 	out = {"mesh": am, "mats": mats, "aabb": aabb, "iris": iris, "iris_c": iris_c}
+	if has_talk:
+		out["td"] = tds
+	if donor == VroidFace.TEMPLATE and mesh_name == "Face":
+		out["gi"] = gis
+		out["hb"] = hb
+		out["arrs"] = arrs
 	_donor_cache[key] = out
 	return out
 
@@ -946,51 +998,67 @@ static func _face_variant(donor: String, sh: Array, soft: bool, fd: Dictionary, 
 const ANIME_EYES := true
 ## ad, [iç x, dış x, iç y, dış y], [üst yükseklik, tepe yeri, üs], [alt derinlik, dip yeri, üs],
 ## [üst çizgi, dış ek, kuyruk boyu, kuyruk yönü], [alt çizgi, alt pay, çift kapak, halka], [iris r, iris y, bebek, nokta]
+## 2026-12-12 göz tasarımları SIFIRDAN (refs/yuzler; kural eye-style-refs). İlk 8 kadın, sonraki 8 erkek.
+## [ad, [iç x, dış x, iç y, dış y], [üst yükseklik, tepe yeri, alt derinlik, alt çizgi başı],
+##  [üst çizgi kalınlığı, kuyruk boyu, kuyruk eğimi, kıvrım aralığı], [kirpik ucu sayısı, ucu boyu, alt çentik], [iris yarıçapı, iris kayma, bebek, nokta göz]]
+const EYE_ART_F_N := 8
+## 2026-12-12 Naruto (Kishimoto) kaynaklarından (_tmp/ref/yuz/gozler.jpg; kural eye-style-refs): kalın üst kapak, kısa kuyruk,
+## kadında dış uçta tek kirpik kıvrımı, alt kirpik yok; erkekte düz / açılı kapak, küçük koyu iris, bol göz akı
 const EYE_ARTS := [
-	["Yuvarlak", [-0.22, 0.25, 0.0, 0.01], [0.165, 0.45, 0.75], [0.105, 0.5, 0.9], [0.026, 0.012, 0.03, 0.3], [0.007, 0.45, 0.0, 0.0], [0.105, 0.015, 0.33, 0.0]],
-	["Keskin", [-0.23, 0.28, -0.03, 0.05], [0.085, 0.38, 1.0], [0.05, 0.62, 1.2], [0.03, 0.018, 0.06, 0.45], [0.006, 0.5, 0.0, 0.0], [0.072, 0.005, 0.3, 0.0]],
-	["Uykulu", [-0.22, 0.26, 0.0, -0.01], [0.055, 0.5, 0.4], [0.08, 0.5, 0.8], [0.03, 0.006, 0.02, -0.1], [0.006, 0.35, 0.035, 0.0], [0.092, -0.02, 0.32, 0.0]],
-	["Kirpikli", [-0.22, 0.26, -0.005, 0.02], [0.185, 0.47, 0.7], [0.115, 0.5, 0.9], [0.038, 0.03, 0.085, 0.6], [0.011, 0.35, 0.03, 0.0], [0.115, 0.02, 0.3, 0.0]],
-	["Badem", [-0.23, 0.28, -0.02, 0.04], [0.115, 0.42, 1.35], [0.075, 0.55, 1.35], [0.03, 0.02, 0.07, 0.4], [0.007, 0.5, 0.0, 0.0], [0.085, 0.01, 0.32, 0.0]],
-	["Nokta", [-0.17, 0.2, 0.0, 0.0], [0.13, 0.5, 0.8], [0.12, 0.5, 0.8], [0.02, 0.0, 0.0, 0.0], [0.012, 1.0, 0.0, 0.0], [0.04, 0.0, 0.0, 1.0]],
-	["Tilki", [-0.24, 0.31, -0.04, 0.075], [0.042, 0.45, 1.0], [0.03, 0.55, 1.0], [0.03, 0.012, 0.05, 0.5], [0.006, 0.6, 0.0, 0.0], [0.05, 0.015, 0.3, 0.0]],
-	["Düşük", [-0.21, 0.26, 0.03, -0.045], [0.135, 0.35, 0.8], [0.085, 0.45, 0.9], [0.026, 0.01, 0.025, -0.5], [0.007, 0.4, 0.03, 0.0], [0.1, 0.0, 0.33, 0.0]],
-	["Sert", [-0.22, 0.27, 0.0, 0.015], [0.08, 0.45, 0.5], [0.06, 0.5, 0.6], [0.04, 0.008, 0.02, 0.2], [0.012, 1.0, 0.0, 0.0], [0.068, 0.005, 0.3, 0.0]],
-	["Halkalı", [-0.22, 0.27, -0.01, 0.03], [0.1, 0.42, 0.9], [0.07, 0.55, 1.0], [0.03, 0.01, 0.0, 0.0], [0.0, 0.0, 0.0, 0.035], [0.07, 0.005, 0.28, 0.0]],
-	["İri Parlak", [-0.21, 0.24, 0.0, 0.0], [0.2, 0.5, 0.65], [0.13, 0.5, 0.75], [0.03, 0.02, 0.05, 0.5], [0.008, 0.5, 0.025, 0.0], [0.13, 0.02, 0.36, 0.0]],
-	["Bebeksiz", [-0.22, 0.26, 0.0, 0.01], [0.13, 0.45, 0.9], [0.09, 0.5, 1.0], [0.026, 0.01, 0.03, 0.3], [0.007, 0.45, 0.0, 0.0], [0.105, 0.01, 0.0, 0.0]],
+	["Yumuşak", [-0.21, 0.25, 0.0, 0.02], [0.2, 0.42, 0.11, 0.2], [0.062, 0.04, 0.25, 0.05], [1, 0.05, 0], [0.15, 0.0, 0.22, 0]],
+	["Parlak", [-0.2, 0.25, 0.0, 0.03], [0.21, 0.38, 0.12, 0.15], [0.058, 0.035, 0.3, 0.045], [1, 0.045, 0], [0.16, 0.0, 0.0, 0]],
+	["Kararlı", [-0.21, 0.25, 0.01, 0.03], [0.16, 0.45, 0.1, 0.25], [0.066, 0.045, 0.25, 0.05], [1, 0.05, 0], [0.145, 0.0, 0.25, 0]],
+	["Sakin", [-0.21, 0.24, 0.0, 0.0], [0.18, 0.5, 0.1, 0.2], [0.06, 0.03, 0.1, 0.05], [1, 0.04, 0], [0.15, 0.0, 0.3, 0]],
+	["Mahcup", [-0.2, 0.24, 0.02, -0.02], [0.18, 0.55, 0.1, 0.25], [0.056, 0.03, -0.15, 0.04], [0, 0.0, 0], [0.15, 0.0, 0.0, 0]],
+	["Keskin", [-0.22, 0.26, -0.01, 0.04], [0.14, 0.4, 0.08, 0.3], [0.07, 0.06, 0.35, 0.045], [1, 0.055, 0], [0.135, 0.0, 0.25, 0]],
+	["Uykulu", [-0.21, 0.25, 0.0, 0.01], [0.12, 0.5, 0.09, 0.25], [0.07, 0.04, 0.15, 0.05], [1, 0.04, 0], [0.14, -0.01, 0.25, 0]],
+	["Soğuk", [-0.22, 0.26, 0.0, 0.03], [0.13, 0.4, 0.07, 0.3], [0.062, 0.05, 0.3, 0.04], [1, 0.045, 0], [0.12, 0.0, 0.25, 0]],
+	["Keskin", [-0.22, 0.25, 0.01, 0.0], [0.1, 0.4, 0.06, 0.25], [0.06, 0.03, 0.0, 0.045], [0, 0.0, 0], [0.09, 0.0, 0.4, 0]],
+	["Çatık", [-0.22, 0.25, -0.01, 0.02], [0.085, 0.3, 0.055, 0.3], [0.066, 0.03, 0.05, 0.04], [0, 0.0, 0], [0.085, 0.0, 0.4, 0]],
+	["Sakin", [-0.21, 0.24, 0.0, 0.0], [0.13, 0.5, 0.08, 0.2], [0.058, 0.025, -0.05, 0.05], [0, 0.0, 0], [0.09, 0.0, 0.45, 0]],
+	["Yorgun", [-0.22, 0.25, 0.0, 0.0], [0.07, 0.5, 0.06, 0.2], [0.07, 0.03, -0.05, 0.05], [0, 0.0, 0], [0.08, -0.01, 0.4, 0]],
+	["Sinsi", [-0.23, 0.27, 0.0, 0.02], [0.075, 0.35, 0.05, 0.25], [0.055, 0.05, 0.15, 0.045], [0, 0.0, 0], [0.085, 0.0, 0.4, 0]],
+	["Ağır Kapak", [-0.22, 0.25, 0.0, -0.02], [0.075, 0.45, 0.055, 0.25], [0.07, 0.03, -0.2, 0.035], [0, 0.0, 0], [0.085, 0.0, 0.4, 0]],
+	["Delici", [-0.22, 0.25, 0.0, 0.01], [0.12, 0.42, 0.08, 0.1], [0.075, 0.02, 0.0, 0.0], [0, 0.0, 0], [0.1, 0.0, 0.15, 0]],
+	["Dar", [-0.22, 0.26, 0.0, 0.02], [0.06, 0.4, 0.04, 0.3], [0.06, 0.035, 0.05, 0.04], [0, 0.0, 0], [0.075, 0.0, 0.4, 0]],
 ]
 
 
-static func eye_art_names() -> Array:
-	return EYE_ARTS.map(func(a): return a[0])
+static func eye_art_names(g := "") -> Array:
+	var r: Array = []
+	for i in EYE_ARTS.size():
+		if g == "" or (g == "f") == (i < EYE_ART_F_N):
+			r.append(EYE_ARTS[i][0])
+	return r
 
 
 ## Kişinin göz tasarımı (0..): seçilmişse o ("eye_art"), yoksa yüz kimliğinden — kadınlarda kirpikli tasarımlar ağır basar
 static func eye_art_of(look_d: Dictionary) -> int:
+	var fem := String(look_d.get("gender", "m")) == "f"
+	var nm := EYE_ARTS.size() - EYE_ART_F_N
 	if look_d.has("eye_art"):
-		return clampi(int(look_d["eye_art"]), 0, EYE_ARTS.size() - 1)
+		var ia := clampi(int(look_d["eye_art"]), 0, EYE_ARTS.size() - 1)
+		if (ia < EYE_ART_F_N) != fem:   # eski kayıt / öbür cinsin tasarımı: aynı cinsin takımına eşlenir
+			ia = ia % EYE_ART_F_N if fem else EYE_ART_F_N + ia % nm
+		return ia
 	var h = absi(hash(int(look_d.get("face_id", 0)) * 131 + 17))
-	var pool: Array = [3, 3, 10, 4, 0, 7, 1, 2, 11] if String(look_d.get("gender", "m")) == "f" else [0, 1, 1, 2, 4, 6, 7, 8, 8, 9, 5, 11]
-	return int(pool[h % pool.size()])
+	return h % EYE_ART_F_N if fem else EYE_ART_F_N + h % nm
 
 
-## Tasarım + kişinin göz değerleri (büyüklük, açıklık, eğim, kapak, iris) -> shader değerleri
+## Tasarım + kişinin göz değerleri (büyüklük, açıklık, eğim, kapak, iris) -> göz çiziminin değerleri
 static func eye_art_params(art: int, fv: Array, female: bool) -> Dictionary:
 	var A: Array = EYE_ARTS[clampi(art, 0, EYE_ARTS.size() - 1)]
-	var s = 1.12 * (1.0 + float(fv[4]) * 0.10)
-	var op = 1.0 + float(fv[5]) * 0.16
-	var tilt = float(fv[6]) * 0.03
-	var lid = clampf(float(fv[7]), 0.0, 1.0)
-	var sa: Array = A[1]; var sb: Array = A[2]; var sc: Array = A[3]; var la: Array = A[4]; var lb: Array = A[5]; var ip: Array = A[6]
-	var o = {}
-	o["sh_a"] = Vector4(sa[0] * s, sa[1] * s, (sa[2] - tilt) * s, (sa[3] + tilt) * s)
-	o["sh_b"] = Vector4(sb[0] * s * op * (1.0 - 0.45 * lid), sb[1], sb[2] * (1.0 - 0.35 * lid), 0)
-	o["sh_c"] = Vector4(sc[0] * s * op, sc[1], sc[2], 0)
-	var lk = 1.75 if female else 1.5
-	o["lash_a"] = Vector4(la[0] * s * lk, la[1] * s * lk, la[2] * s * lk, la[3])
-	o["lash_b"] = Vector4(lb[0] * s, lb[1], lb[2] * s, lb[3] * s)
-	o["iris_p"] = Vector4(ip[0] * s * (1.0 + float(fv[13]) * 0.14), ip[1] * s, ip[2], ip[3])
+	var s := 1.12 * (1.0 + float(fv[4]) * 0.10)              # göz büyüklüğü
+	var op := clampf(1.0 + float(fv[5]) * 0.16, 0.55, 1.5)  # açıklık
+	var tilt := float(fv[6]) * 0.03                          # dış köşe eğimi
+	var lid := clampf(float(fv[7]), 0.0, 1.0)                # ağır kapak
+	var a: Array = A[1]; var b: Array = A[2]; var c: Array = A[3]; var d: Array = A[4]; var ip: Array = A[5]
+	var o := {}
+	o["ey_a"] = Vector4(float(a[0]) * s, float(a[1]) * s, (float(a[2]) - tilt) * s, (float(a[3]) + tilt) * s)
+	o["ey_b"] = Vector4(float(b[0]) * s * op * (1.0 - 0.4 * lid), float(b[1]), float(b[2]) * s * op, float(b[3]))
+	o["ey_c"] = Vector4(float(c[0]) * s * (1.0 + 0.3 * lid), float(c[1]) * s, float(c[2]), float(c[3]) * s)
+	o["ey_d"] = Vector4(float(d[0]), float(d[1]) * s, float(d[2]), 0.0)
+	o["iris_p"] = Vector4(float(ip[0]) * s * (1.0 + float(fv[13]) * 0.14), float(ip[1]) * s, float(ip[2]), float(ip[3]))
 	return o
 
 
@@ -1185,10 +1253,19 @@ func _face_and_hair() -> void:
 	if not female and look.get("age", "adult") in ["child", "teen"]:
 		donor = ["HairSample_Male", "Sakurada_Fumiriya"][fi % 2]
 	var _q0 = Time.get_ticks_usec()
+	var vr_on: bool = VROID_ON and not look.get("no_vr", false)
+	if vr_on:
+		if not (look.get("vr") is Dictionary):
+			look["vr"] = VroidFace.random_vr(_vr_seed(), String(look.get("gender", "m")))
+		donor = VroidFace.TEMPLATE
 	var fd = _donor_part(donor, "Face")
+	if vr_on and fd.has("gi"):
+		fd = VroidFace.build_face(fd, VroidFace.values(look["vr"]))
 	var fvals = face_values(look)
 	var art = eye_art_of(look) if ANIME_EYES else -1
-	if not fd.is_empty() and (fd["iris_c"] as Array).size() >= 3 and fd["iris_c"][0] != Vector3.ZERO:
+	if vr_on:
+		art = -1   # VRoid gözü: VRoid iris dokusu + göz rengi (dōjutsu aynı gölgelendiricide)
+	elif not fd.is_empty() and (fd["iris_c"] as Array).size() >= 3 and fd["iris_c"][0] != Vector3.ZERO:
 		var mv: Array = fvals.duplicate()
 		if art >= 0:
 			for j in [4, 5, 6, 7, 8, 13]:   # göz değerleri artık çizime gider (ağ çekiştirilmez)
@@ -1250,6 +1327,8 @@ func _face_and_hair() -> void:
 			elif mname.contains("EyeIris"):
 				eye_mat = ShaderMaterial.new()
 				eye_mat.shader = load("res://shaders/vroid_eye.gdshader")
+				if vr_on:
+					tex = _vr_tex("Iris", tex)
 				eye_mat.set_shader_parameter("tex", tex)
 				eye_mat.set_shader_parameter("eye_color", look["eye"])
 				eye_mat.set_shader_parameter("simple_hl", 1.0 if look.get("gender", "m") == "f" else 0.0)
@@ -1266,6 +1345,8 @@ func _face_and_hair() -> void:
 				sm.shader = load("res://shaders/vroid_toon.gdshader")
 				sm.set_shader_parameter("tex", tex)
 				face_skin_mat = sm
+				if vr_on:
+					_vr_overlays(sm)
 				var ic4: Array = fd.get("iris_c", [])
 				if ic4.size() >= 3:
 					sm.set_shader_parameter("eye_c_r", ic4[0])
@@ -1285,6 +1366,8 @@ func _face_and_hair() -> void:
 				face_mi.set_surface_override_material(si, sm)
 				materials.append(sm)
 			elif mname.contains("EyeWhite") and tex != null:
+				if vr_on:
+					tex = _vr_tex("EyeWhite", tex)
 				sclera_mat = ShaderMaterial.new()
 				sclera_mat.shader = load("res://shaders/vroid_sclera.gdshader")
 				sclera_mat.set_shader_parameter("tex", tex)
@@ -1299,6 +1382,16 @@ func _face_and_hair() -> void:
 			elif mat is BaseMaterial3D:
 				# VRoid MToon kesme/saydamlık: göz beyazı, ağız, kirpik vb. alfa ile kesilmeli
 				var cm = _face_part_mat(mat, mname)
+				if vr_on:
+					var vc = "Eyebrow" if mname.contains("FaceBrow") else ("Eyelash" if mname.contains("Eyelash") else ("Eyeline" if mname.contains("Eyeline") else ("EyeHighlight" if mname.contains("EyeHighlight") else ("Mouth" if mname.contains("FaceMouth") else ""))))
+					if vc != "":
+						cm.albedo_texture = _vr_tex(vc, cm.albedo_texture)
+					if vc in ["Eyelash", "Eyeline"]:
+						cm.albedo_color = Color(0.16, 0.1, 0.09) if look.get("gender", "m") == "f" else Color(0.09, 0.07, 0.07)   # VRoid katmanları gri: koyu kahve / siyah
+					elif vc == "Eyebrow":
+						cm.albedo_color = Color(look["hair"]).lerp(Color(0.1, 0.08, 0.08), 0.35)
+					face_mi.set_surface_override_material(si, cm)
+					continue
 				if mname.contains("FaceBrow"):
 					cm.albedo_color = Color(look["hair"]).lerp(Color(0.1, 0.08, 0.08), 0.4)
 				elif look.get("gender", "m") == "f" and (mname.contains("Eyelash") or mname.contains("Eyeline")):
@@ -1331,6 +1424,8 @@ func _face_and_hair() -> void:
 			if PROF: print("PROF  skull %.0f" % [(Time.get_ticks_usec() - _q1) / 1000.0])
 	# saç: VRoid saç mesh'i + gerekirse prosedürel tutam eklentisi (diken, topuz, at kuyruğu...)
 	var hd: Array = HAIR_DONORS.get(look.get("hair_style", "diken"), HAIR_DONORS["diken"])
+	if String(look.get("hair_style", "")).begins_with("vh:"):
+		hd = ["VH:" + String(look["hair_style"]).substr(3), "Hair001", ""]   # VRoid parçalarından oyunda üretilen saç
 	if hd.size() > 2 and hd[2] != "" and head_ab.size.x > 0.05 and look.get("npc", false) and not look.get("keep_hair", false):   # keep_hair: kimliği olan karakter (dost, Bingo kaçağı, takım) saçını asla değiştirmez
 		# köylü: bu yüz için hesaplanmamış saç tutamı ~140 ms donma demek. Yakın zamanda yeni hesap yapıldıysa
 		# bu yüzde hazır (önbellekte) ya da tutamsız bir saç stili seç; çeşitlilik zamanla artar, donma olmaz
@@ -1525,9 +1620,62 @@ static func default_look() -> Dictionary:
 	}
 
 
+## Doğal göz rengi (2026-12-13, kullanıcı: "köylülerin çoğu mavi gözlü"): klansız NPC'ler hep varsayılan maviyle kalıyordu.
+## Klansız: köyün dağılımından paletteki renk (siyah / koyu ağırlıklı, her renk çıkabilir); klan rengi: üçte biri korur; göz tekniği rengi aynen kalır.
+## Oyuncunun seçtiği renk (own_hair) dokunulmaz.
+const EYE_DEFAULT := Color(0.25, 0.45, 0.8)
+## Göz rengi paleti: yaratıcıdaki seçenekler + NPC'ler AYNI renkleri kullanır (kullanıcı 2026-12-13: "bizim göz renklerini kullansınlar")
+const EYE_COLORS := {
+	"mavi": Color(0.25, 0.45, 0.8), "kahve": Color(0.3, 0.2, 0.12), "yesil": Color(0.25, 0.55, 0.3), "siyah": Color(0.1, 0.1, 0.1),
+	"kehribar": Color(0.6, 0.4, 0.15), "gri": Color(0.55, 0.55, 0.6), "mor": Color(0.6, 0.25, 0.55), "kizil": Color(0.75, 0.2, 0.2),
+	"koyu": Color(0.16, 0.1, 0.07), "acik": Color(0.42, 0.27, 0.14), "ela": Color(0.45, 0.36, 0.18), "grimavi": Color(0.38, 0.46, 0.55), "deniz": Color(0.25, 0.45, 0.42)}
+const EYE_VILLAGE := {   # köy -> renk ağırlıkları; siyah / koyu ağırlıklı, her renk çıkabilir (2026-12-13: "siyah ağırlıklı, değişik tipler çıksın")
+	"": {"siyah": 26, "koyu": 24, "kahve": 15, "acik": 7, "ela": 6, "kehribar": 4, "yesil": 5, "deniz": 3, "gri": 3, "grimavi": 3, "mavi": 2, "mor": 1, "kizil": 1},
+	"suna": {"siyah": 22, "koyu": 22, "kahve": 15, "acik": 8, "ela": 8, "kehribar": 9, "yesil": 7, "deniz": 3, "gri": 2, "grimavi": 1, "mavi": 1, "mor": 1, "kizil": 1},
+	"kiri": {"siyah": 20, "koyu": 20, "kahve": 12, "acik": 5, "ela": 4, "kehribar": 2, "yesil": 6, "deniz": 9, "gri": 7, "grimavi": 9, "mavi": 4, "mor": 1, "kizil": 1},
+	"kumo": {"siyah": 34, "koyu": 26, "kahve": 14, "acik": 6, "ela": 5, "kehribar": 4, "yesil": 3, "deniz": 2, "gri": 2, "grimavi": 1, "mavi": 1, "mor": 1, "kizil": 1},
+	"iwa": {"siyah": 26, "koyu": 26, "kahve": 18, "acik": 9, "ela": 7, "kehribar": 3, "yesil": 3, "deniz": 2, "gri": 3, "grimavi": 1, "mavi": 1, "mor": 1, "kizil": 1},
+}
+## göz tekniği / kanon özel göz rengi (Uchiha koyusu, Aburame, Hyūga beyazı, Chinoike kanı, Hoshigaki, Jūgo, Kaguya...): dokunulmaz
+const EYE_SPECIAL := [Color(0.12, 0.1, 0.12), Color(0.1, 0.1, 0.1), Color(0.9, 0.9, 0.96), Color(0.7, 0.08, 0.1), Color(0.85, 0.85, 0.75), Color(0.95, 0.6, 0.2), Color(0.55, 0.4, 0.65)]
+
+
+static func natural_eye(look: Dictionary) -> void:
+	if look.get("own_hair", false) or look.get("eye_nat", false) or not (look.get("eye") is Color):
+		return
+	look["eye_nat"] = true
+	var e: Color = look["eye"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s|%s|%s|eye" % [look.get("age_seed", ""), look.get("face_id", ""), look.get("name", "")])
+	for sc in EYE_SPECIAL:
+		if e.is_equal_approx(sc):
+			return   # göz tekniği / kanon özel göz
+	# klan rengi olan biri: üçte biri klanın rengini taşır, gerisi paletten (herkes aynı gözle doğmasın)
+	var clan := String(look.get("clan", ""))
+	if e.is_equal_approx(EYE_DEFAULT) or clan in ["", "none"] or rng.randf() > 0.35:
+		var w: Dictionary = EYE_VILLAGE.get(String(look.get("village", "")), EYE_VILLAGE[""])
+		var tot := 0
+		for k in w:
+			tot += int(w[k])
+		var r := rng.randi() % maxi(tot, 1)
+		for k in w:
+			r -= int(w[k])
+			if r < 0:
+				look["eye"] = EYE_COLORS[k]
+				return
+
+
 ## Saç stilinin son hâli (eski adlar anime saçına, karşı cinsin saçı kendi cinsine). setup ve prepare AYNI kuralı kullanır:
 ## ayrıyken hazırlık "uzun" için "hazır" diyor, model ise onu anime saçına çevirip karede hesaplıyordu (220-410 ms takılma).
 static func settle_hair(look: Dictionary) -> void:
+	if String(look.get("hair_style", "")).begins_with("vh:"):
+		return   # VRoid parça saçı: olduğu gibi kalır
+	if VROID_ON and not look.get("no_vr", false) and String(look.get("hair_style", "")) == "kel":
+		return   # kel kalır (eski eşleme kel -> kısa -> yordamsal saç yapıyordu)
+	if VROID_ON and not look.get("no_vr", false) and String(look.get("hair_style", "")) != "kel":
+		# 2026-12-13: yordamsal saçlar kalktı, herkes VRoid parça saçı (kişinin tohumundan; kadın 37 takım, erkek kısa takımlar)
+		look["hair_style"] = VroidFace.random_hair("%s|%s|%s|%s" % [look.get("age_seed", ""), look.get("face_id", ""), look.get("name", ""), look.get("hair_style", "")], String(look.get("gender", "m")))
+		return
 	look["hair_style"] = HAIR_ALIAS.get(look.get("hair_style", "diken"), look.get("hair_style", "diken"))
 	if String(look.get("gender", "m")) == "m" and MALE_SWAP.has(String(look["hair_style"])):
 		look["hair_style"] = MALE_SWAP[String(look["hair_style"])]   # erkekte kızsı duran "Kâse" / "Uzun" yerine erkek modeli
@@ -1573,6 +1721,7 @@ func setup(l: Dictionary) -> void:
 		look["vest"] = null
 	Aging.apply_look(look)   # yaş: evre, ağaran saç, solan ten (look "years" varsa)
 	settle_hair(look)
+	natural_eye(look)
 	if look.get("face_style") == null and look.get("mask") != null:
 		look["face_style"] = {"anbu": "anbu_kedi", "cloth": "cloth"}.get(look["mask"], null)
 	if look.get("outer_style") == null and look.get("cloak") != null:
@@ -1659,6 +1808,11 @@ func setup(l: Dictionary) -> void:
 	play("idle", 0.0)
 	_merge_rigid()
 	_queue_shadow_trim()
+	# yeni model (F10 açıkken herkes): oyuncu ve tüm NPC'ler aynı gövdeye geçer; iş parçacığında kurulduysa ana iş parçacığında takılır
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_PB.hook(self)
+	else:
+		_PB.hook.call_deferred(self)
 	if staged:
 		_stg_end("son")
 	built = true
@@ -1670,9 +1824,32 @@ func setup(l: Dictionary) -> void:
 ## tam ağırlıkla bağlanır, bağ pozu kemiğin dinlenme pozu -> görünüş ve hareket kemik takısıyla birebir aynı. Kişi başı ~10 ayrı
 ## çizim nesnesi + 10 kemik takısı 1 nesneye iner (60 kişilik savaş ölçümü: bu parçalar gizliyken +%25 FPS). Aynı görünüşlü
 ## kişiler önbellekteki ağı paylaşır; malzemeler (kişiye özel renk) yüzey üstüne yazılır. CW_NOMERGE=1 kapatır.
+const _PB := preload("res://scripts/actors/proto_body.gd")
 static var _rm_cache := {}
 static var rm_off := false   # test: birleştirmesiz kurulum (tests/dbg_merge_cmp.gd)
+## Kafa / yüz eşyaları (kafalık, maske, alın koruyucu) işaretlenir: yeni beden bunları gizlemez, kendi kafasının ölçüsüne oturtur (ProtoBody._hf_refit)
+var _hf_seen := {}
+func _hf_begin() -> void:
+	_hf_seen = {}
+	if skel != null:
+		for c in skel.get_children():
+			_hf_seen[c] = true
+
+
+func _hf_end(tag := "hf") -> void:   # hf: kafa / yüz eşyası, bk: sırt / bel eşyası
+	if skel != null:
+		for c in skel.get_children():
+			if not _hf_seen.has(c):
+				c.set_meta(tag, true)
+	_hf_seen = {}
+
+
 func _merge_rigid() -> void:
+	_merge_rigid_pass(false)
+	_merge_rigid_pass(true)
+
+
+func _merge_rigid_pass(hf: bool) -> void:
 	if skel == null or rm_off or OS.get_environment("CW_NOMERGE") != "" or OS.get_thread_caller_id() != OS.get_main_thread_id():
 		return
 	var groups := []   # [[malzeme, [mi...]]] ilk görülüş sırasıyla
@@ -1683,6 +1860,8 @@ func _merge_rigid() -> void:
 		var hold: Node = mi.get_parent()
 		var ba: Node = hold.get_parent() if hold != null else null
 		if not (ba is BoneAttachment3D) or ba.get_parent() != skel or not hold.visible or not ba.visible or ba.get_child_count() != 1 or hold.get_child_count() != 1:
+			continue
+		if ba.has_meta("hf") != hf:
 			continue
 		var mat: Material = mi.material_override
 		if mat == null:
@@ -1714,7 +1893,9 @@ func _merge_rigid() -> void:
 			_rm_cache.clear()
 		_rm_cache[key] = pack
 	var out := MeshInstance3D.new()
-	out.name = "RigidMerge"
+	out.name = "RigidMergeHF" if hf else "RigidMerge"
+	if hf:
+		out.set_meta("hf", true)
 	out.mesh = pack[0]
 	out.skin = pack[1]
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # parçaların hepsi gölgesizdi (_shadow_trim < 0.9 m)
@@ -1948,6 +2129,11 @@ func apply_age(age: String) -> void:
 func apply_shape() -> void:
 	if overlay == null:
 		return
+	var vb: Dictionary = look["vr"].get("b", {}) if look.get("vr") is Dictionary else {}
+	var bv = func(k: String) -> float: return clampf(float(vb.get(k, 0.0)), -1.0, 1.0)
+	var a0: Array = AGES.get(look.get("age", "adult"), AGES["adult"])
+	overlay.head_scale = a0[1] * (1.0 + 0.07 * bv.call("head"))   # VRoid beden ayarları: gerçek kemik ölçeği (kıyafet kemikle uyar)
+	overlay.leg_len = a0[4] * (1.0 + 0.07 * bv.call("legl"))
 	var fat = clampf(float(look.get("fat", 0.0)), -1.0, 1.0)
 	var mus = clampf(float(look.get("mus", 0.0)), 0.0, 1.0)
 	var old = clampf(float(look.get("old", 0.0)), 0.0, 1.0)
@@ -1957,20 +2143,51 @@ func apply_shape() -> void:
 	var f = maxf(fat, 0.0) * kid
 	var th = maxf(-fat, 0.0) * kid
 	mus *= kid * (1.0 - 0.5 * old)   # yaşlandıkça kas erir
-	overlay.b_belly = Vector2(1.0 + 0.42 * f - 0.07 * th - 0.03 * old, 0.85 + 0.58 * f - 0.06 * th)   # 2026-12-06 Discord "potbellies": temel gövdede karın önü göğsün ~1 cm önündeydi (ölçüm 0.130 / 0.120), normal kiloda bel derinliği 0.9
-	overlay.b_rib = 1.0 + 0.18 * f + 0.05 * mus - 0.04 * th
-	overlay.b_chest = 1.0 + 0.02 * f + 0.11 * mus - 0.05 * th - 0.04 * old
-	overlay.b_arm = 1.0 + 0.14 * f + 0.16 * mus - 0.11 * th - 0.09 * old   # 2026-11-29: kaslı / kilolu kol fazla şişiyordu (0.22 / 0.26)
-	overlay.b_leg = 1.0 + 0.27 * f + 0.15 * mus - 0.10 * th - 0.08 * old
-	overlay.b_neck = 1.0 + 0.2 * f + 0.17 * mus - 0.05 * th - 0.04 * old
+	overlay.b_belly = Vector2(1.0 + 0.42 * f - 0.07 * th - 0.03 * old, 0.85 + 0.58 * f - 0.06 * th) * (1.0 + 0.12 * bv.call("waist"))   # 2026-12-06 Discord "potbellies": temel gövdede karın önü göğsün ~1 cm önündeydi (ölçüm 0.130 / 0.120), normal kiloda bel derinliği 0.9
+	overlay.b_rib = (1.0 + 0.18 * f + 0.05 * mus - 0.04 * th) * (1.0 + 0.08 * bv.call("bust"))
+	overlay.b_chest = (1.0 + 0.02 * f + 0.11 * mus - 0.05 * th - 0.04 * old) * (1.0 + 0.09 * bv.call("sh"))
+	overlay.b_arm = (1.0 + 0.14 * f + 0.16 * mus - 0.11 * th - 0.09 * old) * (1.0 + 0.15 * bv.call("arm"))   # 2026-11-29: kaslı / kilolu kol fazla şişiyordu (0.22 / 0.26)
+	overlay.b_leg = (1.0 + 0.27 * f + 0.15 * mus - 0.10 * th - 0.08 * old) * (1.0 + 0.15 * bv.call("leg"))
+	overlay.b_neck = (1.0 + 0.2 * f + 0.17 * mus - 0.05 * th - 0.04 * old) * (1.0 + 0.15 * bv.call("neck"))
 	overlay.b_face = 1.0 + 0.1 * f - 0.025 * th
 	overlay.stoop = deg_to_rad(STOOP_DEG) * old * old
-	scale = Vector3.ONE * age_scale * (1.0 - 0.04 * old)
+	scale = Vector3.ONE * age_scale * (1.0 - 0.04 * old) * (1.0 + 0.06 * bv.call("h"))
 	if face_skin_mat:
 		face_skin_mat.set_shader_parameter("age_lines", clampf(float(look.get("lines", 0.0)), 0.0, 1.0))
+	if has_meta("proto_body") and is_instance_valid(get_meta("proto_body")):   # yeni beden: çizgiler kendi yüz çiziminde
+		(get_meta("proto_body") as GeometryInstance3D).set_instance_shader_parameter("age_l", clampf(float(look.get("lines", 0.0)), 0.0, 1.0))
 
 
 const STOOP_DEG := 24.0
+
+
+## VRoid kafası için kişinin tohumu (aynı kişi hep aynı yüz / saç)
+func _vr_seed() -> String:
+	return "%s|%s|%s|%s" % [look.get("age_seed", ""), look.get("face_id", ""), look.get("name", ""), look.get("gender", "m")]
+
+
+## look.vr.p'deki parçanın dokusu (yoksa şablonunki)
+func _vr_tex(c: String, fallback: Texture2D) -> Texture2D:
+	var p: Dictionary = look["vr"].get("p", {}) if look.get("vr") is Dictionary else {}
+	if not p.has(c):
+		return fallback
+	var t = VroidFace.tex(c, String(p[c]))
+	return t if t != null else fallback
+
+
+## yanak / dudak / burun ışığı / ağız çizgisi: ten gölgelendiricisinde katman (kişi başına yeni doku yok)
+func _vr_overlays(sm: ShaderMaterial) -> void:
+	var p: Dictionary = look["vr"].get("p", {}) if look.get("vr") is Dictionary else {}
+	var k := Vector4.ZERO
+	var slots := [["Cheek", "ov_cheek", 0.8], ["Lip", "ov_lip", 0.8], ["NoseLighting", "ov_nose", 0.35], ["MouthLine", "ov_mline", 0.8]]
+	for i in slots.size():
+		var c: String = slots[i][0]
+		if p.has(c):
+			var t = VroidFace.tex(c, String(p[c]))
+			if t != null:
+				sm.set_shader_parameter(slots[i][1], t)
+				k[i] = slots[i][2]
+	sm.set_shader_parameter("ov_k", k)
 
 
 ## Yaş ilerledi (yeniden kurmadan): saç rengi, ten, çizgiler, duruş güncellenir
@@ -1984,6 +2201,11 @@ func refresh_years(years: float) -> void:
 	for hm in hair_mats:
 		if hm is ShaderMaterial:
 			hm.set_shader_parameter("tint", look["hair"])
+	var hc: Color = look["hair"]
+	if has_meta("proto_hair") and get_meta("proto_hair") is ShaderMaterial:   # yeni beden: saç ağarır
+		(get_meta("proto_hair") as ShaderMaterial).set_shader_parameter("tint", hc)
+	if has_meta("proto_body") and is_instance_valid(get_meta("proto_body")):
+		(get_meta("proto_body") as GeometryInstance3D).set_instance_shader_parameter("hair_i", Vector3(hc.r, hc.g, hc.b))
 	apply_shape()
 
 
@@ -8698,7 +8920,27 @@ func _mesh_on(bone: String, mesh: Mesh, model_xf: Transform3D) -> MeshInstance3D
 
 var _mouth: MeshInstance3D = null
 ## Konuşma ağzı: yüzün önünde küçük koyu ağız şekli; open 0 kapalı (görünmez çizgi) .. 1 açık
+## VRoid yüzün kendi ağız açma şekli (yoksa -1)
+func talk_shape() -> int:
+	if face_mi == null or not is_instance_valid(face_mi) or not (face_mi.mesh is ArrayMesh):
+		return -1
+	return face_mi.find_blend_shape_by_name("talk")
+
+
 func set_mouth(open: float) -> void:
+	# yeni kafa: eski yüzün yerine kurulan koyu ağız parçası yeni yüzün önünde leke gibi kalıyordu; yeni yüz kendi ağzını açar
+	var fc = get_meta("face_ctl", null) if has_meta("face_ctl") else null
+	if fc != null and is_instance_valid(fc):
+		fc.talk = clampf(open, 0.0, 1.0)
+		if _mouth != null:
+			_mouth.visible = false
+		return
+	var ts := talk_shape()
+	if ts >= 0:   # gövde ifade denetçisi yoksa da yüzün kendi dudağı açılır
+		face_mi.set_blend_shape_value(ts, clampf(open, 0.0, 1.0) * 0.8)
+		if _mouth != null:
+			_mouth.visible = false
+		return
 	if _mouth == null:
 		if skel == null or skel.find_bone("Head") < 0:
 			return
@@ -8784,8 +9026,11 @@ static func _hair_touch(hk: String) -> void:
 
 
 static func _hair_job_run(args: Array) -> void:
+	AnimeHair.lock.lock()   # saç kurucusunun ortak alanı: ana iş parçacığındaki kurulumla aynı anda çalışmasın (sessiz çökme)
 	var m = AnimeHair.build(args[0], args[1], args[2], args[3], args[4], args[5], args[6])
-	_hair_job_res = [m, _anime_dangle_s(m, AnimeHair.strands, args[1], args[2], [AnimeHair.last_arrays]), AnimeHair.last_arrays[Mesh.ARRAY_VERTEX] if AnimeHair.last_arrays.size() > Mesh.ARRAY_VERTEX else null]   # sallanma paketi de burada (ana iş parçacığında 100-190 ms)
+	var res = [m, _anime_dangle_s(m, AnimeHair.strands, args[1], args[2], [AnimeHair.last_arrays]), AnimeHair.last_arrays[Mesh.ARRAY_VERTEX] if AnimeHair.last_arrays.size() > Mesh.ARRAY_VERTEX else null]   # sallanma paketi de burada (ana iş parçacığında 100-190 ms)
+	AnimeHair.lock.unlock()
+	_hair_job_res = res
 
 
 ## Kimliği olan kişi sahneye girmeden önce çağrılır: saçı hazırsa (ya da aynı saç başka yüzde hazırsa) true.
@@ -10915,8 +11160,8 @@ var _hm_slabs: Array = []    # [Vector4(y0, y1, rx, rz), Vector2(cx, cz)]
 var _hm_planes: Array = []   # Vector4(n, d): dot(n, p) > d kesilir
 
 
-func hair_mask_slab(y0: float, y1: float, c: Vector2, rx: float, rz: float) -> void:
-	_hm_slabs.append([Vector4(y0, y1, rx, rz), c])
+func hair_mask_slab(y0: float, y1: float, c: Vector2, rx: float, rz: float, tilt := 0.0) -> void:
+	_hm_slabs.append([Vector4(y0, y1, rx, rz), c, tilt])
 
 
 var _hm_cone := Vector4.ZERO
@@ -10964,6 +11209,7 @@ func _apply_hair_mask() -> void:
 				m.set_shader_parameter("hm_c%d" % i, _hm_slabs[i][1])
 			if i < _hm_planes.size():
 				m.set_shader_parameter("hm_plane%d" % i, _hm_planes[i])
+		m.set_shader_parameter("hm_tilt", Vector2(float(_hm_slabs[0][2]) if _hm_slabs.size() > 0 and (_hm_slabs[0] as Array).size() > 2 else 0.0, float(_hm_slabs[1][2]) if _hm_slabs.size() > 1 and (_hm_slabs[1] as Array).size() > 2 else 0.0))
 		if _hm_cone.w > 0.0:
 			m.set_shader_parameter("hm_cone", _hm_cone)
 			m.set_shader_parameter("hm_cone_b", _hm_cone_b)
@@ -11314,6 +11560,7 @@ func _attachments() -> void:
 		await build_turn(self)
 		_stg_begin()
 	# --- alın koruyucu
+	_hf_begin()
 	if look["band"] != null and look["band_style"] != "none":
 		var band = MB.new()
 		var bc: Color = look["band"]
@@ -11330,6 +11577,7 @@ func _attachments() -> void:
 				_mesh_on("Head", band.build(LazyFx.g("Props").toon()), Transform3D(Basis.IDENTITY, hc + Vector3(0, 0.025, 0)))
 			else:
 				_hitai_head(bc)
+	_hf_end()
 	if PROF: print("PROFA band %.0f wear=%s style=%s anime=%s sk=%s" % [(Time.get_ticks_usec() - _pa) / 1000.0, str(look.get("band_wear")), str(look.get("band_style")), not _anime_hair_vs.is_empty(), _sk_key]); _pa = Time.get_ticks_usec()
 	if staged:
 		_stg_end("bant")
@@ -14037,6 +14285,9 @@ func set_dojutsu_eyes(kind_r: int, lvl_r: int, kind_l: int, lvl_l: int, veins :=
 			m.set_shader_parameter("byakugan_veins", 1.0 if veins else 0.0)
 	if face_skin_mat:
 		face_skin_mat.set_shader_parameter("byakugan_veins", 1.0 if veins else 0.0)
+	var fcb = get_meta("face_ctl", null) if has_meta("face_ctl") else null
+	if fcb != null and is_instance_valid(fcb) and fcb.body != null and is_instance_valid(fcb.body):   # yeni kafa: damarlar yeni yüzün kendi çiziminde
+		fcb.body.set_instance_shader_parameter("byak", 1.0 if veins else 0.0)
 
 
 ## Kırmızı dōjutsu (Sharingan, Mangekyō, Ketsuryūgan) açıkken gözlerden ince ışık izi (Shinobi Striker tarzı)
@@ -14864,6 +15115,8 @@ func _process(dt: float) -> void:
 			anim.speed_scale = _anim_speed * tc
 		if overlay:
 			overlay.time_comp = tc
+			overlay.gait_clip = current if current in ["walk", "jog", "run"] else ""
+			overlay.gait_ph = anim_progress()
 	# silah duruşu: beklerken/yürürken silaha göre kollar; saldırı, mühür ve ninja koşusunda kapanır
 	if not _thr_live:   # model iş parçacığındaysa silah yerleştirme (görünürlük, kın-el geçişi, efekt) ana iş parçacığında: Game.thr_tick
 		_weapon_process(dt)

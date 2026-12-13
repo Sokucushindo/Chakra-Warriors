@@ -7,7 +7,7 @@ extends RefCounted
 ## öbür Kage'lerin oyu baskıdır (çoğunluk istediği halde reddeden, destekleyenlerle kırılır). İmzalanan antlaşma
 ## WorldRelations'ta süreli kalır ve bozulursa bozan taraf herkesin güvenini yitirir. Oyuncu Kage ise ulak şahin haber getirir,
 ## ev sahibi köye gider, salonda koltuğuna oturur; gelmezse zirve onsuz yapılır ve ev sahibi kırılır.
-const GAP := 225.0       # yarım yıl (Aging saati, 450 = 1 yıl)
+const GAP := 675.0       # bir buçuk yıl (Aging saati, 450 = 1 yıl); 2026-12-12 oyuncu: "zirveler çok sık" (eski 225 = yarım yıl)
 const WAIT := 140.0      # oyuncunun yola çıkıp varması için süre (~12 dk)
 const SEAT_ORDER := ["konoha", "kiri", "kumo", "iwa", "suna"]   # Demir salonundaki sancak sırası (火 水 雷 土 風)
 

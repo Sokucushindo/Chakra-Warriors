@@ -3,6 +3,8 @@ shader_type spatial;
 render_mode cull_back, diffuse_toon, specular_disabled;
 #include "res://shaders/hair_mask.gdshaderinc"
 
+global uniform float g_night;
+global uniform float g_dark_night;
 global uniform float g_shade;   // güneş gölgesinin koyuluğu: gündüz < 1 (gölge tabanı kısılır), akşam / gece 1
 uniform sampler2D tex : source_color, filter_linear_mipmap, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
@@ -26,6 +28,11 @@ uniform float iris_r3 = 0.011;
 uniform sampler2D paint_tex : source_color, hint_default_transparent, filter_linear;
 uniform vec4 paint_col = vec4(0.0);
 uniform bool paint_natural = false;   // true: dokunun kendi renkleri (çok renkli desenler)
+uniform sampler2D ov_cheek : source_color, hint_default_transparent, filter_linear_mipmap;   // VRoid katmanları (yüz dokusu UV'sinde)
+uniform sampler2D ov_lip : source_color, hint_default_transparent, filter_linear_mipmap;
+uniform sampler2D ov_nose : source_color, hint_default_transparent, filter_linear_mipmap;
+uniform sampler2D ov_mline : source_color, hint_default_transparent, filter_linear_mipmap;
+uniform vec4 ov_k = vec4(0.0);   // yanak, dudak, burun ışığı, ağız çizgisi güçleri
 varying vec3 lp;
 
 void vertex() {
@@ -63,6 +70,13 @@ void fragment() {
 		c = tx.rgb;
 	}
 	if (use_alpha && tx.a < alpha_cut) discard;
+	if (mode == 0 && dot(ov_k, vec4(1.0)) > 0.0) {
+		// VRoid katmanları gri maske: renk burada verilir (yanak pembe, dudak gül, burun ışığı açık, ağız çizgisi koyu)
+		vec4 o1 = texture(ov_cheek, UV); c = mix(c, c * vec3(1.0, 0.7, 0.7), clamp(o1.a * 1.6, 0.0, 1.0) * ov_k.x);
+		vec4 o2 = texture(ov_lip, UV); c = mix(c, c * vec3(0.95, 0.6, 0.62), clamp(o2.a * 1.5, 0.0, 1.0) * ov_k.y);
+		vec4 o3 = texture(ov_nose, UV); c = mix(c, min(c * 1.05 + 0.025, vec3(1.0)), o3.a * ov_k.z);
+		vec4 o4 = texture(ov_mline, UV); c = mix(c, c * vec3(0.55, 0.42, 0.42), o4.a * ov_k.w);
+	}
 	if (paint_col.a > 0.0) {
 		vec3 pe = (eye_c_r + eye_c_l) * 0.5;
 		float ped = max(length(eye_c_l - eye_c_r), 0.01);
@@ -83,21 +97,76 @@ void fragment() {
 		if (lp.y < ec2.y + 0.02 && abs(lp.x - ec2.x) > 0.02 && band > 0.55 && j > 0.25 && lp.z > ec2.z - 0.06) c = mix(c, vec3(0.04, 0.02, 0.05), juin_marks);
 	}
 	if (age_lines > 0.0) {
+		// 2026-12-13 yaşlılık ayrıntısı (VRoid yüzünde ölçüldü, göz arası ölçüsüyle ölçeklenir; birim: göz merkezinden metre):
+		// kaş +0.03..+0.045, burun ucu -0.035, ağız -0.045..-0.07 (köşe x 0.023), çene -0.097, göz dış köşesi x 0.071
 		vec3 ea = (eye_c_r + eye_c_l) * 0.5;
-		float aax = abs(lp.x - ea.x);
-		float ay = lp.y - ea.y;
+		float u = max(abs(eye_c_r.x - eye_c_l.x) * 0.5, 0.02) / 0.042;
+		float ax = abs(lp.x - ea.x) / u;
+		float ay = (lp.y - ea.y) / u;
 		float ln = 0.0;
-		if (lp.z > ea.z - 0.05) {
-			float k1 = smoothstep(0.1, 0.35, age_lines);
-			if (ay < -0.030 && ay > -0.058) ln = max(ln, k1 * (1.0 - smoothstep(0.0006, 0.0014, abs(aax - (0.015 + (-0.030 - ay) * 0.34 + (-0.030 - ay) * (-0.030 - ay) * 6.0)))));
-			float k2 = smoothstep(0.3, 0.55, age_lines);
-			if (aax > 0.019 && aax < 0.041) ln = max(ln, k2 * (1.0 - smoothstep(0.0005, 0.0012, abs(ay + 0.0165 - (aax - 0.030) * (aax - 0.030) * 14.0))));
-			float k3 = smoothstep(0.5, 0.75, age_lines);
-			if (ay > 0.040 && ay < 0.076 && aax < 0.042 - (ay - 0.040) * 0.3) ln = max(ln, k3 * (1.0 - smoothstep(0.06, 0.13, abs(fract((ay + aax * aax * 3.0) * 82.0) - 0.5))));
-			float k4 = smoothstep(0.65, 0.9, age_lines);
-			if (aax > 0.050 && aax < 0.063 && abs(ay) < 0.013) ln = max(ln, k4 * (1.0 - smoothstep(0.07, 0.14, abs(fract((ay - (aax - 0.050) * 0.6 * sign(ay)) * 105.0) - 0.5))));
+		float sh = 0.0;
+		if (lp.z > ea.z - 0.06) {
+			float k1 = smoothstep(0.05, 0.3, age_lines);   // burun-ağız çizgisi
+			float k2 = smoothstep(0.2, 0.5, age_lines);    // göz altı torbası, ağız köşesi
+			float k3 = smoothstep(0.4, 0.7, age_lines);    // alın, kaş arası, kaz ayağı
+			float k4 = smoothstep(0.6, 0.95, age_lines);   // ikinci çizgiler, derin gölge
+			// burun kanadından ağız köşesinin dışına inen kavis
+			if (ay < -0.026 && ay > -0.074) {
+				float t = (-0.026 - ay) / 0.048;
+				float xc = 0.021 + t * 0.016 + sin(t * 3.1416) * 0.004;
+				float w = 0.0016 * (1.0 - t * 0.5);
+				ln = max(ln, k1 * (1.0 - smoothstep(w * 0.4, w, abs(ax - xc))) * smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.8, 1.0, t)));
+				sh = max(sh, k2 * 0.5 * (1.0 - smoothstep(0.0, 0.006, ax - xc)) * step(xc, ax + 0.0001) * smoothstep(0.1, 0.4, t) * (1.0 - smoothstep(0.7, 1.0, t)));
+			}
+			// göz altı torbası: iki yay
+			float dx = ax - 0.043;
+			if (abs(dx) < 0.026) {
+				float fade = 1.0 - smoothstep(0.014, 0.026, abs(dx));
+				float y1 = -0.0235 + dx * dx * 10.0 - dx * 0.08;
+				ln = max(ln, k2 * fade * (1.0 - smoothstep(0.0005, 0.0012, abs(ay - y1))));
+				ln = max(ln, k4 * 0.7 * fade * (1.0 - smoothstep(0.0005, 0.0011, abs(ay - (y1 - 0.0075)))));
+				sh = max(sh, k2 * 0.35 * fade * smoothstep(0.003, 0.0, abs(ay - y1 + 0.003)));
+			}
+			// kaz ayağı: göz dış köşesinden yelpaze üç çizgi
+			vec2 rc = vec2(ax - 0.071, ay + 0.002);
+			float rl = length(rc);
+			if (rc.x > 0.0 && rl > 0.003 && rl < 0.02) {
+				float an = atan(rc.y, rc.x);
+				float fan = 0.0;
+				for (int i = -1; i <= 1; i++) {
+					float d = abs(an - float(i) * 0.42 + rl * 4.0 * float(i)) * rl;
+					fan = max(fan, 1.0 - smoothstep(0.0004, 0.001, d));
+				}
+				ln = max(ln, k3 * fan * (1.0 - smoothstep(0.012, 0.02, rl)));
+			}
+			// alın: üç dalgalı yatay çizgi
+			if (ay > 0.05 && ay < 0.092 && ax < 0.065) {
+				float wob = sin(ax * 95.0 + 1.3) * 0.0012 + ax * ax * 1.8;
+				float fl = 0.0;
+				for (int i = 0; i < 3; i++) {
+					float yl = 0.058 + float(i) * 0.0105 + wob;
+					float kk = i == 1 ? k3 : k4;
+					fl = max(fl, kk * (1.0 - smoothstep(0.0005, 0.0012, abs(ay - yl))));
+				}
+				ln = max(ln, fl * (1.0 - smoothstep(0.045, 0.065, ax)));
+			}
+			// kaş arası çatık çizgiler
+			if (ay > 0.022 && ay < 0.046 && ax < 0.012) {
+				float gx = abs(ax - 0.006 - (ay - 0.022) * 0.08);
+				ln = max(ln, k3 * 0.85 * (1.0 - smoothstep(0.0004, 0.001, gx)) * smoothstep(0.022, 0.028, ay) * (1.0 - smoothstep(0.04, 0.046, ay)));
+			}
+			// ağız köşesinden çeneye inen çizgi
+			if (ay < -0.064 && ay > -0.09) {
+				float t2 = (-0.064 - ay) / 0.026;
+				float xm = 0.025 + t2 * 0.004;
+				ln = max(ln, k2 * 0.8 * (1.0 - smoothstep(0.0004, 0.0011, abs(ax - xm))) * (1.0 - smoothstep(0.7, 1.0, t2)));
+			}
+			// göz çukuru / şakak: hafif çökük gölge
+			float so = length(vec2((ax - 0.05) * 0.8, ay + 0.004));
+			sh = max(sh, k4 * 0.4 * (1.0 - smoothstep(0.02, 0.036, so)) * smoothstep(0.014, 0.024, so));
 		}
-		c = mix(c, c * vec3(0.6, 0.47, 0.45), ln * 0.75);
+		c = mix(c, c * vec3(0.84, 0.76, 0.74), clamp(sh, 0.0, 1.0));
+		c = mix(c, c * vec3(0.58, 0.45, 0.43), clamp(ln, 0.0, 1.0) * 0.85);
 	}
 	if (beast_face > 0) {
 		vec3 eb = (eye_c_r + eye_c_l) * 0.5;
@@ -129,7 +198,7 @@ void fragment() {
 	ALBEDO = mix(c, vec3(1.0), hit_flash);
 	ROUGHNESS = 1.0;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = rim * rim_amount * 0.3 * ALBEDO + vec3(hit_flash) * 0.6;
+	EMISSION = rim * rim_amount * 0.3 * ALBEDO * mix(1.0, 0.4, g_night) * mix(1.0, 0.025, g_dark_night) + vec3(hit_flash) * 0.6;
 	// bozuk piksel güvenliği: geçersiz (NaN / sonsuz) renk ya da sıfır normal ekran efektlerinde (ortam gölgesi, bulanıklık) siyah karelere büyür
 	if (any(isnan(ALBEDO)) || any(isinf(ALBEDO))) ALBEDO = vec3(0.4);
 	if (any(isnan(EMISSION)) || any(isinf(EMISSION))) EMISSION = vec3(0.0);

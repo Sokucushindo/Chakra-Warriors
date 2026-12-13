@@ -5,11 +5,13 @@ extends RefCounted
 const A = preload("res://scripts/actors/set_v2_a.gd")
 const SETS := ["set_shugonin"]
 ## Parti dosyaları: her biri DONE listesi + recipe(k, sid). Listeye giren set eski yapımın yerine geçer.
-const PART_FILES := ["res://scripts/actors/set_el_a.gd", "res://scripts/actors/set_el_b.gd", "res://scripts/actors/set_el_c.gd", "res://scripts/actors/set_el_d.gd", "res://scripts/actors/set_el_e.gd", "res://scripts/actors/set_el_f.gd", "res://scripts/actors/set_el_g.gd", "res://scripts/actors/set_el_h.gd", "res://scripts/actors/set_el_i.gd", "res://scripts/actors/set_el_j.gd", "res://scripts/actors/set_el_k.gd", "res://scripts/actors/set_el_l.gd", "res://scripts/actors/set_el_m.gd", "res://scripts/actors/set_el_n.gd", "res://scripts/actors/set_el_o.gd", "res://scripts/actors/set_el_p.gd", "res://scripts/actors/set_el_q.gd", "res://scripts/actors/set_el_r.gd", "res://scripts/actors/set_el_s.gd", "res://scripts/actors/set_el_t.gd", "res://scripts/actors/set_el_u.gd", "res://scripts/actors/set_el_v.gd", "res://scripts/actors/set_el_w.gd", "res://scripts/actors/set_el_x.gd", "res://scripts/actors/set_el_y.gd", "res://scripts/actors/set_el_z.gd", "res://scripts/actors/set_el_aa.gd", "res://scripts/actors/set_el_ab.gd", "res://scripts/actors/set_el_ac.gd", "res://scripts/actors/set_el_ad.gd", "res://scripts/actors/set_el_ae.gd", "res://scripts/actors/set_el_af.gd", "res://scripts/actors/set_el_ag.gd", "res://scripts/actors/set_el_ah.gd", "res://scripts/actors/set_el_ai.gd", "res://scripts/actors/set_el_aj.gd", "res://scripts/actors/set_el_ak.gd", "res://scripts/actors/set_el_al.gd", "res://scripts/actors/set_el_am.gd", "res://scripts/actors/set_el_an.gd", "res://scripts/actors/set_el_ao.gd", "res://scripts/actors/set_el_ap.gd", "res://scripts/actors/set_el_aq.gd", "res://scripts/actors/set_el_ar.gd", "res://scripts/actors/set_el_as.gd", "res://scripts/actors/set_el_at.gd", "res://scripts/actors/set_el_au.gd", "res://scripts/actors/set_el_av.gd", "res://scripts/actors/set_el_aw.gd", "res://scripts/actors/set_el_ax.gd", "res://scripts/actors/set_el_ay.gd", "res://scripts/actors/set_el_bd.gd", "res://scripts/actors/set_el_be.gd", "res://scripts/actors/set_el_bf.gd", "res://scripts/actors/set_el_bg.gd", "res://scripts/actors/set_el_bh.gd", "res://scripts/actors/set_el_bi.gd", "res://scripts/actors/set_el_bj.gd", "res://scripts/actors/set_el_bk.gd", "res://scripts/actors/set_el_bl.gd"]
+const PART_FILES := ["res://scripts/actors/set_el_a.gd", "res://scripts/actors/set_el_b.gd", "res://scripts/actors/set_el_c.gd", "res://scripts/actors/set_el_d.gd", "res://scripts/actors/set_el_e.gd", "res://scripts/actors/set_el_f.gd", "res://scripts/actors/set_el_g.gd", "res://scripts/actors/set_el_h.gd", "res://scripts/actors/set_el_i.gd", "res://scripts/actors/set_el_j.gd", "res://scripts/actors/set_el_k.gd", "res://scripts/actors/set_el_l.gd", "res://scripts/actors/set_el_m.gd", "res://scripts/actors/set_el_n.gd", "res://scripts/actors/set_el_o.gd", "res://scripts/actors/set_el_p.gd", "res://scripts/actors/set_el_q.gd", "res://scripts/actors/set_el_r.gd", "res://scripts/actors/set_el_s.gd", "res://scripts/actors/set_el_t.gd", "res://scripts/actors/set_el_u.gd", "res://scripts/actors/set_el_v.gd", "res://scripts/actors/set_el_w.gd", "res://scripts/actors/set_el_x.gd", "res://scripts/actors/set_el_y.gd", "res://scripts/actors/set_el_z.gd", "res://scripts/actors/set_el_aa.gd", "res://scripts/actors/set_el_ab.gd", "res://scripts/actors/set_el_ac.gd", "res://scripts/actors/set_el_ad.gd", "res://scripts/actors/set_el_ae.gd", "res://scripts/actors/set_el_af.gd", "res://scripts/actors/set_el_ag.gd", "res://scripts/actors/set_el_ah.gd", "res://scripts/actors/set_el_ai.gd", "res://scripts/actors/set_el_aj.gd", "res://scripts/actors/set_el_ak.gd", "res://scripts/actors/set_el_al.gd", "res://scripts/actors/set_el_am.gd", "res://scripts/actors/set_el_an.gd", "res://scripts/actors/set_el_ao.gd", "res://scripts/actors/set_el_ap.gd", "res://scripts/actors/set_el_aq.gd", "res://scripts/actors/set_el_ar.gd", "res://scripts/actors/set_el_as.gd", "res://scripts/actors/set_el_at.gd", "res://scripts/actors/set_el_au.gd", "res://scripts/actors/set_el_av.gd", "res://scripts/actors/set_el_aw.gd", "res://scripts/actors/set_el_ax.gd", "res://scripts/actors/set_el_ay.gd", "res://scripts/actors/set_el_bd.gd", "res://scripts/actors/set_el_be.gd", "res://scripts/actors/set_el_bf.gd", "res://scripts/actors/set_el_bg.gd", "res://scripts/actors/set_el_bh.gd", "res://scripts/actors/set_el_bi.gd", "res://scripts/actors/set_el_bj.gd", "res://scripts/actors/set_el_bk.gd", "res://scripts/actors/set_el_bl.gd", "res://scripts/actors/set_el_bm.gd"]
 ## Biten set -> parti dosyası (_tmp/kiyafet/el_sync.py yazar): oyunda parti betikleri yalnız gerekince yüklenir
 const MAP := {"set_aburame": "set_el_a.gd", "set_akatsuki": "set_el_k.gd", "set_ame": "set_el_m.gd", "set_ame_jonin": "set_el_ax.gd", "set_ame_osa": "set_el_ax.gd", "set_anbu": "set_el_i.gd", "set_anbu_ame": "set_el_az.gd", "set_anbu_ame_2": "set_el_az.gd", "set_anbu_ame_3": "set_el_az.gd", "set_anbu_byakue": "set_el_t.gd", "set_anbu_iwa": "set_el_az.gd", "set_anbu_iwa_2": "set_el_az.gd", "set_anbu_iwa_3": "set_el_az.gd", "set_anbu_kaptan": "set_el_o.gd", "set_anbu_kasumi": "set_el_p.gd", "set_anbu_kiri": "set_el_az.gd", "set_anbu_kiri_2": "set_el_az.gd", "set_anbu_kiri_3": "set_el_az.gd", "set_anbu_konoha": "set_el_o.gd", "set_anbu_kumo": "set_el_az.gd", "set_anbu_kumo_2": "set_el_az.gd", "set_anbu_kumo_3": "set_el_az.gd", "set_anbu_kusa": "set_el_az.gd", "set_anbu_kusa_2": "set_el_az.gd", "set_anbu_kusa_3": "set_el_az.gd", "set_anbu_oto": "set_el_az.gd", "set_anbu_oto_2": "set_el_az.gd", "set_anbu_oto_3": "set_el_az.gd", "set_anbu_shimo": "set_el_az.gd", "set_anbu_shimo_2": "set_el_az.gd", "set_anbu_shimo_3": "set_el_az.gd", "set_anbu_suna": "set_el_az.gd", "set_anbu_suna_2": "set_el_az.gd", "set_anbu_suna_3": "set_el_az.gd", "set_anbu_taki": "set_el_az.gd", "set_anbu_taki_2": "set_el_az.gd", "set_anbu_taki_3": "set_el_az.gd", "set_anbu_tani": "set_el_az.gd", "set_anbu_tani_2": "set_el_az.gd", "set_anbu_tani_3": "set_el_az.gd", "set_anbu_wakate": "set_el_p.gd", "set_anbu_yami": "set_el_o.gd", "set_anbu_yu": "set_el_az.gd", "set_anbu_yu_2": "set_el_az.gd", "set_anbu_yu_3": "set_el_az.gd", "set_aogiri": "set_el_e.gd", "set_awa": "set_el_h.gd", "set_chinoike": "set_el_c.gd", "set_chunin": "set_el_i.gd", "set_funato": "set_el_c.gd", "set_genin": "set_el_i.gd", "set_genso": "set_el_h.gd", "set_goken": "set_el_n.gd", "set_hagoromo": "set_el_d.gd", "set_heimin_f": "set_el_ay.gd", "set_heimin_m": "set_el_ay.gd", "set_hokage": "set_el_n.gd", "set_hyakusho": "set_el_ay.gd", "set_iburi": "set_el_c.gd", "set_iryonin": "set_el_k.gd", "set_iwa_chunin": "set_el_k.gd", "set_iwa_eski": "set_el_d.gd", "set_iwa_jonin": "set_el_k.gd", "set_iwa_kunoichi": "set_el_e.gd", "set_jinmon": "set_el_b.gd", "set_joki": "set_el_l.gd", "set_jonin": "set_el_j.gd", "set_kage": "set_el_n.gd", "set_kage_no": "set_el_l.gd", "set_kaguya": "set_el_a.gd", "set_kazekage": "set_el_n.gd", "set_kazekiri": "set_el_g.gd", "set_keimu": "set_el_a.gd", "set_kenpo": "set_el_l.gd", "set_kenshi": "set_el_l.gd", "set_kiri_atki": "set_el_g.gd", "set_kiri_chunin": "set_el_j.gd", "set_kiri_jonin": "set_el_j.gd", "set_kiri_kenshi": "set_el_g.gd", "set_kiri_kunoichi": "set_el_g.gd", "set_kizoku": "set_el_ay.gd", "set_kodomo": "set_el_ay.gd", "set_konoha_eski": "set_el_d.gd", "set_kumo_chunin": "set_el_j.gd", "set_kumo_jonin": "set_el_k.gd", "set_kumo_kenshi": "set_el_e.gd", "set_kumo_kunoichi": "set_el_e.gd", "set_kumo_kyodai": "set_el_f.gd", "set_kumo_uta": "set_el_d.gd", "set_kurama": "set_el_c.gd", "set_kurenai_kenpo": "set_el_n.gd", "set_kuro_iryo": "set_el_e.gd", "set_kurosuki": "set_el_g.gd", "set_kusa": "set_el_b.gd", "set_kusa_jonin": "set_el_ax.gd", "set_kusa_osa": "set_el_ax.gd", "set_matsuri": "set_el_m.gd", "set_mizukage": "set_el_o.gd", "set_nanao": "set_el_h.gd", "set_ne": "set_el_m.gd", "set_nekomata": "set_el_h.gd", "set_nidaime_koromo": "set_el_f.gd", "set_oinin": "set_el_d.gd", "set_oto": "set_el_a.gd", "set_oto_jonin": "set_el_ax.gd", "set_oto_osa": "set_el_ax.gd", "set_oto_yonin": "set_el_a.gd", "set_raikage": "set_el_o.gd", "set_rengo": "set_el_a.gd", "set_rodosha": "set_el_ay.gd", "set_rojin": "set_el_ay.gd", "set_ronin": "set_el_m.gd", "set_samurai": "set_el_l.gd", "set_sansho": "set_el_d.gd", "set_sengoku": "set_el_l.gd", "set_sennin_shugyo": "set_el_n.gd", "set_shakunetsu": "set_el_h.gd", "set_shimo": "set_el_b.gd", "set_shimo_jonin": "set_el_ax.gd", "set_shimo_osa": "set_el_ax.gd", "set_shinobi": "set_el_i.gd", "set_shonin": "set_el_ay.gd", "set_soryo": "set_el_m.gd", "set_suna": "set_el_i.gd", "set_suna_chunin": "set_el_j.gd", "set_suna_jonin": "set_el_j.gd", "set_suna_rojo": "set_el_g.gd", "set_tabibito": "set_el_k.gd", "set_taka_kenshi": "set_el_f.gd", "set_taka_kunoichi": "set_el_f.gd", "set_taki": "set_el_b.gd", "set_taki_jonin": "set_el_ax.gd", "set_taki_osa": "set_el_ax.gd", "set_tani": "set_el_c.gd", "set_tani_jonin": "set_el_ax.gd", "set_tani_osa": "set_el_ax.gd", "set_tetsu_sho": "set_el_f.gd", "set_tsuchikage": "set_el_o.gd", "set_uchiha": "set_el_i.gd", "set_uzumaki_haha": "set_el_e.gd", "set_uzushio": "set_el_b.gd", "set_uzushio_hime": "set_el_f.gd", "set_yamanaka": "set_el_c.gd", "set_yogan": "set_el_h.gd", "set_yu": "set_el_b.gd", "set_yu_jonin": "set_el_ax.gd", "set_yu_osa": "set_el_ax.gd", "set_yuki_tabi": "set_el_m.gd", "ss_acik_ceket": "set_el_y.gd", "ss_akaeri_jaji": "set_el_bb.gd", "ss_algi": "set_el_ad.gd", "ss_alti_yol": "set_el_q.gd", "ss_altinci": "set_el_ag.gd", "ss_anbu_kapuson": "set_el_q.gd", "ss_antrenman": "set_el_at.gd", "ss_antrenman_geishun": "set_el_au.gd", "ss_ates_pelerin": "set_el_z.gd", "ss_ay_cubbe": "set_el_at.gd", "ss_bes_kalp": "set_el_ac.gd", "ss_bilge_palto": "set_el_ak.gd", "ss_bosha_koromo": "set_el_bd.gd", "ss_kegawa_koto": "set_el_be.gd", "ss_shoku_haori": "set_el_be.gd", "ss_takaeri_koto": "set_el_be.gd", "ss_momo_tofuku": "set_el_be.gd", "ss_hai_paka": "set_el_be.gd", "ss_kuro_kugutsu_ko": "set_el_be.gd", "ss_kon_kosode": "set_el_bf.gd", "ss_kanazuchi_maedare": "set_el_bf.gd", "ss_shima_haori": "set_el_bf.gd", "ss_kuro_sodenashi": "set_el_bf.gd", "ss_shiro_daikoto": "set_el_bf.gd", "ss_midori_hanten": "set_el_bg.gd", "ss_akanawa_munaate": "set_el_bg.gd", "ss_fuji_zukin": "set_el_bg.gd", "ss_naname_munaate": "set_el_bg.gd", "ss_uzu_haori": "set_el_bg.gd", "ss_kuro_akamaki": "set_el_bh.gd", "ss_kochu_paka": "set_el_bh.gd", "ss_hai_jaketto": "set_el_bh.gd", "ss_fuji_hansode": "set_el_bh.gd", "ss_sumire_koshimaki": "set_el_bh.gd", "ss_aburame_naga": "set_el_bh.gd", "ss_murasaki_tare": "set_el_bi.gd", "ss_kon_hakama": "set_el_bi.gd", "ss_ao_choshan": "set_el_bj.gd", "ss_kon_osode": "set_el_bj.gd", "ss_murasaki_kaji": "set_el_bj.gd", "ss_fuji_obi": "set_el_bj.gd", "ss_hai_kunoichi": "set_el_bj.gd", "ss_sumire_seifuku": "set_el_bk.gd", "ss_lila_kapusonlu": "set_el_bk.gd", "ss_kiiro_kegawa": "set_el_bk.gd", "ss_midori_dogubukuro": "set_el_bk.gd", "ss_kuro_udewa": "set_el_bk.gd", "ss_uchiha_tabibito": "set_el_bk.gd", "ss_cha_kunoichi": "set_el_bk.gd", "ss_midori_hirosode": "set_el_bk.gd", "ss_aka_kappa": "set_el_bk.gd", "ss_taka_kosode": "set_el_bl.gd", "ss_buhar_zirh": "set_el_w.gd", "ss_bulut_striker": "set_el_s.gd", "ss_bulut_striker_toprak": "set_el_t.gd", "ss_bulut_striker_yildiz": "set_el_t.gd", "ss_buz_kimono": "set_el_w.gd", "ss_buz_kimono2": "set_el_w.gd", "ss_delta": "set_el_u.gd", "ss_demir_dovme": "set_el_ad.gd", "ss_demir_kum": "set_el_aq.gd", "ss_denki": "set_el_u.gd", "ss_esofman": "set_el_r.gd", "ss_esofman2": "set_el_s.gd", "ss_esofman_turuncu2": "set_el_aj.gd", "ss_esofman_yirtik": "set_el_s.gd", "ss_flut": "set_el_as.gd", "ss_gelinlik": "set_el_ae.gd", "ss_genc_canavar": "set_el_af.gd", "ss_genclik": "set_el_av.gd", "ss_genclik_ayi": "set_el_av.gd", "ss_genclik_kedi": "set_el_av.gd", "ss_genclik_ruh": "set_el_av.gd", "ss_genis_yaka": "set_el_q.gd", "ss_genjutsu_sargi": "set_el_ae.gd", "ss_gezegen": "set_el_u.gd", "ss_gezgin_palto": "set_el_ap.gd", "ss_goksel_beyaz": "set_el_aa.gd", "ss_golge_genc": "set_el_ap.gd", "ss_golge_jonin": "set_el_aq.gd", "ss_gosterisli": "set_el_ar.gd", "ss_gosterisli_bahar": "set_el_ar.gd", "ss_gosterisli_hava": "set_el_ar.gd", "ss_gozluk_genc": "set_el_al.gd", "ss_gunebakan": "set_el_y.gd", "ss_gunesi": "set_el_p.gd", "ss_harika": "set_el_au.gd", "ss_harika_yildiz": "set_el_av.gd", "ss_hime_hakama": "set_el_w.gd", "ss_hyuga_maedare": "set_el_bd.gd", "ss_iblis": "set_el_aw.gd", "ss_ic_giysi": "set_el_ac.gd", "ss_indra_koromo": "set_el_bd.gd", "ss_inuzuka_ceket": "set_el_aw.gd", "ss_iryo_hemsire": "set_el_p.gd", "ss_iryo_hemsire_bahar": "set_el_p.gd", "ss_iryo_maekake": "set_el_bd.gd", "ss_iwa_genin": "set_el_x.gd", "ss_kabuk_cocuk": "set_el_ad.gd", "ss_kabuk_cubbe": "set_el_aa.gd", "ss_kabuk_okul": "set_el_ad.gd", "ss_kabuk_yirtik": "set_el_ad.gd", "ss_kader_genc": "set_el_ak.gd", "ss_kage_hoi": "set_el_bb.gd", "ss_kagit_melek": "set_el_ae.gd", "ss_kaplumbaga": "set_el_av.gd", "ss_kara_palto": "set_el_ah.gd", "ss_karga_cubbe": "set_el_aa.gd", "ss_karga_tunik": "set_el_aa.gd", "ss_kaya_paltosu": "set_el_aa.gd", "ss_kaya_striker": "set_el_al.gd", "ss_kaya_striker_kurtarici": "set_el_am.gd", "ss_kaya_striker_postaci": "set_el_am.gd", "ss_kedi": "set_el_au.gd", "ss_kedi_alev": "set_el_aw.gd", "ss_kimono_etek": "set_el_s.gd", "ss_kinrin_yoroi": "set_el_bd.gd", "ss_kiri_genin": "set_el_x.gd", "ss_kiri_seta": "set_el_bd.gd", "ss_kizil_elbise": "set_el_an.gd", "ss_kizil_fermuar": "set_el_an.gd", "ss_kizil_kayis": "set_el_ae.gd", "ss_kizil_palto": "set_el_v.gd", "ss_kizil_palto2": "set_el_v.gd", "ss_kizil_takim": "set_el_aj.gd", "ss_kizil_zirh": "set_el_ab.gd", "ss_kod": "set_el_t.gd", "ss_kok_reisi": "set_el_u.gd", "ss_konoha_genin": "set_el_x.gd", "ss_kopuk": "set_el_au.gd", "ss_kukla": "set_el_ad.gd", "ss_kukla_genc": "set_el_an.gd", "ss_kum_cocuk": "set_el_v.gd", "ss_kum_striker": "set_el_aw.gd", "ss_kum_striker_balon": "set_el_aw.gd", "ss_kum_striker_kabile": "set_el_aw.gd", "ss_kumarbaz": "set_el_au.gd", "ss_kumo_genin": "set_el_x.gd", "ss_kurbaga": "set_el_u.gd", "ss_kurbaga_bilge": "set_el_ab.gd", "ss_kurbaga_bilge2": "set_el_ab.gd", "ss_kurucu_genc": "set_el_ai.gd", "ss_kurucu_palto": "set_el_ai.gd", "ss_kutlama": "set_el_s.gd", "ss_kuyruklu_beyaz": "set_el_as.gd", "ss_lav_zirh": "set_el_am.gd", "ss_lavanta_ceket": "set_el_y.gd", "ss_makimono_tsukai": "set_el_bb.gd", "ss_maske_pelerin": "set_el_al.gd", "ss_maskeli_gaiden": "set_el_ac.gd", "ss_maskeli_genc": "set_el_ac.gd", "ss_maskeli_jonin": "set_el_ac.gd", "ss_metal_canavar": "set_el_ah.gd", "ss_mevsim": "set_el_ap.gd", "ss_midori_furisode": "set_el_bc.gd", "ss_mikoshi": "set_el_ao.gd", "ss_mor_etek": "set_el_z.gd", "ss_mor_genc": "set_el_z.gd", "ss_mor_genin": "set_el_aq.gd", "ss_mor_kemer": "set_el_y.gd", "ss_mor_uzun": "set_el_z.gd", "ss_muhoko_hotai": "set_el_bd.gd", "ss_murekkep": "set_el_z.gd", "ss_murekkep_ceket": "set_el_am.gd", "ss_naginata": "set_el_au.gd", "ss_ne_nagagi": "set_el_bd.gd", "ss_ninja_yolu_tisort": "set_el_ak.gd", "ss_okul_mor": "set_el_aq.gd", "ss_on_kuyruk": "set_el_al.gd", "ss_onluk": "set_el_af.gd", "ss_orman_zirh": "set_el_w.gd", "ss_orman_zirh_genc": "set_el_w.gd", "ss_pembe_ceket": "set_el_y.gd", "ss_pembe_genc": "set_el_am.gd", "ss_pembe_kazak": "set_el_y.gd", "ss_pembe_kunoichi": "set_el_am.gd", "ss_pembe_kunoichi2": "set_el_an.gd", "ss_pijama": "set_el_ak.gd", "ss_raiko_ei": "set_el_bd.gd", "ss_ruzgar_elbise": "set_el_as.gd", "ss_ruzgar_elbise2": "set_el_as.gd", "ss_ruzgar_genc": "set_el_at.gd", "ss_ruzgar_kimono": "set_el_as.gd", "ss_ruzgar_zirh": "set_el_as.gd", "ss_sahil": "set_el_r.gd", "ss_sahil_denizci": "set_el_r.gd", "ss_sahil_flamingo": "set_el_r.gd", "ss_sahil_gok": "set_el_r.gd", "ss_sahil_hibiskus": "set_el_r.gd", "ss_sakaci": "set_el_ak.gd", "ss_samuray_kuro": "set_el_t.gd", "ss_sango_haori": "set_el_bd.gd", "ss_sari_simsek": "set_el_ah.gd", "ss_sari_simsek_genc": "set_el_ah.gd", "ss_savas_reisi": "set_el_ag.gd", "ss_savas_reisi2": "set_el_ag.gd", "ss_savas_reisi3": "set_el_ag.gd", "ss_savas_reisi_genc": "set_el_ag.gd", "ss_seytan": "set_el_u.gd", "ss_shion_nagagi": "set_el_bc.gd", "ss_shiro_zukin": "set_el_bc.gd", "ss_sigara_jonin": "set_el_q.gd", "ss_silah_ustasi": "set_el_at.gd", "ss_simsek_kiyafet": "set_el_af.gd", "ss_sis_striker": "set_el_ah.gd", "ss_sis_striker_beyaz": "set_el_ah.gd", "ss_sis_striker_siyah": "set_el_ai.gd", "ss_siyah_ceket": "set_el_aj.gd", "ss_siyah_tulum": "set_el_t.gd", "ss_sokak": "set_el_ao.gd", "ss_son_savas": "set_el_an.gd", "ss_soylu_pelerin": "set_el_aa.gd", "ss_su_elbise": "set_el_ag.gd", "ss_su_zirh": "set_el_at.gd", "ss_suna_genin": "set_el_x.gd", "ss_tabi_manto": "set_el_bb.gd", "ss_tas_yasli": "set_el_al.gd", "ss_tatli": "set_el_ar.gd", "ss_tatli_baklava": "set_el_ar.gd", "ss_tatli_kultur": "set_el_ar.gd", "ss_tavsan_tanri": "set_el_ab.gd", "ss_tavsan_tanri2": "set_el_ab.gd", "ss_tehlike_ceket": "set_el_q.gd", "ss_tenbin_ko": "set_el_bd.gd", "ss_tsuchi_kunoichi": "set_el_bc.gd", "ss_turuncu_ceket": "set_el_aj.gd", "ss_turuncu_esofman": "set_el_ai.gd", "ss_turuncu_genc": "set_el_ak.gd", "ss_turuncu_maske": "set_el_at.gd", "ss_yaprak_striker": "set_el_af.gd", "ss_yaprak_striker_kovboy": "set_el_af.gd", "ss_yaprak_striker_matador": "set_el_af.gd", "ss_yaz": "set_el_aj.gd", "ss_yedi_kanat": "set_el_v.gd", "ss_yelpaze": "set_el_an.gd", "ss_yelpaze_b": "set_el_ao.gd", "ss_yelpaze_cocuk": "set_el_ap.gd", "ss_yelpaze_genc": "set_el_ap.gd", "ss_yelpaze_genc2": "set_el_ao.gd", "ss_yelpaze_kilic": "set_el_aq.gd", "ss_yelpaze_kolsuz": "set_el_ao.gd", "ss_yelpaze_takim": "set_el_ao.gd", "ss_yelpaze_yirtik": "set_el_ap.gd", "ss_yelpaze_zirh": "set_el_aq.gd", "ss_yemek": "set_el_s.gd", "ss_yeni_nesil": "set_el_ae.gd", "ss_yeni_nesil2": "set_el_ae.gd", "ss_yesil_canavar": "set_el_v.gd", "ss_yesil_canavar2": "set_el_v.gd", "ss_yilan_cubbe": "set_el_ab.gd", "ss_yilan_kimono": "set_el_ai.gd", "ss_yilan_sanin": "set_el_al.gd", "ss_yilan_zirh": "set_el_ai.gd", "ss_yirminci": "set_el_q.gd", "ss_yirtik_esofman": "set_el_aj.gd"}
 static var _cache := {}
 static var _parts := []
+static var tag_disk := ""   # yeni model: kıyafetin disk kaydı (proto_body verir)
+static var tag := ""   # deneme gövdesi: kıyafet o bedenden ayrı kurulur (önbellek / disk / paket kullanılmaz)
 
 
 static func _pl() -> Array:
@@ -49,6 +51,15 @@ class El:
 		UAy = m._bp("LeftUpperArm").y
 		LS = signf(m._bp("LeftUpperArm").x)
 		_body_index()
+		# boyun dibi (2026-12-12): tarifler N + 2 cm'de boynun kendi kesitini bekler (yaka oraya oturur). Yeni bedende boyun kemiği
+		# omuz eğiminin 4 cm içinde: o yükseklikte kesit omuz genişliğinde çıkıyor, yakalar boynun çevresinde geniş düz tabla oluyordu
+		# ("göğüste boşluk"). N, kesitin gerçekten boyuna daraldığı yüksekliğe göre düzeltilir; eski bedende değişmez.
+		if c.has("rows") and c.has("V") and OS.get_environment("EL_NOLIFT") == "":
+			for i in range(2, 12):
+				var wy: float = M(N + i * 0.01, 0.2).x
+				if wy > 0.005 and wy < 0.07:
+					N += maxf(0.0, i * 0.01 - 0.02)
+					break
 
 	# ---- bedenden ağırlık aktarma (omuz / boyun / üst kol): kıyafetin bedene yakın noktası, altındaki derinin kemik ağırlığını alır.
 	# Çıplak beden kol inince omuzda düzgün kıvrılıyor; yapışık kumaş da öyle kıvrılır (elle tahmin edilen ağırlıklar kol inince
@@ -164,6 +175,27 @@ class El:
 		return Vector3(w, f, b) if w > 0.0 else Vector3(xl * 0.8, 0.1, -0.1)
 
 	func skin(list: Array) -> void:
+		# kumaş hem bacağa hem kola bağlanmaz (2026-12-11: kollar aşağıda bağlı yeni modelde kalça kumaşı kola da bağlanıp koşarken bileğe gerildi): az olan taraf atılır
+		var sa := 0.0
+		var sl := 0.0
+		for e in list:
+			var bn0 := String(e[0])
+			if bn0.contains("Arm") or bn0.contains("Hand"):
+				sa += float(e[1])
+			elif bn0.contains("Leg") or bn0.contains("Foot"):
+				sl += float(e[1])
+		if sa > 0.0 and sl > 0.0:
+			var drop_arm := sa < sl
+			var l2 := []
+			for e in list:
+				var bn1 := String(e[0])
+				var isa := bn1.contains("Arm") or bn1.contains("Hand")
+				var isl := bn1.contains("Leg") or bn1.contains("Foot")
+				if (drop_arm and isa) or (not drop_arm and isl):
+					continue
+				l2.append(e)
+			if not l2.is_empty():
+				list = l2
 		var bo := PackedInt32Array()
 		var we := PackedFloat32Array()
 		bo.resize(per)
@@ -580,6 +612,17 @@ class El:
 			var x := rel.dot(w)
 			var y := rel.dot(t)
 			if x * x + y * y > 0.0081:
+				continue
+			# yalnız elin / kolun kendi derisi: kollar aşağıda bağlı yeni modelde el uyluğa değiyor, uyluk noktaları eldivene girip
+			# bacağa bağlanıyor ve koşarken kalçadan bileğe şerit geriliyordu (2026-12-11)
+			var bw0 := 0.0
+			var bb0 = B[i]
+			var ww0 = W[i]
+			for q in mini(per, bb0.size()):
+				var bn0 := String(_bnames.get(int(bb0[q]), ""))
+				if bn0.contains("Leg") or bn0.contains("Hips") or bn0.contains("Spine") or bn0.contains("Chest") or bn0.contains("Foot"):
+					bw0 += float(ww0[q])
+			if bw0 > 0.5:
 				continue
 			cand.append(i)
 			if h < h_lo or h > h_hi:
@@ -1163,20 +1206,20 @@ static func build(m, sid: String, g: Dictionary) -> void:
 	for mt in m.materials:
 		mt.set_shader_parameter("hand_box", box)
 		mt.set_shader_parameter("hand_keep", keep)
-	var key := "%s|%s" % [sid, str(m.look.get("gender", "m"))]
-	var disk := _disk_path(sid, str(m.look.get("gender", "m")))
+	var key := "%s|%s" % [sid, str(m.look.get("gender", "m"))] + tag
+	var disk := tag_disk if tag != "" else _disk_path(sid, str(m.look.get("gender", "m")))
 	# pakette pişmiş kıyafet (build.py her derlemede bütün setleri kurup data/el'e koyar): oyunda hiç kurulmaz
 	# (2026-12-02: ilk kurulum set başına 200-750 ms donma; kullanıcı "boyut önemli değil, performans")
 	var pk := "res://data/el/t9_%s_%s.res" % [sid, str(m.look.get("gender", "m"))]
 	if OS.get_environment("EL_FRESH") != "":   # test: kodu değişen seti önbelleksiz kur
 		_cache.erase(key)
 		disk = ""
-	if not _cache.has(key) and OS.get_environment("EL_PREBAKE") == "" and OS.get_environment("EL_FRESH") == "" and ResourceLoader.exists(pk):
-		var pm0 = ResourceLoader.load(pk, "ArrayMesh")
+	if not _cache.has(key) and tag == "" and OS.get_environment("EL_PREBAKE") == "" and OS.get_environment("EL_FRESH") == "" and ResourceLoader.exists(pk):
+		var pm0 = MeshArr.load_lean(pk, ResourceLoader.CACHE_MODE_REUSE)
 		if pm0 is ArrayMesh:
 			_cache[key] = [pm0, pm0.get_meta("dg", [])]
 	if not _cache.has(key) and disk != "" and FileAccess.file_exists(disk):
-		var dm = ResourceLoader.load(disk, "ArrayMesh", ResourceLoader.CACHE_MODE_IGNORE)
+		var dm = MeshArr.load_lean(disk)
 		if dm is ArrayMesh:
 			_cache[key] = [dm, dm.get_meta("dg", [])]
 	if _cache.has(key):
@@ -1204,6 +1247,8 @@ static func build(m, sid: String, g: Dictionary) -> void:
 		m.look["skin"] = real_skin
 		return
 	var k := El.new(m, c)
+	if tag != "":
+		_proto_rows(k)
 	if sid == "set_shugonin":
 		_shugonin(k)
 	else:
@@ -1215,7 +1260,9 @@ static func build(m, sid: String, g: Dictionary) -> void:
 			for p in _pl():
 				if sid in p.DONE:
 					p.recipe(k, sid)
-	if str(m.look.get("gender", "m")) == "f":
+	_seat_shape(m, k)
+	# 2026-12-13 kullanıcı: kıyafete eklenen ayrı göğüs kabartması raf gibi çıkıntı yapıyordu ("bok gibi") -> kapalı; kumaş bedenin kendi şeklini izler
+	if false and str(m.look.get("gender", "m")) == "f" and tag == "":
 		_fem_bust(m, k)
 	if OS.get_environment("SLIM") != "":
 		_slim_torso(m, c)
@@ -1237,11 +1284,12 @@ static func build(m, sid: String, g: Dictionary) -> void:
 		_hide_hands(m)
 	if c.has("dyn"):   # sallanan kumaş bölgeleri (pelerin): köşe aralıkları, kurulumda kumaş fiziğine bağlanır
 		(made.mesh as ArrayMesh).set_meta("dyn", c["dyn"])
+	(made.mesh as ArrayMesh).set_meta("n_eff", k.N)   # düzeltilmiş boyun dibi: yeni beden kıyafet altını buna göre gizler
 	_cache[key] = [made.mesh, c["dg"]]
 	if disk != "":   # bir kez kurulan kıyafet diske: sonraki açılışlarda kurulum takılması olmaz
 		(made.mesh as ArrayMesh).set_meta("dg", c["dg"])
 		DirAccess.make_dir_recursive_absolute(disk.get_base_dir())
-		ResourceSaver.save(made.mesh, disk, ResourceSaver.FLAG_COMPRESS)   # kayıpsız sıkıştırma: dosya ~%60 küçük, aynı model
+		MeshArr.save_lean(made.mesh, disk)   # kayıpsız sıkıştırma: dosya ~%60 küçük, aynı model
 	A._dangles(m, c["dg"])
 	m.dyn_set_cloth(made)
 
@@ -1417,6 +1465,104 @@ static func legs(k: El, prof: Array, col: Callable, top_y := 99.0, rf := Callabl
 			st = st.lerp(p1, inverse_lerp(st.y, p1.y, top_y))
 		k.tube([st, p1, p2 + Vector3(0, 0.07, 0)], [sd + "UpperLeg", sd + "LowerLeg"], prof, col, 34, 18, true, rf)
 
+
+## Uyluk borusu kalçada (2026-12-11, kullanıcı "götler yayvan"): borunun yarıçapı kesitin ortalamasından, uyluk tepesinde kaba et / kasık
+## noktaları onu büyütüyor (erkek: ön-arka 9 cm, dış yan 6.5 cm) ve yuvarlak boru dış yanda bedenden 2-2.5 cm, kumaş payıyla 4 cm taşıyordu.
+## Uyluğun üst kısmında boru merkezi içeri kayar: dış yüz gerçek dış kenara oturur, ön / arka bolluk aynı kalır. NOLEGFIT=1 kapatır.
+static func leg_fit(l: Dictionary, V: PackedVector3Array) -> void:
+	if not l.get("leg", false) or l.has("off") or OS.get_environment("NOLEGFIT") != "":
+		return
+	var rad: Array = l["rad"]
+	var nb := rad.size()
+	var p0: Vector3 = l["p0"]
+	var p1: Vector3 = l["p1"]
+	var sx: float = l["sg"]
+	var kn: float = l["kn"]
+	var ab := p1 - p0
+	var dis := []
+	dis.resize(nb)
+	dis.fill(0.0)
+	for q: Vector3 in V:
+		if q.x * sx < 0.01:
+			continue
+		var t := (q - p0).dot(ab) / ab.length_squared()
+		if t < 0.0 or t > 1.0:
+			continue
+		var o: Vector3 = q - p0 - ab * t
+		if o.length() > 0.13:
+			continue
+		var bi := mini(nb - 1, int(t * kn * nb))
+		dis[bi] = maxf(float(dis[bi]), o.x * sx)
+	var offs := []
+	for i in nb:
+		var s := (float(i) + 0.5) / nb
+		var ex: float = float(rad[i]) - float(dis[i]) - 0.004 if float(dis[i]) > 0.02 else 0.0
+		offs.append(Vector3(-sx * clampf(ex, 0.0, 0.035) * (1.0 - smoothstep(0.3, 0.5, s)), 0.0, 0.0))
+	var sm := []
+	for i in nb:
+		sm.append(((offs[i] as Vector3) * 2.0 + (offs[maxi(0, i - 1)] as Vector3) + (offs[mini(nb - 1, i + 1)] as Vector3)) * 0.25)
+	l["off"] = sm
+
+## Pantolonlu sette kalça biçimi (2026-12-11, kullanıcı "göt normal insan götü olacak"): kalçayı örten katmanlar arkadan tek düz pano
+## gibiydi. Arka yüzdeki kumaş köşeleri (bütün katmanlar aynı miktarda, sıra bozulmaz) öne itilerek orta çizgi, yanakların altındaki
+## kıvrım ve yanların yuvarlanması verilir. Etek / uzun giysi (bacak arası kumaşla kapalı) atlanır. NOSEAT=1 kapatır.
+static func _seat_shape(m, k: El) -> void:
+	if OS.get_environment("NOSEAT") != "" or tag != "":   # yeni model: gövdenin kendi kalça biçimi var, kumaşa ikinci kez yanak koymak koca kalça yapıyordu
+		return
+	var ov: PackedVector3Array = m._sk["ov"]
+	var H: float = k.H
+	# arkada bacak arası kumaşla kapalıysa (etek, kaftan) dokunma
+	for q in ov:
+		if absf(q.y - (H - 0.3)) < 0.015 and absf(q.x) < 0.015 and q.z < -0.07:   # bacak borularının orta kesişimi z ±5 cm; etek arkada ~-10 cm
+			return
+	var y_top: float = H - 0.04
+	var y_fold: float = H - 0.165
+	for i in ov.size():
+		var q: Vector3 = ov[i]
+		if q.z >= -0.02 or q.y > y_top + 0.02 or q.y < H - 0.22 or absf(q.x) > 0.2:
+			continue
+		var ax := absf(q.x)
+		var back: float = smoothstep(-0.02, -0.06, q.z)
+		var vin: float = smoothstep(y_top + 0.02, y_top - 0.05, q.y)       # belden aşağı gelir
+		var crease: float = 0.024 * exp(-pow(ax / 0.022, 2.0)) * vin * (1.0 - smoothstep(H - 0.17, H - 0.21, q.y))
+		var fold: float = 0.012 * exp(-pow((q.y - y_fold) / 0.016, 2.0)) * smoothstep(0.015, 0.04, ax) * (1.0 - smoothstep(0.11, 0.15, ax))
+		var side: float = 0.016 * smoothstep(0.09, 0.17, ax) * exp(-pow((q.y - (H - 0.08)) / 0.07, 2.0))
+		ov[i] = Vector3(q.x, q.y, q.z + (crease + fold + side) * back)
+	m._sk["ov"] = ov
+
+## Deneme gövdesi (kollar aşağıda bağlı): gövde kesiti ölçülürken yana sarkan kol / el köşeleri gövde sayılıyordu, kalçada kemer ve
+## etek eller hizasına kadar açılıp tepsi gibi duruyordu (2026-12-11 oyuncu "göte bak"). Satır dizininden kol köşeleri çıkarılır;
+## kol / bacak boruları köşe dizisinin tamamını kullandığı için etkilenmez.
+static func _proto_rows(k: El) -> void:
+	var m = k.m
+	var segs := []
+	for sd in ["Left", "Right"]:
+		var p0: Vector3 = m._bp(sd + "UpperArm")
+		var p1: Vector3 = m._bp(sd + "LowerArm")
+		var p2: Vector3 = m._bp(sd + "Hand")
+		segs.append([p0.lerp(p1, 0.45), p1])   # omuz başı gövde kalır (yelek omzu örtsün)
+		segs.append([p1, p2])
+		segs.append([p2, p2 + (p2 - p1).normalized() * 0.13])
+	var V: PackedVector3Array = k.c["V"]
+	var rows: Dictionary = k.c["rows"]
+	var out := {}
+	for r in rows:
+		var l := []
+		for i in rows[r]:
+			var q: Vector3 = V[i]
+			var arm := false
+			if absf(q.x) > 0.05:
+				for sg in segs:
+					var a: Vector3 = sg[0]
+					var ab: Vector3 = (sg[1] as Vector3) - a
+					var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 1e-8), 0.0, 1.0)
+					if (q - a - ab * t).length() < 0.058:
+						arm = true
+						break
+			if not arm:
+				l.append(i)
+		out[r] = l
+	k.c["rows"] = out
 
 ## Kapalı beden katmanı
 static func body_layer(k: El, keys: Array, ny: int, na: int, colf: Callable, foldf := Callable()) -> void:

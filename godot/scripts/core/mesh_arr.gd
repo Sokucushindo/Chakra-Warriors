@@ -42,3 +42,39 @@ static func commit(st: SurfaceTool, into: ArrayMesh = null) -> ArrayMesh:
 	m.set_meta("_arr", memo)
 	_mx.unlock()
 	return m
+
+
+## Diske yalın kayıt (2026-12-12): model dosyası veriyi iki kez taşıyordu (çizilen yüzey + iliştirilmiş ham diziler) -> paketteki
+## pişmiş saç / kıyafet kayıtları 1.8 GB. Yalnız ham diziler yazılır; yüklemede yüzey o dizilerden kurulur (aynı model).
+static func save_lean(m: ArrayMesh, path: String, flags := ResourceSaver.FLAG_COMPRESS) -> int:
+	_mx.lock()
+	var memo: Array = m.get_meta("_arr", []) if m.has_meta("_arr") else []
+	_mx.unlock()
+	var ok := memo.size() == m.get_surface_count() and m.get_surface_count() > 0 and m.get_blend_shape_count() == 0
+	if ok:
+		for e in memo:
+			if not (e is Array) or (e as Array).is_empty():
+				ok = false
+	if not ok:
+		return ResourceSaver.save(m, path, flags)
+	var c := ArrayMesh.new()
+	for mk in m.get_meta_list():
+		c.set_meta(mk, m.get_meta(mk))
+	var mats := []
+	for si in m.get_surface_count():
+		mats.append(m.surface_get_material(si))
+	c.set_meta("_lean", mats)
+	return ResourceSaver.save(c, path, flags)
+
+
+static func load_lean(path: String, cache_mode := ResourceLoader.CACHE_MODE_IGNORE):
+	var m = ResourceLoader.load(path, "", cache_mode)
+	if m is ArrayMesh and m.has_meta("_lean") and m.get_surface_count() == 0:
+		var memo: Array = m.get_meta("_arr", [])
+		var mats: Array = m.get_meta("_lean", [])
+		for si in memo.size():
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, memo[si])
+			if si < mats.size() and mats[si] is Material:
+				m.surface_set_material(si, mats[si])
+		m.remove_meta("_lean")
+	return m

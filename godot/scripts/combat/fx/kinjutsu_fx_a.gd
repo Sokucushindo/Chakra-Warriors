@@ -2333,16 +2333,12 @@ static func fushi_tensei(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var d: Dictionary = Data.jutsu.get("fushi_tensei", {})
 	if d.is_empty():
 		return
-	var tier = int(d.get("tier", 2))
-	var dur = 10.0 + tier * 3.0
-	var mods = {"armor": maxf(0.5, 0.9 - 0.06 * tier), "melee": 1.05 + 0.04 * tier}
-	Buffs.add(String(d.get("id", "buff")), dur, mods)
+	# 2026-12-13: kanon beden değiştirme (scripts/core/vessel.gd) — eskiden yalnız zırh / yakın dövüş güçlendirmesiydi
 	_flesh_mass(pj, c)
-	_shed_skin(pj, c)
 	_decal(pj, pj.gp(c.global_position), 2.6, 6, 4.0, {"c1": Color(0.3, 0.12, 0.15), "c2": Color(0.5, 0.3, 0.32), "grow": 0.4})
-	if c is Player:
-		Hud.msg("%s: %d sn" % [String(d.get("name", "")).split(" (")[0], int(dur)], Color(0.9, 0.7, 0.75))
 	Sfx.play("seal", c.global_position, 0.8)
+	if preload("res://scripts/core/vessel.gd").try_transfer(c, _t):
+		_shed_skin(pj, c)   # eski deri dökülür (yeni beden)
 
 
 static func _flesh_mass(pj: PathJutsu, c: Node3D) -> void:

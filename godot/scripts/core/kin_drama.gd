@@ -9,10 +9,10 @@ extends ScenePoser
 ## · Hastane: yaralı yakının köy hastanesinde yatar; başucunda oturursun (daha çabuk toparlanır)
 ## · Mezar: mezarlıkta başında oturursun; katili öldürdüysen bandını mezarına bırakırsın
 
-const GAP := [5400.0, 9000.0]   # iki DENEME arası (oyun süresi, sn); 2026-12-07 kullanıcı: "her gün biri kaçırılıyor" (eski 1800-3000)
-const T_SAFE := 720.0
-const T_HURT := 1200.0
-const T_LOST := 2400.0
+const GAP := [14400.0, 24000.0]   # iki DENEME arası (oyun süresi, sn); 2026-12-07 kullanıcı: "her gün biri kaçırılıyor" (eski 1800-3000)
+const T_SAFE := 1800.0
+const T_HURT := 3600.0
+const T_LOST := 7200.0
 
 static var cur: KinDrama
 

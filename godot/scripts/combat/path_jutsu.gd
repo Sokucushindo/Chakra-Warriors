@@ -47,7 +47,7 @@ const PANIM := {
 	"konoha_reppu": {"base": "rush", "pre": 0.15, "post": 0.4, "clip": "b/Slide", "wind": {"R": [Vector3(-0.4, -0.7, -0.5), Vector3(0.0, -0.3, -0.95), Vector3(0.0, -0.6, -0.8)], "L": [Vector3(0.1, -0.35, 0.93), Vector3(-0.0, -0.3, 0.95), Vector3(-0.0, 0.5, 0.85)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 30.0, "crouch": 0.7}, "rel": {"R": [Vector3(-0.15, -0.55, 0.8), Vector3(0.0, -0.85, 0.5), Vector3(0.0, -0.4, 0.9)], "L": [Vector3(0.85, -0.45, 0.1), Vector3(0.9, -0.3, 0.2), Vector3(0.9, -0.2, 0.3)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 40.0, "hips_yaw": -60.0, "crouch": 0.95}},
 	"dainamikku_entori": {"base": "rush", "pre": 0.2, "post": 0.35, "wind": {"R": [Vector3(-0.4, -0.7, -0.5), Vector3(0.0, -0.3, -0.95), Vector3(0.0, -0.6, -0.8)], "L": [Vector3(0.4, -0.7, -0.5), Vector3(-0.0, -0.3, -0.95), Vector3(-0.0, -0.6, -0.8)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 35.0, "neck": -20.0, "crouch": 0.7}, "rel": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [1.45, 1.45, 1.45, 1.45, 0.9], "fL": [1.45, 1.45, 1.45, 1.45, 0.9], "spine": -25.0, "neck": -10.0}},
 	"zankuha": {"base": "two_palm", "pre": 0.3, "post": 0.45, "wind": {"R": [Vector3(-0.9, 0.4, 0.15), Vector3(-0.9, 0.35, 0.2), Vector3(-0.9, 0.3, 0.2)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": -10.0, "neck": -6.0}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.08, 0.05, 1.0), Vector3(-0.0, 0.05, 1.0), Vector3(-0.0, 0.9, 0.45)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 14.0, "crouch": 0.3}},
-	"sennen_goroshi": {"base": "rush", "pre": 0.3, "post": 0.4, "wind": {"R": [Vector3(-0.25, -0.8, 0.5), Vector3(0.6, 0.2, 0.75), Vector3(0.5, 0.3, 0.8)], "L": [Vector3(0.25, -0.8, 0.5), Vector3(-0.6, 0.2, 0.75), Vector3(-0.5, 0.3, 0.8)], "fR": [0.0, 1.5, 1.5, 1.5, 0.9], "fL": [0.0, 1.5, 1.5, 1.5, 0.9], "spine": 30.0, "crouch": 0.85}, "rel": {"R": [Vector3(-0.2, 0.8, 0.55), Vector3(-0.1, 0.85, 0.5), Vector3(0.0, 0.9, 0.4)], "L": [Vector3(0.2, 0.8, 0.55), Vector3(0.1, 0.85, 0.5), Vector3(-0.0, 0.9, 0.4)], "fR": [0.0, 1.5, 1.5, 1.5, 0.9], "fL": [0.0, 1.5, 1.5, 1.5, 0.9], "spine": -10.0, "crouch": 0.5}},
+	"sennen_goroshi": {"base": "sense", "pre": 0.2, "post": 0.3, "wind": {"R": [Vector3(-0.3, -0.86, 0.3), Vector3(0.38, 0.05, 0.92), Vector3(0.12, 0.15, 0.98)], "L": [Vector3(0.3, -0.86, 0.3), Vector3(-0.38, 0.05, 0.92), Vector3(-0.12, 0.15, 0.98)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 10.0, "neck": -12.0, "crouch": 0.8}, "rel": {"R": [Vector3(-0.3, -0.86, 0.3), Vector3(0.38, 0.05, 0.92), Vector3(0.12, 0.15, 0.98)], "L": [Vector3(0.3, -0.86, 0.3), Vector3(-0.38, 0.05, 0.92), Vector3(-0.12, 0.15, 0.98)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "spine": 10.0, "neck": -12.0, "crouch": 0.8}},   # kanon (Kakashi, zil sınavı): çömel + kaplan mührü (işaret ve orta parmak uzun); bekleme ve dürtüşü tekniğin kendi kodu sürer (taijutsu_fx_b._sg_anim, aynı poz)
 	"doton_renga_no_jutsu": {"base": "ground", "pre": 0.32, "post": 0.45, "wind": {"R": [Vector3(-0.15, 0.98, 0.1), Vector3(-0.05, 1.0, 0.05), Vector3(0.0, 1.0, 0.0)], "L": [Vector3(0.15, 0.98, 0.1), Vector3(0.05, 1.0, 0.05), Vector3(-0.0, 1.0, 0.0)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": -12.0, "neck": -10.0}, "rel": {"R": [Vector3(-0.15, -0.55, 0.8), Vector3(0.0, -0.85, 0.5), Vector3(0.0, -0.4, 0.9)], "L": [Vector3(0.1, -0.35, 0.93), Vector3(-0.0, -0.3, 0.95), Vector3(-0.0, 0.5, 0.85)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 45.0, "crouch": 0.9}},
 	"doton_sazareishi": {"base": "palm", "pre": 0.2, "post": 0.35, "wind": {"R": [Vector3(-0.15, -0.55, 0.8), Vector3(0.0, -0.85, 0.5), Vector3(0.0, -0.4, 0.9)], "L": [Vector3(0.25, -0.96, -0.05), Vector3(0.1, -0.97, 0.2), Vector3(-0.0, -1.0, 0.1)], "fR": [0.6, 0.6, 0.6, 0.6, 0.4], "fL": [0, 0, 0, 0, 0], "spine": 30.0, "crouch": 0.6}, "rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "L": [Vector3(0.4, -0.7, -0.5), Vector3(-0.0, -0.3, -0.95), Vector3(-0.0, -0.6, -0.8)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 10.0, "hips_yaw": -20.0}},
 	"doton_shinju_zanshu_no_jutsu": {"base": "ground", "pre": 0.25, "post": 0.3, "wind": {"R": [Vector3(-0.15, 0.98, 0.1), Vector3(-0.05, 1.0, 0.05), Vector3(0.0, 1.0, 0.0)], "L": [Vector3(0.15, 0.98, 0.1), Vector3(0.05, 1.0, 0.05), Vector3(-0.0, 1.0, 0.0)], "fR": [0.15, 0.15, 0.15, 0.15, 0.3], "fL": [0.15, 0.15, 0.15, 0.15, 0.3], "spine": -6.0}, "rel": {"R": [Vector3(-0.15, -0.55, 0.8), Vector3(0.0, -0.85, 0.5), Vector3(0.0, -0.4, 0.9)], "L": [Vector3(0.15, -0.55, 0.8), Vector3(-0.0, -0.85, 0.5), Vector3(-0.0, -0.4, 0.9)], "fR": [0, 0, 0, 0, 0], "fL": [0, 0, 0, 0, 0], "spine": 55.0, "neck": -30.0, "crouch": 1.0}},
@@ -10186,7 +10186,9 @@ func p_kakuzu_kalp_calma(c: Node3D, t: Node3D) -> void:
 		if c is Player:
 			# anime: kalp ancak sökülebilecek kadar yıpranmış (ya da ölmüş) güçlü birinden alınır; sahibinin doğası kalple gelir
 			var weak = tt.get("dead") == true or (tt.get("hp") != null and tt.get("max_hp") != null and float(tt.hp) <= float(tt.max_hp) * 0.3)
-			if weak:
+			if tt is TrainingDummy:   # kuklanın kalbi yok (oyuncu bildirimi 2026-12-12: antrenman kuklasından kalp düşüyordu)
+				Combat.popup_text(tt.global_position + Vector3.UP * 2.4, "Kuklanın kalbi yok", Color(0.9, 0.6, 0.6))
+			elif weak:
 				ClanMech.steal_heart(tt)
 			else:
 				Combat.popup_text(tt.global_position + Vector3.UP * 2.4, "Kalp sökülemedi — önce yıprat (%30)", Color(0.9, 0.6, 0.6))
@@ -10215,25 +10217,56 @@ func p_hiraishin_kunai(c: Node3D, t: Node3D) -> void:
 	busy(c, 0.5)
 	var tt = tg(c, t, 30.0)
 	var from = hand_pos(c, true)
-	var pr = shot(c, from, aim_at(c, tt, from), 40.0, _hira_kunai(), inf(c, "hiraishin_kunai", 0.6, {"knock": 2.0, "kind": "light"}), tt, false, 1.2, func(p, _h):
-		# kanon: kunainin mühür formülü işarettir — vurduğu hedef işaretlenir, ıskalarsa saplandığı yer işaret kalır
+	var pr = shot(c, from, aim_at(c, tt, from), 40.0, _hira_kunai(), inf(c, "hiraishin_kunai", 1.0, {"knock": 2.0, "kind": "light"}), tt, false, 1.2, func(p, _h):
+		# kanon (Minato): kunainin mühür formülü işarettir — vurduğu hedef işaretlenir, ıskalarsa saplandığı yerde KALIR ve işaret olur.
+		# Kendiliğinden ışınlanma yok (oyuncu 2026-12-12: "atılıp kalan kunai yok, oysa diğer teknikler konan kunaiye ışınlanıyor"):
+		# ışınlanmak Hiraishin no Jutsu / Hiraishingiri'nin işi.
 		if _h and is_instance_valid(_h) and _h.has_method("apply_status"):
-			_h.apply_status("marked", 20.0)
+			_h.apply_status("marked", 30.0)
 			_h.set_meta("hiraishin_by", c.get_instance_id())
+			return
+		if not live(c):
+			return
+		var at: Vector3 = gp(p)
+		var k3 = _hira_kunai()
+		get_tree().current_scene.add_child(k3)
+		k3.global_position = at + Vector3.UP * 0.2
+		k3.rotation = Vector3(deg_to_rad(72.0), randf() * TAU, 0.0)
+		get_tree().create_timer(HIRA_MARK_T).timeout.connect(func():
+			if is_instance_valid(k3):
+				k3.queue_free())
 		var mk: Array = c.get_meta("hira_marks", [])
 		mk = mk.filter(func(m): return Game.now() < float(m["until"]))
-		mk.append({"pos": gp(p), "until": Game.now() + 30.0})
-		c.set_meta("hira_marks", mk.slice(maxi(0, mk.size() - 5)))
-		after(0.3, func():
-			if not live(c):
-				return
-			_yellow_flash(c.global_position + Vector3.UP)
-			c.global_position = gp(p)
-			_yellow_flash(c.global_position + Vector3.UP)
-			_arc_cut(c.global_position + Vector3.UP * 1.1, c.face_dir(), -80.0, 80.0, Color(1.0, 0.9, 0.4), 2.2)
-			mhit(c, c.global_position + Vector3.UP, 2.4, inf(c, "hiraishin_kunai", 1.2, {"knock": 10.0, "kind": "heavy"}))))
+		mk.append({"pos": at, "until": Game.now() + HIRA_MARK_T, "node": k3})
+		while mk.size() > 5:
+			var old: Dictionary = mk.pop_front()
+			if old.get("node") != null and is_instance_valid(old["node"]):
+				old["node"].queue_free()
+		c.set_meta("hira_marks", mk)
+		VFX.star(at + Vector3.UP * 0.3, Color(1.0, 0.9, 0.35), 0.8))
 	_etrail(pr, "", Color(1.0, 0.9, 0.4), 0.3)
 	Sfx.play("throw", c.global_position, 1.3)
+
+
+## Yere saplı Hiraishin kunaisinin işaret süresi (sn)
+const HIRA_MARK_T := 120.0
+
+
+## c'nin yaşayan yer işaretlerinden `want` noktasına en yakını (yoksa Vector3.INF)
+static func hira_mark_pos(c: Node3D, want: Vector3, max_d := 80.0) -> Vector3:
+	var best := Vector3.INF
+	var bd := INF
+	for m in c.get_meta("hira_marks", []):
+		if not (m is Dictionary) or Game.now() >= float(m["until"]):
+			continue
+		var q: Vector3 = m["pos"]
+		if q.distance_to(c.global_position) > max_d:
+			continue
+		var d := q.distance_to(want)
+		if d < bd:
+			bd = d
+			best = q
+	return best
 
 
 ## Uçan Yıldırım Dansı: çevredeki düşmanlar arasında sarı şimşek gibi zıplayıp keser

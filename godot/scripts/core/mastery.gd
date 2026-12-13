@@ -50,6 +50,7 @@ static func gain(p: Dictionary, key: String, amount: float) -> void:
 	amount *= 1.0 + Stats.skill(p, "xp")   # eski "tecrübe" yetenekleri ustalık hızına
 	amount *= SPEED
 	amount *= Exams.xp_mult()   # Akademi Eğitmeni uzmanlığı: ustalık +%15 (eski XP bonusu)
+	amount *= Cheats.xp_mul(p)   # hile: ustalık çarpanı
 	var nv = v + amount * _rate(v)
 	m[key] = nv
 	if int(nv) > int(v):
@@ -98,7 +99,7 @@ static func gain_el(p: Dictionary, el: String, amount: float) -> void:
 	if not p.has("el_mastery"):
 		p["el_mastery"] = {}
 	var v = el_v(p, el)
-	var nv = v + amount * (1.0 + Stats.skill(p, "xp")) * SPEED * Exams.xp_mult() * _rate(v)
+	var nv = v + amount * (1.0 + Stats.skill(p, "xp")) * SPEED * Exams.xp_mult() * Cheats.xp_mul(p) * _rate(v)
 	p["el_mastery"][el] = nv
 	if int(nv) > int(v):
 		Hud.float_text("%s %d" % [Elements.NAMES.get(el, el), int(nv)], Color(0.8, 0.9, 1.0))

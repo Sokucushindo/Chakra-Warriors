@@ -224,6 +224,7 @@ static func accessories(m: CharacterModel) -> void:
 	var gold = Color(0.85, 0.68, 0.25)
 	var hg: Color = L.get("headgear") if L.get("headgear") != null else Color(0.5, 0.4, 0.3)
 	var toon = Props.toon()
+	m._hf_begin()
 	# başı tamamen saran başlıklar: saç içinden taşmasın
 	if L.get("head_style") in ["kabuto", "kapuson"] or HeadV2.hides_hair(L.get("head_style")):
 		var clumps = CharacterModel._hair_cache.values()
@@ -333,6 +334,7 @@ static func accessories(m: CharacterModel) -> void:
 		_:
 			if fs != "":
 				FaceItemsExt.build(m, fs, fg, hc, hw, hh, hd, toon)
+	m._hf_end()
 	if L.get("armor_style") == "sengoku":
 		_sengoku(m, L, ch, hip, toon)
 	# --- omuz zırhı
@@ -348,6 +350,7 @@ static func accessories(m: CharacterModel) -> void:
 			m._mesh_on("UpperChest", mb.build(toon), Transform3D(Basis.IDENTITY, ch + Vector3(0.2 * sx, 0.1, 0.0)))
 	# --- sırt / bel ek eşyaları
 	var bc: Color = L.get("backc") if L.get("backc") != null else Color(0.4, 0.33, 0.22)
+	m._hf_begin()
 	var back_v2_ok = BackV2.build(m, L.get("back_item"), bc, ch, hip, toon)
 	match (null if back_v2_ok else L.get("back_item")):
 		"tespih":
@@ -396,6 +399,9 @@ static func accessories(m: CharacterModel) -> void:
 		_:
 			if L.get("back_item") != null and not back_v2_ok:
 				BackItemsExt.build(m, String(L.get("back_item")), bc, ch, hip, toon)
+	if L.get("kakuzu_masks") is Array:   # Jiongu: çalınmış kalplerin maskeleri sırtta
+		preload("res://scripts/actors/kakuzu_masks.gd").build(m, L["kakuzu_masks"], ch, toon)
+	m._hf_end("bk")
 	# --- örgüt pelerini: yakada küçük metal halka tokalar
 	if L.get("outer_style") == "org_pelerin":
 		var acc2 = L.get("outer_accent")

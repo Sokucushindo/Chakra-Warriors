@@ -385,6 +385,7 @@ static func _limb(k, sd: String, leg: bool) -> Dictionary:
 				if (float(i) + 0.5) / nb > kn0 and int(c2[i]) >= 6:
 					rad[i] = float(s2[i]) / c2[i] * 1.1
 	l["rad"] = rad
+	SE.leg_fit(l, V)   # uyluk borusu kalçada dışa taşmasın
 	return l
 
 

@@ -1106,7 +1106,11 @@ static func hiraishin_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		_slash(pj, c.global_position + UP * 1.15, dd, -60.0, 70.0, 1.3, GOLD_W, GOLD, 0.22, -25.0, 0.2)
 	else:
 		var dir: Vector3 = Jutsu._aim_flat(c, t)
-		c.global_position = Jutsu._ground(c.global_position + dir * 18.0)
+		# hedef yokken: baktığın yöne en yakın saplı kunaine ışınlanırsın (kanon: işaretten işarete); kunai yoksa kısa sıçrama
+		var mk: Vector3 = PathJutsu.hira_mark_pos(c, c.global_position + dir * 18.0)
+		c.global_position = mk + UP * 0.1 if mk != Vector3.INF else Jutsu._ground(c.global_position + dir * 18.0)
+		if c.has_method("reset_physics_interpolation"):
+			c.reset_physics_interpolation()
 	_flash(pj, c.global_position + UP, 1.15)
 	_formula(pj, c.global_position, 1.3, 0.9)
 	Sfx.play("whoosh", c.global_position, 1.8)

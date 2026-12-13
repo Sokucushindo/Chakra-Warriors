@@ -96,6 +96,29 @@ static func set_on(k: String, v: bool) -> void:
 				p.hp = p.max_hp
 
 
+## Ustalık çarpanı (Discord önerisi 2026-12-13: sık yeni karakterle test edenler için, 50 kata kadar). profile["cheats"]["xp_mul"]
+const XP_STEPS := [1, 2, 5, 10, 25, 50]
+static func xp_mul(p: Dictionary = {}) -> float:
+	var pr = Game.profile
+	if pr.is_empty() or (not p.is_empty() and p != pr):
+		return 1.0   # yalnız oyuncunun kendi ustalığı (çocuk / arkadaş profilleri etkilenmez)
+	var cs = pr.get("cheats")
+	return maxf(1.0, float(cs.get("xp_mul", 1))) if cs is Dictionary else 1.0
+
+
+static func set_xp_mul(m: int) -> void:
+	var pr = Game.profile
+	if pr.is_empty():
+		return
+	if not pr.get("cheats") is Dictionary:
+		pr["cheats"] = {}
+	if m > 1:
+		pr["cheats"]["xp_mul"] = m
+		mark()
+	else:
+		pr["cheats"].erase("xp_mul")
+
+
 ## Hız / zıplama çarpanları (Player hareketi okur)
 static func speed_mul() -> float:
 	return 2.5 if on("speed") else 1.0
@@ -645,6 +668,10 @@ static func build_tab(body: Control, lw: float, pick: Callable, redraw: Callable
 		var onv := on(k)
 		var h = pick.call(t, row[1], "Açık" if onv else "Kapalı", func(_d): set_on(k, not on(k)), false, Vector2i(int(onv), 2))
 		_desc_under(h, row[2])
+	var xi := maxi(0, XP_STEPS.find(int(xp_mul())))
+	_desc_under(pick.call(t, "Ustalık çarpanı", "Kapalı" if xi == 0 else "%dx" % XP_STEPS[xi],
+		func(d): set_xp_mul(XP_STEPS[clampi(XP_STEPS.find(int(xp_mul())) + d, 0, XP_STEPS.size() - 1)]), false, _dots(xi, XP_STEPS.size())),
+		"Kazandığın her ustalık (yakın dövüş, ninjutsu, doğalar...) bu kat hızlı gelişir. Yeni karakterle denemeler için.")
 	# ---- anında
 	var a = Menus._set_section(body, "heart", "Anında")
 	_btn_row(a, lw, "İyileş", "Can, chakra ve dayanıklılık dolar; yanık, zehir, sersemlik gibi durumlar ve Mangekyō körlüğü silinir.", [["Uygula", "heart", func(): heal()]])

@@ -451,7 +451,10 @@ func _physics_process(_dt: float) -> void:
 			_safe[key] = p
 
 
+var _strand_t := 0.0
 func _process(_dt: float) -> void:
+	if inside == "" and Game.player != null and not busy:
+		_strand_check(_dt)
 	if inside == "" or Game.player == null:
 		return
 	_view_tick()
@@ -7896,3 +7899,25 @@ func _creator_room(vid: String) -> void:
 	lamp(0, H - 0.6, 4.6, Color(1.0, 0.82, 0.58), 0.9, 10.0)
 	lamp(0, 2.6, D - 1.6, Color(1.0, 0.86, 0.66), 0.7, 6.0)
 	lamp(0, 1.8, 2.0, Color(0.95, 0.9, 0.85), 0.5, 6.0)
+
+
+## 2026-12-13 Discord (coz.png): akademide Henge görevinden sonra oyuncu gökteki bej bir düzlükte kaldı — oda kaydı boşalmış
+## ama oyuncu oda yüksekliğinde (kapının ALT metre üstünde). Neden ne olursa olsun: oda yokken oyuncu son kapının tam üstünde,
+## oda yüksekliğindeyse kapının önüne indirilir. Kamui boyutu / zihin dünyası bu tanıma girmez.
+func _strand_check(dt: float) -> void:
+	_strand_t += dt
+	if _strand_t < 1.0:
+		return
+	_strand_t = 0.0
+	if door.is_empty() or TailedBeasts.mind != null or Game.has_meta("kamui_space"):
+		return
+	var pp: Vector3 = Game.player.global_position
+	var op: Vector3 = door.get("out", door.get("pos", pp))
+	if pp.y < Game.terrain_height(pp.x, pp.z) + ALT - 200.0 or Vector2(pp.x - op.x, pp.z - op.z).length() > 80.0:
+		return
+	push_warning("Interiors: oda yokken oda yüksekliğinde kalan oyuncu kapıya indirildi (%s)" % str(pp))
+	_clear()
+	var q := _exit_floor(op)
+	q.y += 0.05
+	_teleport(q, entry_yaw + 180.0)
+	_rain(true)

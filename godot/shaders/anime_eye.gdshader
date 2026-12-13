@@ -66,17 +66,14 @@ uniform float rings_l = 0.0;
 // tasarım (hepsi göz arası mesafe biriminde)
 uniform float eye_d = 0.08;
 uniform vec2 shut = vec2(0.0);   // x: sağ göz, y: sol göz — 1 = göz çıkarılmış: kapak kapalı, kapaktan kan süzülür
-uniform vec4 sh_a = vec4(-0.22, 0.26, 0.0, 0.01);   // iç köşe x, dış köşe x, iç köşe y, dış köşe y
-uniform vec4 sh_b = vec4(0.16, 0.45, 0.8, 0.0);     // üst kapak: yükseklik, tepe yeri, yuvarlaklık üssü
-uniform vec4 sh_c = vec4(0.10, 0.5, 0.9, 0.0);      // alt kapak: derinlik, dip yeri, yuvarlaklık üssü
-uniform vec4 lash_a = vec4(0.028, 0.012, 0.03, 0.3);  // üst çizgi kalınlığı, dışa doğru ek, kuyruk boyu, kuyruk yönü (yukarı +)
-uniform vec4 lash_b = vec4(0.008, 0.45, 0.0, 0.0);    // alt çizgi kalınlığı, alt çizgi payı (dıştan), çift kapak çizgisi aralığı, göz çevresi koyu halka
 uniform vec4 iris_p = vec4(0.10, 0.0, 0.32, 0.0);     // iris yarıçapı, iris dikey kayma, bebek oranı (0 = bebeksiz), 1 = düz koyu nokta göz
 uniform vec4 line_col : source_color = vec4(0.07, 0.05, 0.06, 1.0);
+uniform float use_uv = 0.0;   // yeni beden: göz katmanı deriyle birlikte bükülür, yer bağlama pozundan (UV / UV2.x)
+uniform float blink = 0.0;    // göz kırpma: üst kapak alt kapağa iner
 varying vec3 lp;
 
 void vertex() {
-	lp = VERTEX;
+	lp = use_uv > 0.5 ? vec3(UV.x, UV.y, UV2.x) : VERTEX;
 }
 
 // 2026-12-06 (Discord referansı, kullanıcı onayıyla): siyah bebek, koyu mor iç disk, dışında geniş aralıklı kalın siyah halkalar.
@@ -94,96 +91,127 @@ vec3 rinne_col(vec3 p, vec3 c, float ir) {
 	return col;
 }
 
-float arc(float t, float peak, float k) {
-	float w = t < peak ? 0.5 * t / max(peak, 0.001) : 0.5 + 0.5 * (t - peak) / max(1.0 - peak, 0.001);
+// ===== 2026-12-12 göz çizimi SIFIRDAN (refs/yuzler, 24 anime yüzü; kural eye-style-refs) =====
+// Ortak dil: üst kapak düze yakın kalın siyah çizgi, iç uçta aşağı kanca, dış uçta kapağın devamı sivri kuyruk;
+// üstte paralel ince kapak kıvrımı; alt kapak yalnız dış kısımda ince çizgi (iç taraf açık); göz akında üst kapak gölge bandı;
+// iri koyu iris alt kapağa oturur, üstü kapakla kesilir; kadında sivri kirpik uçları + alt kirpik çentikleri.
+uniform vec4 ey_a = vec4(-0.22, 0.26, 0.01, 0.0);    // iç köşe x, dış köşe x, iç köşe y, dış köşe y (göz uzayı)
+uniform vec4 ey_b = vec4(0.10, 0.35, 0.055, 0.3);    // üst kapak yüksekliği, üst tepe yeri (0..1), alt kapak derinliği, alt çizginin başladığı yer
+uniform vec4 ey_c = vec4(0.03, 0.08, 0.25, 0.045);   // üst çizgi kalınlığı, kuyruk boyu, kuyruk eğimi (+ yukarı), kapak kıvrımı aralığı (0 = yok)
+uniform vec4 ey_d = vec4(0.0);                       // kirpik ucu sayısı, kirpik ucu boyu, alt çentik sayısı, -
+
+float bump(float t, float pk, float k) {
+	float w = t < pk ? 0.5 * t / max(pk, 0.001) : 0.5 + 0.5 * (t - pk) / max(1.0 - pk, 0.001);
 	return pow(max(sin(3.14159 * clamp(w, 0.0, 1.0)), 0.0), k);
+}
+float eu(float t) { return mix(ey_a.z, ey_a.w, clamp(t, 0.0, 1.0)) + ey_b.x * bump(t, ey_b.y, 0.55); }
+float el(float t) { return mix(ey_a.z, ey_a.w, clamp(t, 0.0, 1.0)) - ey_b.z * bump(t, 0.45, 0.6); }
+// p'nin a noktasından d yönünde L boyunda, kökte yarı genişliği w olup uca sivrilen çizgiye uzaklığı (<0 içeride)
+float taper(vec2 p, vec2 a, vec2 d, float L, float w, float bend) {
+	vec2 q = p - a;
+	float u = dot(q, d);
+	float k = clamp(u / L, 0.0, 1.0);
+	float n = abs(dot(q, vec2(-d.y, d.x)) - bend * L * k * k);
+	float hw = w * (1.0 - k);
+	return (u < 0.0 || u > L) ? 1.0 : n - hw;
 }
 
 void fragment() {
 	bool left = lp.x > 0.0;
 	float eye_side = left ? 1.0 : -1.0;
 	vec3 ec = left ? eye_c_l : eye_c_r;
-	// göz uzayı: +x dışa (şakağa), +y yukarı; birim = göz arası
-	vec2 p = vec2((lp.x - ec.x) * eye_side, lp.y - ec.y) / eye_d;
+	vec2 p = vec2((lp.x - ec.x) * eye_side, lp.y - ec.y) / eye_d;   // +x şakağa, +y yukarı
 	float aa = fwidth(p.x) * 1.2 + 0.0015;
-	float t = (p.x - sh_a.x) / (sh_a.y - sh_a.x);
-	float tc = clamp(t, 0.0, 1.0);
-	float yb = mix(sh_a.z, sh_a.w, tc);
-	float yu = yb + sh_b.x * arc(tc, sh_b.y, sh_b.z);
-	float yl = yb - sh_c.x * arc(tc, sh_c.y, sh_c.z);
-	float in_x = smoothstep(0.0, aa * 2.0, t) * (1.0 - smoothstep(1.0 - aa * 2.0, 1.0, t));
-	if ((left ? shut.y : shut.x) > 0.5) {
-		// çıkarılmış göz (kanon: Shisui): kapak kapalı — aşağı bombeli tek kalın çizgi + kısa kirpikler, altından kan izleri
-		float yq = yb - sh_c.x * 0.55 * arc(tc, 0.5, 1.0);
-		float thq = lash_a.x * 0.6 + lash_a.y * 0.5 * pow(tc, 1.5) + 0.006;
-		float cl = (1.0 - smoothstep(thq - aa, thq + aa, abs(p.y - yq))) * in_x;
-		float bl = 0.0;
-		float wspan = sh_a.y - sh_a.x;
-		for (int i = 0; i < 3; i++) {
-			float x0 = (i == 0) ? 0.28 : ((i == 1) ? 0.52 : 0.74);
-			float len = (i == 0) ? 0.34 : ((i == 1) ? 0.62 : 0.24);
-			float bw = (i == 1) ? 0.03 : 0.022;
-			float yq0 = mix(sh_a.z, sh_a.w, x0) - sh_c.x * 0.55 * arc(x0, 0.5, 1.0);
-			float dx = abs(t - x0) * wspan + sin(p.y * 23.0 + float(i) * 2.1) * 0.006;
-			float band = (1.0 - smoothstep(bw - aa, bw + aa, dx)) * step(yq0 - len, p.y) * step(p.y, yq0);
-			float drop = 1.0 - smoothstep(bw * 1.7 - aa, bw * 1.7 + aa, length(vec2(dx, (p.y - (yq0 - len)) * 0.8)));
-			bl = max(bl, max(band, drop));
-		}
-		if (max(cl, bl) < 0.5) discard;
-		ALBEDO = mix(mix(vec3(0.46, 0.02, 0.03), line_col.rgb, cl), vec3(1.0), hit_flash);
-		ROUGHNESS = 0.6;
-	} else {
-	float inside = smoothstep(yl - aa, yl + aa, p.y) * (1.0 - smoothstep(yu - aa, yu + aa, p.y)) * in_x;
-	// üst kirpik çizgisi: içte ince, dışa doğru kalınlaşır
-	float th = (lash_a.x + lash_a.y * pow(tc, 1.5)) * smoothstep(-0.02, 0.14, t);
-	float up = smoothstep(yu - aa, yu + aa, p.y) * (1.0 - smoothstep(yu + th - aa, yu + th + aa, p.y)) * smoothstep(-0.03, 0.0, t) * (1.0 - smoothstep(1.0, 1.0 + aa * 3.0, t));
-	// kuyruk: dış köşeden öteye uzayıp incelen çizgi
-	float wing = 0.0;
-	if (lash_a.z > 0.001) {
-		vec2 oc = vec2(sh_a.y, sh_a.w);
-		vec2 wd = normalize(vec2(1.0, lash_a.w));
-		vec2 wq = p - oc;
-		float wl = dot(wq, wd);
-		float wk = clamp(wl / lash_a.z, 0.0, 1.0);
-		float half_w = (lash_a.x + lash_a.y) * 0.55 * (1.0 - wk);
-		float wn = abs(dot(wq, vec2(-wd.y, wd.x)) - half_w);
-		wing = (1.0 - smoothstep(half_w - aa, half_w + aa, wn)) * step(-0.01, wl) * (1.0 - smoothstep(lash_a.z - aa, lash_a.z, wl));
-	}
-	// alt çizgi: dış köşeden içe doğru bir pay
-	float lt = lash_b.x * smoothstep(1.0 - lash_b.y - 0.08, 1.0 - lash_b.y + 0.08, t);
-	float lo = (1.0 - smoothstep(yl - aa, yl + aa, p.y)) * smoothstep(yl - lt - aa, yl - lt + aa, p.y) * in_x * step(0.0005, lt);
-	// çift kapak çizgisi
+	float W = ey_a.y - ey_a.x;
+	float t = (p.x - ey_a.x) / W;
+	float T = ey_c.x;
+	float yl = el(t);
+	float yu0 = eu(t);
+	float yu = mix(yu0, yl + 0.004, clamp(blink, 0.0, 1.0));
+	bool gone = (left ? shut.y : shut.x) > 0.5;
+	if (gone) yu = yl + 0.004;
+	float in_t = step(0.0, t) * step(t, 1.0);
+	// --- çizgiler ---
+	float th = T * (0.55 + 0.45 * smoothstep(0.0, 0.55, t));
+	float up = in_t * (1.0 - smoothstep(-aa, aa, abs(p.y - (yu + th * 0.3)) - th * 0.65));
+	// dış kuyruk: kapağın dış ucundan devam eden sivri çizgi
+	vec2 oc = vec2(ey_a.y, mix(eu(0.985), el(0.985), clamp(blink, 0.0, 1.0)) + th * 0.3);
+	float tail = 1.0 - smoothstep(-aa, aa, taper(p, oc - vec2(0.02, 0.0), normalize(vec2(1.0, ey_c.z)), ey_c.y + 0.02, th * 0.65, 0.0));
+	// iç kanca: iç köşeden aşağı-içe kısa sivri uç
+	float hook = 1.0 - smoothstep(-aa, aa, taper(p, vec2(ey_a.x + 0.006, ey_a.z + th * 0.2), normalize(vec2(-0.45, -1.0)), 0.035, th * 0.45, 0.0));
+	// alt kapak: dış kısımda ince çizgi, dış köşeye doğru kalınlaşır
+	float lt = T * 0.3 * smoothstep(ey_b.w, ey_b.w + 0.2, t);
+	float lo = in_t * step(0.0005, lt) * (1.0 - smoothstep(-aa, aa, abs(p.y - (yl - lt * 0.4)) - lt * 0.6));
+	// kapak kıvrımı: üst çizginin üstünde, ona paralel ince çizgi (iç uçta silinir, dışta kuyruğa doğru uzar)
 	float cr = 0.0;
-	if (lash_b.z > 0.001) {
-		float yc = yu + th + lash_b.z * (0.6 + 0.4 * arc(tc, 0.5, 1.0));
-		cr = (1.0 - smoothstep(0.004, 0.004 + aa, abs(p.y - yc))) * smoothstep(0.12, 0.25, t) * (1.0 - smoothstep(0.8, 0.95, t));
+	if (ey_c.w > 0.001 && blink < 0.5 && !gone) {
+		float tc = clamp(t, 0.0, 1.0);
+		float yc = eu(tc) + T + ey_c.w * (0.75 + 0.25 * sin(3.14159 * tc)) + (t > 1.0 ? (t - 1.0) * W * ey_c.z : 0.0);
+		float cw = 0.0035 * smoothstep(0.1, 0.35, t) * (1.0 - smoothstep(1.02, 1.12, t));
+		cr = 1.0 - smoothstep(cw - aa * 0.6, cw + aa * 0.6, abs(p.y - yc));
+		cr *= step(0.0004, cw);
 	}
-	// göz çevresi koyu halka (uykusuz / sürmeli göz)
-	float ring = 0.0;
-	if (lash_b.w > 0.001) {
-		float ro = max(yl - p.y, p.y - yu);
-		ring = (1.0 - smoothstep(lash_b.w - aa, lash_b.w + aa, ro)) * smoothstep(-0.05, 0.02, t) * (1.0 - smoothstep(0.98, 1.06, t)) * (1.0 - inside);
+	// kirpik uçları: üst çizginin dış yarısından yukarı-dışa kıvrılan sivri uçlar
+	float spk = 0.0;
+	int sn = int(ey_d.x + 0.5);
+	for (int k = 0; k < 4; k++) {
+		if (k >= sn || blink > 0.5 || gone) break;
+		float tk = 0.93 - 0.17 * float(k);
+		vec2 a = vec2(mix(ey_a.x, ey_a.y, tk), eu(tk) + th * 0.6);
+		vec2 d = normalize(vec2(1.1 - 0.3 * float(k), 1.0 + 0.25 * float(k)));
+		spk = max(spk, 1.0 - smoothstep(-aa, aa, taper(p, a, d, ey_d.y * (1.0 - 0.18 * float(k)), T * 0.3, 0.22)));
 	}
-	float line = clamp(max(max(up, wing), max(lo, ring)), 0.0, 1.0);
-	float a_all = max(inside, max(line, cr));
-	if (a_all < 0.5) discard;
-	// göz akı + üst kapak gölgesi
+	// alt kirpik çentikleri
+	float tick = 0.0;
+	int tn = int(ey_d.z + 0.5);
+	for (int k = 0; k < 4; k++) {
+		if (k >= tn) break;
+		float tk = 0.82 - 0.14 * float(k);
+		vec2 a = vec2(mix(ey_a.x, ey_a.y, tk), el(tk) - lt * 0.5);
+		tick = max(tick, 1.0 - smoothstep(-aa, aa, taper(p, a, normalize(vec2(0.35, -1.0)), 0.03, T * 0.18, 0.0)));
+	}
+	float inside = in_t * smoothstep(yl - aa, yl + aa, p.y) * (1.0 - smoothstep(yu - aa, yu + aa, p.y));
+	float line = clamp(max(max(max(up, tail), max(hook, lo)), max(spk, tick)), 0.0, 1.0);
+	// çıkarılmış göz (kanon: Shisui): kapalı kapak + altından süzülen kan
+	float blood = 0.0;
+	if (gone) {
+		for (int i = 0; i < 3; i++) {
+			float tk = (i == 0) ? 0.3 : ((i == 1) ? 0.52 : 0.72);
+			float len = (i == 0) ? 0.3 : ((i == 1) ? 0.55 : 0.22);
+			vec2 a = vec2(mix(ey_a.x, ey_a.y, tk), el(tk));
+			float dx = abs(p.x - a.x + sin(p.y * 23.0 + float(i) * 2.1) * 0.006);
+			float bw = (i == 1) ? 0.026 : 0.02;
+			float band = (1.0 - smoothstep(bw - aa, bw + aa, dx)) * step(a.y - len, p.y) * step(p.y, a.y);
+			float drop = 1.0 - smoothstep(bw * 1.6 - aa, bw * 1.6 + aa, length(vec2(p.x - a.x, (p.y - (a.y - len)) * 0.8)));
+			blood = max(blood, max(band, drop));
+		}
+		inside = 0.0;
+	}
+	if (max(max(inside, line), max(cr, blood)) < 0.5) discard;
+	// --- göz akı: üst kapağın gölge bandı + köşelerde hafif koyuluk ---
 	vec3 wt = (left ? tint_l : tint_r).rgb;
-	vec3 col = vec3(0.97, 0.97, 0.98) * wt;
-	col *= mix(0.80, 1.0, smoothstep(0.0, 0.05, yu - p.y));
-	if ((left ? rings_l : rings_r) > 0.5) col = rinne_col(lp, ec, iris_r3);
-	// iris
-	float ir = iris_p.x * 1.12;
-	// dōjutsu: desen okunabilsin diye iris daha iri (dar gözde kapaklar yine keser)
-	if ((left ? dojutsu_l : dojutsu) > 0 || sage_eyes > 0 || beast_eyes > 0) ir = max(ir * 1.22, 0.105);
-	vec2 iq = vec2(p.x * eye_side, -(p.y - iris_p.y)) / ir;   // desen uzayı: vroid_eye ile aynı (x model yönü, y aşağı)
+	vec3 col = vec3(0.97, 0.97, 0.99) * wt;
+	float sd = yu - p.y;
+	col = mix(col, vec3(0.78, 0.78, 0.86) * wt, (1.0 - smoothstep(0.01, 0.04, sd)) * 0.45);   // Naruto: kapak altında yalnız ince gölge
+	col *= 0.9 + 0.1 * smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.85, 1.0, t));
+	float rin_u = iris_p.x * eye_d * 0.68;   // Rinnegan halka birimi = irisin boyu
+	if ((left ? rings_l : rings_r) > 0.5) col = rinne_col(lp, ec, rin_u);
+	// --- iris: alt kapağa oturur, dik oval, üstü kapakla kesilir ---
+	float ir = iris_p.x;
+	float iry = ir * 1.1;
+	float ti = (0.0 - ey_a.x) / W;
+	float icy = el(ti) + iry * 0.9 + iris_p.y;
+	vec2 iq = vec2(p.x * eye_side / ir, -(p.y - icy) / iry);   // desen uzayı (x model yönü, y aşağı)
 	float rr = length(iq);
 	if (rr < 1.0 + aa / ir) {
-		float l = mix(0.20, 0.42, smoothstep(-0.9, 0.9, iq.y));   // üstte koyu, altta açık (anime iris)
-		l = mix(l, 0.08, smoothstep(0.80, 0.98, rr));             // koyu dış halka
-		vec4 tx = vec4(vec3(l), 1.0);
-		vec4 c = vec4(eye_color.rgb * (0.35 + l * 1.5), 1.0);
-		if (iris_p.w > 0.5) c.rgb = line_col.rgb;
+		vec3 base = eye_color.rgb;
+		float l = smoothstep(-0.75, 0.9, iq.y);                              // üst koyu, alt aydınlık
+		vec3 ic = mix(base * 0.62, base * 1.05, l);   // Naruto: düz iris, hafif koyu üst
+		ic = mix(ic, base * 1.35 + 0.05, smoothstep(0.35, 0.8, iq.y) * (1.0 - smoothstep(0.75, 0.95, rr)) * 0.5);   // alt hilal
+		ic = mix(ic, base * 0.18, smoothstep(0.82, 0.97, rr));               // koyu dış halka
+		vec4 c = vec4(ic, 1.0);
+		vec4 tx = vec4(vec3(0.13 + 0.4 * l), 1.0);
+		if (iris_p.w > 0.5) c.rgb = mix(line_col.rgb, base * 0.45, 0.4);
 		int dk = eye_side > 0.0 ? dojutsu_l : dojutsu;
 		if (sage_eyes > 0 && dk == 0) {
 			vec2 sq = iq;
@@ -206,7 +234,7 @@ void fragment() {
 		int tm = eye_side > 0.0 ? tomoe_l : tomoe;
 		if (dk == 6) {
 			// rinnegan: tüm iris yüzeyi lila, eşmerkezli halkalar (dokudaki asıl iris/bebek görünmez), küçük bebek
-			c = vec4(rinne_col(lp, lp.x > 0.0 ? eye_c_l : eye_c_r, iris_r3), tx.a);
+			c = vec4(rinne_col(lp, lp.x > 0.0 ? eye_c_l : eye_c_r, rin_u), tx.a);
 		} else if (dk > 0) {
 			vec2 q = iq;
 			float r = length(q);
@@ -243,7 +271,7 @@ void fragment() {
 					col = mix(vec3(0.93, 0.92, 1.0), vec3(0.78, 0.76, 0.9), smoothstep(0.6, 1.0, r));
 					col *= 0.95 + 0.05 * sin(r * 40.0);
 				} else {
-					col = mix(vec3(0.95, 0.06, 0.06), vec3(0.55, 0.0, 0.02), smoothstep(0.55, 1.0, r));
+					col = mix(vec3(0.7, 0.02, 0.04), vec3(0.36, 0.0, 0.02), smoothstep(0.45, 1.0, r));   // koyu kan kırmızısı (oyuncu: "çok açık")
 					if (r > 0.9) col = vec3(0.05, 0.0, 0.0);
 					if (r < 0.2) col = vec3(0.02);
 					float spin = TIME * 0.6;
@@ -259,7 +287,7 @@ void fragment() {
 						vec4 ma = eye_side > 0.0 ? ms_l_a : ms_r_a;
 						vec4 mb = eye_side > 0.0 ? ms_l_b : ms_r_b;
 						vec3 base = (eye_side > 0.0 ? ms_col_l : ms_col_r).rgb;
-						col = mix(base, base * 0.55, smoothstep(0.55, 1.0, r));
+						col = mix(base * 0.8, base * 0.42, smoothstep(0.45, 1.0, r));   // Mangekyō da koyu (seçilen renk korunur)
 						if (ms_full(q, ma, mb, eye_side > 0.0 ? ms_l_c : ms_r_c, eye_side > 0.0 ? ms_l_a2 : ms_r_a2, eye_side > 0.0 ? ms_l_b2 : ms_r_b2, eye_side > 0.0 ? ms_l_c2 : ms_r_c2, eye_side > 0.0 ? ms_l_a3 : ms_r_a3, eye_side > 0.0 ? ms_l_b3 : ms_r_b3, eye_side > 0.0 ? ms_l_c3 : ms_r_c3, TIME) > 0.5) col = vec3(0.02);
 					}
 				}
@@ -267,13 +295,17 @@ void fragment() {
 			}
 		}
 		if (((left ? dojutsu_l : dojutsu) == 0) && sage_eyes == 0 && iris_p.w < 0.5) {
-			if (iris_p.z > 0.001 && rr < iris_p.z) c.rgb = vec3(0.03, 0.02, 0.03);   // bebek
-			float hd = length(iq - vec2(-0.36, -0.38));
-			c.rgb = mix(c.rgb, vec3(1.0), 1.0 - smoothstep(0.16, 0.22, hd));
+			if (iris_p.z > 0.001) c.rgb = mix(vec3(0.02, 0.015, 0.025), c.rgb, smoothstep(iris_p.z - 0.04, iris_p.z + 0.02, rr));   // bebek
+			float hd = length(iq - vec2(-0.3, -0.38));   // Naruto: tek parlama
+			c.rgb = mix(c.rgb, vec3(1.0), 1.0 - smoothstep(0.13, 0.17, hd));
 		}
 		col = mix(col, c.rgb, 1.0 - smoothstep(1.0 - aa / ir, 1.0 + aa / ir, rr));
 	}
-	col = mix(col, line_col.rgb, max(line, cr * (1.0 - inside)));
+	col *= mix(1.0, mix(0.62, 1.0, smoothstep(0.0, 0.06, sd)), 1.0 - step(0.5, (left ? rings_l : rings_r)));   // kapak gölgesi irise de düşer
+	vec3 crc = mix(line_col.rgb, vec3(0.42, 0.28, 0.26), 0.45);
+	col = mix(col, crc, cr * (1.0 - inside));
+	col = mix(col, vec3(0.46, 0.02, 0.03), blood * (1.0 - line));
+	col = mix(col, line_col.rgb, line);
 	ALBEDO = mix(col, vec3(1.0), hit_flash);
-	}
+	ROUGHNESS = 0.6;
 }

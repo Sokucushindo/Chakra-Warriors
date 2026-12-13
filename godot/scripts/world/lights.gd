@@ -15,7 +15,7 @@ func _ready() -> void:
 		var l = OmniLight3D.new()
 		l.light_color = Color(1.0, 0.68, 0.38)
 		l.light_energy = 0.0
-		l.omni_range = 11.0
+		l.omni_range = 9.0
 		l.omni_attenuation = 1.6  # yumuşak, küçük sıcak ışık havuzu
 		l.shadow_enabled = false
 		# toon.gdshader'daki taban gölge payı nokta ışıklarda küme hücrelerini kare kare boyar;
@@ -38,6 +38,13 @@ func _process(dt: float) -> void:
 	var tod: float = Game.world.env.time_of_day
 	var night = 1.0 - smoothstep(0.24, 0.32, tod) + smoothstep(0.7, 0.78, tod)
 	night = clampf(night, 0.0, 1.0)
+	# Gündüz binlerce fener konumunu taramaya gerek yok.
+	if night <= 0.05:
+		for lamp in pool:
+			if lamp.visible:
+				lamp.visible = false
+				lamp.light_energy = 0.0
+		return
 	var p = Game.player.global_position
 	var near: Array = []
 	for q in points:
@@ -48,7 +55,7 @@ func _process(dt: float) -> void:
 	for i in pool.size():
 		if i < near.size() and night > 0.05:
 			pool[i].global_position = near[i][1]
-			pool[i].light_energy = 1.8 * night   # fener ışık havuzu belirgin (sarı, güçlü)
+			pool[i].light_energy = 1.25 * night   # fener ışık havuzu belirgin (sarı, güçlü)
 			pool[i].visible = true
 		else:
 			pool[i].light_energy = 0.0

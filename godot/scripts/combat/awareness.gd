@@ -432,6 +432,11 @@ static func takedown(pl: Node3D, e: Node) -> void:
 		return
 	Sfx.play("slash", e.global_position, 1.1, 0.6)
 	e.take_hit({"dmg": dmg, "attacker": pl, "kind": "melee", "execute": k >= 1.0, "dir": fw.normalized(), "silent": true})
+	# suikast emrinin hedefi (ANBU: Sessiz Emir): fark etmeden arkasından yakalanan hedef o darbeyle ölür — güç farkı / direnç kuralı
+	# darbeyi yarım bırakıp alarmı çaldırıyordu (oyuncu 2026-12-12: "gizli suikast öldürmüyor, nöbetçiyi tetikliyor")
+	if is_instance_valid(e) and not e.is_dead() and e.has_meta("silent_kill"):
+		e.hp = 0.0
+		e.die({"dmg": mx, "attacker": pl, "kind": "melee", "dir": fw.normalized(), "silent": true})
 	if is_instance_valid(e) and not e.is_dead():
 		Combat.popup_text(e.global_position + Vector3.UP * 2.3, Lang.t("Sezdi!"), Color(1.0, 0.5, 0.3))
 		e.set_meta("aw", 1.0)

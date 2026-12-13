@@ -9,6 +9,10 @@ static func build(m, g: Dictionary) -> void:
 	if sid == null or String(sid) == "":
 		return
 	if EL.has(String(sid)):
+		# yeni model açıkken (varsayılan) set yeni bedenin ölçüsünden ayrıca kurulur (proto_body._wear_set); eski bedenin kıyafeti
+		# kurulup hemen gizleniyordu: her kişide çift yükleme, pakette 1.4 GB kullanılmayan kayıt (2026-12-12)
+		if EL.tag == "" and load("res://scripts/actors/proto_body.gd").mode != 0 and not load("res://scripts/actors/proto_body.gd").head_only and OS.get_environment("PB_OLDSET") == "":
+			return
 		EL.build(m, String(sid), g)
 		return
 	for p in PARTS:

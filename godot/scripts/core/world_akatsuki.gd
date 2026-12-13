@@ -630,8 +630,47 @@ static func _cleanup() -> void:
 		sl[slot_of(String(nl["id"]))] = ""
 		sl[0] = String(nl["id"])
 		d["leader"] = String(nl["id"])
+		# lider oyuncunun önünde öldüyse gözler hâlâ cesette: yeni lider onları ancak ceset sahipsiz kalırsa alır
+		# (oyuncu 2026-12-12: lideri öldürüp gözlerini aldı, bildirim yine de "yeni lider Rinnegan'ını aldı" dedi)
+		var body = _body_of(String(old.get("id", "")))
+		if body != null:
+			d["rin_pending"] = {"id": String(old.get("id", "")), "name": String(old.get("name", "lider"))}
+			_news(LazyFx.g("Lang").t("Akatsuki'nin lideri %s öldü. Örgütün başına %s geçti.") % [String(old.get("name", "")), String(nl["name"])], true)
+			return
 		give_rinnegan(nl, String(old.get("name", "lider")))   # kanon: Obito, Nagato'nun Rinnegan'ını aldı
 		_news(LazyFx.g("Lang").t("Akatsuki'nin lideri %s öldü. Örgütün başına %s geçti ve onun Rinnegan'ını aldı.") % [String(old.get("name", "")), String(nl["name"])], true)
+
+
+## Ölen kişinin sahnedeki bedeni (oyuncunun yakınında yatıyorsa); yoksa null
+static func _body_of(id: String) -> Node3D:
+	var w = WorldPeople._active.get(id)
+	var b = w.get_ref() if w != null else null
+	if b == null or not is_instance_valid(b) or Game.player == null:
+		return null
+	if (b as Node3D).global_position.distance_to(Game.player.global_position) > 200.0:
+		return null
+	return b
+
+
+## Ölen liderin cesedi: gözleri oyuncu aldıysa yeni lider Rinnegan'sız kalır; ceset sahipsiz kalırsa yeni lider alır
+static func _rin_pending() -> void:
+	var d = D()
+	if not d.has("rin_pending"):
+		return
+	var rp: Dictionary = d["rin_pending"]
+	var b = _body_of(String(rp.get("id", "")))
+	if b != null and b.has_meta("eyes_taken"):
+		d.erase("rin_pending")
+		d["rin_taken"] = true
+		return
+	if b != null:
+		return
+	d.erase("rin_pending")
+	var l = leader()
+	if l.is_empty():
+		return
+	give_rinnegan(l, String(rp.get("name", "lider")))
+	_news(LazyFx.g("Lang").t("%s, ölen lider %s'nin Rinnegan'ını aldı.") % [String(l["name"]), String(rp.get("name", ""))], true)
 
 
 static func _dissolve(text: String, all_dead := false) -> void:
@@ -729,7 +768,9 @@ static func _phase() -> void:
 	if player_leads():
 		return   # dönemi lider (oyuncu) seçer
 	var l = leader()
-	give_rinnegan(l, "")   # eski kayıt: Rinnegan'sız NPC lider (artık lider hep Rinnegan sahibi)
+	_rin_pending()
+	if not d.has("rin_pending") and not bool(d.get("rin_taken", false)):
+		give_rinnegan(l, "")   # eski kayıt: Rinnegan'sız NPC lider (artık lider hep Rinnegan sahibi)
 	if String(d["phase"]) == "biju":
 		return
 	if not d.has("kane_t"):

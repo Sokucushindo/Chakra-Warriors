@@ -433,6 +433,9 @@ func _process_modification() -> void:
 		_flat_hand(sk, "Right", Vector3(-0.2, -0.16, -0.97), w_run)
 		_add_local(sk, "Spine", Vector3(deg_to_rad(16), 0, 0), w_run)
 		_add_local(sk, "Neck", Vector3(deg_to_rad(-14), 0, 0), w_run)
+	var w_low: float = weights.get("lay_low", 0.0)
+	if w_low > 0.0:
+		_lay_low_pose(sk, w_low)
 	var w_bow: float = weights.get("bow", 0.0)
 	if w_bow > 0.0:
 		# selam: belden öne eğilir, baş da iner
@@ -664,6 +667,8 @@ func _process_modification() -> void:
 			if up_b != bn and bulk.has(up_b):
 				s0 *= Vector3(1.0 / float(bulk[up_b]), 1.0, 1.0 / float(bulk[up_b]))
 			sk.set_bone_pose_scale(gi, s0 * gv)
+	_gait(sk, dt)
+	_bank(sk, dt)
 	_root_motion(sk, dt)
 	_foot_ik(sk)
 	# son poz yoklaması: katman uygulandıktan SONRAKİ kemik konumları (dışarıdan okunan kemik katmansız pozu verir;
@@ -1361,6 +1366,68 @@ func _rot_model(sk: Skeleton3D, bone: String, dir_model: Vector3, w: float) -> v
 	sk.set_bone_pose_rotation(bi, cur.slerp(local, clampf(w, 0, 1)))
 
 
+## Lay Low (sinme): 2026-12-13 kullanıcı "yere bakmasın karşıya baksın, havalı dursun". Çömelme klibinin kamburu açılır,
+## göğüs dikleşir, baş kalkıp ileri bakar; sağ el göğüs önünde kunai hazır, sol el geride-aşağıda açık avuç (dengede)
+var lay_still := false   # Lay Low'da duruyor: ninja çömelmesine iner (Player._animate)
+var _ls_t := 0.0
+func _lay_low_pose(sk: Skeleton3D, w: float) -> void:
+	var dt := get_process_delta_time()
+	_ls_t = clampf(_ls_t + (dt if lay_still else -dt * 2.0), 0.0, 1.0)
+	if _ls_t > 0.0:
+		_squat_pose(sk, w)
+		return
+	_add_local(sk, "Spine", Vector3(deg_to_rad(-3), 0, 0), w)
+	_add_local(sk, "Chest", Vector3(deg_to_rad(-6), 0, 0), w)
+	_add_local(sk, "UpperChest", Vector3(deg_to_rad(-4), 0, 0), w)
+	_add_local(sk, "Neck", Vector3(deg_to_rad(-13), 0, 0), w)
+	_add_local(sk, "Head", Vector3(deg_to_rad(-13), 0, 0), w)
+	var wa := w * 0.85
+	_rot_model(sk, "RightUpperArm", Vector3(-0.22, -0.88, 0.42).normalized(), wa)
+	_rot_model(sk, "RightLowerArm", Vector3(0.35, -0.4, 0.85).normalized(), wa)
+	_rot_model(sk, "LeftUpperArm", Vector3(0.35, -0.82, -0.45).normalized(), wa)
+	_rot_model(sk, "LeftLowerArm", Vector3(0.15, -0.75, -0.65).normalized(), wa)
+	_flat_hand(sk, "Left", Vector3(0.1, -0.85, -0.5).normalized(), wa)
+
+
+## Durunca ninja çömelmesi (kullanıcı ref qnq.png, 2026-12-13): ayaklar yerde, dizler iki yana açık, gövde hafif öne, ön kollar
+## dizlerin üstünden içeri sarkar, eller önde; baş eğik ama bakış ileride. İniş hareketi: 0.25 sn'de çöker, hafif esner, oturur.
+func _squat_pose(sk: Skeleton3D, w: float) -> void:
+	var t := _ls_t
+	var k := smoothstep(0.0, 0.25, t)
+	var dip := sin(clampf((t - 0.15) / 0.3, 0.0, 1.0) * PI) * 0.35   # inişte dizler bir an fazla bükülür (yaylanma)
+	var s := k * w
+	var u := Vector3(0.48, 0.32 - dip * 0.12, 0.8).normalized()
+	var l := Vector3(0.1, -0.9, -0.42).normalized()
+	var hb := _fb(sk, "Hips")
+	var ul := _fb(sk, "LeftUpperLeg")
+	var ll := _fb(sk, "LeftLowerLeg")
+	var fb := _fb(sk, "LeftFoot")
+	if hb >= 0 and ul >= 0 and ll >= 0 and fb >= 0:
+		var L1 := sk.get_bone_global_rest(ul).origin.distance_to(sk.get_bone_global_rest(ll).origin)
+		var L2 := sk.get_bone_global_rest(ll).origin.distance_to(sk.get_bone_global_rest(fb).origin)
+		var drop := (L1 + L2) * 0.97 - (-(L1 * u.y + L2 * l.y))   # ayak bileği yerde kalsın diye kalçanın inmesi gereken
+		var hp := sk.get_bone_pose_position(hb)
+		var rest_y := sk.get_bone_rest(hb).origin.y
+		hp.y = lerpf(hp.y, rest_y - drop, s)
+		hp.z = lerpf(hp.z, sk.get_bone_rest(hb).origin.z - 0.1, s)
+		sk.set_bone_pose_position(hb, hp)
+		sk.set_bone_pose_rotation(hb, sk.get_bone_pose_rotation(hb).slerp(sk.get_bone_rest(hb).basis.get_rotation_quaternion(), s))
+	for sd in [["Left", 1.0], ["Right", -1.0]]:
+		var x: float = sd[1]
+		_rot_model(sk, sd[0] + "UpperLeg", Vector3(u.x * x, u.y, u.z), s)
+		_rot_model(sk, sd[0] + "LowerLeg", Vector3(l.x * x, l.y, l.z), s)
+		_rot_model(sk, sd[0] + "Foot", Vector3(0.28 * x, -0.42, 0.86).normalized(), s)
+	_add_local(sk, "Spine", Vector3(deg_to_rad(14), 0, 0), s)
+	_add_local(sk, "Chest", Vector3(deg_to_rad(10), 0, 0), s)
+	_add_local(sk, "Neck", Vector3(deg_to_rad(-6), 0, 0), s)
+	_add_local(sk, "Head", Vector3(deg_to_rad(-14), 0, 0), s)
+	for sd in [["Left", 1.0], ["Right", -1.0]]:
+		var x: float = sd[1]
+		_rot_model(sk, sd[0] + "UpperArm", Vector3(0.32 * x, -0.62, 0.72).normalized(), s)
+		_rot_model(sk, sd[0] + "LowerArm", Vector3(-0.38 * x, -0.82, 0.42).normalized(), s)
+		_rot_model(sk, sd[0] + "Hand", Vector3(-0.12 * x, -0.97, 0.18).normalized(), s)
+
+
 func _add_local(sk: Skeleton3D, bone: String, euler: Vector3, w: float) -> void:
 	var bi = _fb(sk, bone)
 	if bi < 0:
@@ -1439,6 +1506,174 @@ var _ankle_h := -1.0
 static var _main_id := OS.get_main_thread_id()
 func _main_thread() -> bool:
 	return OS.get_thread_caller_id() == _main_id
+
+
+## ---- DOĞAL YÜRÜYÜŞ (2026-12-11): hazır yürüme / koşu klibi gerçek insan kaydıyla (LaFAN1 yürüme + koşu, 26 + 50 döngü) ölçüldü;
+## klipte eksik / fazla olan gövde hareketi adım evresine göre eklenir: kalça dönüşü (klipte ±1°, gerçekte ±10°), omuz yatması
+## (koşuda ±23° yerine ±4°), zıplama (hafif koşuda 4 kat fazla), öne eğilme. Ayaklar klibin bastığı yerde kalır (bacak IK).
+## Katsayılar: adım evresinin 1. harmoniği (dönüş / yatma) ve 2. harmoniği (kalça yüksekliği, bacak boyu birimi) farkı (gerçek − klip).
+## ph0: klipte sol topuğun yere değdiği ilerleme. Ölçüm araçları _tmp/gait (dump.gd, feat.py, harm.py).
+const GAIT := {
+	"walk": {"py": [9.6, 0.9], "pr": [1.57, 1.77], "sy": [3.8, 0.5], "sr": [1.05, -2.58], "hb": [0.002, -0.024], "ln": 0.0, "ph0": 0.075},
+	"jog": {"py": [-1.97, -2.84], "pr": [-2.58, 5.76], "sy": [14.18, -26.19], "sr": [-11.37, 15.84], "hb": [0.112, 0.045], "ln": -10.0, "ua": 9.0, "la": 0.0, "ph0": 0.0357},
+	"run": {"py": [-1.86, -5.42], "pr": [-2.05, 7.05], "sy": [3.08, -16.02], "sr": [-13.83, 16.99], "hb": [0.074, 0.019], "ln": -20.0, "ua": 8.0, "la": 0.0, "ph0": 0.05}}
+## ua / la: koşuda kollar gövdeye (oyuncu: "dirsekler çok açık, gövde çok yatıyor"; ölçüm: bilek gövde ortasından omuz eninin
+## 1.03-1.12 katı uzakta, gerçek koşuda 0.70-0.83; dirsek 0.95, gerçek 0.83-0.93). ln: eğilme 17 / 26° → 12 / 17°
+var gait_on := false     # 2026-12-11 oyuncu: "animasyonu tamamen eskiye çevir (koşu vs), bu halini beğenmedim" — kapalı: klip olduğu gibi
+var gait_clip := ""     # CharacterModel her kare: çalan yürüme klibi ("" = yok)
+var gait_ph := 0.0      # klibin ilerlemesi 0..1
+var _gait_w := 0.0
+var _gait_last := ""
+var _gait_cm = null
+var _gait_leg := -1.0
+
+
+## ---- DÖNÜŞTE AĞIRLIK: hızla dönen beden virajın içine yatar (merkezcil denge: tan θ = v·ω / g), yatma yaylı ve gecikmeli
+## (kütle hemen dönmez, biraz taşar), kalça içe kayar ki ayaklar gövdenin altında kalsın; baş dönülen yöne önden bakar.
+## Oyuncu + NPC aynı (model hareketinden ölçülür). Havada / anahtar animasyonda (vuruş) yok.
+var bank_on := false   # 2026-12-11 oyuncu: "ağırlığı sağa sola kaymaya vermişsin, F1 arabası gibi" — kapalı
+var _bk_fw := Vector3.ZERO
+var _bk_pos := Vector3.ZERO
+var _bk_w := 0.0       # yumuşatılmış dönüş hızı (rad/sn)
+var _bk_ang := 0.0     # yatma açısı (yay)
+var _bk_vel := 0.0
+var _bk_look := 0.0
+
+
+func _bank(sk: Skeleton3D, dt: float) -> void:
+	if not bank_on or dt <= 0.0:
+		return
+	if _gait_cm == null or not is_instance_valid(_gait_cm):
+		_gait_cm = sk.get_parent()
+		while _gait_cm != null and not _gait_cm.has_method("anim_progress"):
+			_gait_cm = _gait_cm.get_parent()
+		if _gait_cm == null:
+			return
+	var cm3 := _gait_cm as Node3D
+	var fw_w := -cm3.global_transform.basis.z
+	fw_w.y = 0.0
+	if fw_w.length() < 0.01:
+		return
+	fw_w = fw_w.normalized()
+	var pos := cm3.global_position
+	if _bk_fw == Vector3.ZERO:
+		_bk_fw = fw_w
+		_bk_pos = pos
+		return
+	var om := _bk_fw.signed_angle_to(fw_w, Vector3.UP) / dt   # + = sola dönüş
+	var vel := Vector2(pos.x - _bk_pos.x, pos.z - _bk_pos.z).length() / dt
+	_bk_fw = fw_w
+	_bk_pos = pos
+	if vel > 40.0:   # ışınlanma / yer değiştirme
+		vel = 0.0
+		om = 0.0
+	_bk_w = lerpf(_bk_w, clampf(om, -8.0, 8.0), 1.0 - exp(-dt * 10.0))
+	var on: bool = key_t < 0.0 and weights.get("leap", 0.0) < 0.3 and weights.get("cast", 0.0) < 0.3 and weights.get("seal", 0.0) < 0.3
+	var tgt := clampf(atan(vel * _bk_w / 9.8) * 0.35, deg_to_rad(-8.0), deg_to_rad(8.0)) if on and vel > 0.8 else 0.0   # 2026-12-11 oyuncu: "shift'te bile aşırı lean" (28° → 8°)
+	# yay: kütle gecikir ve az taşar (sönüm 0.55)
+	var k := 70.0
+	_bk_vel += (k * (tgt - _bk_ang) - 2.0 * 0.55 * sqrt(k) * _bk_vel) * dt
+	_bk_ang += _bk_vel * dt
+	_bk_look = lerpf(_bk_look, clampf(_bk_w * 0.11, -0.35, 0.35) if on else 0.0, 1.0 - exp(-dt * 8.0))
+	if absf(_bk_ang) < 0.002 and absf(_bk_look) < 0.002:
+		return
+	var hips := _fb(sk, "Hips")
+	if hips < 0:
+		return
+	var toS: Basis = sk.global_transform.basis.inverse() * cm3.global_transform.basis
+	var up := (toS * Vector3.UP).normalized()
+	var fw := (toS * Vector3.FORWARD).normalized()
+	var side := up.cross(fw)
+	if _gait_leg < 0.0:
+		var ul := _fb(sk, "LeftUpperLeg")
+		var lf := _fb(sk, "LeftFoot")
+		_gait_leg = sk.get_bone_global_rest(ul).origin.distance_to(sk.get_bone_global_rest(lf).origin) if ul >= 0 and lf >= 0 else 0.9
+	# bütün beden ayak tabanı çevresinde içe yatar: kalça döner + içe kayar (ayaklar yerinde kalır), üst gövde biraz daha az yatar (denge)
+	_grot(sk, hips, Basis(up.cross(side).normalized(), _bk_ang))
+	var hpar := sk.get_bone_parent(hips)
+	var hP := sk.get_bone_global_pose(hpar).basis if hpar >= 0 else Basis.IDENTITY
+	var sh := side * sin(_bk_ang) * _gait_leg + up * (cos(_bk_ang) - 1.0) * _gait_leg
+	sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + hP.inverse() * sh)
+	_grot(sk, _fb(sk, "Chest"), Basis(up.cross(side).normalized(), -_bk_ang * 0.25))
+	# baş dönüşe önden bakar, yatmayı yarı düzeltir (göz ufka)
+	_grot(sk, _fb(sk, "Neck"), Basis(side.cross(fw).normalized(), _bk_look) * Basis(up.cross(side).normalized(), -_bk_ang * 0.35))
+
+
+func _grot(sk: Skeleton3D, bi: int, R: Basis) -> void:
+	if bi < 0:
+		return
+	var G := sk.get_bone_global_pose(bi).basis.orthonormalized()
+	var par := sk.get_bone_parent(bi)
+	var P := sk.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis.IDENTITY
+	sk.set_bone_pose_rotation(bi, (P.inverse() * R * G).get_rotation_quaternion())
+
+
+func _gait(sk: Skeleton3D, dt: float) -> void:
+	var want := 1.0 if gait_on and gait_clip != "" and key_t < 0.0 else 0.0
+	for wk in ["ninja_run", "leap", "cast", "seal", "guard", "sneak"]:
+		want = minf(want, 1.0 - clampf(float(weights.get(wk, 0.0)), 0.0, 1.0))
+	if gait_clip != "":
+		if gait_clip != _gait_last and _gait_w > 0.05:
+			want = 0.0   # klip değişti: eski katsayılarla sön, sonra yenisiyle gel
+		else:
+			_gait_last = gait_clip
+	_gait_w = move_toward(_gait_w, want, dt * 5.0)
+	if _gait_w < 0.01 or not GAIT.has(_gait_last):
+		return
+	if _gait_cm == null or not is_instance_valid(_gait_cm):
+		_gait_cm = sk.get_parent()
+		while _gait_cm != null and not _gait_cm.has_method("anim_progress"):
+			_gait_cm = _gait_cm.get_parent()
+		if _gait_cm == null:
+			return
+	var g: Dictionary = GAIT[_gait_last]
+	var w := _gait_w
+	var a := TAU * (gait_ph - float(g["ph0"]))
+	var c := cos(a)
+	var sn := sin(a)
+	var hv := func(k: String) -> float: return deg_to_rad(float(g[k][0]) * c + float(g[k][1]) * sn) * w
+	var hips := _fb(sk, "Hips")
+	var lf := _fb(sk, "LeftFoot")
+	var rf := _fb(sk, "RightFoot")
+	if hips < 0 or lf < 0 or rf < 0:
+		return
+	var toS: Basis = sk.global_transform.basis.inverse() * (_gait_cm as Node3D).global_transform.basis
+	var up := (toS * Vector3.UP).normalized()
+	var fw := (toS * Vector3.FORWARD).normalized()
+	var side := up.cross(fw)   # karakterin solu
+	if _gait_leg < 0.0:
+		var ul := _fb(sk, "LeftUpperLeg")
+		_gait_leg = sk.get_bone_global_rest(ul).origin.distance_to(sk.get_bone_global_rest(lf).origin) if ul >= 0 else 0.9
+	# ayakların klipteki yeri (sonra bacak IK ile geri konur)
+	var fpos := [sk.get_bone_global_pose(lf).origin, sk.get_bone_global_pose(rf).origin]
+	var fbas := [sk.get_bone_global_pose(lf).basis, sk.get_bone_global_pose(rf).basis]
+	# kalça: dönüş + yatma + yükseklik
+	var Q := Basis(side.cross(fw).normalized(), hv.call("py")) * Basis(side.cross(up).normalized(), hv.call("pr") * 0.0)   # yana yatma: oyuncu "düz yolda sağa sola kayıyor"
+	_grot(sk, hips, Q)
+	var dh := (float(g["hb"][0]) * cos(2.0 * a) + float(g["hb"][1]) * sin(2.0 * a)) * _gait_leg * w
+	var hpar := sk.get_bone_parent(hips)
+	var hP := sk.get_bone_global_pose(hpar).basis if hpar >= 0 else Basis.IDENTITY
+	sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + hP.inverse() * (up * dh))
+	# gövde: kalça dönüşünü geri al (üst gövde klipteki gibi kalsın) + omuz dönüşü / yatması / eğilme farkı, omurgaya yayılır
+	var C := Basis(side.cross(fw).normalized(), hv.call("sy") * 0.5) * Basis(side.cross(up).normalized(), hv.call("sr") * 0.0) * Basis(up.cross(fw).normalized(), deg_to_rad(float(g["ln"])) * w * 0.0)
+	_grot(sk, _fb(sk, "Spine"), C * Q.inverse())
+	_grot(sk, _fb(sk, "Chest"), C)
+	# kollar gövdeye yakın sallanır: üst kol dirseği, ön kol bileği orta çizgiye çeker (global, öne eksen çevresinde)
+	if g.has("ua"):
+		var ax := up.cross(side).normalized()
+		for sd in [["Left", 1.0], ["Right", -1.0]]:
+			_grot(sk, _fb(sk, String(sd[0]) + "UpperArm"), Basis(ax * float(sd[1]), deg_to_rad(float(g["ua"])) * w))
+			_grot(sk, _fb(sk, String(sd[0]) + "LowerArm"), Basis(ax * float(sd[1]), deg_to_rad(float(g["la"])) * w))
+	# baş: omuzun yeni dönüşüne karşı bakış sabit kalır
+	_grot(sk, _fb(sk, "Neck"), (C * C).inverse().slerp(Basis.IDENTITY, 0.3))
+	# ayaklar klibin bastığı yerde: bacak IK + ayak yönü korunur
+	var sides := ["Left", "Right"]
+	for i in 2:
+		_leg_ik(sk, sides[i], fpos[i])
+		var fb: int = lf if i == 0 else rf
+		var par := sk.get_bone_parent(fb)
+		var pb: Basis = sk.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis.IDENTITY
+		sk.set_bone_pose_rotation(fb, (pb.inverse() * (fbas[i] as Basis).orthonormalized()).get_rotation_quaternion())
 
 
 func _foot_ik(sk: Skeleton3D) -> void:

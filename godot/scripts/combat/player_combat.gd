@@ -116,7 +116,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		Summon.issue_next(p)
 	elif e.is_action_pressed("summon_special"):   # çağrılar imza tekniğini hemen kullanır
 		Summon.order_special(p)
-	elif e.is_action_pressed("dash") and lock_target and p.grounded and action == "":
+	elif e.is_action_pressed("dash") and lock_target and p.grounded and action == "" and not LazyFx.g("Gear").weapon_of(p).get("ranged", false):   # uzak silahta Shift = koşu (Discord: yay / atarla koşup ateş edilemiyordu)
 		chakra_dash()
 	for i in 9:
 		if e.is_action_pressed("slot%d" % (i + 1)):
@@ -1625,9 +1625,10 @@ func begin_cast(jid: String) -> void:
 
 
 func _do_cast(dt: float) -> bool:
-	p.velocity.x = move_toward(p.velocity.x, 0, dt * 60); p.velocity.z = move_toward(p.velocity.z, 0, dt * 60)
-	if not p.grounded:
-		p.velocity.y -= Player.GRAV * dt * 0.3
+	if not _cast_move(dt):
+		p.velocity.x = move_toward(p.velocity.x, 0, dt * 60); p.velocity.z = move_toward(p.velocity.z, 0, dt * 60)
+		if not p.grounded:
+			p.velocity.y -= Player.GRAV * dt * 0.3
 	# hedef: kilitli hedef, yoksa nişangâhın üstündeki (kırmızı) düşman, yoksa yok (jutsu nişangâhın noktasına gider)
 	var tg = _cast_target()
 	if tg and t < cast_time:
@@ -1657,6 +1658,43 @@ func _do_cast(dt: float) -> bool:
 		Game.profile["jcast"][cast_jutsu] = int(Game.profile["jcast"].get(cast_jutsu, 0)) + 1   # en çok kullanılan teknik (Epithet lakabı)
 		Jutsu.execute(p, cast_jutsu, tg)
 		Progress.on_technique_used(cast_jutsu)
+	return true
+
+
+## Hareket ederken mühür (Discord 2026-12-13): ninjutsu ustalığı 70 yürürken, 120 koşarken (Shift depar dahil),
+## 200 havada hızını koruyarak teknik yapar. Altında eski gibi durup mühür yapar. NPC aynı eşikleri Enemy.cast_move ile kullanır.
+const CAST_MOVE_WALK := 70.0
+const CAST_MOVE_RUN := 120.0
+const CAST_MOVE_AIR := 200.0
+var _cast_loco := ""
+
+func _cast_move(dt: float) -> bool:
+	if t >= cast_time:
+		return false
+	var nin: float = LazyFx.g("Mastery").get_v(Game.profile, "ninjutsu")
+	if nin < CAST_MOVE_WALK:
+		return false
+	if not p.grounded:
+		if nin < CAST_MOVE_AIR:
+			return false
+		p.velocity.y -= Player.GRAV * dt   # hız korunur, normal düşüş
+		return true
+	var wish: Vector3 = p.wish_dir()
+	var sp := 0.0
+	if wish.length() > 0.1:
+		var sprint: bool = Input.is_action_pressed("dash") and Keys.held("dash") and not Game.ui_open
+		sp = Player.RUN * 0.45   # yürüyerek mühür
+		if nin >= CAST_MOVE_RUN:
+			sp = Player.DASH if sprint else Player.RUN
+	var hv := Vector3(p.velocity.x, 0, p.velocity.z).lerp(wish.normalized() * sp if sp > 0.0 else Vector3.ZERO, minf(1.0, 8.0 * dt))
+	p.velocity.x = hv.x; p.velocity.z = hv.z
+	var hs := hv.length()
+	var clip := "" if hs < 0.8 else ("run" if hs > 8.0 else ("walk" if hs < 3.5 else "jog"))
+	if clip != "":
+		p.model.play(clip, 0.15, clampf(hs / 2.4, 0.7, 1.3) if clip == "walk" else clampf(hs / 10.0, 0.7, 1.6))
+	elif _cast_loco != "":
+		p.model.play("idle", 0.15)
+	_cast_loco = clip
 	return true
 
 

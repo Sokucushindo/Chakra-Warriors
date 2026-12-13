@@ -96,6 +96,10 @@ static func ensure() -> void:
 		f["kin"] = String(df[0])
 		f["rank"] = int(df[3])
 		f["loyalty"] = 95
+		# yeni oyun evde başlar: ev halkı ilk saatlerde evde (2026-12-12 oyuncu: "başlangıçta bile evde kimse yok" — Suna / Kiri'de
+		# işler hemen rastgele dağılıyor, ailen görevde / nöbette çıkıyordu); süre bitince günlük işlerine döner
+		f["job"] = "evde"
+		f["job_until"] = Time.get_unix_time_from_system() + 900.0
 		if String(df[0]) == "kardeş":
 			f["elder"] = elder
 			f.erase("born_t")   # yaş "elder" bilinmeden kurulmuş olabilir: yeniden, ağabey/abla senden büyük olacak şekilde

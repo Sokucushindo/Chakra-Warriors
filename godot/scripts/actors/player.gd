@@ -715,6 +715,8 @@ func _physics_process(dt: float) -> void:
 		elif clan == "uzumaki":
 			hreg *= 2.0
 		hp = minf(max_hp, hp + hreg * dt)
+	if hp <= 0.0 and Game.now() - float(get_meta("bout_t", -99.0)) < 15.0:
+		hp = 1.0   # dostça dövüşte süreğen hasar da (yanık, zehir, kanama) öldürmez
 	if hp <= 0.0:
 		if not has_meta("dying"):   # ölüm ara sahnesi pozları kendisi verir
 			model.play("death", 0.1)
@@ -1470,6 +1472,8 @@ func _wall_boost() -> void:
 
 ## Duvara yapış: süzülme/takla pozları hemen bırakılır, yoksa bacaklar süzülme pozunda donuk kalıyordu
 func _enter_wall(n: Vector3, terrain: bool) -> void:
+	if Interiors.inst != null and Interiors.inst.inside != "":
+		return   # iç mekânda duvar koşusu yok (Discord 2026-12-13: odada duvara koşunca tırmanıp gökteki odanın çatısına "ışınlanıyordu")
 	wall_n = n
 	terrain_wall = terrain
 	wall_stall = 0.0
@@ -1581,6 +1585,11 @@ func _footstep(_sp: float, sprint: bool) -> void:
 func _animate(sp: float, sprint: bool) -> void:
 	_footstep(sp, sprint)
 	var ov = model.overlay
+	if ov != null and not (lay_low and grounded and not swimming) and ov.lay_still:
+		ov.lay_still = false
+		ov.foot_ik = true
+	if ov != null:
+		ov.set_pose("lay_low", 1.0 if lay_low and grounded and not swimming and not (combat != null and combat.busy()) else 0.0)   # sinme duruşu: baş kalkık, kunai hazır
 	if scene_hold and input_locked > 0.0:
 		return
 	if model.current == "sit" and input_locked > 0.0:
@@ -1621,10 +1630,12 @@ func _animate(sp: float, sprint: bool) -> void:
 	if land_t > 0.0:
 		return
 	if lay_low and grounded and not swimming:
+		ov.lay_still = sp <= 0.6   # durunca ninja çömelmesi (dizler açık, kollar dizde)
+		ov.foot_ik = sp > 0.6
 		if sp > 0.6:
 			model.play("sneak", 0.2, clampf(sp / 2.6, 0.75, 1.5))
 		else:
-			model.play("crouch", 0.25)
+			model.play("idle", 0.2)
 		ov.set_pose("ninja_run", 0.0)
 		return
 	if sp > 0.6:
@@ -1768,7 +1779,13 @@ func take_hit(info: Dictionary) -> void:
 	var armor = maxf(1.0, Buffs.mod("armor"))
 	info = info.duplicate()
 	info["dmg"] = Combat.absorb(self, info.get("dmg", 5.0) * armor)   # kanon savunma = kalkan (Susanoo, zırh, kubbe...)
-	if atk0 != null and is_instance_valid(atk0) and (atk0.has_meta("duel_rival") or atk0.has_meta("spar")):
+	# dostça dövüş (dostla idman, sokak / klan "Dostça düello", düello rakibi): tek vuruş öldürmez, %25 kuralı bitirir.
+	# 2026-12-12 oyuncu: "friendly duelde karakter ölüyor": kural yalnız iki eski türü tanıyordu; artık tüm dostça türler + rakibin çağrısı / klonu
+	var src0 = atk0
+	if src0 != null and is_instance_valid(src0) and src0.get("owner_f") != null and is_instance_valid(src0.get("owner_f")):
+		src0 = src0.get("owner_f")
+	if src0 != null and is_instance_valid(src0) and Combat.friendly_bout(src0):
+		set_meta("bout_t", Game.now())
 		info["dmg"] = minf(float(info["dmg"]), maxf(hp - 1.0, 0.0))   # dostça dövüşte tek vuruş öldürmez: %25 kuralı bitirir
 	if float(info["dmg"]) <= 0.0:
 		return
@@ -1905,10 +1922,13 @@ func _look_with_age() -> Dictionary:
 	if not Game.profile.is_empty():
 		Aging.dress_player(look)
 	look["own_hair"] = true   # oyuncunun seçtiği saç (NPC saç eşlemesi uygulanmaz)
+	var kh = Game.profile.get("kakuzu_hearts", [])
+	if kh is Array and not kh.is_empty():
+		look["kakuzu_masks"] = kh.duplicate()   # çalınmış kalplerin maskeleri sırtta
 	if not look.has("face_cut"):
 		look["face_cut"] = 0   # eski kayıt: yüz hattı seçilmemiş, yüzün aynı kalır
 	if not look.has("eye_art"):
-		look["eye_art"] = 3 if String(look.get("gender", "m")) == "f" else 0
+		look["eye_art"] = 0 if String(look.get("gender", "m")) == "f" else CharacterModel.EYE_ART_F_N
 	return look
 
 

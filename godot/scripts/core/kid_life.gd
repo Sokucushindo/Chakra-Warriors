@@ -63,6 +63,11 @@ static func ensure(kid: Dictionary) -> void:
 		if c != "" and c != "none" and not c in cl:
 			cl.append(c)
 	kid["clans"] = cl
+	# 2026-12-13 kullanıcı: soyadı hep oyuncunun klanından geliyordu, çocuğun klanı (görünüş / göz) baskın ebeveynden: soyadı da ondan
+	if not cl.is_empty() and not kid.has("adopted"):
+		var parts := String(kid.get("name", "")).split(" ", false)
+		if parts.size() >= 2:
+			kid["name"] = "%s %s" % [ClanWorld.clan_name(String(cl[0])), parts[-1]]
 	var a: Dictionary = me if dom_me else ot
 	var b: Dictionary = ot if dom_me else me
 	var d = CharacterModel.default_look()
@@ -87,12 +92,24 @@ static func ensure(kid: Dictionary) -> void:
 	else:
 		lk["hair_style"] = String(ClanWorld.clan_look(String(cl[0]) if not cl.is_empty() else "", "genin", Progress.home(), fem, "child").get("hair_style", "diken"))
 	kid["look"] = Friends._ser(lk)
+	# doğa: temel doğa iki ebeveynin TEMEL doğalarından biri; kekkei genkai doğaları (kanon: kanla geçer) her ebeveynden ayrı ayrı
+	# %50 — ikisi birden de geçebilir (eskiden tüm doğalardan tek zar: KG çıkınca temel doğa yoktu, çıkmazsa KG kayboluyordu)
 	var els: Array = []
+	var kgs: Array = []
+	var par_els: Array = []
 	for e in pr().get("elements", []):
-		els.append(String(e))
+		par_els.append(String(e))
+	for e in sp.get("kg_els", []):
+		par_els.append(String(e))
 	if sp.has("element"):
-		els.append(String(sp["element"]))
-	kid["element"] = String(els.pick_random()) if not els.is_empty() else "katon"
+		par_els.append(String(sp["element"]))
+	for e in par_els:
+		if e in KgPaths.BASE:
+			els.append(e)
+		elif not e in kgs and randf() < 0.5:
+			kgs.append(e)
+	kid["element"] = String(els.pick_random()) if not els.is_empty() else String(KgPaths.BASE.pick_random())
+	kid["kg_els"] = kgs
 	kid["from"] = "sana" if dom_me else ("annesine" if String(ot.get("gender", "m")) == "f" else "babasına")
 	if not kid.has("tr"):
 		kid["tr"] = {}
@@ -170,6 +187,7 @@ static func stage_text(kid: Dictionary) -> String:
 static func graduate_into(kid: Dictionary, f: Dictionary) -> void:
 	ensure(kid)
 	f["element"] = String(kid.get("element", f.get("element", "katon")))
+	f["kg_els"] = (kid.get("kg_els", []) as Array).duplicate()   # kanla geçen kekkei genkai doğaları (mirasçı olunca oyuncuya geçer)
 	f["pupil_lv"] = power(kid)
 	f["taught"] = []
 	f["child"] = true
