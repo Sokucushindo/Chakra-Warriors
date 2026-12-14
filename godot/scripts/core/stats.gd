@@ -104,6 +104,23 @@ static func learn_skill(p: Dictionary, sid: String) -> bool:
 
 
 ## Sıfırlama: ağaç düğümlerinin puanı geri verilir (sennin, jinchūriki gibi hikâye bayrakları kalır)
+## Klan yenilenme çarpanları (oyuncu ve NPC aynı): Uzumaki can 3x / chakra 1.5x, Senju (ya da nakil Senju hücresi) can 2x / chakra 2x
+static func clan_hp_regen(clan: String, senju_dna := false) -> float:
+	if clan == "uzumaki":
+		return 3.0
+	if clan == "senju" or senju_dna:
+		return 2.0
+	return 1.0
+
+
+static func clan_chakra_regen(clan: String, senju_dna := false) -> float:
+	if clan == "senju" or senju_dna:
+		return 2.0
+	if clan == "uzumaki":
+		return 1.5
+	return 1.0
+
+
 static func respec(p: Dictionary) -> int:
 	var nodes: Dictionary = Data.skills.get("nodes", {})
 	var back = 0

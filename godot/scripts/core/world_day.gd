@@ -22,6 +22,20 @@ static var _t := 4.0
 static var _road_t := 200.0
 static var _bond_t := 30.0
 static var _seen := {}         # kişi -> gün (aynı gün bir kez kayda yazılır)
+## Seçilip modeli henüz kurulan (sahneye girmemiş) kişiler: kişi -> [istek anahtarı, ms]. Discord 2026-12-14 "aynı jōnin iki kopya yan
+## yana geziyor": seçim ile sahneye giriş arasında (model / saç arka planda hazırlanırken) aynı kişi ikinci bir isteğe de veriliyordu.
+static var _held := {}
+const HOLD_MS := 20000
+
+
+static func _held_by_other(id: String, key: String) -> bool:
+	var h = _held.get(id)
+	if not h is Array:
+		return false
+	if Time.get_ticks_msec() - int(h[1]) > HOLD_MS:
+		_held.erase(id)
+		return false
+	return String(h[0]) != key
 
 
 static func D() -> Dictionary:
@@ -130,10 +144,25 @@ static func village_of(pos: Vector3) -> String:
 
 
 ## Köyde şu an bu işi yapan, sahnede olmayan gerçek kişi (yoksa boş: sıradan biri doğar)
-static func cast(vid: String, act: String, near = null) -> Dictionary:
+static func cast(vid: String, act: String, near = null, key := "") -> Dictionary:
 	if vid == "" or Game.profile.is_empty() or not WorldPeople.data().get("init", false):
 		return {}
 	var ph = phase()
+	# aynı istek geri döndüyse (model hazırlanıyor) aynı kişi
+	for id in _held:
+		var h: Array = _held[id]
+		if String(h[0]) == key and key != "" and staged(String(id)) == null:
+			var hp = WorldPeople.get_p(String(id))
+			if not hp.is_empty() and _free(hp):
+				h[1] = Time.get_ticks_msec()
+				return hp
+	var r := _cast_pick(vid, act, near, ph, key)
+	if not r.is_empty():
+		_held[String(r["id"])] = [key, Time.get_ticks_msec()]
+	return r
+
+
+static func _cast_pick(vid: String, act: String, near, ph: String, key: String) -> Dictionary:
 	# antrenman eşi: yanında çalışan kişinin yakını (takım arkadaşı / eşi / kardeşi) önce
 	if act in ["antrenman", "yemek", "gezi"] and near is Vector3:
 		for id in _stage.keys():
@@ -142,11 +171,11 @@ static func cast(vid: String, act: String, near = null) -> Dictionary:
 				continue
 			var a = WorldPeople.get_p(String(id))
 			for q in _bonds(a):
-				if _free(q) and not away(q) and not hurt(q) and staged(String(q["id"])) == null and String(q["village"]) == vid and act_of(q, ph) in ["antrenman", "gezi", "ev", "yemek", "pazar"]:
+				if _free(q) and not away(q) and not hurt(q) and staged(String(q["id"])) == null and not _held_by_other(String(q["id"]), key) and String(q["village"]) == vid and act_of(q, ph) in ["antrenman", "gezi", "ev", "yemek", "pazar"]:
 					return q
 	var c = []
 	for p in WorldPeople.all().values():
-		if String(p["village"]) != vid or not _free(p) or staged(String(p["id"])) != null:
+		if String(p["village"]) != vid or not _free(p) or staged(String(p["id"])) != null or _held_by_other(String(p["id"]), key):
 			continue
 		if act_of(p, ph) == act:
 			c.append(p)
@@ -317,6 +346,7 @@ static func dress(p: Dictionary, act: String) -> Dictionary:
 
 static func on_stage(p: Dictionary, n: Node, act: String) -> void:
 	_stage[String(p["id"])] = weakref(n)
+	_held.erase(String(p["id"]))
 	n.set_meta("world_person", String(p["id"]))
 	n.set_meta("world_act", act)
 	var fid = friend_of(String(p["id"]))

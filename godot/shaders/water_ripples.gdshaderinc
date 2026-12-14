@@ -7,14 +7,19 @@ global uniform float g_ripple_n;
 // x: yükseklik (m), yz: eğim (dh/dx, dh/dz), w: köpük 0..1
 vec4 ripple_field(vec2 p) {
 	vec4 acc = vec4(0.0);
-	int n = int(g_ripple_n);
+	int n = clamp(int(g_ripple_n), 0, 64);
+	if (n <= 0) {
+		return acc;
+	}
+	// halka kusursuz daire olmasın (organik kenar): konuma bağlı, halkadan bağımsız -> döngü dışında bir kez
+	float ring_noise = sin(p.x * 1.7 + p.y * 1.3) * 0.6 + sin(p.y * 3.1 - p.x * 2.2) * 0.4;
 	for (int i = 0; i < n; i++) {
 		vec4 r = texelFetch(g_ripples, ivec2(i, 0), 0);
 		float R = r.w;
 		float age = r.z;
 		vec2 d = p - r.xy;
 		float dist = length(d);
-		dist += (sin(p.x * 1.7 + p.y * 1.3) * 0.6 + sin(p.y * 3.1 - p.x * 2.2) * 0.4) * min(0.04 + R * 0.015, 0.35);   // halka kusursuz daire olmasın (organik kenar)
+		dist += ring_noise * min(0.04 + R * 0.015, 0.35);
 		float spd = 1.4 + sqrt(R) * 2.3;            // büyük çarpma daha hızlı ve uzağa yayılır
 		float lam = 0.32 + R * 0.17;                 // dalga boyu
 		float front = age * spd + R * 0.3;

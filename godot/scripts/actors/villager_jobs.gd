@@ -21,6 +21,8 @@ const ARCH := {"farmer": "farmer", "medic": "medic", "anbu": "anbu", "police": "
 const DISPLAY := {"farmer": "Çiftçi", "medic": "Iryō-nin", "anbu": "ANBU", "police": "Keimu Butai", "messenger": "Haberci Chūnin",
 	"student": "Akademi Öğrencisi", "teacher": "Akademi Hocası", "hyuga": "Hyūga", "shopkeep": "Dükkâncı", "fisher": "Balıkçı"}
 const LINES := {
+	"uchiha": ["Naka Tapınağı'na saygısız girilmez.", "Ateş Uchiha'nın kanındadır.", "Sharingan'ı olmayan bile klanın onurunu taşır.",
+		"Polis birliğindeki kuzenim bu gece devriyede."],
 	"farmer": ["Yağmur geç kaldı bu yıl, toprak susuz.", "Pirinç fideleri sıra sıra dikilir, acele edersen eğri olur.", "Ninjalar köyü korur, biz de karnını doyururuz.",
 		"Şu sırayı bitirince öğle yemeği!"],
 	"medic": ["Hastanede yatak kalmadı, görevler zorlaştı.", "Yaraların varsa içeri gel, hemen bakalım.", "Tıbbi ninjutsu chakra kontrolü ister.",
@@ -634,6 +636,8 @@ static func _unpose(v) -> void:
 		v.jd["busy"] = ""
 	if v.jd.get("cp", false):
 		v.jd["cp"] = false
+		if v.model == null or not is_instance_valid(v.model):
+			return   # sahneden çıkarken model önce silinmiş (kumarhane çıkışı)
 		v.model.overlay.set_pose("cast", 0.0)
 		v.model.overlay.cast_pose = {}
 

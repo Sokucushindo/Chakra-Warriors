@@ -111,7 +111,9 @@ static func adopt(vid: String, role: String, lk: Dictionary, site := "") -> Dict
 	var female = String(lk.get("gender", "m")) == "f"
 	var f = {"id": id, "f": female, "look": WorldPeople._ser(lk), "met": 0, "vid": vid}
 	(f["look"] as Dictionary).erase("whole")
-	Aging.set_years(f, float(lk.get("years", 30.0)))
+	# yaşı belirtilmemiş yeni yüz: görünüşün yaş evresinden (çocuk kayda 30 yaşında geçip bir sonraki görünüşte yetişkin çıkıyordu)
+	var y0 := float(lk.get("years", {"child": 9.0, "teen": 14.0, "young": 17.0, "elder": 68.0}.get(String(lk.get("age", "")), 30.0)))
+	Aging.set_years(f, y0)
 	if site != "":
 		f["site"] = site
 	var fam = String(Missions.BB_FAMILY.pick_random())

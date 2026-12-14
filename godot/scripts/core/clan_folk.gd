@@ -13,6 +13,7 @@ const POP := {
 		"shimura": 54, "hatake": 52, "tsuchigumo": 52, "namikaze": 51},
 	"suna": {"sabaku": 77, "shirogane": 53},
 	"kusa": {"tenro": 48},
+	"taki": {"suien": 46},
 	"kiri": {"funato": 90, "terumi": 69, "karatachi": 68, "hozuki": 64, "hoshigaki": 62, "momochi": 58, "hagoromo": 57, "kurosuki": 55,
 		"kaguya": 52, "yuki": 52},
 	"kumo": {"yotsuki": 90, "fuma": 59, "chinoike": 52},
@@ -21,7 +22,7 @@ const POP := {
 ## Kanon klan meslekleri (sivil üyeler): Akimichi yakiniku, Yamanaka çiçekçi, Nara geyik ormanı / ilaç, Inuzuka veteriner
 const TRADE := {"akimichi": ["aşçı", "yakiniku ustası"], "yamanaka": ["çiçekçi"], "nara": ["geyik bakıcısı", "ilaççı"],
 	"inuzuka": ["veteriner", "köpek eğitmeni"], "aburame": ["böcek bilimci"], "uchiha": ["askerî polis", "pirinç keki ustası"],
-	"hyuga": ["dojo bekçisi"], "sarutobi": ["öğretmen"], "kamizuru": ["arıcı"], "hoshigaki": ["balıkçı"], "funato": ["denizci"],
+	"hyuga": ["dojo bekçisi"], "sarutobi": ["öğretmen"], "kamizuru": ["arıcı"], "hoshigaki": ["balıkçı"], "funato": ["denizci"], "suien": ["pınar bekçisi", "şelale rehberi"],
 	"shirogane": ["kukla ustası"], "sabaku": ["kum ustası"]}
 const TRADE_ANY := ["tüccar", "zanaatkâr", "demirci", "çiftçi", "terzi", "çay ustası", "marangoz"]
 const NINJA_SHARE := 0.72          # yetişkinlerin ninja olma oranı (ninja klanı)

@@ -51,6 +51,8 @@ static func gain(p: Dictionary, key: String, amount: float) -> void:
 	amount *= SPEED
 	amount *= Exams.xp_mult()   # Akademi Eğitmeni uzmanlığı: ustalık +%15 (eski XP bonusu)
 	amount *= Cheats.xp_mul(p)   # hile: ustalık çarpanı
+	if p == Game.profile and Buffs.has("tok"):
+		amount *= 1.1   # tok karın (MealInvite): yemek yiyen daha iyi gelişir
 	var nv = v + amount * _rate(v)
 	m[key] = nv
 	if int(nv) > int(v):

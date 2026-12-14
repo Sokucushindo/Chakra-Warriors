@@ -171,13 +171,7 @@ func _execute_impl(caster: Node3D, id: String, target: Node3D) -> void:
 	# Oyuncu ve düşman Kurama aynı kural.
 	var kurama = (caster == Game.player and String(Game.profile.get("clan", "")) == "kurama") or (caster.get("arch") is Dictionary and String(caster.arch.get("clan", "")) == "kurama")
 	if kurama and String(Data.jutsu.get(id, {}).get("category", "")) == "genjutsu":
-		get_tree().create_timer(0.7).timeout.connect(func():
-			if not is_instance_valid(caster):
-				return
-			for f in get_tree().get_nodes_in_group("fighters"):
-				if Combat.hostile(caster, f) and not f.is_dead() and f.global_position.distance_to(caster.global_position) < 24.0 and f.has_method("has_status") and (f.has_status("stun") or f.has_status("fear") or f.has_status("bind") or f.has_status("sleep")):
-					f.take_hit({"dmg": 22.0 * _mult(caster), "knock": 0.0, "launch": 0.0, "kind": "light", "pierce_guard": true, "attacker": caster})
-					Combat.popup_text(f.global_position + Vector3.UP * 2.4, "Genjutsu gerçeğe döndü", Color(0.85, 0.4, 0.7)))
+		get_tree().create_timer(0.7).timeout.connect(_kurama_genjutsu_delayed.bind(caster.get_instance_id()))
 	# taijutsu: mühür yok, ninjutsu atma sesi de yok
 	if not String(Data.jutsu.get(id, {}).get("virtual", "")).begins_with("eye:") and String(Data.jutsu.get(id, {}).get("category", "")) != "taijutsu":
 		if caster == Game.player:
@@ -1155,6 +1149,19 @@ func after_t(t: float, fn: Callable) -> void:
 ## Kurama kekkei genkai (kanon, anime Yakumo): kullanıcı hedefin sahnesini çizer (1.5 sn savunmasız — vurulursa çizim bozulur,
 ## animedeki karşı oyun). Tamamlanırsa hedef resmin içine çekilir: genjutsu kilidi + kan gücüyle gerçek hasar. Boss kısa etkilenir.
 ## Oyuncu ve düşman Kurama aynı fonksiyonu kullanır.
+## Kurama genjutsusu gerçeğe döner (0.7 sn sonra): atan kimlikle çözülür (silinmiş düğüm yakalaması hata basıyordu)
+func _kurama_genjutsu_delayed(caster_id: int) -> void:
+	if not is_instance_id_valid(caster_id):
+		return
+	var caster = instance_from_id(caster_id)
+	if not is_instance_valid(caster):
+		return
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if Combat.hostile(caster, f) and not f.is_dead() and f.global_position.distance_to(caster.global_position) < 24.0 and f.has_method("has_status") and (f.has_status("stun") or f.has_status("fear") or f.has_status("bind") or f.has_status("sleep")):
+			f.take_hit({"dmg": 22.0 * _mult(caster), "knock": 0.0, "launch": 0.0, "kind": "light", "pierce_guard": true, "attacker": caster})
+			Combat.popup_text(f.global_position + Vector3.UP * 2.4, "Genjutsu gerçeğe döndü", Color(0.85, 0.4, 0.7))
+
+
 func kurama_painting(c: Node3D, t: Node3D) -> void:
 	if t == null or not is_instance_valid(t) or t.is_dead() or c.global_position.distance_to(t.global_position) > 26.0:
 		if c is Player:
@@ -1227,49 +1234,68 @@ func kurama_painting(c: Node3D, t: Node3D) -> void:
 		c.input_locked = 1.5
 	var hp0 = float(c.get("hp"))
 	var broke = [false]
+	# zamanlayıcılar düğümleri doğrudan yakalamaz (atan / hedef / tuval silinince her biri hata basıyordu): zayıf bağ
+	var wc = weakref(c)
+	var wt = weakref(t)
+	var wcan = weakref(canvas)
+	var wb = weakref(brush) if brush != null else null
+	var wst = []
+	for sv in strokes:
+		wst.append(weakref(sv))
 	var cleanup = func():
-		if is_instance_valid(brush):
-			brush.queue_free()
+		var bx = wb.get_ref() if wb != null else null
+		if bx != null and is_instance_valid(bx) and not bx.is_queued_for_deletion():
+			bx.queue_free()
 	for k in 8:
 		get_tree().create_timer(0.18 * k).timeout.connect(func():
-			if broke[0] or not is_instance_valid(canvas):
+			var cv = wcan.get_ref()
+			if broke[0] or cv == null or not is_instance_valid(cv):
 				return
-			if is_instance_valid(c) and float(c.get("hp")) < hp0 - 0.5:   # çizerken vuruldu: çizim bozulur (animedeki karşı oyun)
+			var cc = wc.get_ref()
+			if cc != null and is_instance_valid(cc) and float(cc.get("hp")) < hp0 - 0.5:   # çizerken vuruldu: çizim bozulur (animedeki karşı oyun)
 				broke[0] = true
-				Combat.popup_text(c.global_position + Vector3.UP * 2.4, "Çizim bozuldu!", Color(1, 0.6, 0.5))
-				if c is Player:
-					c.input_locked = 0.0
-				VFX.puffs(canvas.global_position, {"amount": 10, "life": 0.5, "size": 0.12, "radius": 0.2, "vmin": 1, "vmax": 3, "dir": Vector3.DOWN, "spread": 120.0, "add": false,
+				Combat.popup_text(cc.global_position + Vector3.UP * 2.4, "Çizim bozuldu!", Color(1, 0.6, 0.5))
+				if cc is Player:
+					cc.input_locked = 0.0
+				VFX.puffs(cv.global_position, {"amount": 10, "life": 0.5, "size": 0.12, "radius": 0.2, "vmin": 1, "vmax": 3, "dir": Vector3.DOWN, "spread": 120.0, "add": false,
 					"colors": [Color(0.9, 0.88, 0.82, 1), Color(0.9, 0.88, 0.82, 0)]})
-				canvas.queue_free()
+				cv.queue_free()
 				cleanup.call()
 				return
-			var stv = strokes[k]
+			var stv = wst[k].get_ref()
+			if stv == null or not is_instance_valid(stv):
+				return
 			stv.visible = true
 			stv.scale = Vector3(0.05, 1, 1)
 			stv.create_tween().tween_property(stv, "scale", Vector3.ONE, 0.14))
 	get_tree().create_timer(1.5).timeout.connect(func():
 		cleanup.call()
-		if broke[0] or not is_instance_valid(c) or not is_instance_valid(t) or t.is_dead():
-			if is_instance_valid(canvas):
-				canvas.queue_free()
+		var cc = wc.get_ref()
+		var tt = wt.get_ref()
+		var cv = wcan.get_ref()
+		var cv_ok = cv != null and is_instance_valid(cv)
+		if broke[0] or cc == null or not is_instance_valid(cc) or tt == null or not is_instance_valid(tt) or tt.is_dead():
+			if cv_ok:
+				cv.queue_free()
 			return
-		if is_instance_valid(canvas):
-			var tw = canvas.create_tween()
-			tw.tween_property(canvas, "global_position", t.global_position + Vector3.UP * 1.3, 0.22)
-			tw.parallel().tween_property(canvas, "scale", Vector3.ONE * 3.0, 0.22)
-			tw.tween_property(canvas, "scale", Vector3.ONE * 0.01, 0.12)
-			tw.tween_callback(canvas.queue_free)
+		if cv_ok:
+			var tw = cv.create_tween()
+			tw.tween_property(cv, "global_position", tt.global_position + Vector3.UP * 1.3, 0.22)
+			tw.parallel().tween_property(cv, "scale", Vector3.ONE * 3.0, 0.22)
+			tw.tween_property(cv, "scale", Vector3.ONE * 0.01, 0.12)
+			tw.tween_callback(cv.queue_free)
 		get_tree().create_timer(0.22).timeout.connect(func():
-			if not is_instance_valid(t) or not is_instance_valid(c):
+			var c2 = wc.get_ref()
+			var t2 = wt.get_ref()
+			if t2 == null or not is_instance_valid(t2) or c2 == null or not is_instance_valid(c2):
 				return
-			var gm = Eyes.genjutsu_land(c, t, false)   # Yakumo'nun resmi göz teması istemez; direnç/ayna yine işler
+			var gm = Eyes.genjutsu_land(c2, t2, false)   # Yakumo'nun resmi göz teması istemez; direnç/ayna yine işler
 			if gm <= 0.0:
 				return
-			var boss = t.has_meta("boss")
+			var boss = t2.has_meta("boss")
 			var hold = (2.0 if boss else 4.0) * gm
 			# resim gerçeğe dönüşür: hedefin çevresinde dönen renkli fırça darbeleri, yerden kalkıp bedeni saran mürekkep dalları
-			var o = t.global_position
+			var o = t2.global_position
 			for n in 14:
 				var col = INKS[n % 4]
 				var a0 = randf() * TAU
@@ -1279,15 +1305,15 @@ func kurama_painting(c: Node3D, t: Node3D) -> void:
 					var aa = a0 + u * TAU * 0.8
 					return o + Vector3(cos(aa) * rr * (1.0 - u * 0.4), h0 + sin(u * PI) * 0.3, sin(aa) * rr * (1.0 - u * 0.4)), 0.5, 0.09, col, n * 0.025, 12)
 			for k in 3:
-				_shadow_coil(t, hold, 1.0 + k * 0.3, 0.75 + k * 0.08, false, k * TAU / 3.0, [Color(0.06, 0.05, 0.06), Color(0.55, 0.07, 0.12), Color(0.06, 0.05, 0.06)][k])
+				_shadow_coil(t2, hold, 1.0 + k * 0.3, 0.75 + k * 0.08, false, k * TAU / 3.0, [Color(0.06, 0.05, 0.06), Color(0.55, 0.07, 0.12), Color(0.06, 0.05, 0.06)][k])
 			VFX.puffs(o + Vector3.UP * 1.0, {"amount": 18, "life": 0.5, "size": 0.18, "radius": 0.5, "vmin": 2, "vmax": 5, "dir": Vector3.UP, "spread": 160.0, "add": false,
 				"colors": [Color(0.08, 0.06, 0.07, 1), Color(0.55, 0.07, 0.12, 0.0)]})
-			if t is Player and Game.world and Game.world.env:
+			if t2 is Player and Game.world and Game.world.env:
 				Game.world.env.flash_tint(Color(0.85, 0.78, 0.6, 0.35), hold)   # kurban resmin dünyasında: kâğıt tonu
-			t.apply_status("bind", hold)
-			t.take_hit({"dmg": (18.0 if boss else 32.0) * _mult(c) * gm, "knock": 0.0, "launch": 0.0, "kind": "light", "pierce_guard": true, "attacker": c})
-			Combat.popup_text(t.global_position + Vector3.UP * 2.6, "Resmin içine çekildi", Color(0.9, 0.5, 0.8))
-			Sfx.play("genjutsu", t.global_position, 0.8)))
+			t2.apply_status("bind", hold)
+			t2.take_hit({"dmg": (18.0 if boss else 32.0) * _mult(c2) * gm, "knock": 0.0, "launch": 0.0, "kind": "light", "pierce_guard": true, "attacker": c2})
+			Combat.popup_text(t2.global_position + Vector3.UP * 2.6, "Resmin içine çekildi", Color(0.9, 0.5, 0.8))
+			Sfx.play("genjutsu", t2.global_position, 0.8)))
 
 
 ## Kurama kusuru (kanon): bastırılmış ikinci kişilik (Ido) gücü kontrol eder — can %25 altına düşünce 60 sn'de bir uyanır:

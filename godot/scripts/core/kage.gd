@@ -268,14 +268,10 @@ func _raid_rally() -> void:
 		else:
 			d = _ninja_of(Progress.home(), (raid["rallied"] as Array).size(), lv + randi_range(-3, 2), "player", lk if lk is Dictionary else {})
 			d.display_name = String(vg.get("display")) if vg.get("display") else d.display_name
-		get_tree().current_scene.add_child(d)
-		d.global_position = gp
-		d.home = gp
-		d.wander_to = at
 		vg.visible = false
 		vg.process_mode = Node.PROCESS_MODE_DISABLED
 		(raid["rallied"] as Array).append(vg)
-		(raid["allies"] as Array).append(d)
+		_rally_add(d, gp, raid, "raid", at)
 
 
 ## Köyünde dövüşürken köy ninjaları yardıma gelir (2026-11-27, kullanıcı: "ben savaşırken izliyorlar"): baskın dışında da,
@@ -383,14 +379,10 @@ func _assist_tick(dt: float) -> void:
 			else:
 				d = _ninja_of(home, (assist["rallied"] as Array).size(), lv + randi_range(-3, 2), "player", lk if lk is Dictionary else {})
 				d.display_name = String(vg.get("display")) if vg.get("display") else d.display_name
-			get_tree().current_scene.add_child(d)
-			d.global_position = vg.global_position
-			d.home = vg.global_position
 			vg.visible = false
 			vg.process_mode = Node.PROCESS_MODE_DISABLED
 			(assist["rallied"] as Array).append(vg)
-			(assist["allies"] as Array).append(d)
-			Combat.popup_text(d.global_position + Vector3.UP * 2.3, "Köyde saldırı! Yardıma geldim!", Color(0.6, 0.9, 1.0))
+			_rally_add(d, vg.global_position, assist, "assist")
 	for d in assist["allies"]:
 		if not is_instance_valid(d) or d.is_dead() or (d.target != null and is_instance_valid(d.target) and not d.target.is_dead()):
 			continue
@@ -404,6 +396,29 @@ func _assist_tick(dt: float) -> void:
 			d.home = best.global_position
 			d.target = best
 			d.state = "chase"
+
+
+## Yardıma gelen köylünün savaşçı modeli sahne dışında aşama aşama kurulur, sonra sahneye çıkar. Eskiden 6 kişi aynı karede
+## tam kuruluyordu: köyde saldırı başlayınca tek karede 280-410 ms donma (2026-12-14 ölçüm; baskında 12 kişiye kadar)
+## which: "assist" ya da "raid" (A o sözlük); wander: baskında müttefikin yürüyeceği yer
+func _rally_add(d: Enemy, at: Vector3, A: Dictionary, which: String, wander = null) -> void:
+	var m = await CharacterModel.staged_model(self, d.look)
+	if not is_same(get(which), A) or not is_inside_tree():   # yardım / baskın bitti, sahne değişti: hiç çıkmaz
+		if is_instance_valid(m):
+			m.free()
+		if is_instance_valid(d):
+			d.free()
+		return
+	if is_instance_valid(m):
+		d.model = m
+	get_tree().current_scene.add_child(d)
+	d.global_position = at
+	d.home = at
+	if wander is Vector3:
+		d.wander_to = wander
+	(A["allies"] as Array).append(d)
+	if which == "assist":
+		Combat.popup_text(d.global_position + Vector3.UP * 2.3, "Köyde saldırı! Yardıma geldim!", Color(0.6, 0.9, 1.0))
 
 
 ## Oyuncu baskında öldü: baskıncılar kazanır — köyü yağmalayıp çekilir (itibar ve kasa kaybı), olay biter

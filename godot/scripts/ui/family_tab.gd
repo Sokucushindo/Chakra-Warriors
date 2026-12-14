@@ -148,6 +148,7 @@ static func _details(m: Dictionary) -> String:
 
 # ------------------------------------------------------------------ sekme
 static func build(main: Node, body: Control) -> void:
+	LazyFx.g("Lineage").repair_ages()   # torun ebeveyninden yaşlı / ebeveyniyle yaşıt görünmesin
 	var all_m = members()
 	if _sel == "" or all_m.filter(func(x): return x["key"] == _sel).is_empty():
 		_sel = "me"
@@ -172,11 +173,26 @@ static func build(main: Node, body: Control) -> void:
 	var order: Array = gens.keys().filter(func(g): return g >= 0)
 	order.sort()
 	var prev_n := 0
+	var prev_row: Array = []
 	for g in order:
 		var row: Array = gens[g]
-		row.sort_custom(func(a, b): return int(a.get("ord", 0)) < int(b.get("ord", 0)))
+		var links: Array = []
+		if g >= 3:
+			# 2026-12-14 kullanıcı (kocalar.png): torunlar tüm çocukların ortasından tek çizgiyle iniyordu, iki kız kardeşin ortak
+			# çocukları gibi görünüyordu: her torun gerçek ebeveyninin altına dizilir, çizgi o kartın kendisinden iner
+			var pidx := {}
+			for i in prev_row.size():
+				pidx[String(prev_row[i]["key"])] = i
+			for m in row:
+				var pf = String((_F().all().get(String(m.get("id", "")), {}) as Dictionary).get("parent_fid", "")) if m["kind"] == "friend" else ""
+				m["pi"] = int(pidx.get(pf, -1))
+			row.sort_custom(func(a, b): return int(a["pi"]) < int(b["pi"]) if int(a["pi"]) != int(b["pi"]) else String(a["key"]) < String(b["key"]))
+			for i in row.size():
+				links.append([int(row[i]["pi"]), i])
+		else:
+			row.sort_custom(func(a, b): return int(a.get("ord", 0)) < int(b.get("ord", 0)))
 		if prev_n > 0:
-			tree.add_child(_connector(prev_n, row.size()))
+			tree.add_child(_connector(prev_n, row.size()) if links.is_empty() else _connector_links(prev_n, row.size(), links))
 		tree.add_child(_U().label(titles.get(g, "%d. KUŞAK" % (g - 1)) if g <= 3 else Lang.t("%d. KUŞAK TORUNLARIN") % (g - 2), 13, PINK, HORIZONTAL_ALIGNMENT_CENTER, true))
 		var hr = _U().hbox(12)
 		hr.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -189,6 +205,7 @@ static func build(main: Node, body: Control) -> void:
 				hr.add_child(heart)
 			hr.add_child(_card(main, m))
 		prev_n = row.size()
+		prev_row = row
 	if gens.has(-1):
 		tree.add_child(_U().spacer(0, 14, false))
 		tree.add_child(_U().label(titles[-1], 13, PINK, HORIZONTAL_ALIGNMENT_CENTER, true))
@@ -225,6 +242,62 @@ static func _connector(n_up: int, n_down: int) -> Control:
 	return c
 
 
+## Ebeveyn → çocuk çizgileri: her ebeveyn kartının altından kendi çocuklarının kartlarına (ebeveyni bilinmeyen: ortadan)
+static func _connector_links(n_up: int, n_down: int, links: Array) -> Control:
+	var c = Control.new()
+	c.custom_minimum_size = Vector2(0, 30)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var cx = c.size.x * 0.5
+		var col = Color(PINK, 0.55)
+		var step = CARD_W + 12.0
+		var up0 = cx - (n_up - 1) * step * 0.5
+		var dn0 = cx - (n_down - 1) * step * 0.5
+		var groups := {}
+		for l in links:
+			var pi = int(l[0])
+			if not groups.has(pi):
+				groups[pi] = []
+			groups[pi].append(up0 + pi * step if pi >= 0 else cx)
+			groups[pi].append(dn0 + int(l[1]) * step)
+		var lane := 0
+		for pi in groups:
+			var xs: Array = groups[pi]
+			var px: float = xs[0]
+			var kids: Array = []
+			for q in range(1, xs.size(), 2):
+				kids.append(xs[q])
+			var y = 10.0 + (lane % 3) * 4.0   # yan yana ailelerin yatay kolları üst üste binmesin
+			lane += 1
+			var lo = minf(px, kids.min())
+			var hi = maxf(px, kids.max())
+			c.draw_line(Vector2(px, 0), Vector2(px, y), col, 2.0)
+			c.draw_line(Vector2(lo, y), Vector2(hi, y), col, 2.0)
+			for kx in kids:
+				c.draw_line(Vector2(kx, y), Vector2(kx, 30), col, 2.0))
+	return c
+
+
+## Kartta soy satırı: eşi (çocukların) / iki ebeveyni (torunların) — kimin çocuğu, kimle evli belli olsun
+static func _kin_line(m: Dictionary) -> String:
+	if m["kind"] != "friend":
+		return ""
+	var f: Dictionary = _F().all()[m["id"]]
+	var L = LazyFx.g("Lineage")
+	var out: Array = []
+	var pf = String(f.get("parent_fid", ""))
+	if pf != "" and _F().all().has(pf):
+		var p: Dictionary = _F().all()[pf]
+		var ps: Dictionary = L.spouse_entry(p)
+		var pn = String(p.get("name", "")).split(" ")[-1]
+		out.append(Lang.t("Ebeveynleri: %s") % (pn + (" & " + String(ps["name"]).split(" ")[-1] if not ps.is_empty() else "")))
+	if L.gen_of(f) >= 1 and String(m["id"]) != String(_F().spouse_id()):
+		var sp: Dictionary = L.spouse_entry(f)
+		if not sp.is_empty():
+			out.append("♥ " + String(sp.get("name", "")))
+	return "\n".join(out)
+
+
 static func _card(main: Node, m: Dictionary) -> Control:
 	var on = m["key"] == _sel
 	var dead = _dead(m)
@@ -259,6 +332,12 @@ static func _card(main: Node, m: Dictionary) -> Control:
 	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dl.custom_minimum_size = Vector2(CARD_W - 28, 0)
 	v.add_child(dl)
+	var kl = _kin_line(m)
+	if kl != "":
+		var kll = _U().label(kl, 11, PINK.lerp(_U().MUTED, 0.35), HORIZONTAL_ALIGNMENT_CENTER)
+		kll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		kll.custom_minimum_size = Vector2(CARD_W - 28, 0)
+		v.add_child(kll)
 	return card
 
 

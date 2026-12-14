@@ -996,6 +996,7 @@ static func tick(dt: float) -> void:
 	AkatsukiCave.sync()
 	if not exists():
 		return
+	_beast_rule()
 	var d = D()
 	var fl: Dictionary = Exams.flags()
 	if player_in() != bool(fl.get("akatsuki_member", false)):
@@ -1022,9 +1023,38 @@ static func tick(dt: float) -> void:
 
 
 # ------------------------------------------------------------------ çağrı
+## Örgütün yapısı (2026-12-14 kullanıcı): Akatsuki kuyruklu canavarları AVLAR — jinchūriki ya da bir canavarı emrine almış biri
+## örgütte duramaz. Oyuncu: canavar içine mühürlenince / Mangekyō ile canavar bağlayınca doğrudan kovulur; NPC üyeler aynı kural.
+static func player_beast() -> bool:
+	return String(Game.profile.get("jinchuriki", "")) != "" or not (Game.profile.get("beast_ms", []) as Array).is_empty()
+
+
+static func npc_beast(p: Dictionary) -> bool:
+	return LazyFx.g("WorldAmbition").beast_of(p) != "" or not LazyFx.g("WorldAmbition").ctrl_of(p).is_empty()
+
+
+static var _rule_t := 0.0
+static func _beast_rule() -> void:
+	_rule_t -= 0.5
+	if _rule_t > 0.0:
+		return
+	_rule_t = 3.0
+	if player_in() and player_beast():
+		var why = "içinde kuyruklu bir canavar taşıyorsun" if String(Game.profile.get("jinchuriki", "")) != "" else "gözlerinle bir kuyruklu canavarı emrine aldın"
+		leave()
+		Hud.banner("AKATSUKİ'DEN KOVULDUN", LazyFx.g("Lang").t("Lider yüzüğünü geri istedi: %s. Artık sen de avlanacak canavarlardan birisin.") % LazyFx.g("Lang").t(why), Color(0.85, 0.15, 0.15))
+		LazyFx.g("Journal").add("Akatsuki beni kovdu: canavar taşıyan örgütte duramazmış. Artık av benim.", "milestone")
+	var lid = String(D().get("leader", ""))
+	for p in members():
+		if String(p["id"]) != lid and npc_beast(p):
+			expel(String(p["id"]))
+
+
 static func can_invite() -> bool:
 	if not exists() or player_in() or D().get("traitor", false) or String((D()["me"] as Dictionary).get("test", "")) != "":
 		return false
+	if player_beast():
+		return false   # jinchūriki / canavar sahibi örgüte alınmaz
 	return (D()["slots"] as Array).find("", 1) >= 0 and Orgs.is_rogue() and Orgs.rogue_rank() >= 3
 
 
@@ -1292,7 +1322,10 @@ static func leader_dialog() -> void:
 				return
 			d["assign"][key] = tgt
 			var lp = Game.from_map(TailedBeasts.LAIRS[tgt])
-			Game.profile["waypoint"] = [lp.x, Game.ground_height(lp.x, lp.z), lp.z, "Av: %s" % TailedBeasts._bname(tgt)]
+			var wl: Vector3 = TailedBeasts.where_is(tgt)
+			if wl != Vector3.INF:
+				lp = wl
+			Game.profile["waypoint"] = [lp.x, Game.ground_height(lp.x, lp.z), lp.z, "Av: %s" % TailedBeasts._bname(tgt), "beast:" + tgt]   # ok canavarın şimdiki yerini izler
 			Game.profile["track"] = "waypoint"
 			var pid = partner_of("player")
 			Hud.msg("%s: \"%s senin. %s\"" % [ln, TailedBeasts._bname(tgt), ("Ortağın %s kapıda bekliyor." % String(WorldPeople.get_p(pid)["name"])) if _ok(pid) else "Ortağın yok; yalnız gideceksin."], Color(0.9, 0.4, 0.4))})
@@ -1535,7 +1568,7 @@ static func ring_candidates() -> Array:
 	var cs: Array = _candidates(MEMBER_LV)
 	if cs.size() < 5:   # kaçak az: köyüne bağı zayıf güçlüler de yüzüğe ikna edilebilir (katılırsa köyünden kaçar)
 		cs.append_array(WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= MEMBER_LV and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "" and (int(q.get("loyalty", 50)) < 50 or q.get("grief", false))))
-	cs = cs.filter(func(q): return not is_member(q))   # zaten yüzük taşıyan aday olmaz
+	cs = cs.filter(func(q): return not is_member(q) and not npc_beast(q))   # canavar taşıyan / yöneten yüzük alamaz   # zaten yüzük taşıyan aday olmaz
 	cs.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
 	return cs.slice(0, 6)
 

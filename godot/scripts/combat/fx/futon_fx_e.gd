@@ -1,5 +1,6 @@
 class_name FutonFXE
 extends RefCounted
+const BlFx = preload("res://scripts/combat/fx/bl_fx.gd")   # Blender canlandırmalı jutsu modeli oynatıcısı
 ## Fūton grubu E: Rasenshuriken ailesi + Bashōsen rüzgâr sargısı + Senpō kum fırtınası.
 ## Kendi gölgelendiricileri: Rasengan çekirdeği (dönen sarmal cel küre), Rasenshuriken bıçak diski (dört süpürülmüş ince bıçak,
 ## önde keskin beyaz kenar, arkada saydam lif lif çözülen kuyruk), mikro rüzgâr bıçakları küresi (dolu kabuk değil: sayısız ince
@@ -441,14 +442,11 @@ static func form_fuuton_rasenshuriken(j, c: Node3D, dur: float) -> void:
 	var holder = Node3D.new()
 	ba.add_child(holder)
 	holder.top_level = true   # kemik dönüşünü almasın: disk dünyada yatay kalır
-	var body = shuriken(j, 2.8)
+	# Blender modeli (assets/fx_bl/rasenshuriken.glb, 60 kare/sn): 1-60 çekirdek + bıçakların açılışı, 61-120 tutuş döngüsü
+	var body = BlFx.make("rasenshuriken", RS_BL_K)
 	holder.add_child(body)
-	body.scale = Vector3.ONE * 0.05
-	set_grow(body, 0.0)
+	body.seg(1, 60).then(61, 120, true)
 	c.set_meta("rs_form", holder)
-	var tw = body.create_tween()
-	tw.tween_property(body, "scale", Vector3.ONE, maxf(0.2, dur * 0.45)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float): set_grow(body, v), 0.0, 1.0, maxf(0.2, dur * 0.5))
 	Sfx.play("rasengan", c.global_position, 0.8)
 	var stt = {"t": 0.0}
 	var timer = Timer.new()
@@ -462,10 +460,6 @@ static func form_fuuton_rasenshuriken(j, c: Node3D, dur: float) -> void:
 		var fdv: Vector3 = c.face_dir() if is_instance_valid(c) and c.has_method("face_dir") else Vector3.FORWARD
 		holder.global_basis = Basis(fdv.cross(Vector3.UP).normalized(), 0.6)   # disk arkaya (kameraya) eğik: bıçaklar görünür
 		var fi = int(stt["t"] * 60.0)
-		if fi % 6 == 0:
-			_inspiral(j, holder.global_position, 2.2, 2, 0.32, WIND, {"w": 0.025})
-		if stt["t"] > 0.3 and fi % 18 == 0:
-			FutonLib.warp(j, holder.global_position, 1.9, 1.3, 0.28, {"power": 0.9, "glint": 0.5})   # çınlayan basınç halkası
 		if stt["t"] > 0.25 and fi % 20 == 0:
 			Sfx.play("wind", holder.global_position, 1.8, 0.35)   # ince çınlama/uğultu
 		if stt["t"] > dur + 0.6:   # atış kesildiyse kendini temizler
@@ -495,26 +489,28 @@ static func fuuton_rasenshuriken(j, c: Node3D, t: Node3D) -> void:
 	var total = JutsuEngine.base_dmg(c, Data.jutsu.get("fuuton_rasenshuriken", {})) * j._elem_bonus(c, "fuuton")
 	pr.info = {"dmg": total * 0.2, "element": "fuuton", "knock": 4.0, "kind": "heavy", "hitstop": 0.05}
 	var mb = total * 1.6 / 72.0
-	var rb = shuriken(j, 2.8 * pr.epic)
+	var rb = BlFx.make("rasenshuriken", RS_BL_K * pr.epic)
 	rb.rotation.x = 0.5   # uçuşta disk hafif eğik (yandan bakınca bıçaklar görünür)
 	pr.add_child(rb)
+	rb.seg(121, 150, true)   # uçuş döngüsü
 	Sfx.play("rasengan", c.global_position, 1.4)
 	pr.on_hit = func(pos: Vector3, _tg: Node3D) -> void:
 		var ep = float(pr.epic) if is_instance_valid(pr) else 1.0
 		_classic_burst(j, c, pos, mb, ep)
 	j.get_tree().current_scene.add_child(pr)
 	pr.global_position = start
-	for q in 2:   # bıçak uçlarından tirbuşon çığlık çizgileri
-		FutonLib.follow(j, pr, 0.05, 16, WIND, {"offset": Vector3(cos(q * PI), sin(q * PI), 0.0) * 1.3 * pr.epic, "spin": 11.0, "flow": 9.0})
-	FutonLib.follow(j, pr, 0.55 * pr.epic, 12, PALE, {"kind": "sheet", "opacity": 0.3, "lines": 3.0, "near": 3.0})
+
+
+const RS_BL_K := 2.8 / 1.9   # oyundaki bıçak açıklığı 2.8 m, modeldeki 1.9 m
 
 
 static func _classic_burst(host: Node, c: Node3D, pos: Vector3, m: float, ep: float) -> void:
 	var rad = 6.0 * ep
-	dome(host, pos, rad, 1.0, {"density": 16.0, "swirl": 1.6, "out": 0.5})
-	dome(host, pos, rad * 1.06, 0.95, {"density": 11.0, "swirl": -1.0, "cut": 0.6, "tint": PALE, "delay": 0.05, "haze": 0.03, "out": 0.6})
-	_core_hold(host, pos, clampf(rad * 0.2, 0.5, 3.0), 1.6, BLUE_IN, BLUE_OUT)
-	FutonLib.warp(host, pos, rad * 0.3, rad * 1.6, 0.5, {"power": 2.2, "glint": 0.5})
+	# Blender modelinin 151-240 patlaması (mikro rüzgâr bıçağı küresi, modelde ~7 m yarıçap)
+	var bx = BlFx.make("rasenshuriken", rad / 7.0)
+	host.get_tree().current_scene.add_child(bx)
+	bx.global_position = pos
+	bx.seg(151, 240, false, true)
 	_aftermath(host, pos, rad, 1.25, {"slits": 3, "chunks": 7})
 	_ground(FutonLib.floor_at(pos) + Vector3.UP * 0.5, rad * 1.8 * ep, rad * 1.3 * ep)
 	Sfx.play("wind", pos, 0.6)

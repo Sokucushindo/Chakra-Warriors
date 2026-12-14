@@ -322,7 +322,7 @@ func setup(a: Dictionary) -> void:
 	max_hp = a["hp"]; hp = max_hp
 	power = a["power"]; element = a["element"]
 	level = a["level"]; xp = a["xp"]; ryo = a["ryo"]
-	max_chakra = 80.0 + LazyFx.g("Stats").npc_chakra_mastery(level) * 7.0   # oyuncuyla aynı formül: 80 + chakra ustalığı x7
+	max_chakra = 80.0 + _npc_chakra_mastery_cached() * 7.0   # oyuncuyla aynı formül: 80 + chakra ustalığı x7
 	chakra = max_chakra
 	# NPC "yetenek ağacı": oyuncunun seviyeyle aldığı yetenek puanlarının karşılığı (can + güç) düşman ninjalara da
 	if k in CLAN_KINDS or k in ["samurai", "jinchuriki", "bandit"]:
@@ -465,9 +465,18 @@ func _on_someone_prep(caster: Node, id: String, release_in: float) -> void:
 	var react = lerpf(0.6, 0.15, skill)
 	if release_in < react:
 		return
-	get_tree().create_timer(maxf(release_in - 0.05, react)).timeout.connect(func():
-		if is_instance_valid(self) and not dead and is_instance_valid(caster) and dodge_cd <= 0.0 and not Combat.caught(self, caster):
-			_dodge(caster, true))
+	get_tree().create_timer(maxf(release_in - 0.05, react)).timeout.connect(_on_dodge_timer.bind(caster.get_instance_id()))
+
+
+## düğüm yerine kimlik: atan zamanlayıcıdan önce silinirse yakalanmış düğüm hatası basmasın (alıcı silinirse bağ kendiliğinden kopar)
+func _on_dodge_timer(caster_id: int) -> void:
+	if dead or not is_instance_id_valid(caster_id):
+		return
+	var caster = instance_from_id(caster_id)
+	if not is_instance_valid(caster):
+		return
+	if dodge_cd <= 0.0 and not Combat.caught(self, caster):
+		_dodge(caster, true)
 
 
 func _charge_begin() -> void:
@@ -618,7 +627,7 @@ func _physics_process(dt: float) -> void:
 				nameplate.visible = false
 		return
 	if not has_meta("shoten_copy"):   # Shōten kopyası: aktarılan pay yenilenmez, bitince teknik çözülür
-		chakra = minf(max_chakra, chakra + 1.5 * (1.0 + LazyFx.g("Stats").npc_chakra_mastery(level) * 0.02) * dt)   # oyuncuyla aynı yenilenme (ustalık x0.02)
+		chakra = minf(max_chakra, chakra + 1.5 * (1.0 + _npc_chakra_mastery_cached() * 0.02) * LazyFx.g("Stats").clan_chakra_regen(String(arch.get("clan", "")), bool(get_meta("senju_cells", false))) * dt)   # oyuncuyla aynı yenilenme (ustalık x0.02, klan çarpanı)
 	if has_meta("eye_drain"):   # oyuncuyla aynı kanon (Kakashi): Uchiha olmayan bedende nakil Sharingan kapanmaz, chakrayı emer (göz başına 0.75/sn)
 		chakra = maxf(0.0, chakra - float(get_meta("eye_drain")) * dt)
 	_stam_rest += dt
@@ -679,7 +688,7 @@ func _physics_process(dt: float) -> void:
 		"charge":
 			# chakra toplama (AI eşitliği: oyuncunun [C] ile yaptığı): mühürde durur, oyuncuyla aynı hız formülü; darbe yerse ya da rakip dibine girerse keser
 			step_move(Vector3.ZERO, dt, false)
-			chakra = minf(max_chakra, chakra + 32.0 * (1.0 + LazyFx.g("Stats").npc_chakra_mastery(level) * 0.03) * dt)
+			chakra = minf(max_chakra, chakra + 32.0 * (1.0 + _npc_chakra_mastery_cached() * 0.03) * dt)
 			var near = target != null and is_instance_valid(target) and target.global_position.distance_to(global_position) < 2.6
 			if state_t > 3.0 or chakra >= max_chakra * 0.7 or near or has_status("sealed"):
 				_charge_end()
@@ -1799,6 +1808,17 @@ var _bar_f := -1.0
 var _bar_l := -1.0
 var _bar_ct := 0.0
 var _bar_c := Color(0, 0, 0, 0)
+## Stats.npc_chakra_mastery yalnız seviyeye bağlı: seviye değişince yeniden hesaplanır (her fizik karesinde pow + betik araması yapılıyordu)
+var _cached_chakra_lv := -INF
+var _cached_chakra_mastery := 0.0
+func _npc_chakra_mastery_cached() -> float:
+	var lv := float(level)
+	if lv != _cached_chakra_lv:
+		_cached_chakra_lv = lv
+		_cached_chakra_mastery = float(LazyFx.g("Stats").npc_chakra_mastery(lv))
+	return _cached_chakra_mastery
+
+
 func _update_hp_bar(dt: float, pl: Node3D) -> void:
 	if hp_bar == null:
 		return
@@ -1815,6 +1835,8 @@ func _update_hp_bar(dt: float, pl: Node3D) -> void:
 		return
 	var f = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
 	_hp_lag = maxf(f, lerpf(_hp_lag, f, minf(1.0, dt * 2.5)))
+	if absf(_hp_lag - f) <= 0.0005:   # yaklaşan gecikme çubuğu hedefe varınca yazım durur (sonsuz küçük adımla her kare gölgelendirici yazılıyordu)
+		_hp_lag = f
 	# yalnız değişince yazılır; tehlike rengi saniyede bir (her fizik karesinde Güç hesabı + 3 gölgelendirici yazımı yapılıyordu)
 	var m: ShaderMaterial = hp_bar.material_override
 	if f != _bar_f:
@@ -2390,11 +2412,15 @@ func die(info: Dictionary) -> void:
 		var a = arch
 		var h = home
 		var parent = get_parent()
+		var pid := parent.get_instance_id()
 		parent.get_tree().create_timer(120.0).timeout.connect(func():
-			if is_instance_valid(parent):
+			if not is_instance_id_valid(pid):
+				return
+			var par = instance_from_id(pid)
+			if is_instance_valid(par) and par.is_inside_tree() and not par.is_queued_for_deletion():
 				var e = Enemy.new()
 				e.setup(a)
-				parent.add_child(e)
+				par.add_child(e)
 				e.global_position = h)
 
 

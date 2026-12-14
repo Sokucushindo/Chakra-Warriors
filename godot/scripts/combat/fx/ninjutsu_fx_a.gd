@@ -1,5 +1,6 @@
 class_name NinjutsuFXA
 extends RefCounted
+const BlFx = preload("res://scripts/combat/fx/bl_fx.gd")   # Blender canlandırmalı jutsu modeli oynatıcısı
 ## Genel ninjutsu A grubu (tek bir doğaya bağlı olmayan teknikler): görseller sıfırdan, bu dosyanın kendi gölgelendiricileri ve
 ## yapı taşlarıyla (Rasengan çekirdek malzemesi, çakra iplikleri, tılsım / mühür parçaları, zemin izleri, parça yağmuru).
 ## Oynanış (hasar çağrıları, durumlar, süreler, menzil, hücum / mermi davranışı) ana ağaçtaki Jutsu / PathJutsu / ClanJutsu
@@ -911,7 +912,23 @@ static func _odama_furrow(fur: Array) -> void:
 
 ## İsabet — öğüten matkap: küre hedefte şişip ileri burgu yapar, eksen çevresinde dışa açılan sarmal rüzgâr çizgileri,
 ## zeminde öğütülmüş oyuk + kırık çizgiler, fırlayan kaya parçaları, basınç halkası, mavi ışık
+const RAS_BL_K := 0.34 / 0.22   # oyundaki avuç topu 0.34 m, modeldeki 0.22 m
+
+
 static func _ras_grind(pj: PathJutsu, pt: Vector3, d: Vector3, heavy: bool) -> void:
+	if not heavy:
+		# Rasengan isabeti: Blender modelinin 121-180 vuruş anı (öğüten burgu + savrulma), vuruş yönüne bakar
+		var hx = BlFx.make("rasengan", RAS_BL_K * 1.6)
+		_put(hx, pt)
+		if d.length() > 0.01:
+			hx.look_at(pt + d, Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT)
+		hx.seg(121, 180, false, true)
+		var g0 = _g(pt)
+		_decal(g0, 1.5, Color(0.16, 0.12, 0.1, 0.78), 6.0, {"spokes": 9.0, "disc_r": 0.45, "jag": 0.25, "col2": Color(0.3, 0.24, 0.2, 0.6)})
+		_bits(g0 + Vector3.UP * 0.3, 9, _rock_mesh(), _rock_mat(EARTH), _vr(2.0, 5.0, 4.0, 9.0, d * 5.0), {"g": 22.0, "life": 1.4, "size": 0.16, "r": 0.5})
+		_light(pt, RAS_BODY, 10.0, 16.0, 0.45)
+		pj.shake(1.0)
+		return
 	var diam = 2.4 if heavy else 1.0
 	var sp = _ras_ball(diam, heavy)
 	_put(sp, pt)
@@ -1018,11 +1035,10 @@ static func rasengan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var m = Jutsu._mult(c)
 	var hand: Node3D = Node3D.new()
 	Jutsu._palm(c, hand)
-	var ras = _ras_ball(0.34)
+	# Blender modeli (assets/fx_bl/rasengan.glb, 60 kare/sn): 1-60 avuçta oluşum (hazırlık 0.6 sn ile aynı), 61-120 dönen top döngüsü
+	var ras = BlFx.make("rasengan", RAS_BL_K)
 	hand.add_child(ras)
-	ras.scale = Vector3.ONE * 0.1
-	ras.create_tween().tween_property(ras, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_spiral_in(_follow(hand), 9, 1.2, 0.55, 0.02, _mat("rib_add", {"core_col": Color(0.88, 0.96, 1.0, 0.95), "edge_col": Color(0.35, 0.65, 1.0, 0.6), "edge_w": 0.5}), hand)
+	ras.seg(1, 60).then(61, 120, true)
 	Sfx.play("rasengan", c.global_position)
 	# anime: Rasengan elde, hedefe KOŞARAK gidilir (kayarak değil) ve avuçla vurup öğütür
 	_palm_dash(pj, c, t, hand, 0.6, 22.0, {"dmg": 42.0 * m, "knock": 32.0, "launch": 9.0, "kind": "heavy", "hitstop": 0.16}, true, false)

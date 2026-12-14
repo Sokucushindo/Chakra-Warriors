@@ -1,5 +1,6 @@
 class_name KatonFXB
 extends RefCounted
+const BlFx = preload("res://scripts/combat/fx/bl_fx.gd")   # Blender canlandırmalı jutsu modeli oynatıcısı
 ## Katon grubu B: on beş ateş tekniğinin görselleri — malzeme ve yapı taşları KatonLib'den (kendi alev / güneş / kül shader'ları),
 ## her tekniğin şekli / hareketi / sahnelenmesi burada ve birbirinden ayrı. Ortak efekt yardımcısı yok.
 ## Oynanış (hasar çağrıları, durumlar, süreler, menzil, hedefleme, mermi davranışı) ana ağaçtaki işleyicilerden satır satır taşındı.
@@ -1122,38 +1123,28 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 	var g: float = pr.epic
 	# görsel: nefesle şişen benekli dev top (yarıçap ≈ zemin üstü yüksekliği: yerde yuvarlanır)
 	var R = 1.6 * g
-	var ball = _gk_ball(R, dir)
-	var roller: Node3D = ball.get_child(0)
-	ball.scale = Vector3.ONE * 0.12
+	# Blender modeli (assets/fx_bl/gokakyu.glb, 60 kare/sn): top 21-50 şişer, 51-110 benekli yuvarlanma döngüsü; yeri oyun taşır
+	var ball = BlFx.make("gokakyu", R / GK_BL_R, ["GK_stream", "GK_explosion"])
+	ball.drop_track("GK_fireball")
+	var fbp = ball.part("GK_fireball")
+	if fbp:
+		fbp.position = Vector3.ZERO
+	var roller: Node3D = null
 	pr.add_child(ball)
-	var gt = ball.create_tween()
-	gt.tween_property(ball, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if dir.length() > 0.01:
+		ball.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.RIGHT)   # arka alev dilleri geride kalsın
+	ball.seg(21, 50).then(51, 110, true)
 	var light = OmniLight3D.new()
 	light.light_color = FIRE_L
 	light.light_energy = 3.0
 	light.omni_range = 18.0 * g
 	pr.add_child(light)
-	# sürekli nefes akışı (~1 sn): ağızdan topa uzanan, topa doğru genişleyen alev dili şeridi
-	var breath = KatonLib.ribbon_mi(PackedVector3Array([start, start + dir]), 0.5, KatonLib.PAL_FIRE, {"flow": 8.0, "tiles": 3.0, "rag": 0.45, "heat": 1.3})
-	KatonLib.put(js, breath, Vector3.ZERO)
-	js._ticks(10, 0.1, func(k):
-		if not is_instance_valid(breath):
-			return
-		if k >= 9 or not is_instance_valid(c) or not is_instance_valid(pr):
-			var tw = breath.create_tween()
-			tw.tween_method(KatonLib.pf(breath, "heat"), 1.3, 0.0, 0.25)
-			tw.tween_callback(breath.queue_free)
-			return
-		var mo = js._mouth(c) + dir * 0.6
-		var to_ball = pr.global_position - mo
-		var pts = PackedVector3Array()
-		var wid = PackedFloat32Array()
-		for i in 8:
-			var u = i / 7.0
-			pts.append(mo + to_ball * u + Vector3.UP * sin(u * PI) * 0.2)
-			wid.append(0.35 + u * u * R * 1.1)
-		breath.mesh = KatonLib.strip(pts, 1.0, Vector3.ZERO, true, wid)
-		KatonLib.tongue(js, mo + dir * 0.3, randf_range(0.8, 1.4) + k * 0.1, 0.5, 0.25, (to_ball.normalized() + Vector3.UP * 0.2).normalized(), to_ball.normalized() * 6.0, KatonLib.PAL_FIRE, 3))
+	# nefes akışı: modelin 1-50 ağız akışı, ağızdan atış yönüne
+	var breath = BlFx.make("gokakyu", R / GK_BL_R, ["GK_fireball", "GK_explosion"])
+	js.get_tree().current_scene.add_child(breath)
+	breath.global_position = js._mouth(c)
+	breath.look_at(breath.global_position + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
+	breath.seg(1, 50, false, true)
 	var st = {"age": 0.0, "scar": 0.0, "n": 0}
 	pr.on_tick = func(p: Projectile, dt: float) -> void:
 		st["age"] += dt
@@ -1172,20 +1163,6 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 		var cor_n = ball.get_node_or_null("Corona") if is_instance_valid(ball) else null
 		if cor_n:
 			cor_n.set_instance_shader_parameter("trail", bkv * clampf(p.vel.length() / 12.0, 0.3, 1.2) + Vector3.UP * 0.5)
-		# ateş izi: arkadan dökülen, küçülüp soğuyarak dumana dönen alev parçaları
-		st["tr"] = float(st.get("tr", 0.0)) - dt
-		if st["tr"] <= 0.0 and p.vel.length() > 2.0 and is_instance_valid(ball):
-			st["tr"] = 0.06
-			var sc = ball.scale.x
-			var tp = p.global_position + bkv * R * sc * 0.75 + Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * R * sc * 0.35
-			var fl = KatonLib.fireball_mi(R * sc * randf_range(0.28, 0.4), KatonLib.PAL_FIRE, 1.05, 1.0, 0.15)
-			KatonLib.put(js, fl, tp)
-			var ftw = fl.create_tween().set_parallel()
-			ftw.tween_property(fl, "scale", Vector3.ONE * R * sc * 0.12, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			ftw.tween_property(fl, "position", tp + Vector3.UP * 0.8 + bkv * 0.6, 0.5)
-			ftw.tween_method(KatonLib.pf(fl, "heat"), 1.05, 0.05, 0.45)
-			ftw.tween_method(KatonLib.pf(fl, "fade"), 1.0, 0.0, 0.15).set_delay(0.35)
-			ftw.chain().tween_callback(fl.queue_free)
 		st["sp"] = float(st.get("sp", 0.0)) - dt
 		if st["sp"] <= 0.0:
 			st["sp"] = 0.09
@@ -1206,15 +1183,24 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 		var s0 = ball.scale.x if is_instance_valid(ball) else 1.0
 		var hl: Array = pr.hit_list
 		# anime: top hedefi yutar, bir an orada kabarıp yanar, sonra dağılır (eskiden değdiği an söner, top hiç görünmezdi)
-		var eng = _gk_ball(R, dir)
-		KatonLib.put(js, eng, pos)
-		eng.scale = Vector3.ONE * s0
+		# patlama: modelin 111-200 Storm patlaması (parlama, dışa fışkıran alev dilleri, yerde alev halkası, alev sütunu, kıvılcım).
+		# modelde patlama topun 110. karedeki yerinde: model, o nokta değdiği yere gelecek şekilde konur
+		var eng = BlFx.make("gokakyu", R / GK_BL_R * s0, ["GK_fireball", "GK_stream"])
+		js.get_tree().current_scene.add_child(eng)
+		eng.global_position = pos
+		var fd = Vector3(dir.x, 0.0, dir.z)
+		if fd.length() > 0.01:
+			eng.look_at(pos + fd.normalized(), Vector3.UP)
+		eng.seg(110, 110)
+		eng._apply()
+		var hp = eng.part("GK_fireball")
+		if hp:
+			eng.global_position += pos - hp.global_position
+		eng.advance()
+		eng.seg(111, 200, false, true)
 		var et = eng.create_tween()
-		# hedefi yutar ama atanı içine almaz (eskiden 1.8 kat büyüyüp 9 m'yi geçiyordu)
-		et.tween_property(eng, "scale", Vector3.ONE * 1.15, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)   # değdiği an patlar (kullanıcı: geç patlıyordu)
-		et.tween_property(eng, "scale", Vector3.ONE * 1.35, 0.1)
-		et.parallel().tween_callback(func():
-			_goukakyuu_impact(js, pos, ge)
+		et.tween_interval(0.05)   # değdiği an patlar (kullanıcı: geç patlıyordu)
+		et.tween_callback(func():
 			_blast_marks(pos, 1.3 * ge)
 			var gp = Game.jutsu_floor_at(pos)
 			_crack_zone(gp, 3.0 * ge * ge)
@@ -1222,7 +1208,6 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 				Game.world.env.add_shake(1.2)
 				Game.world.env.screen_flash(0.15)
 			Combat.hit_sphere(c, pos, 4.0, {"dmg": 8.0 * m, "element": "katon", "knock": 16.0, "launch": 7.0, "kind": "heavy", "burn": 3.0}, hl))
-		et.tween_callback(eng.queue_free)
 		var ew = weakref(eng)
 		KatonLib.light(js, pos, FIRE_L, 6.0, 20.0 * ge, 1.2)
 		Sfx.play("fire", pos, 0.9, 1.0)
@@ -1238,6 +1223,9 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 ## düz alev kartları YOK (kullanıcı 2026-11-24: "güneş gibi pngler var üstünde, modern oyuna uygun değil"). Yerine:
 ##  · gövde: iç içe kaynayan, kendi içinde dönen 5 alev topağı (karnabahar siluet, tek pürüzsüz balon değil)
 ##  · yalamalar: yalnız topun üst-arka yüzünden, yukarı ve hareketin tersine akan kısa, gövdeye yapışık diller
+const GK_BL_R := 1.75   # modeldeki topun yarıçapı (3.5 m çap)
+
+
 static func _gk_ball(R: float, dir := Vector3.FORWARD) -> Node3D:
 	var ball = Node3D.new()
 	var roller = Node3D.new()

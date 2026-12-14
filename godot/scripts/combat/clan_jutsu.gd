@@ -145,6 +145,10 @@ func every(dur: float, dt: float, fn: Callable, done := Callable()) -> void:
 	var own = _own()
 	var tw = create_tween()
 	var fin = {"done": false}
+	var __site = ""
+	if OS.has_environment("LAMDBG"):
+		var st = get_stack()
+		__site = "%s:%d" % [String(st[1]["source"]).get_file(), st[1]["line"]] if st.size() > 1 else "?"
 	for i in n:
 		tw.tween_callback(func():
 			if _gone(own):
@@ -157,6 +161,8 @@ func every(dur: float, dt: float, fn: Callable, done := Callable()) -> void:
 				return
 			var o = VFX.epic
 			VFX.epic = ep
+			if __site != "":
+				Engine.set_meta("lam_cur", __site)   # GEÇİCİ teşhis (LAMDBG): hata dinleyicisi o anki yeri sayar
 			fn.call(i, float(i) / n)
 			VFX.epic = o)
 		tw.tween_interval(dt)
@@ -179,11 +185,17 @@ func free_after(sec: float, n: Node) -> void:
 func after(sec: float, fn: Callable) -> void:
 	var ep = VFX.epic
 	var own = _own()
+	var __site = ""
+	if OS.has_environment("LAMDBG"):
+		var st = get_stack()
+		__site = "%s:%d" % [String(st[1]["source"]).get_file(), st[1]["line"]] if st.size() > 1 else "?"
 	get_tree().create_timer(sec).timeout.connect(func():
 		if _gone(own):
 			return
 		var o = VFX.epic
 		VFX.epic = ep
+		if __site != "":
+			Engine.set_meta("lam_cur", __site)   # GEÇİCİ teşhis (LAMDBG)
 		fn.call()
 		VFX.epic = o)
 
@@ -2056,6 +2068,8 @@ func c_fuja_hoin(c: Node3D, _t: Node3D) -> void:
 		c.buffs.erase("juin1")
 		c.buffs.erase("juin2")
 	c.set_meta("fuja_until", Time.get_ticks_msec() + 60000)
+	c.remove_meta("juin1_until")   # bastırılan mühür süresi dolunca yeniden açılabilsin
+	c.remove_meta("juin2_until")
 	# (bedendeki parlak halka kaldırıldı: ortak parlama malzemesi kırmızıyı beyaza patlatıyordu; formül yerde, kan kırmızısı)
 	Combat.popup_text(c.global_position + Vector3.UP * 2.4, "Lanet mührü bastırıldı", Color(0.85, 0.3, 0.3))
 	Sfx.play("seal", c.global_position, 1.1)

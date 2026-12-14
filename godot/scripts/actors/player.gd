@@ -111,6 +111,7 @@ var max_stamina = 100.0
 var _stam_rest := 0.0   # son harcamadan beri (dinlenince hızlı dolar)
 # uçuş kipi: kaynak ("light" Keijūgan, "sand" kum bulutu, "susanoo" kanatlar...) ve ayarları
 var fly_src := ""
+var _fly_ctrl_ms := 0   # uçuşta son Ctrl basışı (çift Ctrl: yere in)
 var fly_cfg := {}
 var fly_vis: Node3D = null
 
@@ -222,6 +223,20 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if fly_src != "":
 		# uçarken Space/Ctrl yükselip alçalır (_fly_move); havada zıplamada kanatlı Susanoo da burada değil
+		# 2026-12-14 Discord: kanatlı lanet mührü yere hiç inmiyor (hep süzülüyor, chakra toplanamıyor): yere yakınken çift Ctrl = in
+		if e.is_action_pressed("leap") and not e.is_echo():
+			var now_ms := Time.get_ticks_msec()
+			var hgt := global_position.y - Game.ground_height(global_position.x, global_position.z)
+			if now_ms - _fly_ctrl_ms < 380 and hgt < 3.5:
+				_fly_ctrl_ms = 0
+				stop_flight()
+				velocity.y = -2.0
+				Hud.msg(LazyFx.g("Lang").t("Yere indin."), Color(0.8, 0.9, 1.0), 1.5)
+			else:
+				_fly_ctrl_ms = now_ms
+		return
+	if e.is_action_pressed("jump") and not grounded and wall_n == Vector3.ZERO and has_meta("juin_wings_end") and Game.now() < float(get_meta("juin_wings_end")) and Buffs.has("juin2"):
+		start_flight("juin", {"drain": 0.0, "speed": 18.0, "dur": float(get_meta("juin_wings_end")) - Game.now(), "name": "Lanetli Mühür kanatları"})   # indikten sonra kanatla yeniden havalan
 		return
 	if e.is_action_pressed("jump") and not grounded and wall_n == Vector3.ZERO and has_meta("wing_flight"):
 		start_flight("susanoo", get_meta("wing_flight"))
@@ -277,6 +292,7 @@ func _wall_dodge() -> void:
 	var now = Game.now()
 	evade_chain = evade_chain + 1 if now - evade_last < 1.6 else 0
 	evade_last = now
+	LazyFx.g("Mastery").gain(Game.profile, "hiz", 0.05 * pow(0.6, evade_chain))   # 2026-12-14 kullanıcı: hız ustalığı yalnız koşudan geliyordu, çok yavaş
 	var k = pow(0.72, evade_chain)
 	if chakra >= EVADE_COST:
 		chakra -= EVADE_COST
@@ -442,6 +458,7 @@ func _try_evade() -> bool:
 	var now = Game.now()
 	evade_chain = evade_chain + 1 if now - evade_last < 1.6 else 0
 	evade_last = now
+	LazyFx.g("Mastery").gain(Game.profile, "hiz", 0.05 * pow(0.6, evade_chain))   # 2026-12-14 kullanıcı: hız ustalığı yalnız koşudan geliyordu, çok yavaş
 	var k = pow(0.72, evade_chain)
 	if chakra >= EVADE_COST:
 		chakra -= EVADE_COST
@@ -477,6 +494,7 @@ const NDASH_SPEED := 30.0
 func _ninja_dash() -> bool:
 	if chakra < 4.0:
 		return false
+	LazyFx.g("Mastery").gain(Game.profile, "hiz", 0.04)   # 2026-12-14 kullanıcı: hız ustalığı yalnız koşudan geliyordu, çok yavaş
 	var d = wish_dir()
 	if combat and is_instance_valid(combat.lock_target):
 		d = combat.lock_target.global_position - global_position
@@ -503,6 +521,7 @@ func _ninja_dash() -> bool:
 
 ## Ctrl: ileri doğru uzun, yüksek ninja sıçrayışı (yerde ya da havada bir kez; duvarda duvardan sek)
 func _leap(power := 1.0) -> void:
+	LazyFx.g("Mastery").gain(Game.profile, "hiz", 0.06 * clampf(power, 0.3, 1.5))   # 2026-12-14 kullanıcı: hız ustalığı yalnız koşudan geliyordu, çok yavaş
 	_show_leap_ui(false)
 	model.overlay.set_pose("charge", 0.0)
 	if input_locked > 0.0 or has_status("stun") or has_status("bind") or has_status("frozen"):   # sersem/bağlıyken sıçranamaz
@@ -698,10 +717,10 @@ func _physics_process(dt: float) -> void:
 	_tick_status(dt)
 	land_t -= dt
 	var regen = 1.5 * (1.0 + LazyFx.g("Stats").skill(Game.profile, "regen_chakra")) * (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "chakra") * 0.02)
-	# anime yaşam gücü: Uzumaki dev chakra ve hızlı toparlanma, Senju güçlü beden (yaralar hızla kapanır)
+	# 2026-12-14 Discord (lore): Uzumaki = can canavarı (yaşam gücü, yaralar kapanır), Senju = chakra canavarı (dev havuz, chakra
+	# kontrolü = yenilenme). Chakra yenilenmesi Senju 2x (nakil Senju hücresi de: göz nakli bedelini karşılar), Uzumaki 1.5x
 	var clan = String(Game.profile.get("clan", ""))
-	if clan == "uzumaki":
-		regen *= 1.6
+	regen *= LazyFx.g("Stats").clan_chakra_regen(clan, Eyes.has_senju_dna(Game.profile))
 	chakra = minf(max_chakra, chakra + regen * dt)
 	# stamina: nefeslenince dolar; harcadıktan 1.5 sn sonra hızlanır, dayanıklılık ustalığı hızlandırır
 	_stam_rest += dt
@@ -710,10 +729,7 @@ func _physics_process(dt: float) -> void:
 		stamina = minf(max_stamina, stamina + sreg * dt)
 	if hp > 0.0 and not Buffs.has("rinne_bedel"):   # Rinne Tensei bedeli: iyileşme yok
 		var hreg = 0.5 * (1.0 + LazyFx.g("Stats").skill(Game.profile, "regen_hp"))
-		if clan == "senju" or Eyes.has_senju_dna(Game.profile):   # Saisei Nōryoku: Hashirama hücresi taşıyan herkes (nakil dahil) hızlı iyileşir
-			hreg *= 3.0
-		elif clan == "uzumaki":
-			hreg *= 2.0
+		hreg *= LazyFx.g("Stats").clan_hp_regen(clan, Eyes.has_senju_dna(Game.profile))   # Uzumaki 3x yaşam gücü, Senju hücresi 2x (Saisei Nōryoku)
 		hp = minf(max_hp, hp + hreg * dt)
 	if hp <= 0.0 and Game.now() - float(get_meta("bout_t", -99.0)) < 15.0:
 		hp = 1.0   # dostça dövüşte süreğen hasar da (yanık, zehir, kanama) öldürmez
@@ -772,7 +788,7 @@ func _ground_air_move(dt: float) -> void:
 	else:
 		var spd_mul = Buffs.mod("speed") * (1.0 + LazyFx.g("Stats").skill(Game.profile, "speed") + LazyFx.g("Mastery").get_v(Game.profile, "hiz") * 0.003) * (1.0 + LazyFx.g("Gear").stat(Game.profile, "speed") + LazyFx.g("Stats").clan_bonus(Game.profile, "speed")) * status_speed()
 		if sprint and wish.length() > 0.1:
-			LazyFx.g("Mastery").gain(Game.profile, "hiz", dt * 0.025)   # koştukça hız (0.005 idi: sürekli koşsan 1 puan ~20 dk)
+			LazyFx.g("Mastery").gain(Game.profile, "hiz", dt * (0.11 if turbo else 0.075))   # koştukça hız (2026-12-14 kullanıcı "hız çok yavaş artıyor": 0.025'te başta 1 puan ~4.3 dk koşuydu -> ~1.4 dk; tam hız koşu daha hızlı)
 		spd_mul *= Cheats.speed_mul()
 		var target = wish * ((DASH * 1.35 if turbo else DASH) if sprint else (WALK if walking else RUN)) * spd_mul   # tam hız (5 sn Shift) 2x; Caps Lock: yürüyüş
 		if walking and not sprint:
@@ -952,7 +968,7 @@ func start_flight(src: String, cfg := {}) -> void:
 	velocity.y = maxf(velocity.y, 6.0)
 	if not String(src) in ["kami", "hiko_tsubasa", "yuki_ita", "rikudo"]:   # kâğıt kanat havalanışı dumansız (kâğıt savrulur); Altı Yol sessiz süzülür
 		FX.smoke_puff(global_position + Vector3.UP * 0.3, 0.8, 10)
-	Hud.msg("%s: Space yüksel, Ctrl alçal, Shift hızlan" % String(cfg.get("name", "Uçuş")), Color(0.8, 0.9, 1.0), 2.5)
+	Hud.msg(LazyFx.g("Lang").t("%s: Space yüksel, Ctrl alçal, Shift hızlan; yere yakınken çift Ctrl ile in") % LazyFx.g("Lang").t(String(cfg.get("name", "Uçuş"))), Color(0.8, 0.9, 1.0), 3.5)
 
 
 func stop_flight() -> void:

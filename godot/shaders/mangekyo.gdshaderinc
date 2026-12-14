@@ -117,9 +117,10 @@ float ms_ink(vec2 q, vec4 a, vec4 b, float t) {
 		float pr = length(vec2((r - 0.62) / 0.24, (1.0 - d) * 1.6));
 		float spoke = step(d, 0.06) * step(inner, r) * step(r, 0.95);
 		ink = max(max(step(pr, 1.0), spoke), step(abs(r - 0.6), 0.04));
-	} else if (st == 26) {   // halka boyunca dizili küçük daireler
-		float m2 = fract(ang * n * 2.0 / 6.28318);
-		vec2 lc = vec2((m2 - 0.5) * 6.28318 * r / (n * 2.0), r - 0.65);
+	} else if (st == 26) {   // halka boyunca dizili küçük daireler: nokta = 2 x kanat; yarım adım (1.5, 2.5...) tek sayı verir, en az 3 (2026-12-14 Discord)
+		float nd = max(3.0, floor(a.y * 2.0 + 0.5));
+		float m2 = fract(ang * nd / 6.28318);
+		vec2 lc = vec2((m2 - 0.5) * 6.28318 * r / nd, r - 0.65);
 		ink = max(step(length(lc), 0.12 + a.w * 0.06), step(r, inner + 0.03));
 	} else if (st == 27) {   // haç biçimli halka taç yaprakları
 		float pr = length(vec2((r - 0.55) / 0.35, (1.0 - d) * 2.2));

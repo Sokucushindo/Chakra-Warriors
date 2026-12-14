@@ -546,6 +546,7 @@ func _process(dt: float) -> void:
 		if spawned.has(id) and is_instance_valid(spawned[id]) and pp.distance_to(Game.to_map(spawned[id].global_position)) > DESPAWN_R and not spawned[id].aggro and not spawned[id].subdued:
 			spawned[id].queue_free()
 			spawned.erase(id)
+	_ms_holder_sense()
 	# görev tamamlandıkça canavarla bağ güçlenir
 	var md: Dictionary = Game.profile.get("missions_done", {})
 	var tot = 0
@@ -565,6 +566,26 @@ func _spawn(id: String, lair: Vector2) -> void:
 	b.global_position = p
 	b.home = p
 	spawned[id] = b
+
+
+## Gözleriyle kuyruklu canavarı emrine almış biri yakınındaysa (sahada, 70 m) kişi başına bir kez "devasa chakra" uyarısı
+## (2026-12-14 Discord: haritanın jinchūriki listesinde değiller, yaklaşınca yine de hissedilsin)
+func _ms_holder_sense() -> void:
+	var pp: Vector3 = Game.player.global_position
+	for pid in WorldPeople._active.keys():
+		var wr = WorldPeople._active[pid]
+		var e = wr.get_ref() if wr is WeakRef else null
+		if e == null or not is_instance_valid(e) or warned.has("ms:" + String(pid)):
+			continue
+		if (e as Node3D).global_position.distance_to(pp) > 70.0:
+			continue
+		var p: Dictionary = WorldPeople.get_p(String(pid))
+		var cl: Array = LazyFx.g("WorldAmbition").ctrl_of(p) if not p.is_empty() else []
+		if cl.is_empty():
+			continue
+		warned["ms:" + String(pid)] = true
+		var nm = String(LazyFx.g("BeastModels").INFO.get(String(cl[0]), {}).get("name", cl[0])).split(" — ")[0]
+		Hud.banner("DEVASA BİR CHAKRA", LazyFx.g("Lang").t("Yakında, gözleriyle bir Kuyruklu Canavarı emrine almış biri var: %s (%s)") % [String(p.get("name", "?")), nm], Color(1, 0.4, 0.3))
 
 
 ## Mangekyō ile bağlı canavarı müttefik olarak çağır (40 sn); birden çoksa sırayla
@@ -658,6 +679,32 @@ func ride_toggle(pl) -> bool:
 
 
 ## Dünya haritası için: canavarların bilinen yerleri
+## Canavarın ŞU AN bulunduğu gerçek yer (hedef oku için; 2026-12-14 kullanıcı: "gittiğin hedef orada olmuyor"):
+## sahnedeyse kendisi; inde ise ini; köyün taşıyıcısındaysa o kişi (sahnedeyse) ya da köyünün antrenman alanı;
+## kaçak taşıyıcıdaysa Bingo'daki saklanma yeri. Ulaşılamıyorsa (mühürlü / örgütte) Vector3.INF
+func where_is(id: String) -> Vector3:
+	if spawned.has(id) and is_instance_valid(spawned[id]):
+		return spawned[id].global_position
+	var st = beast_state(id)
+	if st in ["wild", "free"]:
+		return Game.from_map(LAIRS[id]) if LAIRS.has(id) else Vector3.INF
+	if st == "host":
+		var npc = host_npcs.get(id)
+		if npc != null and is_instance_valid(npc):
+			return npc.global_position
+		for e in Missions._bingo()["list"]:
+			if String(e.get("beast", "")) == id and String(e.get("status", "")) == "alive":
+				var bp = Missions._bb_spawned.get(int(e["id"]))
+				if bp != null and not (bp as Array).is_empty() and is_instance_valid(bp[0]):
+					return bp[0].global_position
+				return Game.from_map(Vector2(e["hide"][0], e["hide"][1]))
+		var h: Dictionary = host_of(id)
+		var vid = String(h.get("village", ""))
+		if vid != "" and not Game.village(vid).is_empty():
+			return Exams.find_point(["training"], vid)
+	return Vector3.INF
+
+
 func lair_markers() -> Array:
 	var out = []
 	for id in LAIRS:

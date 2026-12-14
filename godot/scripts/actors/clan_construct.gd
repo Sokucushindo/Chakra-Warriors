@@ -391,6 +391,11 @@ func apply_status(_n: String, _d: float) -> void:
 	pass
 
 
+## yapı / kukla durum almaz (alev yayılması, uyutma iğnesi "uyudu mu" diye sorar)
+func has_status(_n: String) -> bool:
+	return false
+
+
 func take_hit(info: Dictionary) -> void:
 	if dead:
 		return

@@ -1696,9 +1696,7 @@ func apply_graphics() -> void:
 	var gl := clampi(int(settings.get("grass", 3)), 0, 3)   # 0 kapalı, 1 az, 2 orta, 3 çok
 	var grass = world.get_node_or_null("Grass")
 	if grass:
-		grass.visible = gl > 0
-		if grass.get("mat") and gl > 0:
-			grass.mat.set_shader_parameter("radius", [30.0, 30.0, 42.0, 58.0][gl])
+		grass.set_grass_level(gl)
 	npc_scale = [0.45, 0.8, 1.2][clampi(int(settings.get("crowd", q)), 0, 2)] * (0.6 if bool(settings.get("potato", false)) else 1.0)   # kalabalık: büyük köyde Az 16, Orta 28, Kalabalık 43 kişi (hemen uygulanır)
 
 

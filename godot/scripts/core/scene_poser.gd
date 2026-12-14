@@ -20,6 +20,8 @@ func _apply_poses(dt: float) -> void:
 		if not is_instance_valid(n):
 			st.erase(n)
 			continue
+		if n.get("model") == null or not is_instance_valid(n.model):
+			continue   # modeli henüz kurulmamış (sıralı model kurulumu) ya da silinmiş kişi: pozu model gelince verilir
 		var s: Dictionary = st[n]
 		s["t"] = float(s["t"]) + dt
 		if s.has("anim") and n.model.current != s["anim"]:

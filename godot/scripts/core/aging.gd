@@ -148,6 +148,7 @@ static func dress_player(look: Dictionary) -> void:
 static func feed(n: float) -> void:
 	if Game.profile.is_empty():
 		return
+	LazyFx.g("MealInvite").fed()   # hafif açlık: tok karın (2026-12-14)
 	return   # yemek artık kilo aldırmaz (bkz. player_shape)
 
 

@@ -210,13 +210,37 @@ var _bdbg := {}  # HPROF
 var _seen_f := -1
 var _seen_pl: Array = []
 var _seen_cp := Vector3.ZERO
-func seen(pos: Vector3, r := 2.0) -> bool:
+func _refresh_seen_cache() -> void:
 	var f := Engine.get_process_frames()
 	if f != _seen_f:
 		_seen_f = f
 		var cam := get_viewport().get_camera_3d()
 		_seen_pl = cam.get_frustum() if cam != null else []
 		_seen_cp = cam.global_position if cam != null else Vector3.ZERO
+
+
+## Kısa efekt ışığının etki küresi görünür olabilir mi (kamera / oyuncu yakını hep evet; bölgesi tamamen ekran dışıysa hayır)
+func _short_light_relevant(pos: Vector3, rng: float) -> bool:
+	_refresh_seen_cache()
+	if _seen_pl.is_empty():
+		return true
+	var r := maxf(0.0, rng) + 4.0
+	var near := r + 15.0
+	if _seen_cp.distance_squared_to(pos) <= near * near:
+		return true
+	var pl = Game.player
+	if is_instance_valid(pl):
+		var protect := r + 8.0
+		if pl.global_position.distance_squared_to(pos) <= protect * protect:
+			return true
+	for plane in _seen_pl:
+		if plane.distance_to(pos) > r:
+			return false
+	return true
+
+
+func seen(pos: Vector3, r := 2.0) -> bool:
+	_refresh_seen_cache()
 	if _seen_pl.is_empty():
 		return true
 	if Game.player != null and Game.player.global_position.distance_squared_to(pos) < 64.0:
@@ -253,18 +277,9 @@ func burst(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 			cfg["dir"] = (dv.normalized() * 2.0).round().normalized() if (dv.normalized() * 2.0).round() != Vector3.ZERO else Vector3.UP
 	var pkey := cfg.hash() if poolable else 0
 	if poolable:
-		var pl = _burst_pool.get(pkey)
-		while pl != null and not pl.is_empty():
-			var old = pl.pop_back()
-			_burst_pooled -= 1
-			if is_instance_valid(old) and old.is_inside_tree() and not old.is_queued_for_deletion():
-				old.global_position = pos
-				old.one_shot = true
-				old.visible = true
-				old.restart()
-				old.emitting = true
-				_burst_return(old, pkey)
-				return old
+		var old := _take_burst(pkey, pos)
+		if old != null:
+			return old
 	if OS.has_environment("BURSTDBG"):  # HPROF
 		var stq := get_stack()  # HPROF
 		var kq := ("%s:%d" % [String(stq[1]["source"]).get_file(), stq[1]["line"]]) if stq.size() > 1 else "?"  # HPROF
@@ -333,15 +348,14 @@ func burst(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 		if not cel:
 			q.material = _draw_mat(tex, cfg.get("add", true), bb)
 		p.draw_pass_1 = q
-		if _burst_res.size() > 600:
-			_burst_res.clear()
-		if _burst_pool.size() > 600:   # ayar çeşidi çok arttıysa (rastgele değerli çağrılar) havuzu boşalt
-			for k in _burst_pool:
-				for o in _burst_pool[k]:
-					if is_instance_valid(o):
-						o.queue_free()
-			_burst_pool.clear()
-			_burst_pooled = 0
+		# savaş ortasında tüm önbelleği / havuzu boşaltma (tek karede toplu silme + yeniden kurma takılması): yeni anahtar başına en çok bir eski kaynak düşer
+		if _burst_res.size() >= 600:
+			var victim = null
+			for k in _burst_res:
+				victim = k
+				break
+			if victim != null:
+				_burst_res.erase(victim)
 		_burst_res[hk] = [pm, q]
 	var vr = 20.0 + float(cfg.get("radius", 0.2)) * 1.5   # geniş yayılımlı bulutlar (Kirin fırtınası) kenarda kırpılmasın
 	p.visibility_aabb = AABB(Vector3(-vr, -vr, -vr), Vector3(vr, vr, vr) * 2.0)
@@ -362,17 +376,66 @@ func burst(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 
 var _burst_pool := {}     # ayar özeti -> [gizli, yeniden kullanılacak parçacık düğümleri]
 var _burst_pooled := 0
+var _burst_scene_id := 0
+
+
+## Sahne değişince (ana sahne yenilendi) eski sahnenin gizli parçacıkları bırakılır; kare başına değil, yalnız değişimde
+func _sync_burst_scene() -> void:
+	var sc := get_tree().current_scene
+	var sid := sc.get_instance_id() if is_instance_valid(sc) else 0
+	if sid == _burst_scene_id:
+		return
+	_burst_scene_id = sid
+	for pl in _burst_pool.values():
+		for n in pl:
+			if is_instance_valid(n) and not n.is_queued_for_deletion():
+				n.queue_free()
+	_burst_pool.clear()
+	_burst_pooled = 0
+
+
+## Havuzdan aynı ayarlı gizli parçacığı al (boşalan kova silinir: anahtar sayısı gerçek havuz sayısı kalır)
+func _take_burst(pkey: int, pos: Vector3) -> GPUParticles3D:
+	_sync_burst_scene()
+	var pl = _burst_pool.get(pkey)
+	if pl == null:
+		return null
+	while not pl.is_empty():
+		var old = pl.pop_back()
+		_burst_pooled = maxi(0, _burst_pooled - 1)
+		if pl.is_empty():
+			_burst_pool.erase(pkey)
+		if not is_instance_valid(old) or old.is_queued_for_deletion():
+			continue
+		if not old.is_inside_tree() or old.get_parent() != get_tree().current_scene:
+			old.queue_free()
+			continue
+		old.global_position = pos
+		old.one_shot = true
+		old.visible = true
+		old.restart()
+		old.emitting = true
+		_burst_return(old, pkey)
+		return old
+	_burst_pool.erase(pkey)
+	return null
+
+
 func _burst_return(p: GPUParticles3D, pkey: int) -> void:
 	var id := p.get_instance_id()
 	get_tree().create_timer(p.lifetime * (2.0 - p.explosiveness) + 0.4, false).timeout.connect(func():
 		var o = instance_from_id(id)
 		if o == null or o.is_queued_for_deletion():
 			return
+		_sync_burst_scene()
 		if _burst_pooled >= 800 or not o.is_inside_tree() or o.get_parent() != get_tree().current_scene:
 			o.queue_free()
 			return
 		var pl = _burst_pool.get(pkey)
 		if pl == null:
+			if _burst_pool.size() >= 600:
+				o.queue_free()
+				return
 			pl = []
 			_burst_pool[pkey] = pl
 		if pl.size() >= 64:   # 8 / 32 kalabalık savaşta yetmiyordu (aynı anda çok vuruş: kan sıçraması yeniden kuruluyordu)
@@ -398,11 +461,15 @@ func flash_sphere(pos: Vector3, col: Color, size := 2.0, dur := 0.25) -> void:
 
 ## Geçici nokta ışık (patlamalar, jutsu parıltısı)
 func light(pos: Vector3, col: Color, energy := 4.0, rng := 10.0, dur := 0.3) -> void:
-	var l = OmniLight3D.new()
-	l.light_color = col
 	# efekt ışıkları sahneyi beyaza boğmasın (özellikle gece): yumuşak, kısa menzil
 	energy = minf(energy * 0.28, 1.6)
 	rng *= 0.7
+	# kalabalık savaşta etki alanı tamamen ekran dışında kalan kısa flaş hiç kurulmaz
+	var crowded: bool = Enemy._crowd_n >= 14 and Engine.get_physics_frames() - Enemy._crowd_pf < 30
+	if crowded and dur <= 0.35 and not _short_light_relevant(pos, rng):
+		return
+	var l = OmniLight3D.new()
+	l.light_color = col
 	l.light_energy = energy
 	l.omni_range = rng
 	l.shadow_enabled = false
@@ -628,18 +695,9 @@ func puff3d(pos: Vector3, cfg: Dictionary) -> GPUParticles3D:
 		return null
 	var pkey := hash(["p3", cfg.hash()]) if poolable else 0
 	if poolable:
-		var pl = _burst_pool.get(pkey)
-		while pl != null and not pl.is_empty():
-			var old = pl.pop_back()
-			_burst_pooled -= 1
-			if is_instance_valid(old) and old.is_inside_tree() and not old.is_queued_for_deletion():
-				old.global_position = pos
-				old.one_shot = true
-				old.visible = true
-				old.restart()
-				old.emitting = true
-				_burst_return(old, pkey)
-				return old
+		var old := _take_burst(pkey, pos)
+		if old != null:
+			return old
 	var p = GPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.9

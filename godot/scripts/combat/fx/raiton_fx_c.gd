@@ -1367,9 +1367,11 @@ static func _vajra_wake(pj: PathJutsu, pr: Node3D, s: float) -> void:
 		end.position = Vector3(0, 0, e * 0.45 * s)
 		pr.add_child(end)
 		L.crackle(L.follow_fn(end), 0.3 * s, 2.0, GOLD, 3, 0.03, 0.05, end)
+	var prw = weakref(pr)   # mermi döngüden önce silinebilir: düğümü doğrudan yakalamak her adımda hata basıyordu
 	pj.every(2.0, 0.05, func(_i, _k):
-		if L.alive(pr):
-			L.sparks(pr.global_position, 3, GOLD, 3.0, 0.35, pr.global_transform.basis.z, 0.6, 0.02), Callable())
+		var q = prw.get_ref()
+		if q != null and L.alive(q):
+			L.sparks(q.global_position, 3, GOLD, 3.0, 0.35, q.global_transform.basis.z, 0.6, 0.02), Callable())
 
 
 static func _vajra_burst(p: Vector3) -> void:
@@ -1657,8 +1659,10 @@ static func raisuiryudan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var body = _water_body(pr, vh, hold, init, 40, 0.75, 1.0)
 	var hist: Array = body["hist"]
 	L.crackle(L.follow_fn(vh), 2.4, 3.0, RAI, 7, 0.07, 0.06, vh)
+	var prw2 = weakref(pr)   # mermi silinince yakalanmış düğüm her adımda hata basıyordu
 	pj.every(3.0, 0.12, func(_i, _k):   # gövde yüzeyinde kayan şimşekler
-		if is_instance_valid(pr) and hist.size() > 10:
+		var pq = prw2.get_ref()
+		if pq != null and is_instance_valid(pq) and hist.size() > 10:
 			var i0 = randi_range(2, hist.size() - 6)
 			var a: Vector3 = hist[i0]
 			var b: Vector3 = hist[i0 + 4]

@@ -48,6 +48,44 @@ static func _word(f: Dictionary) -> String:
 	return w if g <= 1 else "torunun" if g == 2 else "torununun %s" % ("kızı" if fem(f) else "oğlu")
 
 
+## Yaş onarımı (2026-12-14 kullanıcı: 17 yaşında torunların anne-babası 15-17 yaşındaydı): yukarıdan aşağı — çocuğun senden,
+## torun ebeveyninden en az 16 yaş küçük. Ebeveyn çocuklu olacak kadar büyük değilse önce ebeveyn (kendi üst sınırına kadar) büyütülür,
+## sığmazsa çocuk küçültülür. Evlenmiş biri evlilik yaşının altında kalmaz.
+const GAP := 16.0
+static func repair_ages() -> void:
+	if Game.profile.is_empty():
+		return
+	var me = Aging.player_years()
+	var all = fs()
+	var ids = all.keys().filter(func(k): return gen_of(all[k]) >= 1)
+	ids.sort_custom(func(a, b): return gen_of(all[a]) < gen_of(all[b]))
+	for id in ids:
+		var f: Dictionary = all[id]
+		var cap: float
+		if gen_of(f) <= 1:
+			cap = me - GAP
+		else:
+			var pf = String(f.get("parent_fid", ""))
+			if pf == "" or not all.has(pf):
+				continue
+			var pa: Dictionary = all[pf]
+			var py = Aging.person_years(pa)
+			var y0 = Aging.person_years(f)
+			if y0 > py - GAP:
+				# ebeveyni kendi üst sınırına kadar büyüt (ebeveynin ebeveyni / sen)
+				var pcap = me - GAP if gen_of(pa) <= 1 else Aging.person_years(all.get(String(pa.get("parent_fid", "")), {})) - GAP if all.has(String(pa.get("parent_fid", ""))) else py
+				var want = minf(y0 + GAP + 2.0, pcap)
+				if want > py:
+					Aging.set_years(pa, want)
+					py = want
+			cap = py - GAP
+		var y = Aging.person_years(f)
+		if y > cap:
+			Aging.set_years(f, maxf(6.0, cap - 1.0))
+		if not spouse_entry(f).is_empty() and Aging.person_years(f) < WED_AGE and cap >= WED_AGE:
+			Aging.set_years(f, minf(WED_AGE, cap))
+
+
 ## Soyun bir adımı (Friends'in yaşam olayı döngüsü çağırır): uygun olan biri evlenir ya da çocuğu olur
 static func step() -> void:
 	var c = fs().keys().filter(func(k): return gen_of(fs()[k]) >= 1 and String(fs()[k].get("status", "")) == "")

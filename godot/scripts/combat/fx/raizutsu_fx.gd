@@ -70,6 +70,7 @@ static func launch(who: Node3D, _start: Vector3, _dir: Vector3, _target: Node3D)
 	g.y = Game.jutsu_floor_at(g).y
 	var s = {"t": 0.0, "fired": false}
 	var box := {}
+	var wid = who.get_instance_id() if is_instance_valid(who) else 0   # atan silinince yakalanmış düğüm hata basıyordu
 	var fn = func(dt: float) -> bool:
 		s["t"] += dt
 		var t: float = s["t"]
@@ -77,8 +78,9 @@ static func launch(who: Node3D, _start: Vector3, _dir: Vector3, _target: Node3D)
 		tube.position.y = -0.35 * (1.0 - clampf(t / 0.1, 0.0, 1.0))
 		if t >= 0.14 and not bool(s["fired"]):
 			s["fired"] = true
-			if is_instance_valid(who):
-				_fire(who, g, box["root"])
+			var wo = instance_from_id(wid) if wid != 0 and is_instance_id_valid(wid) else null
+			if wo != null and is_instance_valid(wo):
+				_fire(wo, g, box["root"])
 		return t > 1.0
 	var root = Kit.ticker(g, fn)
 	box["root"] = root
@@ -105,7 +107,8 @@ static func _fire(who: Node3D, g: Vector3, root: Node3D) -> void:
 
 ## İşaret: yoldaşlar gelir, düşmanlar yeri öğrenir (kanon: yerini belli eder)
 static func _signal(who: Node3D, g: Vector3, hits: Array) -> void:
-	var near_foe: Node3D = hits[0] if not hits.is_empty() else who.get("target") as Node3D
+	var tg0 = who.get("target")   # hedef silinmiş olabilir: silinmiş nesneye tür dönüşümü betik hatası veriyordu
+	var near_foe: Node3D = hits[0] if not hits.is_empty() else (tg0 as Node3D if is_instance_valid(tg0) else null)
 	var came = 0
 	for f in Kit.fighters():
 		if f == who or not (f is Enemy) or f.is_dead():

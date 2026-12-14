@@ -116,7 +116,7 @@ func take_hit(info: Dictionary) -> void:
 	Combat.landed(info, self)   # antrenman kuklasına isabet: savaş duruşu
 	if dead:
 		return
-	if has_meta("drill_throw") and not info.has("tool"):
+	if has_meta("drill_throw") and not info.has("tool") and not info.get("proj", false):
 		Combat.popup_text(global_position + Vector3.UP * 1.2, "Yalnız atış! [R]", Color(1, 0.8, 0.4))
 		return
 	if has_meta("throw_only"):

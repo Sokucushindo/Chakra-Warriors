@@ -42,6 +42,15 @@ void vertex() {
 	float hv = 0.8 + hash(cell + 6.6) * 0.6;
 	vec3 root0 = root;
 	root.xz += jit * 0.6;
+	// yarıçap dışı tutam: tek noktaya çöker, arazi / biyom / yol / itme hesabı yapılmaz
+	float d = distance(root.xz, player_pos.xz);
+	if (d >= radius) {
+		VERTEX = root;
+		tip = 0.0;
+		fade = 0.0;
+		base_col = vec3(0.0);
+		wnrm = vec3(0.0, 1.0, 0.0);
+	} else {
 	float h = world_height(root.xz);
 	vec4 bio = wh_bilin(biome_map, root.xz);
 	ivec2 bc = clamp(ivec2((root.xz - world_rect.xy) / macro_res), ivec2(0), ivec2(macro_size) - 1);
@@ -72,13 +81,26 @@ void vertex() {
 	ok *= 1.0 - road;                       // yol / maske
 	ok *= 1.0 - step(0.5, bio.b);           // ıslak
 	ok *= step(0.6, h);                     // su altı
+	if (ok <= 0.0) {   // maskelenen tutam: eğim yoklaması (4 yükseklik okuması) ve rüzgâr yapılmaz
+		VERTEX = vec3(root.x, h - 0.05, root.z);
+		tip = 0.0;
+		fade = 0.0;
+		base_col = vec3(0.0);
+		wnrm = vec3(0.0, 1.0, 0.0);
+	} else {
 	// uçurum yüzü / dik yamaç: çimen yok (2026-11-27, kullanıcı: "şu duvarda artık çimen çıkmasın"; Hokage Kayası yüzü)
 	float slp = max(abs(world_height(root.xz + vec2(1.5, 0.0)) - world_height(root.xz - vec2(1.5, 0.0))),
 		abs(world_height(root.xz + vec2(0.0, 1.5)) - world_height(root.xz - vec2(0.0, 1.5)))) / 3.0;
 	ok *= 1.0 - smoothstep(0.75, 1.0, slp);
 	float rnd = hash(floor(root.xz * 3.0));
 	ok *= step(rnd, 0.985);   // seyrek boşluk (kesik kesik görünmesin)
-	float d = distance(root.xz, player_pos.xz);
+	if (ok <= 0.0) {
+		VERTEX = vec3(root.x, h - 0.05, root.z);
+		tip = 0.0;
+		fade = 0.0;
+		base_col = vec3(0.0);
+		wnrm = vec3(0.0, 1.0, 0.0);
+	} else {
 	fade = 1.0 - smoothstep(radius * 0.7, radius, d);
 	float s = ok * fade * (0.8 + rnd * 0.45);
 	tip = clamp(VERTEX.y - root.y, 0.0, 1.0);
@@ -98,6 +120,9 @@ void vertex() {
 	vec4 ps[4] = vec4[4](push0, push1, push2, push3);
 	for (int i = 0; i < 4; i++) {
 		vec2 dv = root.xz - ps[i].xz;
+		if (ps[i].w <= 0.0 || abs(h - ps[i].y) > 2.5 || dot(dv, dv) >= ps[i].w * ps[i].w) {
+			continue;
+		}
 		float dl = length(dv);
 		float k = clamp(1.0 - dl / max(ps[i].w, 0.01), 0.0, 1.0) * step(abs(h - ps[i].y), 2.5);
 		k *= k;
@@ -114,18 +139,21 @@ void vertex() {
 		float bl = dot(base_col, vec3(0.299, 0.587, 0.114));
 		base_col = mix(vec3(bl), base_col, 0.62) * vec3(0.98, 0.95, 0.8);
 	}
+	}
+	}
+	}
 }
 
 void fragment() {
-	vec3 c = base_col * mix(0.45, 1.25, smoothstep(0.0, 0.7, tip));   // dip koyu (temas gölgesi): öbek zemine otursun
-	// yaprak dokusu: ortada koyu damar, kenarlar açık; uç sarımsı-açık (anime çimeni gibi iki tonlu)
-	float vein = 1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.18, abs(UV.x - 0.5)));
+	// UV.y tabanda 1, gerçek uçta 0 (tip yüksekliği 0.45-0.75 m yaprakta erken doyuyordu): renk için gerçek yaprak ekseni
+	float leaf_t = clamp(1.0 - UV.y, 0.0, 1.0);
+	vec3 c = base_col * mix(0.52, 1.12, smoothstep(0.0, 0.78, leaf_t));   // dip koyu (temas gölgesi)
+	float vein = 1.0 - 0.14 * (1.0 - smoothstep(0.0, 0.18, abs(UV.x - 0.5)));
 	c *= vein;
-	c = mix(c, c * vec3(1.18, 1.14, 0.78), smoothstep(0.72, 0.98, tip) * 0.6);
-	c = mix(c, c * vec3(1.05, 1.12, 0.85), tip * 0.5);
+	c = mix(c, c * vec3(1.10, 1.07, 0.88), smoothstep(0.72, 1.0, leaf_t) * 0.45);
+	c = mix(c, c * vec3(1.03, 1.06, 0.92), leaf_t * 0.35);
 	float lum = dot(c, vec3(0.299, 0.587, 0.114));
-	c = max(mix(vec3(lum), c, 1.08), vec3(0.0));
-	ALBEDO = c;
+	ALBEDO = max(mix(vec3(lum), c, 1.04), vec3(0.0));
 	vec3 wn = FRONT_FACING ? wnrm : vec3(-wnrm.x, wnrm.y, -wnrm.z);   // arka yüz karşı yöne bakar, yukarı bileşeni aynı
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = 0.02;  // çizgi efekti için işaret
@@ -135,7 +163,7 @@ void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	if (LIGHT_IS_DIRECTIONAL) {
 		// gölge zeminle aynı tonda (terrain.gdshader): gölgede mavimsi koyu, güneşte tam ışık
-		float t = mix(0.62, 1.08, smoothstep(-0.25, 0.55, ndl));   // yüz yönüne göre: dönük açık, sırtı koyu (sarma: hiç kapkara olmaz)
+		float t = mix(0.62, 1.0, smoothstep(-0.25, 0.55, ndl));   // yüz yönüne göre: dönük açık, sırtı koyu (sarma: hiç kapkara olmaz)
 		vec3 shade = mix(vec3(0.26, 0.4, 0.42) * g_shade * mix(0.8, 1.15, smoothstep(-0.25, 0.55, ndl)), vec3(1.0), t * ATTENUATION);   // gölgede de yüz yönü seçilsin
 		DIFFUSE_LIGHT += LIGHT_COLOR * shade / PI;
 	} else {

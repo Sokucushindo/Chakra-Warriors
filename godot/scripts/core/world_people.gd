@@ -268,8 +268,16 @@ static func _ser(lk: Dictionary) -> Dictionary:
 static func look_of(p: Dictionary) -> Dictionary:
 	var lk = Missions._bb_look({"look": p.get("look", {})})
 	lk["keep_hair"] = true
-	if not is_rogue(p) and lk.get("set_id") in [null, ""]:
+	# eski kayıtlardaki genin: üç ortak setten biri (çoğu aynı tulum / çocuk kosodesi) -> yeniden seçilir
+	var plain_genin: bool = int(p.get("rank", 0)) == 0 and String(lk.get("set_id", "")) in ["", "set_kodomo", "set_genin", "set_shinobi"]
+	if not is_rogue(p) and (lk.get("set_id") in [null, ""] or plain_genin):
 		var uni = LazyFx.g("Outfits").type_set(String(p.get("clan", "")), String(p.get("village", "")), int(p.get("rank", 0)), String(p.get("id", "")), bool(p.get("female", false)))
+		if uni == "" and int(p.get("rank", 0)) == 0:
+			# genin: ninja setleri havuzundan, kişinin kimliğiyle hep aynı (eskiden çoğu aynı tulum / çocuk kosodesi)
+			var grng := RandomNumberGenerator.new()
+			grng.seed = hash(String(p.get("id", "")) + "|genin")
+			grng.randf()   # yakın tohumların ilk değeri birbirine benziyor (havuzun sonundaki seyrek setler fazla çıkıyordu)
+			uni = LazyFx.g("Outfits").genin_wear(String(p.get("village", "")), bool(p.get("female", false)), grng)
 		if uni != "":
 			lk = LazyFx.g("Outfits").wear_set(lk, uni)
 			lk["keep_hair"] = true
@@ -774,7 +782,8 @@ static func _sync_bingo(p: Dictionary, e: Dictionary) -> void:
 ## Suç ağırlığı (Bingo / sabıka sırası): köy silme > Kage öldürme > köy saldırısı > cinayet > yasak teknik > kaçış > soygun
 static func crime_weight(t: String) -> int:
 	var s := t.to_lower()
-	for kw in [["haritadan sildi", 100], ["yerle bir", 95], ["kage'yi öldürdü", 90], ["binaları yıktı", 85], ["saldırdı", 80], ["kuyruklu canavar", 75],
+	# "emrine aldı": gözleriyle kuyruklu canavarı köleleştirmek en büyük suç (2026-12-14 Discord: listenin dibinde kayboluyordu)
+	for kw in [["emrine aldı", 100], ["haritadan sildi", 100], ["yerle bir", 95], ["kage'yi öldürdü", 90], ["binaları yıktı", 85], ["saldırdı", 80], ["kuyruklu canavar", 75],
 			["öldürdü", 60], ["feda etti", 60], ["yasak", 50], ["ateşe verdi", 45], ["çaldı", 40], ["kaçtı", 30], ["soydu", 20], ["kervan", 20], ["izini sürdü", 15]]:
 		if s.find(String(kw[0])) >= 0:
 			return int(kw[1])

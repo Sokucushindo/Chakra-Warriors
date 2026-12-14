@@ -935,17 +935,23 @@ static func _chidori(b: Builder, pid: String, p: Vector2, base: float) -> float:
 		b.cyl(Vector3(rx, ry + 0.04, rn - 1.6), 2.2, 0.06, burn, false, 10)
 		posts.append(b.w(Vector3(rx, ry, rn - 1.4)))
 	spots["posts"] = posts
-	# delinmiş kaya sırası (sağda): Chidori Eisō ile delinen levhalar
+	# delinmiş kaya sırası (sağda): Chidori Eisō ile delinen levhalar (Eisō antrenmanının hedefleri)
+	var slabs: Array = []
 	for k in 4:
 		var sx3 = 9.0; var sn3 = -6.0 + k * 2.6
 		var sy3 = _g(p, base, sx3, sn3)
+		slabs.append(b.w(Vector3(sx3 - 0.4, sy3, sn3)))
 		b.box(Vector3(sx3, sy3 + 1.3, sn3), Vector3(2.4, 2.6, 0.5), rock.lightened(0.08), 0.1 * k)
 		b.sphere(Vector3(sx3, sy3 + 1.5, sn3), Vector3(0.7, 0.7, 0.56), burn, 8)
+	spots["slabs"] = slabs
 	spots["center"] = b.w(Vector3(0, _g(p, base, 0, 0), 0))
 	b.lantern(-4.0, 10.0)
 	LegendPaths.drill_spots[pid] = spots
-	LegendPaths._mentor(b, pid, Vector3(hx + 0.2, hy + 0.05, hn - 3.6), PI)
-	b.interact(Vector3(hx + 0.2, hy, hn - 5.0), 5.0, "path_mentor", "[F] Şimşek Kılıcı ile konuş", {"path": pid})
+	# 2026-12-14 kullanıcı: "Chidori öğreticisi yamuk duruyor": dik yamaçta ayakları ayrı yükseklikteydi. Düz taş seki üstünde durur
+	var my = maxf(hy, maxf(_g(p, base, hx + 0.2, hn - 3.6), _g(p, base, hx + 0.2, hn - 5.0))) + 0.25
+	b.box(Vector3(hx + 0.2, my - 1.6, hn - 4.0), Vector3(3.2, 3.2, 3.4), rock.darkened(0.08), 0.0, true)
+	LegendPaths._mentor(b, pid, Vector3(hx + 0.2, my + 0.02, hn - 3.6), PI)
+	b.interact(Vector3(hx + 0.2, my, hn - 5.0), 5.0, "path_mentor", "[F] Şimşek Kılıcı ile konuş", {"path": pid})
 	return 8.0
 
 

@@ -481,6 +481,8 @@ static func items(cat: String) -> Array:
 	else:
 		var ids: Array = []
 		for id in LazyFx.g("Gear").ITEMS:
+			if LazyFx.g("Gear").ITEMS[id].get("removed", false):
+				continue   # oyundan kaldırılan eşya (Etiketli Kunai...) verilmez: kuşanınca düz kunaiye dönüyordu (2026-12-14 Discord)
 			var s = String(LazyFx.g("Gear").ITEMS[id].get("slot", ""))
 			if (cat == "w" and s in ["sag", "el"]) or (cat == "set" and s == "set") or (cat == "head" and s in ["kafa", "yuz"]) or (cat == "back" and s == "sirt"):
 				ids.append(id)

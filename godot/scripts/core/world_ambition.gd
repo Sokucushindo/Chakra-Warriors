@@ -386,7 +386,7 @@ static func claim(p: Dictionary, id: String) -> void:
 	if can_ctrl and (not can_seal or randf() < 0.5):
 		b["ctrl_by"] = String(p["id"])
 		(p["amb"]["ctrl"] as Array).append(id)
-		_crime(p, "Gözleriyle %s'yi emrine aldı" % bn)
+		_crime(p, "Gözleriyle kuyruklu canavar %s'yi emrine aldı" % bn)
 		TailedBeasts._news("SÖYLENTİ", "%s, %s'yi gözleriyle emrine almış; onu savaşa çağırabiliyor." % [String(p["name"]), bn], Color(0.9, 0.4, 0.5))
 	else:
 		b["state"] = "host"

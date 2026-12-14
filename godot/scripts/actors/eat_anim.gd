@@ -193,7 +193,7 @@ func _process(dt: float) -> void:
 	_msg_t -= dt
 	if _msg_t <= 0.0:
 		_msg_t = 1.0
-		Hud.msg("Ramen yiyorsun... (%d sn)" % ceili(total - t), Color(1.0, 0.8, 0.45), 1.1)
+		Hud.msg(Lang.t(String(f.get_meta("eat_text", "Ramen yiyorsun... (%d sn)"))) % ceili(total - t), Color(1.0, 0.8, 0.45), 1.1)
 
 
 ## kase sol avuçta (içerken iki elin arasında, ağza eğik); çubuklar sağ elden kaseye ya da ağza

@@ -1339,7 +1339,14 @@ static func juin_ni_no_dankai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if c is Player:
 			Hud.msg("Lanet mührü Fūja Hōin ile bastırılmış — şimdilik uyanmıyor.", Color(0.85, 0.3, 0.3))
 		return
+	# 2026-12-14 Discord: ikinci aşama açıkken yeniden açınca kaya bedeni büyümüş hâlin üstüne bir daha büyüyordu ("bigger and bigger")
+	if c.has_meta("juin2_until") and Game.now() < float(c.get_meta("juin2_until")):
+		if c is Player:
+			Hud.msg("Lanetli mühür zaten ikinci aşamada.", Color(0.8, 0.55, 0.95))
+		return
 	var dur: float = LazyFx.g("Modes").mode_s("juin2")
+	c.set_meta("juin2_until", Game.now() + dur)
+	c.remove_meta("juin1_until")
 	var snap: Dictionary = LazyFx.g("Modes").fx_begin(c)
 	pj.skin_marks(c, 5, "juin_marks", dur, "juin2")
 	var aura = _curse_aura(pj, c, dur)
@@ -1376,7 +1383,8 @@ static func juin_ni_no_dankai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		Buffs.add("juin2", dur, mods)
 		Buffs.remove("juin1")
 		if form == "kanat":
-			c.start_flight("juin", {"drain": 0.0, "speed": 18.0, "dur": dur})
+			c.start_flight("juin", {"drain": 0.0, "speed": 18.0, "dur": dur, "name": "Lanetli Mühür kanatları"})
+			c.set_meta("juin_wings_end", Game.now() + dur)   # inince havada Space ile yeniden havalanır (Player)
 		Hud.msg("İkinci aşama — %s! %s. Canın hızla eriyor!" % [F["name"], F["desc"]], Color(0.85, 0.55, 1.0))
 	LazyFx.g("Modes").watch(c, "juin2", dur, 1.0, func(i):
 		if is_instance_valid(c) and c.hp > c.max_hp * 0.1:
@@ -1410,8 +1418,12 @@ static func juin_ni_no_dankai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 				w.queue_free()
 		if (built["undo"] as Callable).is_valid():
 			(built["undo"] as Callable).call()
-		if c is Player and is_instance_valid(c) and c.flight_source() == "juin":
-			c.stop_flight())
+		if is_instance_valid(c):
+			c.remove_meta("juin2_until")
+		if c is Player and is_instance_valid(c):
+			c.remove_meta("juin_wings_end")
+			if c.flight_source() == "juin":
+				c.stop_flight())
 
 
 ## Kemiklere bağlı lanet alevi dilleri (süre boyunca tüter)

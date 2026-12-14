@@ -1683,24 +1683,27 @@ static func _thread(pj: PathJutsu, a_fn: Callable, b_fn: Callable, dur: float, o
 	var alive: Callable = o.get("alive", Callable())
 	var until: Callable = o.get("until", Callable())
 	var st = {"t": 0.0, "done": false}
+	var miw = weakref(mi)   # iplik döngü bitmeden silinebilir: düğümü doğrudan yakalamak her adımda hata basıyordu
 	var upd = func(_i, _k):
-		if not is_instance_valid(mi) or st["done"]:
+		var tm = miw.get_ref()
+		if tm == null or not is_instance_valid(tm) or st["done"]:
 			return
 		if until.is_valid() and bool(until.call()):
 			st["done"] = true
-			_retract(mi)
+			_retract(tm)
 			return
 		st["t"] += 1.0 / 30.0
-		var L = _span(mi, a_fn.call(), b_fn.call(), 0.002)
-		mi.set_instance_shader_parameter("sag", sag * clampf(L / 6.0, 0.1, 1.2))
-		mi.set_instance_shader_parameter("reveal", clampf(st["t"] / 0.14, 0.0, 1.01))
+		var L = _span(tm, a_fn.call(), b_fn.call(), 0.002)
+		tm.set_instance_shader_parameter("sag", sag * clampf(L / 6.0, 0.1, 1.2))
+		tm.set_instance_shader_parameter("reveal", clampf(st["t"] / 0.14, 0.0, 1.01))
 		if alive.is_valid() and not bool(alive.call()):
-			mi.visible = false
+			tm.visible = false
 	upd.call(0, 0.0)
 	var fin = func():
-		if is_instance_valid(mi) and not st["done"]:
+		var tm = miw.get_ref()
+		if tm != null and is_instance_valid(tm) and not st["done"]:
 			st["done"] = true
-			_retract(mi)
+			_retract(tm)
 	pj.every(dur, 1.0 / 30.0, upd, fin)
 	pj.free_after(dur + 1.0, mi)
 	return mi
@@ -1710,9 +1713,11 @@ static func _retract(mi: MeshInstance3D) -> void:
 	if not is_instance_valid(mi):
 		return
 	var tw = mi.create_tween()
+	var wm = weakref(mi)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("reveal", v), 1.0, 0.0, 0.12)
+		var x = wm.get_ref()
+		if x != null and is_instance_valid(x):
+			x.set_instance_shader_parameter("reveal", v), 1.0, 0.0, 0.12)
 	tw.tween_callback(mi.queue_free)
 
 
@@ -1759,10 +1764,13 @@ static func _vis_pt(u, lp: Vector3) -> Callable:
 ## Parmak uçlarından ClanConstruct kuklasına iplikler: kukla yaşadıkça sürer, yönetilemezken görünmez
 static func _pup_threads(pj: PathJutsu, c: Node3D, u, fingers: Array, pts: Array) -> void:
 	var life = clampf(float(u.life) + 0.5, 1.0, 45.0)
+	var wu = weakref(u)   # kukla silinince yakalanmış düğüm her adımda hata basıyordu
 	var alive_fn = func() -> bool:
-		return not _pup_lost(u)
+		var x = wu.get_ref()
+		return x != null and is_instance_valid(x) and not _pup_lost(x)
 	var until_fn = func() -> bool:
-		return u == null or not is_instance_valid(u) or u.dead
+		var x = wu.get_ref()
+		return x == null or not is_instance_valid(x) or x.dead
 	for j in fingers.size():
 		var fg: Array = fingers[j]
 		_thread(pj, _finger_fn(pj, c, bool(fg[0]), int(fg[1])), _vis_pt(u, pts[j % pts.size()]), life, {"sag": 0.3, "alive": alive_fn, "until": until_fn})

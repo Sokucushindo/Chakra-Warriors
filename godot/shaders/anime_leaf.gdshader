@@ -47,8 +47,8 @@ void fragment() {
 	float b = t.r;
 	vec3 vc = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // taşan (eksi) değerin kuvveti geçersiz sayı üretir (siyah kare)
 	vc = mix(vc / 12.92, pow((vc + 0.055) / 1.055, vec3(2.4)), step(0.04045, vc));   // sRGB -> lineer (yoksa soluk/beyazımsı)
-	vec3 c = vc * mix(0.55, 1.2, b);
-	c = mix(c, c * vec3(1.06, 1.08, 0.86), smoothstep(0.75, 1.0, b) * 0.6);
+	vec3 c = vc * mix(0.58, 1.10, b);
+	c = mix(c, c * vec3(1.03, 1.04, 0.94), smoothstep(0.75, 1.0, b) * 0.50);
 	ALBEDO = c * (1.0 - g_night * 0.35);
 	ROUGHNESS = 0.02;   // çizgi efekti yaprak kartlarının içine karalama çizmesin (çimen gibi)
 }
@@ -57,7 +57,7 @@ void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	// iki keskin bant: güneşli yüz / yarı gölge / öbek altı (anime boyama)
 	float t = smoothstep(-0.25, -0.15, ndl) * 0.45 + smoothstep(0.25, 0.35, ndl) * 0.55;
-	float lit = t * mix(0.55, 1.0, ATTENUATION);
+	float lit = t * clamp(ATTENUATION, 0.0, 1.0);   // gölgedeki yaprak gerçekten gölgede (eskiden ışığın %55'i kalıyordu)
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 shade = mix(shadow_tint * mix(1.0, g_shade, 0.6), vec3(1.0), lit);
 		DIFFUSE_LIGHT += LIGHT_COLOR * shade / PI;

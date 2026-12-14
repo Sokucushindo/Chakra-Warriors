@@ -1066,6 +1066,8 @@ func interact(it: Dictionary) -> void:
 			LazyFx.g("Graveyard").talk(it)
 		"ramen":
 			_ramen(it)
+		"rogue_stew":
+			_rogue_stew(it)
 		"street_food":
 			_street_food(it)
 		"enter":
@@ -1097,7 +1099,7 @@ func interact(it: Dictionary) -> void:
 			Buffs.add("shrine", 300.0, {"armor": 0.9, "melee": 1.05})
 			Game.player.chakra = Game.player.max_chakra
 			Game.save_game()
-			Hud.dialog("Tapınak", "Ellerini birleştirip dua ettin. İçin huzurla doldu: 5 dakika boyunca güç +%5. Chakran yenilendi. (Oyun kaydedildi)", [respec_option()])
+			Hud.dialog("Tapınak", "Ellerini birleştirip dua ettin. İçin huzurla doldu: 5 dakika boyunca güç +%5. Chakran yenilendi. (Oyun kaydedildi)", [])   # "Yeteneklerini sıfırla" kalktı (2026-12-14 Discord): yetenek ağacı yok, para alıp hiçbir şey yapmıyordu
 		"trainer":
 			var vid: String = it.get("village", home())
 			var topts = trainer_options(it["kinds"]) if it.has("kinds") else village_trainer_options(vid)
@@ -1282,6 +1284,29 @@ func _sleep(price: int, text: String) -> void:
 	Hud.dialog("Uyku", text, [])
 
 
+## Kaçak sığınağının kazanı (2026-12-14: kaçağın da yemek yeri olsun): boş banka oturup kâseyle içilir
+func _rogue_stew(it: Dictionary) -> void:
+	if int(p()["ryo"]) < 20:
+		Hud.dialog("Kazan", "Kazanın başındaki kaçak omuz silker: \"Burada da bedava yok. 20 Ryō.\"", [])
+		return
+	if Game.player.get_node_or_null("EatAnim"):
+		return
+	add_ryo(-20)
+	Game.player.set_meta("eat_text", "Çorba içiyorsun... (%d sn)")
+	_sit_at(it.get("seats", []), float(it.get("seat_face", 0.0)))
+	var ea = LazyFx.g("EatAnim").start(Game.player, LazyFx.g("BuildKonoha").RAMEN_STOOL_H)
+	await ea.done
+	var pl = Game.player
+	if not is_instance_valid(pl):
+		return
+	pl.remove_meta("eat_text")
+	pl.hp = minf(pl.max_hp, pl.hp + pl.max_hp * 0.5)
+	pl.chakra = minf(pl.max_chakra, pl.chakra + pl.max_chakra * 0.5)
+	Aging.feed(0.03)
+	LazyFx.g("ClanMech").on_eat()
+	Hud.msg("Duman kokulu, tuzlu bir çorba... ama karnın doydu.", Color(1, 0.85, 0.6))
+
+
 ## Ramen: taburede oturup gerçekten yer (EatAnim: Itadakimasu, çubuklarla lokmalar, suyunu içme); yemek bitince doyar
 func _ramen(it: Dictionary) -> void:
 	if int(p()["ryo"]) < 50:
@@ -1440,7 +1465,7 @@ func _weights_tick() -> void:
 	if _wt_dist >= 25.0:
 		_wt_dist -= 25.0
 		LazyFx.g("Mastery").gain(p(), "dayaniklilik", 0.18)
-		LazyFx.g("Mastery").gain(p(), "hiz", 0.015)
+		LazyFx.g("Mastery").gain(p(), "hiz", 0.045)   # 0.015 idi (kullanıcı: hız çok yavaş)
 
 
 func _training_ground() -> void:
@@ -1460,7 +1485,7 @@ func _training_ground() -> void:
 		learn(starter)
 		LazyFx.g("Journal").add("Chakra kâğıdı doğanı gösterdi: %s." % el.capitalize(), "milestone")
 		return
-	var opts = [respec_option()]
+	var opts = []
 	if LazyFx.g("Gear").eff_rank(pr) >= 2 and int(pr["level"]) >= 25 and "raiton" in pr["elements"] and not "raiton_chidori" in pr["learned"]:
 		opts.append({"label": "Chidori eğitimi (800 Ryō)", "cb": func(): _buy_learn("raiton_chidori", 800)})
 	if LazyFx.g("Gear").eff_rank(pr) >= 2 and int(pr["level"]) >= 30 and "katon" in pr["elements"] and not "katon_karyuu" in pr["learned"]:

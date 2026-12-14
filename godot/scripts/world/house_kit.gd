@@ -688,7 +688,12 @@ class Placer:
 					var mmi = MultiMeshInstance3D.new()
 					mmi.layers = 2
 					mmi.multimesh = mm
-					mmi.material_override = LazyFx.g("Props").roof_toon() if pair[1] == "roof" else LazyFx.g("Props").toon()
+					if pair[1] == "roof":
+						mmi.material_override = LazyFx.g("Props").roof_toon()
+					elif pair[1] == "walls":
+						mmi.material_override = LazyFx.g("Props").building_toon()
+					else:
+						mmi.material_override = LazyFx.g("Props").toon()
 					if det:   # pencere/balkon/tabela: ev başına ~5 bin üçgen (duvar+çatı ~200); uzakta seçilmez
 						mmi.visibility_range_end = DET_VIEW * vm
 						mmi.visibility_range_end_margin = 40.0

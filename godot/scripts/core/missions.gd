@@ -3041,8 +3041,14 @@ func _apply_track() -> void:
 		if not has_marker:
 			Game.profile["track"] = ""
 			return
-		target_marker = Game.from_map(Vector2(tb["area"][0], tb["area"][1]))
-		target_name = "Aranan: %s (~%d m)" % [tb["alias"], int(tb["known"])]
+		# 2026-12-14 kullanıcı: "ok kaçağı gösteriyor ama o orada değil" — ok tahmini bölgenin ortasına (gerçek yerden 650 m'ye
+		# kadar sapık) gidiyordu, kaçak ise yalnız gerçek saklanma yerinde çıkar: ok gerçek yeri / sahnedeyse kişinin kendisini gösterir
+		var tsp = _bb_spawned.get(int(tb["id"]))
+		if tsp != null and not (tsp as Array).is_empty() and is_instance_valid(tsp[0]) and not tsp[0].dead:
+			target_marker = tsp[0].global_position
+		else:
+			target_marker = Game.from_map(Vector2(tb["hide"][0], tb["hide"][1]))
+		target_name = "Aranan: %s" % tb["alias"]
 		story_target = false
 	elif tr == "waypoint":
 		var wp = Game.profile.get("waypoint")
@@ -3050,6 +3056,21 @@ func _apply_track() -> void:
 			Game.profile["track"] = ""
 			return
 		var wv = Vector3(wp[0], wp[1], wp[2])
+		if wp.size() >= 5 and String(wp[4]).begins_with("beast:"):
+			# canavar hedefi: ok canavarın şimdiki yerini izler (inden çıktı, taşıyıcıya geçti, kaçak taşıyıcı saklanıyor...)
+			var bw: Vector3 = TailedBeasts.where_is(String(wp[4]).substr(6))
+			if bw == Vector3.INF:
+				Game.profile.erase("waypoint")
+				Game.profile["track"] = ""
+				if not String(wp[4]).substr(6) in TailedBeasts.jarred():   # kendi kabına aldıysan söylenecek bir şey yok
+					Hud.msg("Hedefteki canavar artık orada değil (mühürlendi ya da el değiştirdi).", Color(1, 0.75, 0.5))
+				return
+			wv = bw
+			wp[0] = bw.x; wp[1] = bw.y; wp[2] = bw.z
+			has_marker = true; target_marker = wv; target_name = String(wp[3]); story_target = false
+			_track_base = base
+			_track_applied = [has_marker, target_marker, target_name]
+			return
 		if Game.player and not (wp.size() >= 5 and String(wp[4]) == "keep") and Vector2(wv.x - Game.player.global_position.x, wv.z - Game.player.global_position.z).length() < 8.0:   # "keep": yol antrenmanı hedefi, varınca silinmez (antrenman kendisi kaldırır)
 			Game.profile.erase("waypoint")
 			Game.profile["track"] = ""

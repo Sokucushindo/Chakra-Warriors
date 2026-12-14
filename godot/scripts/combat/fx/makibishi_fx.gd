@@ -65,8 +65,10 @@ static func scatter(who: Node3D, at: Vector3, dur: float) -> void:
 			"hop": randf_range(0.6, 1.5), "ax": Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)).normalized(), "live": true})
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3.ZERO))
 	var s = {"t": 0.0, "acc": 0.0, "cd": {}, "pop": {}}
+	var wid = who.get_instance_id() if is_instance_valid(who) else 0   # atan silinince yakalanmış düğüm hata basıyordu
 	var fn = func(dt: float) -> bool:
-		if not is_instance_valid(who):
+		var wo = instance_from_id(wid) if wid != 0 and is_instance_id_valid(wid) else null
+		if not is_instance_valid(wo):
 			return true
 		s["t"] += dt
 		var t: float = s["t"]
@@ -91,7 +93,7 @@ static func scatter(who: Node3D, at: Vector3, dur: float) -> void:
 		s["acc"] += dt
 		if s["acc"] >= 0.08 and t > FLY_T:
 			s["acc"] = 0.0
-			if _step_check(who, at, spikes, mm, s):
+			if _step_check(wo, at, spikes, mm, s):
 				return true
 		return false
 	var root = Kit.ticker(at, fn)

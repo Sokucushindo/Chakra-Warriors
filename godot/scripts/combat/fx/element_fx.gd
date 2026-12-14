@@ -1699,10 +1699,17 @@ static func katon_ryuka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.0)
 	var tt = pj.tg(c, t, 26.0)
 	var st0 = {"u": 0.0, "done": false}
+	var wtt = weakref(tt) if tt else null   # hedef silinince yakalanmış düğüm her adımda hata basıyordu
+	var wc0 = weakref(c)
+	var last_end = {"p": c.global_position}
 	var end_of = func() -> Vector3:
-		if tt and pj.live(tt):
-			return tt.global_position + Vector3.UP
-		return _mouth(c) + c.face_dir() * 20.0 if pj.live(c) else c.global_position
+		var t2 = wtt.get_ref() if wtt != null else null
+		if t2 != null and pj.live(t2):
+			return t2.global_position + Vector3.UP
+		var c2 = wc0.get_ref()
+		if c2 != null and is_instance_valid(c2):
+			last_end["p"] = _mouth(c2) + c2.face_dir() * 20.0 if pj.live(c2) else c2.global_position
+		return last_end["p"]
 	var wire = _gi(ArrayMesh.new(), ribbon_mat(false))
 	wire.set_instance_shader_parameter("taper", 0.0)
 	wire.set_instance_shader_parameter("rag", 0.0)

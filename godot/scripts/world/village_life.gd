@@ -614,7 +614,7 @@ func _villager(role: String, at: Vector3, pts: Array, extra := {}, skey := "", f
 	var wp := {}
 	var wact = String(WorldDay.ROLE_ACT.get(role, ""))
 	if wact != "" and fid == "" and not extra.has("look_extra") and not extra.has("display_override"):
-		wp = WorldDay.cast(WorldDay.village_of(at), wact, at)
+		wp = WorldDay.cast(WorldDay.village_of(at), wact, at, rk)   # rk: istek geri dönünce aynı kişi, başka isteğe verilmez
 		if not wp.is_empty():
 			var wd: Dictionary = WorldDay.dress(wp, wact)
 			# yüzü / saçı henüz hazır değilse (arka planda başlatıldı) kişi şimdi gelmez: istek sıraya döner, hazır olunca çıkar
@@ -761,6 +761,35 @@ func _site_ok(s: Dictionary) -> bool:
 		"academy_yard", "crowd", "pigeons":
 			return s["type"] == "pigeons" and phase != "gece"
 	return true
+
+
+## Klan mahallesi sakinleri (Uchiha bölgesi): klanın gerçek nüfus kaydından (ClanFolk) kişiler kendi adıyla, klan kıyafetiyle
+## ev önlerinde / caddede gezinir, yaşlılar durup sohbet eder, çocuklar koşuşur; gece az kişi. Klan yok olduysa / dağıldıysa kimse yok.
+func _open_clan_home(key: String, s: Dictionary) -> void:
+	var cl := String(s.get("clan", ""))
+	var vid := String(current)
+	var CF = LazyFx.g("ClanFolk")
+	if cl == "" or vid == "" or CF.extinct(vid, cl) or CF.dispersed(vid, cl):
+		return
+	var mem: Array = CF.members(vid, cl)
+	if mem.is_empty():
+		return
+	mem.shuffle()
+	var pts: Array = s.get("pts", [])
+	if pts.is_empty():
+		return
+	var n := 2 if phase == "gece" else (6 if phase == "aksam" else 5)
+	for p in mem.slice(0, n):
+		var y: float = CF.years(p)
+		var fem := bool(p.get("f", false))
+		var age := "kid" if y < 12.0 else ("teen" if y < 17.0 else ("young" if y < 25.0 else "adult"))
+		var arch := "kid" if y < 12.0 else ("elder" if y >= 62.0 else ("chunin" if int(p.get("r", 0)) >= 1 else "worker"))
+		var lk: Dictionary = ClanWorld.clan_look(cl, arch, vid, fem, age)
+		lk["years"] = y
+		var role := "kid" if y < 12.0 else ("chat" if y >= 62.0 or randf() < 0.3 else "walker")
+		var at: Vector3 = pts.pick_random()
+		queue.append(["site", key, role, {"pos": at, "look_extra": lk, "display_override": CF.pname(p, cl), "wander_r": 14.0,
+			"lines_override": VillagerJobs.LINES.get(cl, [])}])
 
 
 func _update_sites(v: Dictionary, p: Vector3) -> void:
@@ -1000,6 +1029,8 @@ func _open_site(key: String, s: Dictionary) -> void:
 				queue.append(["site", key, "ball", {"pos": pos + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), "game": bg}])
 		"guard":
 			queue.append(["site", key, "guard", {"pos": pos, "face": f, "fixed_face": true}])
+		"clan_home":
+			_open_clan_home(key, s)
 		"bar":
 			queue.append(["site", key, "drunk", {"pos": pos}])
 		"trainer":

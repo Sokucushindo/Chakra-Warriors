@@ -969,51 +969,88 @@ static func chidori_senbon(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 
 ## Kaynak: elden uzanan, hafif kavisli, ucu sivri beyaz ışık kılıcı (camgöbeği hâle); elde dişli beyaz çakma. Kılıç bir
 ## anda 18 m uzar, tutar, ele geri çekilir; çevresinde iki ince sarmal tel, ucunda küçük çakma ve kıvılcım.
-static func _spear(pj: PathJutsu, c: Node3D, from: Vector3, dir: Vector3) -> void:
+## Chidori Eisō mızrağı (kanon: Sasuke'nin elindeki Chidori ince, sivri bir şimşek kılıcına sıkışıp bir anda uzar, deler, bir an
+## öyle kalır, sonra ele geri çekilir). 2026-12-14 kullanıcı: "Chidori Eisō bozuk": eskiden hep 18 m düz, yarım saniyelik ince çizgiydi,
+## hedefte / duvarda durmuyordu. Şimdi: ucu deldiği noktada sabit, tabanı elde (el oynasa da kopmaz); uzama 0.09 sn, tutma 0.55 sn,
+## geri çekilme 0.18 sn; tabanı kalın uca doğru incelen mavi-beyaz kılıç, öz titrer, gövdeye sarılan kıvılcım iplikleri,
+## boyunca kısa yan çatallar kopar.
+static func _spear(pj: PathJutsu, c: Node3D, tip: Vector3, ext := 0.09, hold := 0.55, back := 0.18) -> void:
 	var gm = RaitonLib.arc_mat(RaitonLib.CYAN)
 	var cm = RaitonLib.arc_mat(RaitonLib.PALE)
 	var base_fn = RaitonLib.hand_fn(pj, c)
-	var pv = RaitonLib.perp(dir)
-	var bend = pv * 0.7
-	var stt = {"next": 0.0, "thr": []}
+	var stt = {"next": 0.0, "core": [], "thr": [], "fork": 0.0}
+	var life = ext + hold + back
 	RaitonLib.host(func(im, _n, _dt, age) -> bool:
-		if age > 0.48:
+		if age > life or not RaitonLib.alive(c):
 			return false
 		var b0: Vector3 = base_fn.call()
-		var L = 18.0
-		var s0 = 0.0
-		if age < 0.08:
-			L = 18.0 * (age / 0.08)
-		elif age > 0.33:
-			s0 = 18.0 * ((age - 0.33) / 0.15)   # geri çekilirken uç ele doğru kısalır
-		var tip_len = maxf(L - s0, 0.05)
-		var pts = []
-		for i in 13:
-			var f = float(i) / 12.0
-			var u = tip_len * (1.0 - f)   # uçtan tabana: k=1 tabana doğru kalınlaşır
-			pts.append(b0 + dir * u + bend * sin(PI * u / 18.0) * (u / 18.0))
-		RaitonLib.draw(im, gm, [{"p": pts, "w": 0.26, "a": 0.8, "k": 1}], 1.0, _cam())
-		RaitonLib.draw(im, cm, [{"p": pts, "w": 0.1, "a": 1.0, "k": 1}], 1.0, _cam())
+		var full: Vector3 = tip - b0
+		var L = full.length()
+		if L < 0.05:
+			return true
+		var dir = full / L
+		var pv = RaitonLib.perp(dir)
+		var u1 = L   # ucun tabandan uzaklığı
+		var u0 = 0.0
+		if age < ext:
+			u1 = L * ease(age / ext, 0.4)
+		elif age > ext + hold:
+			u1 = L * (1.0 - ease((age - ext - hold) / back, 1.6))   # uç ele doğru geri çekilir
+		u1 = maxf(u1, 0.05)
 		if age >= float(stt["next"]):
-			stt["next"] = age + 0.04
+			stt["next"] = age + 0.045
+			var core = []
+			for i in 17:
+				var f = float(i) / 16.0
+				var j = 0.0 if i == 0 or i == 16 else 0.035
+				core.append({"u": 1.0 - f, "o": pv.rotated(dir, randf() * TAU) * randf_range(0.0, j)})
+			stt["core"] = core
 			var thr = []
-			for k in 2:
+			for k in 3:
 				var ph = randf() * TAU
 				var sp = []
-				for i in 16:
-					var f = float(i) / 15.0
-					var u = tip_len * f
-					var rr = pv.rotated(dir, ph + f * 9.0) * 0.12
-					sp.append(b0 + dir * u + bend * sin(PI * u / 18.0) * (u / 18.0) + rr)
-				thr.append({"p": sp, "w": 0.025, "a": 0.8})
+				for i in 14:
+					var f = float(i) / 13.0
+					sp.append({"u": f, "o": pv.rotated(dir, ph + f * 11.0) * (0.13 * (1.0 - f * 0.8))})
+				thr.append(sp)
 			stt["thr"] = thr
-		RaitonLib.draw(im, gm, stt["thr"], 1.0, _cam())
+		var pts = []
+		for q in stt["core"]:
+			pts.append(b0 + dir * (u1 * float(q["u"])) + q["o"])
+		# "k": 1 = tabana doğru kalınlaşan şerit (uç iğne gibi sivri)
+		RaitonLib.draw(im, gm, [{"p": pts, "w": 0.34, "a": 0.75, "k": 1}], 1.0, _cam())
+		RaitonLib.draw(im, cm, [{"p": pts, "w": 0.12, "a": 1.0, "k": 1}], 1.0, _cam())
+		var tl = []
+		for sp in stt["thr"]:
+			var tp = []
+			for q in sp:
+				tp.append(b0 + dir * (u1 * float(q["u"])) + q["o"])
+			tl.append({"p": tp, "w": 0.022, "a": 0.85})
+		RaitonLib.draw(im, gm, tl, 1.0, _cam())
+		if age > ext and age < ext + hold and age >= float(stt["fork"]):
+			stt["fork"] = age + 0.07
+			for k in 2:   # gövdeden kopan kısa yan çatallar (bin kuş çatırtısı)
+				var s = b0 + dir * (u1 * randf_range(0.15, 0.9))
+				RaitonLib.bolt(s, s + pv.rotated(dir, randf() * TAU) * randf_range(0.35, 0.9) + dir * randf_range(-0.2, 0.4), RaitonLib.PALE, 0.03, 0.09, 1, 0.3, 0.045, 3)
 		return true)
-	RaitonLib.flash(from, 1.4, RaitonLib.RAI, 0.35, 12.0)
+
+
+## Ucun duracağı nokta: hedef varsa gövdesinin biraz arkası (delip geçer), yoksa nişangâh yönünde ilk duvar / kaya / zemin, en çok 18 m
+static func _eiso_tip(c: Node3D, from: Vector3, dir: Vector3, tt: Node3D) -> Vector3:
+	var reach := 18.0
+	if tt and is_instance_valid(tt):
+		var aimp: Vector3 = tt.global_position + Vector3.UP * 1.1
+		reach = minf(18.0, from.distance_to(aimp) + 1.2)
+	var q = PhysicsRayQueryParameters3D.create(from, from + dir * reach, 1)
+	q.exclude = [c.get_rid()] if c is CollisionObject3D else []
+	var hit = c.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and not (tt and is_instance_valid(tt) and hit.get("collider") == tt):
+		return hit["position"]
+	return from + dir * reach
 
 
 static func chidori_eiso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	pj.busy(c, 0.9)
+	pj.busy(c, 1.15)
 	var tt = pj.tg(c, t, 20.0)
 	RaitonLib.hand_charge(pj, c, 0.9, RaitonLib.RAI, 1.1)
 	RaitonLib.converge(RaitonLib.hand_fn(pj, c), 1.3, 0.4, RaitonLib.RAI, 12)
@@ -1022,14 +1059,20 @@ static func chidori_eiso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			return
 		var from = pj.hand_pos(c, true)
 		var dir = pj.aim_at(c, tt, from).normalized()
-		var end = from + dir * 18.0
-		_spear(pj, c, from, dir)
-		Combat.hit_zone(c, c.global_position, pj.aim_at(c, tt, from), 18.0, 4.0, 2.5, pj.inf(c, "chidori_eiso", 1.8, {"knock": 8.0, "kind": "heavy", "element": "raiton", "stun": 0.8, "hitstop": 0.08}))
-		pj.after(0.08, func():
-			RaitonLib.flash(end, 1.2, RaitonLib.RAI, 0.12, 8.0)
-			RaitonLib.sparks(end, 12, RaitonLib.RAI, 8.0, 0.35, dir, 0.6)
-			if _near_ground(end, 1.5):
-				RaitonLib.scorch(RaitonLib.floor_at(end), 0.9, RaitonLib.RAI, 4.0, 0.6))
+		var tip = _eiso_tip(c, from, dir, tt)
+		var reach = from.distance_to(tip)
+		_spear(pj, c, tip)
+		RaitonLib.flash(from, 1.4, RaitonLib.RAI, 0.3, 12.0)
+		pj.after(0.07, func():
+			if not pj.live(c):
+				return
+			# ince mızrak: dar koni, menzil = mızrağın gerçek boyu (duvarın arkasındakine değmez); uzak isabet sayılır (atış antrenmanı)
+			Combat.hit_zone(c, c.global_position, dir, reach + 0.6, 4.0, 2.5, pj.inf(c, "chidori_eiso", 1.8, {"knock": 8.0, "kind": "heavy", "element": "raiton", "stun": 0.8, "hitstop": 0.08, "proj": true}))
+			RaitonLib.flash(tip, 1.2, RaitonLib.RAI, 0.14, 8.0)
+			RaitonLib.sparks(tip, 14, RaitonLib.RAI, 8.0, 0.35, dir, 0.6)
+			RaitonLib.light(tip, RaitonLib.CYAN, 5.0, 8.0, 0.5)
+			if _near_ground(tip, 1.5):
+				RaitonLib.scorch(RaitonLib.floor_at(tip), 0.9, RaitonLib.RAI, 4.0, 0.6))
 		Sfx.play("chidori", from, 1.2))
 
 

@@ -171,7 +171,12 @@ func plan_look() -> void:
 	if look_extra.is_empty():
 		oarch = _outfit_arch()
 		var ovid: String = LazyFx.g("Outfits").village_near()
+		var role_age = lk.get("age")
 		lk.merge(LazyFx.g("Outfits").roll(oarch, ovid), true)
+		# yaş rolden gelir: set giydirme (wear_set) varsayılan görünüşün "adult" yaşını taşıyıp çocuk rolünü yetişkin bedene
+		# çeviriyordu -> koca adamlar çocuk hızında (6.5 m/sn) sokakta koşuşturuyordu (oyuncu 2026-12-14)
+		if role_age != null:
+			lk["age"] = role_age
 		if role in ["patrol", "roof"] and display_override == "":   # 2026-12-05 nealaka.png: Iwa'daki devriye "Konoha Chunin" yazıyordu
 			var vn := String(Game.village(LazyFx.g("Outfits").annexed_by(ovid)).get("name", ovid)).trim_suffix("gakure")
 			display = (Lang.t("%s Jōnin") if oarch == "jonin" else Lang.t("%s Chūnin")) % vn

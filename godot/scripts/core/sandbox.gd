@@ -90,20 +90,65 @@ func _dummies() -> void:
 		Spawner.dummy(q)
 
 
+var _foe_jobs: Array = []
+var _foe_draining := false
+var _pending_foe: Enemy = null
+
+
+## F5: 3 düşman. Modeller sahne dışında aşama aşama kurulur (eskiden üçü tek karede: her basışta 250-750 ms donma)
 func _spawn_foes() -> void:
+	if not is_instance_valid(Game.player):
+		return
 	var c = Game.player.global_position + Game.player.face_dir() * 18.0
 	for i in 3:
-		var e = Enemy.new()
 		var a = Enemy.archetype(["rogue", "kumo", "kiri", "iwa", "suna"].pick_random(), i)
 		a["respawn"] = false
 		a["level"] = 40
 		a["hp"] = 2000.0
-		e.setup(a)
-		get_tree().current_scene.add_child(e)
 		var q = Missions.open_ground(c + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)), 10.0)
-		e.global_position = q
-		e.home = q
-	Hud.msg("3 düşman çağrıldı.", Color(1, 0.6, 0.5))
+		_foe_jobs.push_back({"arch": a, "at": q, "last": i == 2})
+	if not _foe_draining:
+		_drain_foes()
+
+
+func _drain_foes() -> void:
+	_foe_draining = true
+	var tree := get_tree()
+	var scene_id := tree.current_scene.get_instance_id()
+	while not _foe_jobs.is_empty():
+		await tree.process_frame
+		if not is_inside_tree() or not is_instance_id_valid(scene_id) or tree.current_scene != instance_from_id(scene_id):
+			_foe_jobs.clear()
+			break
+		var job: Dictionary = _foe_jobs.pop_front()
+		var e := Enemy.new()
+		_pending_foe = e
+		e.setup(job["arch"])
+		var m = await CharacterModel.staged_model(self, e.look)
+		if not is_inside_tree() or not is_instance_valid(e) or not is_instance_id_valid(scene_id) or tree.current_scene != instance_from_id(scene_id):
+			if is_instance_valid(m):
+				m.free()
+			if is_instance_valid(e):
+				e.free()
+			_pending_foe = null
+			_foe_jobs.clear()
+			break
+		if is_instance_valid(m):
+			e.model = m
+		tree.current_scene.add_child(e)
+		_pending_foe = null
+		e.global_position = job["at"]
+		e.home = job["at"]
+		if job["last"]:
+			Hud.msg("3 düşman çağrıldı.", Color(1, 0.6, 0.5))
+	_foe_draining = false
+
+
+func _exit_tree() -> void:
+	_foe_jobs.clear()
+	if is_instance_valid(_pending_foe) and not _pending_foe.is_inside_tree():
+		_pending_foe.free()
+	_pending_foe = null
 
 
 func _unhandled_input(e: InputEvent) -> void:

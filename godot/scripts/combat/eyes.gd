@@ -59,15 +59,18 @@ static func ms_style_of(g: Dictionary) -> String:
 ## Normal Mangekyō: tek tarz (iki göz aynı tarzı paylaşır, sağ göz belirler). Ebedi Mangekyō (nakil): iki gözün tarzı birleşir.
 static func ms_styles(pr: Dictionary) -> Array:
 	var out = []
-	var ems = false
 	for slot in ["sag_goz", "sol_goz"]:
 		var g = LazyFx.g("Gear").equipped(pr, slot)
-		if String(g.get("id", "")) == "goz_ems":
-			ems = true
 		var s = ms_style_of(g)
 		if s != "" and not s in out:
 			out.append(s)
-	return out if ems else out.slice(0, 1)
+		# Ebedi gözde kendi eski Mangekyō'nun tarzı da yaşar (nakledilen gözün tarzıyla birlikte)
+		var so := String(g.get("ms_style_own", "")) if s != "" else ""
+		if MS_STYLES.has(so) and not so in out:
+			out.append(so)
+	# 2026-12-14 oyuncu: "Itachi'nin gözünü taktım hâlâ Shisui'ninki": her göz sahibinin yeteneklerini taşır; iki farklı göz =
+	# iki tarzın teknikleri birlikte (bir göz Itachi bir göz Sasuke -> ikisi de). Eskiden Ebedi değilse yalnız sağ gözün tarzı sayılıyordu.
+	return out
 
 
 ## Bu jutsu bir Mangekyō tarzına ait mi; aitse sahip olunan tarzlarda mı? (göz yuvası teknikleri jutsu listesinde ayrıca yer almaz)
@@ -603,10 +606,7 @@ func _ms_eye_jutsu(side: String) -> String:
 static func ms_eye_jutsu_of(pr: Dictionary, side: String, k: int) -> String:
 	if not k in [4, 5]:
 		return ""
-	var st = ms_style_of(LazyFx.g("Gear").equipped(pr, side + "_goz"))
-	if k == 4:
-		var all = ms_styles(pr)
-		st = all[0] if not all.is_empty() else st   # normal Mangekyō: iki göz tek tarz
+	var st = ms_style_of(LazyFx.g("Gear").equipped(pr, side + "_goz"))   # her göz kendi tarzının tekniği (eskiden normal Mangekyō'da iki göz sağ gözün tarzını alıyordu)
 	if st == "":
 		return ""
 	return String(MS_STYLES[st]["eyes"][0 if side == "sag" else 1])
@@ -979,7 +979,7 @@ func _steal(f: Node3D) -> void:
 		if fr.has("kin") or bool(fr.get("child", false)):
 			extra["kin"] = true   # kan akrabanın gözü (kanon: Ebedi Mangekyō yalnız kardeş / yakın kan gözüyle)
 	if id in ["goz_mangekyo", "goz_ems"]:
-		extra["ms_style"] = MS_STYLES.keys()[randi() % MS_STYLES.size()]   # sahibinin tarzı: iki göz aynı, kişiden kişiye rastgele
+		extra["ms_style"] = LazyFx.g("EnemyArts").ms_style(f)   # sahibinin GERÇEK tarzı (savaşta kullandığı); eskiden rastgele atanıyordu
 	# göz alma bir ameliyattır (2026-11-30 kullanıcı: "göz çalmayı tıbbi ninja yeteneğine ihtimal olarak bağla"): her göz için başarı
 	# tıbbi ustalıkla (0 -> %15, 50 -> %60, 90 -> %96); beceriksiz el gözü parçalar. Her ameliyat tıbbi ustalığı da geliştirir.
 	var iryo: float = LazyFx.g("Mastery").get_v(Game.profile, "iryo")
@@ -1240,8 +1240,12 @@ static func transplant(pr: Dictionary, uid: int, slot: String) -> void:
 		g["origin"] = "dogustan"
 		# Ebedi'ye geçişte göz kendi Mangekyō'nun tarzını ve desenini korur (nakledilen gözünkine dönmez)
 		g.erase("design")
-		if cur.has("ms_style"):
-			g["ms_style"] = cur["ms_style"]
+		# nakledilen göz kendi tarzını getirir (oyuncu: "hangi gözü takarsan onun yetenekleri"), eski Mangekyō'nun tarzı da kalır
+		var cst := ms_style_of(cur)
+		if not MS_STYLES.has(String(g.get("ms_style", ""))):
+			g["ms_style"] = cst
+		elif cst != "" and cst != String(g["ms_style"]):
+			g["ms_style_own"] = cst
 		if cur.has("design"):
 			g["design"] = (cur["design"] as Dictionary).duplicate(true)
 		Hud.banner("EBEDİ MANGEKYŌ", "Gözlerin artık hiç kararmayacak", Color(0.9, 0.2, 0.3))
@@ -1451,13 +1455,13 @@ func evolve_tick(dt: float) -> void:
 			if int(float(fl2["rinne_xp"]) / 60.0) != int((float(fl2["rinne_xp"]) - 2.0) / 60.0) and float(fl2["rinne_xp"]) < need:
 				Hud.msg("Gözlerinde Ashura'nın chakrası kımıldıyor... (%d / %d dk)" % [int(float(fl2["rinne_xp"]) / 60.0), int(need / 60.0)], Color(0.75, 0.65, 1.0), 3.0)
 		if not rwait and float(fl2.get("rinne_xp", 0.0)) >= RINNE_NEED and not Hud.dialog_open():
-			# kullanıcı: 15 dk sonra sorsun — Evet: EMS göz Rinnegan olur; Hayır: EMS kalır, 15 dk daha EMS açık kalırsa yine sorar
-			fl2["rinne_xp"] = 0.0
+			# kullanıcı: İLK soru EMS açıkken 15 dk sonra; istemezse 5 saatte bir. 2026-12-14: pencere Esc / başka yoldan kapanınca
+			# "Hayır" sayılmıyordu (sayaç sıfırlanıp 15 dk sonra yine soruyordu): bekleme soru açılırken kurulur, sayaç dolu kalır
+			fl2["rinne_next"] = Time.get_unix_time_from_system() + 5.0 * 3600.0
 			Hud.dialog("Rinnegan", "Gözlerinde Indra ile Ashura'nın chakrası birleşmek üzere. Ebedi Mangekyō gözün Rinnegan'a dönüşsün mü?
 (Hayır dersen EMS kalır; 5 saat sonra yeniden sorulur.)", [
 				{"label": "Evet, Rinnegan uyansın", "cb": func(): _awaken_rinnegan()},
 				{"label": "Hayır, EMS kalsın", "cb": func():
-					fl2["rinne_next"] = Time.get_unix_time_from_system() + 5.0 * 3600.0
 					Hud.msg("Ebedi Mangekyō olduğu gibi kaldı.", Color(0.85, 0.3, 0.3))}])
 	# 4) Rinne-Sharingan (alında üçüncü göz) kaldırıldı
 	# 5) Jōgan: Uzumaki soyunda nadir, Sv.20+ her 2 sn'de çok düşük olasılık (yalnız gözsüz sağ yuva)

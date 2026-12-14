@@ -1609,7 +1609,14 @@ static func ten_no_juin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if c is Player:
 			Hud.msg("Lanet mührü Fūja Hōin ile bastırılmış — şimdilik uyanmıyor.", Color(0.85, 0.3, 0.3))
 		return
+	# 2026-12-14 Discord: açıkken el mühürleriyle yeniden açınca desen / alev / süre üst üste biniyordu (oyuncu + NPC)
+	for st in ["juin1_until", "juin2_until"]:
+		if c.has_meta(st) and Game.now() < float(c.get_meta(st)):
+			if c is Player:
+				Hud.msg("Lanetli mühür zaten uyanık.", Color(0.8, 0.55, 0.95))
+			return
 	var dur: float = LazyFx.g("Modes").mode_s("juin1")
+	c.set_meta("juin1_until", Game.now() + dur)
 	_skin_marks(pj, c, 5, "juin_marks", dur, "juin1")
 	var bones = ["Neck", "UpperChest", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "Head", "LeftUpperLeg", "RightUpperLeg"]
 	for k in bones.size():

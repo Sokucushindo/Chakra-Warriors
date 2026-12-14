@@ -55,8 +55,8 @@ const DRILLS := {
 	# Şimşek Kılıcı Yolu (kanon: Chidori hızla koşarak saplanır, kaya yarar; akım bedenden boşalır; iğne ve mızrak olur)
 	"raiton_chidori": {"type": "hits", "n": 30, "time": 40.0, "say": "Bin kuş kayayı yarar. Şu yarık kayalara kırk saniyede otuz vuruş!"},
 	"chidori_nagashi": {"type": "survive", "n": 20, "time": 0.0, "rain": true, "say": "Akım bedenden dışarı akar, içeri değil. Yirmi saniye çemberde dur; yağan çeliği üstünde taşı."},
-	"chidori_senbon": {"type": "throws", "n": 20, "time": 60.0, "min_d": 8.0, "say": "Şimşek iğne olunca uzaktan sokar. Sekiz adım geriden yarık kayalara bir dakikada yirmi isabet."},
-	"chidori_eiso": {"type": "laps", "n": 4, "time": 0.0, "say": "Mızrak uzar ama onu taşıyan bacaktır. Kayaların çevresinde dört tur — hızın düşerse şimşek söner."},
+	"chidori_senbon": {"type": "throws", "n": 8, "time": 120.0, "min_d": 8.0, "say": "Şimşek iğne olunca uzaktan sokar. Sekiz adım geriden yarık kayaların önündeki hedef tahtalarına iğne yağdır: iki dakikada sekiz isabet."},
+	"chidori_eiso": {"type": "throws", "n": 6, "time": 120.0, "min_d": 8.0, "posts": "slabs", "board": false, "say": "Mızrak uzar; ucu, gözünün gördüğü yerdedir. Sekiz adım geriden şu delinmiş taş levhaları mızrağınla del: iki dakikada altı delik."},
 	# Jashin Yolu (kanon: ayin kanla çizilen çemberde yapılır; tırpan ve geri çekilen kazık; bedeni ölmez)
 	"jashin_sanjin_kama": {"type": "hits", "n": 30, "time": 45.0, "say": "Üç ağız tek savuruşta üç yara açar. Şu kuklalara kırk beş saniyede otuz darbe."},
 	"jashin_kazik": {"type": "throws", "n": 20, "time": 60.0, "min_d": 8.0, "say": "Kazık atılır, saplanır, geri çekilir. Sekiz adım geriden bir dakikada yirmi isabet."},
@@ -659,7 +659,7 @@ func start_drill(pid: String, jid: String) -> void:
 	var M: Dictionary = PATHS[pid]["mentor"]
 	drill = {"pid": pid, "jid": jid, "type": D["type"], "n": int(D["n"]), "c": 0, "t": 0.0, "time": float(D.get("time", 0.0)), "dummies": [],
 		"weights": bool(D.get("weights", false)), "last_ang": 0.0, "acc": 0.0}
-	var posts: Array = sp.get("posts", [])
+	var posts: Array = sp.get(String(D.get("posts", "posts")), sp.get("posts", []))
 	var center = Vector3.ZERO
 	for q in posts:
 		center += q
@@ -808,6 +808,8 @@ func start_drill(pid: String, jid: String) -> void:
 			get_tree().current_scene.add_child(d)
 			d.global_position = (q as Vector3) + (Vector3(0, 1.3, 0) if D["type"] == "throws" else Vector3(0, 0, 1.0))
 			d.vis.visible = false
+			if D["type"] == "throws" and D.get("board", true):
+				_target_board(d, Vector3(drill["center"]))   # 2026-12-14 kullanıcı: "nereye attığın belli değil": hedef görünmezdi
 			drill["dummies"].append(d)
 	else:
 		var v = Game.player.global_position - Vector3(drill["center"])
@@ -820,6 +822,23 @@ func start_drill(pid: String, jid: String) -> void:
 	Hud.banner("ANTRENMAN", "%s: %s" % [LazyFx.g("Lang").t(String(Data.jutsu.get(jid, {}).get("name", jid))), _drill_count()], PATHS[pid]["color"])
 	Hud.objective_progress(_drill_text())
 	_drill_mark()
+
+
+## Atış antrenmanı hedefi: direğe çakılı yuvarlak tahta, avluya bakar; halkalar boyalı ahşap
+func _target_board(d: Node3D, center: Vector3) -> void:
+	var b = MB.new()
+	b.add("cyl", Vector3.ZERO, Vector3(1.0, 0.08, 1.0), Color(0.55, 0.4, 0.25), Vector3(90, 0, 0), 20)
+	b.add("cyl", Vector3(0, 0, 0.045), Vector3(0.78, 0.012, 0.78), Color(0.92, 0.88, 0.78), Vector3(90, 0, 0), 20)
+	b.add("cyl", Vector3(0, 0, 0.052), Vector3(0.56, 0.012, 0.56), Color(0.75, 0.15, 0.12), Vector3(90, 0, 0), 20)
+	b.add("cyl", Vector3(0, 0, 0.059), Vector3(0.34, 0.012, 0.34), Color(0.92, 0.88, 0.78), Vector3(90, 0, 0), 20)
+	b.add("cyl", Vector3(0, 0, 0.066), Vector3(0.14, 0.012, 0.14), Color(0.75, 0.15, 0.12), Vector3(90, 0, 0), 14)
+	var mi = MeshInstance3D.new()
+	mi.mesh = b.build(Props.toon())
+	d.add_child(mi)
+	var to := center - d.global_position
+	to.y = 0.0
+	if to.length() > 0.1:
+		mi.global_basis = Basis.looking_at(-to.normalized(), Vector3.UP)
 
 
 func _drill_count() -> String:
@@ -842,7 +861,13 @@ func _drill_how() -> String:
 		"hits":
 			out += T.t("Okla işaretli antrenman kütüklerine git ve vur: yumruk, tekme, silah, teknik, hepsi sayılır.")
 		"throws":
-			out += T.t("Okla işaretli hedef tahtalarına kunai / shuriken at. Yalnız atış sayılır, elle vuruş sayılmaz.")
+			if String(drill["jid"]) == "chidori_eiso":
+				out += T.t("Okla işaretli delinmiş taş levhalara uzaktan %s tekniğini kullan: mızrağın değdiği her levha bir delik sayılır.") % T.t(String(Data.jutsu.get("chidori_eiso", {}).get("name", "")))
+			elif String(drill["jid"]) in ["chidori_senbon", "shi_wan", "gishu_senbon", "jashin_kazik"]:
+				# tekniğin kendisiyle yapılan atış antrenmanı: yazı tekniği söyler (kunai demez)
+				out += T.t("Okla işaretli yuvarlak hedef tahtalarına %s tekniğini kullan: tahtaya değen her mermi bir isabet sayılır. Elle vuruş sayılmaz.") % T.t(String(Data.jutsu.get(String(drill["jid"]), {}).get("name", "")))
+			else:
+				out += T.t("Okla işaretli hedef tahtalarına kunai / shuriken at. Yalnız atış sayılır, elle vuruş sayılmaz.")
 			if float(drill.get("min_d", 0.0)) > 0.0:
 				out += " " + (T.t("Tahtadan en az %d metre uzakta dur.") % int(ceil(float(drill["min_d"]))))
 		"laps":

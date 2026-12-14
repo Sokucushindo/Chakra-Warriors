@@ -1878,6 +1878,10 @@ static func taju_kage_bunshin_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> 
 			# sıfır, hepsi dağılıyordu). Kanon: chakra klonlar arasında bölünür -> klon başına 1/4 tüketim (16 klon = 4 klon)
 			var d = pj.decoy(c, q, 8.0)
 			if d != null:
+				# 2026-12-14 kullanıcı: "chakra yemiyor, yine kayboluyorlar" — yem klon yardımcısı klonu SÜRELİ (8 sn) ve sahipsiz
+				# yapıyordu: tüketim hiç işlemiyordu. Gerçek gölge klonu: sahibine bağlı, süresiz, chakra bitince / vurulunca dağılır
+				d.timed = false
+				d.owner_f = c
 				d.drain_k = 0.25
 		pj.after(k * 0.03, spawn)
 	_crowd(pj, pj.gp(at), c)

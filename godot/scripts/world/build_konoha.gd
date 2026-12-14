@@ -1273,6 +1273,16 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	var pox = ux + 160.0; var pon = un + 82.0 + 8.0   # ön cephe (kuzeye bakar)
 	_site(b, "police", pox, pon + 5.0, {"guards": [[_gp(b, pox - 6.0, pon + 4.6), _face(0, 1)], [_gp(b, pox + 6.0, pon + 4.6), _face(0, 1)]],
 		"ring": [_gp(b, pox - 22.0, pon + 9.0), _gp(b, pox + 22.0, pon + 9.0), _gp(b, pox + 22.0, pon + 16.0), _gp(b, pox - 22.0, pon + 16.0)]})
+	# 2026-12-14 oyuncu: "Uchiha mahallesinde muhafızlardan başka kimse yok": bölgenin dört çeyreğinde klanın kayıtlı sakinleri
+	# (ClanFolk nüfusu; klan yok olduysa / dağıldıysa kimse çıkmaz). Noktalar iki halka caddede (r 78, r 112) ve ev önlerinde.
+	for qd in 4:
+		var pts_u: Array = []
+		for k in 8:
+			var au := deg_to_rad(qd * 90.0 + 8.0 + k * 10.5)
+			for ru in [78.0, 112.0, 69.0, 102.0]:
+				pts_u.append(_gp(b, ux + ru * sin(au), un + ru * cos(au)))
+		var ac := deg_to_rad(qd * 90.0 + 45.0)
+		_site(b, "clan_home", ux + 90.0 * sin(ac), un + 90.0 * cos(ac), {"clan": "uchiha", "pts": pts_u})
 	for ring in ([] if new_uchiha else [[95.0, 22], [62.0, 14]]):
 		for k in ring[1]:
 			var a = k * 360.0 / ring[1]

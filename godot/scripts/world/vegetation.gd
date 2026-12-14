@@ -144,11 +144,19 @@ func _focus() -> Vector3:
 	return cam.global_position if cam else Vector3.ZERO
 
 
+# parça tarama kısması (ChatGPT GRAPHICS 3/4 D): dururken her kare tüm uzak ızgarayı tarayıp sıralamasın
+var _scan_t := 0.0
+var _scan_pc := Vector2.ZERO
+var _scan_view := -1.0
+
+
 func _process(_dt: float) -> void:
 	var p := _focus()
 	var view = float(Game.settings["view"])
 	var far_r = FAR_R * clampf(view, 0.5, 1.6)
 	var pc := Vector2(p.x, p.z)
+	_scan_t -= _dt
+	var scan_now := false
 	# 1) tamamlanan işleri al
 	for key in tasks.keys():
 		var t: Array = tasks[key]
@@ -157,6 +165,7 @@ func _process(_dt: float) -> void:
 			ready_q.append([key, t[1], t[2]])
 			queued[key] = t[1]
 			tasks.erase(key)
+			scan_now = true
 	# 2) hazır parçaları zaman bütçesiyle sahneye ekle (en yakın önce; sıralama yerine doğrusal seçim)
 	var t0 := Time.get_ticks_usec()
 	while not ready_q.is_empty() and Time.get_ticks_usec() - t0 < INSTALL_BUDGET_US:
@@ -172,7 +181,13 @@ func _process(_dt: float) -> void:
 		queued.erase(r[0])
 		if bd <= far_r + CH:
 			_install(r[0], r[1], r[2])
-	# 3) gerekli parçaları iste, uzaktakileri sil
+			scan_now = true
+	# 3) gerekli parçaları iste, uzaktakileri sil (iş bitince / parça kurulunca / görüş değişince / 16 m yürüyünce hemen)
+	if not scan_now and _scan_t > 0.0 and pc.distance_squared_to(_scan_pc) < 256.0 and is_equal_approx(view, _scan_view):
+		return
+	_scan_t = 0.10
+	_scan_pc = pc
+	_scan_view = view
 	var ck := Vector2i(floori(p.x / CH), floori(p.z / CH))
 	var rad := int(ceil(far_r / CH)) + 1
 	var want: Array = []

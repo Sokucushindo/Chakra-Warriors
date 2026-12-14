@@ -165,6 +165,9 @@ func enter(it: Dictionary) -> void:
 		title_lbl.text = Lang.t("%s Hastanesi") % String(Game.village(String(it["vid"])).get("name", "Konoha"))
 	elif kind == "academy":
 		title_lbl.text = Lang.t("%s Ninja Akademisi") % String(Game.village(String(it.get("vid", "konoha"))).get("name", "Konoha"))
+	if kind == "naka_shrine" and LazyFx.g("UchihaLife").can_open_seal(Game.profile):
+		# 2026-12-14 Discord: kaçak Uchiha gizli salonu bulamadı (kaçakken bekçi yok, hangi tatami olduğu hiçbir yerde yazmıyordu)
+		Hud.msg(Lang.t("Babanın sözü aklına geliyor: «Ana salonda, sağdan yedinci tataminin altında...»"), Color(0.95, 0.45, 0.4), 7.0)
 	await _view_build()   # pencere manzarası (varsa): ekran kararıkken çekilir
 	await _drain_spawns()   # kişiler ekran kararıkken kurulsun (girişten sonra kare kare takılma: 2026-12-02 kule)
 	await _fade(0.0)
@@ -7468,6 +7471,16 @@ func _rogue_hideout() -> void:
 		bx(lx, 0.42, lz, 0.5, 0.12, 2.2, wood, false, Vector3(0, yaw, 0))   # çarpışmasız: oturan kişiyi tepesine itip havada oturtuyordu
 		for e in [-0.75, 0.75]:
 			cy(lx - sin(a2) * e, 0.18, lz + cos(a2) * e, 0.36, 0.36, wood_d, 8)
+	# kazan (2026-12-14: kaçağın yemek yeri): ateşin üstünde üç ayaklı sehpaya asılı demir kazan, boş bankta oturup çorba içilir
+	for k in 3:
+		var at3 = TAU * k / 3.0
+		cy(cos(at3) * 0.55, 0.85, FZ + sin(at3) * 0.55, 0.05, 1.8, wood_d, 5, Vector3(-sin(at3) * 17.0, 0, cos(at3) * 17.0))   # ayaklar tepede kazanın üstünde birleşir
+	cy(0, 0.95, FZ, 0.34, 0.36, Color(0.16, 0.15, 0.15), 12)
+	cy(0, 1.135, FZ, 0.3, 0.02, Color(0.52, 0.38, 0.22), 12)   # çorbanın yüzü
+	cy(0, 1.45, FZ, 0.025, 0.62, Color(0.2, 0.19, 0.18), 5)   # sehpanın tepesinden inen asma zinciri
+	var sa = TAU * 2 / 4.0 + 0.4   # boş bank (iki kaçak 0. ve 1. bankta)
+	act(cos(sa) * 2.2, FZ + sin(sa) * 2.2, 1.6, "rogue_stew", "[F] Kazandan bir kâse çorba (20 Ryō)",
+		{"seats": [L(cos(sa) * 3.4, 0.0, FZ + sin(sa) * 3.4)], "seat_face": atan2(cos(sa), -sin(sa))})
 	for k in 2:   # iki kaçak banka oturmuş, ateşe bakıyor
 		var a3 = TAU * k / 4.0 + 0.4
 		person("sitter", cos(a3) * 3.1, FZ + sin(a3) * 3.1, rad_to_deg(a3) - 90.0, "Kaçak", ["Burada kimse geçmişini sormaz.", "Sığınakta ateş küçük yanar; duman ele verir.", "Av ninjaları bu mağarayı hâlâ bulamadı."])
@@ -7670,7 +7683,7 @@ func _naka_shrine() -> void:
 	lamp(0, H - 0.6, D * 0.5, Color(1.0, 0.8, 0.55), 1.1, 12.0)
 	person("keeper", 3.6, D - 3.6, 180.0, "Tapınak Bekçisi", ["Burası klanımızın koruyucu tanrısının yeri.", "Uchiha'nın kökü bu tapınaktan gelir.", "Sessiz ol; ataların burada dinlenir."])
 	# sağdan yedinci tatami (en sol sütun, üçüncü sıra): altında mühür taşı
-	act(-2.85, 8.4, 1.3, "naka_tatami", "[F] Sağdan yedinci tatami")
+	act(-2.85, 8.4, 1.9, "naka_tatami", "[F] Sağdan yedinci tatami")
 	# ---- gizli toplantı salonu (yer altı görünümlü taş oda)
 	var X = NAKA_X
 	var SW = 12.0; var SD = 15.0; var SH = 4.4

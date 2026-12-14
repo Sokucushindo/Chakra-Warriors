@@ -82,8 +82,10 @@ static func _thread(pj, a_fn: Callable, b_fn: Callable, dur: float, w: float, sh
 	P._put(pj, x, Vector3.ZERO)
 	x.global_transform = Transform3D.IDENTITY
 	pj.free_after(dur + 0.2, x)
+	var wx = weakref(x)   # iplik silinince yakalanmış düğüm her adımda hata basıyordu (kalabalık dövüşte 900+)
 	pj.every(dur, 0.04, func(_i: int, _u: float) -> void:
-		if not is_instance_valid(x):
+		var xx = wx.get_ref()
+		if xx == null or not is_instance_valid(xx):
 			return
 		var a: Vector3 = a_fn.call()
 		var b: Vector3 = b_fn.call()

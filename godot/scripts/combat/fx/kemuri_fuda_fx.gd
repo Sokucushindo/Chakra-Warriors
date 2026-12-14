@@ -111,7 +111,9 @@ static func launch(who: Node3D, _start: Vector3, _dir: Vector3, _target: Node3D)
 static func release(who: Node3D, at: Vector3) -> void:
 	var c = Game.jutsu_floor_at(at)
 	var s = {"t": 0.0, "life": LIFE, "acc": 0.0, "n": null, "mi": null}
+	var wid = who.get_instance_id() if is_instance_valid(who) else 0   # sahip ölüp silinince yakalanmış düğüm her karede hata basıyordu
 	var fn = func(dt: float) -> bool:
+		var wo = instance_from_id(wid) if wid != 0 and is_instance_id_valid(wid) else null
 		s["t"] += dt
 		var t: float = s["t"]
 		var n: Node3D = s["n"]
@@ -128,7 +130,7 @@ static func release(who: Node3D, at: Vector3) -> void:
 		mi.set_instance_shader_parameter("grow", maxf(0.12, g))
 		mi.set_instance_shader_parameter("fade_k", 1.0 - e)
 		n.set_meta("r", R * maxf(0.12, g) * (1.0 - e))
-		_veil_tick(who, dt)
+		_veil_tick(wo, dt)
 		if t >= life:
 			n.remove_from_group(K.GROUP)
 			return true

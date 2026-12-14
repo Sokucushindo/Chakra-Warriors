@@ -8,6 +8,8 @@ config/windows_native_icon="res://icon_cw.ico"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Shinobi Yolu"
 run/main_scene="res://scenes/main.tscn"
+run/flush_stdout_on_print=true
+run/flush_stdout_on_print.release=true
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]

@@ -367,6 +367,9 @@ func _defect_apply() -> void:
 	LazyFx.g("Friends").on_player_defect()
 	state()["bounty"] = 5000 + int(p()["level"]) * 400
 	Missions._rep(Progress.home(), -200)
+	# 2026-12-14 kullanıcı: "kaçakken köyün itibarı çok yüksek, saldırsan bile kahraman görüyorlar": kaçan hain artık o köyde aranır
+	var rp: Dictionary = p().get_or_add("rep", {})
+	rp[Progress.home()] = mini(int(rp.get(Progress.home(), 0)), -60)
 	LazyFx.g("Gear").apply_look(p())
 	if Game.player:
 		Game.player.rebuild_model()
@@ -821,9 +824,17 @@ func blood_on(vid := "") -> bool:
 	return not _blood.is_empty() and Game.now() < float(_blood["until"]) and (vid == "" or vid == String(_blood["vid"]))
 
 
+var _blood_rep_t := -99.0
 func blood_alarm(vid: String) -> void:
 	if vid == "" or Game.player == null or LazyFx.g("VillageFall").down(vid):
 		return
+	# köyde kan dökmek itibarı yıkar (2026-12-14 kullanıcı: köye saldırınca da kahraman görülüyordu): ilk saldırıda kahraman /
+	# saygın unvanı düşer, saldırı sürdükçe (2 sn'de bir) itibar erir
+	if Game.now() - _blood_rep_t > 2.0:
+		_blood_rep_t = Game.now()
+		var rp: Dictionary = p().get_or_add("rep", {})
+		var r0 = int(rp.get(vid, 0))
+		rp[vid] = maxi(mini(r0 - 25, 40), mini(r0, -300))   # en dibe -300'e kadar
 	_blood = {"vid": vid, "until": Game.now() + 75.0}
 	if _raid.is_empty():
 		_raid = {"vid": vid, "wave": 0, "t": 4.0, "out_t": 0.0, "nodes": [], "kage": false}

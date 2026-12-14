@@ -227,43 +227,51 @@ void fragment() {
 	float rm2 = rmask + (ew - 0.5) * 0.6;
 	float road = smoothstep(0.36, 0.52, rm2);
 	road *= smoothstep(-0.6, 0.1, wpos.y);   // su altında (deniz seviyesi 0) yol boyanmaz
-	// lekeli toprak: büyük açık/koyu alanlar + küçük koyu benekler (çiğnenmiş toprak), ortası daha açık (yürüme izi)
-	// (yol dokusu 2 m/piksel: tonu ona bağlamak kare kare desen yapıyordu -> yalnız yumuşak dünya gürültüsü)
-	float blot = fbm(wpos.xz * 0.18 + vec2(13.1, 7.7));
-	float blot2 = fbm(wpos.xz * 0.6 + vec2(3.3, 1.9));
-	// anime boyama: açık-koyu alanlar net kenarlı iki basamak (eskisi tek yumuşak geçiş: tonlar birbirine bulanıyordu)
-	vec3 dirt = mix(vec3(0.5, 0.36, 0.23), vec3(0.74, 0.58, 0.39), smoothstep(0.42, 0.47, blot) * 0.55 + smoothstep(0.58, 0.62, blot) * 0.45);
-	dirt = mix(dirt, dirt * vec3(0.78, 0.8, 0.7), smoothstep(0.6, 0.64, blot2) * 0.7);           // zeytin-koyu lekeler (ref)
-	dirt *= mix(0.84, 1.0, smoothstep(0.55, 0.95, rm2));   // kenara doğru koyu, orta açık (yürüme izi)
-	dirt *= 0.94 + n3 * 0.1;
-	dirt = pow(dirt, vec3(2.2));   // tonlar sRGB'de seçildi (lineer verilince soluk bej görünüyordu)
-	if (b == 14 || b == 15) dirt = vec3(0.62, 0.6, 0.56) * (0.88 + n3 * 0.16);
-	if (b == 16) { float dl0 = dot(dirt, vec3(0.299, 0.587, 0.114)); dirt = mix(vec3(dl0), dirt, 0.55) * vec3(0.98, 0.97, 0.92); }   // Kusa: gri-kahve toprak yol (ref ep 431), turuncu değil
-	if (b == 8 || b == 9) dirt = vec3(0.52, 0.47, 0.42) * (0.88 + n3 * 0.18);  // karlı/dağ yolu: ıslak çakıl
-	// toprak dokusu her yerde iki ölçekte (kullanıcı: "aşırı bulanık"; köy içinde hiç ince doku yoktu) + küçük çakıl benekleri
-	float td = texture(tex_dirt, wpos.xz * 0.35).r * 0.6 + texture(tex_dirt, wpos.xz * 0.09 + 0.31).r * 0.4;
-	dirt *= 1.0 + (td - 0.5) * (b != 11 ? 0.9 : 0.75);
-	float peb = vnoise(wpos.xz * 6.0);
-	dirt = mix(dirt, dirt * 1.25, smoothstep(0.82, 0.9, peb) * 0.6);
-	dirt = mix(dirt, dirt * 0.7, smoothstep(0.85, 0.93, vnoise(wpos.xz * 5.0 + 17.0)) * 0.5);
-	// kabartma (kullanıcı: "düz zemin"): yükseklikten normal + oyuk koyu / tümsek açık boyama
-	vec3 dnrm = vec3(0.0);
-	float fw = length(fwidth(wpos.xz));   // dal dışında (türev dallı akışta tanımsız)
+	// türevler dalın dışında (dallı akışta tanımsız); yol olmayan pikselde toprak hesabı yapılmaz (ChatGPT GRAPHICS 4/4 D)
+	vec2 tx_dx = dFdx(wpos.xz);
+	vec2 tx_dy = dFdy(wpos.xz);
+	float fw = length(fwidth(wpos.xz));
 	float fk = 1.0 - smoothstep(0.012, 0.04, fw);
 	float mk = 1.0 - smoothstep(0.04, 0.15, fw);
-	if (road > 0.01 && mk > 0.0) {
-		vec3 hd = dirt_h(wpos.xz, fk, mk);
-		float h0 = hd.x;
-		vec2 dg = hd.yz;
-		float dl = length(dg);
-		if (dl > 0.9) dg *= 0.9 / dl;
-		dnrm = vec3(-dg.x, 0.0, -dg.y) * road;
-		dirt *= 1.0 + clamp(h0 * 3.5, -0.3, 0.25);
-	}
+	vec3 dnrm = vec3(0.0);
 	// kenar: toprağın hemen dışında koyu çim kuşağı (çim öbeklerinin gölgesi, anime boyama gibi)
 	float rim = smoothstep(0.3, 0.42, rm2) * (1.0 - road);
 	base *= 1.0 - rim * 0.28;
-	base = mix(base, dirt, road * 0.95);
+	if (road > 0.0) {
+		// lekeli toprak: büyük açık/koyu alanlar + küçük koyu benekler (çiğnenmiş toprak), ortası daha açık (yürüme izi)
+		// (yol dokusu 2 m/piksel: tonu ona bağlamak kare kare desen yapıyordu -> yalnız yumuşak dünya gürültüsü)
+		float blot = fbm(wpos.xz * 0.18 + vec2(13.1, 7.7));
+		float blot2 = fbm(wpos.xz * 0.6 + vec2(3.3, 1.9));
+		// anime boyama: açık-koyu alanlar net kenarlı iki basamak (eskisi tek yumuşak geçiş: tonlar birbirine bulanıyordu)
+		vec3 dirt = mix(vec3(0.5, 0.36, 0.23), vec3(0.74, 0.58, 0.39), smoothstep(0.42, 0.47, blot) * 0.55 + smoothstep(0.58, 0.62, blot) * 0.45);
+		dirt = mix(dirt, dirt * vec3(0.78, 0.8, 0.7), smoothstep(0.6, 0.64, blot2) * 0.7);           // zeytin-koyu lekeler (ref)
+		dirt *= mix(0.84, 1.0, smoothstep(0.55, 0.95, rm2));   // kenara doğru koyu, orta açık (yürüme izi)
+		dirt *= 0.94 + n3 * 0.1;
+		dirt = pow(dirt, vec3(2.2));   // tonlar sRGB'de seçildi (lineer verilince soluk bej görünüyordu)
+		if (b == 14 || b == 15) dirt = vec3(0.62, 0.6, 0.56) * (0.88 + n3 * 0.16);
+		if (b == 16) { float dl0 = dot(dirt, vec3(0.299, 0.587, 0.114)); dirt = mix(vec3(dl0), dirt, 0.55) * vec3(0.98, 0.97, 0.92); }   // Kusa: gri-kahve toprak yol (ref ep 431), turuncu değil
+		if (b == 8 || b == 9) dirt = vec3(0.52, 0.47, 0.42) * (0.88 + n3 * 0.18);  // karlı/dağ yolu: ıslak çakıl
+		// toprak dokusu her yerde iki ölçekte (kullanıcı: "aşırı bulanık"; köy içinde hiç ince doku yoktu) + küçük çakıl benekleri
+		float td = textureGrad(tex_dirt, wpos.xz * 0.35, tx_dx * 0.35, tx_dy * 0.35).r * 0.6
+			+ textureGrad(tex_dirt, wpos.xz * 0.09 + 0.31, tx_dx * 0.09, tx_dy * 0.09).r * 0.4;
+		dirt *= 1.0 + (td - 0.5) * (b != 11 ? 0.9 : 0.75);
+		if (fk > 0.0) {   // çakıl benekleri yakında; uzakta piksel altı titreşim olmasın
+			float peb = vnoise(wpos.xz * 6.0);
+			dirt = mix(dirt, dirt * 1.25, smoothstep(0.82, 0.9, peb) * 0.6 * fk);
+			dirt = mix(dirt, dirt * 0.7, smoothstep(0.85, 0.93, vnoise(wpos.xz * 5.0 + 17.0)) * 0.5 * fk);
+		}
+		// kabartma (kullanıcı: "düz zemin"): yükseklikten normal + oyuk koyu / tümsek açık boyama
+		if (road > 0.01 && mk > 0.0) {
+			vec3 hd = dirt_h(wpos.xz, fk, mk);
+			float h0 = hd.x;
+			vec2 dg = hd.yz;
+			float dl = length(dg);
+			if (dl > 0.9) dg *= 0.9 / dl;
+			dnrm = vec3(-dg.x, 0.0, -dg.y) * road;
+			dirt *= 1.0 + clamp(h0 * 3.5, -0.3, 0.25);
+		}
+		base = mix(base, dirt, road * 0.95);
+	}
 	// yarlar: katmanlı kaya
 	float rock = smoothstep(0.3, 0.5, slope + (n2 - 0.5) * 0.18);
 	float strata = sin(wpos.y * 0.9 + n1 * 3.0) * 0.5 + 0.5;

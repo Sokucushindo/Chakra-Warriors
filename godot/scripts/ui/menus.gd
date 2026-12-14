@@ -3155,6 +3155,8 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 		if sl == "sac":
 			view = LazyFx.g("Icons").view("hair", 44, Color(pr["look"].get("hair", LazyFx.g("UI").TEXT)).lightened(0.2))
 			item_name = String(CharacterModel.HAIR_STYLES.get(String(pr["look"].get("hair_style", "")), ""))
+			if String(pr["look"].get("hair_style", "")).begins_with("vh:"):
+				item_name = LazyFx.g("Lang").t("VRoid saç")
 		elif sl == "susanoo":
 			view = LazyFx.g("Icons").view("susanoo", 44, Color(0.7, 0.55, 1.0))
 			item_name = "Kademe %d" % Susanoo.cur_tier(pr)
@@ -3471,7 +3473,7 @@ static func _ms_editor_fill(box: VBoxContainer, d: Dictionary) -> void:
 			apply_pv.call())
 		hh.add_child(sl)
 		ctl.add_child(hh)
-	slider.call("Kanat sayısı", "blades", 2, 8, 1)
+	slider.call("Kanat sayısı", "blades", 1.5, 8, 0.5)   # yarım adım: Nokta Halkası'nda tek sayıda nokta (en az 3); öbür desenler yuvarlar
 	slider.call("Kıvrım", "curve", -3.0, 3.0, 0.05)
 	slider.call("Kalınlık", "thick", 0.2, 0.9, 0.01)
 	slider.call("Göz bebeği", "inner", 0.08, 0.4, 0.01)
@@ -3561,9 +3563,18 @@ static func _susanoo_panel(main: Node, v: VBoxContainer, _h) -> void:
 		ninja_menu(main, "wardrobe")
 	var m = float(cfg.get("mastery", 0.0))
 	var nxt = mt + 1
-	var info = "Ustalık: %d sn" % int(m)
+	var info = Lang.t("Ustalık: %d sn") % int(m)
 	if nxt <= 5:
-		info += "   •   Kademe %d için %d sn%s" % [nxt, int(Susanoo.MASTERY_STEPS[nxt]), " (Ebedi Mangekyō)" if nxt >= 4 else ""]
+		info += Lang.t("   •   Kademe %d için %d sn%s") % [nxt, int(Susanoo.MASTERY_STEPS[nxt]), (" " + Lang.t("(Ebedi Mangekyō)")) if nxt >= 4 else ""]
+	# Discord 2026-12-14: "iki gözde Ebedi var ama 3'te kaldı" — tam beden iki gözün de Ebedi (ya da Rinnegan) olmasını ister; hangisi değil, söyle
+	if nxt == 4:
+		var miss := []
+		for sl in [["sag_goz", "sağ göz"], ["sol_goz", "sol göz"]]:
+			var ge = LazyFx.g("Gear").equipped(pr, sl[0])
+			if not int(LazyFx.g("Gear").item(String(ge.get("id", ""))).get("eye", {}).get("kind", 0)) in [5, 6]:
+				miss.append(Lang.t(sl[1]))
+		if not miss.is_empty():
+			info += "\n" + Lang.t("Zırhlı Savaşçı için iki göz de Ebedi Mangekyō olmalı; şu an Ebedi değil: %s") % ", ".join(miss)
 	v.add_child(LazyFx.g("UI").label(info, 14, Color(0.78, 0.7, 1.0)))
 	if nxt <= 5:
 		var pb = LazyFx.g("UI").bar(Color(0.65, 0.5, 1.0), 460, 8)
@@ -3632,12 +3643,70 @@ static func _susanoo_panel(main: Node, v: VBoxContainer, _h) -> void:
 	v.add_child(LazyFx.g("UI").icon_label("info", "Gözler açıkken V basılı tut. Sol tık dev savuruş, sağ tık silah saldırısı.", 13, LazyFx.g("UI").MUTED))
 
 
+static var _hair_detail := false   # berberde "Ayrıntılı Saç" açık mı
+
+
 static func _hair_panel(v: VBoxContainer, look: Dictionary, refresh: Callable) -> void:
 	v.add_child(LazyFx.g("UI").label("Berber ücretsiz", 14, LazyFx.g("UI").MUTED))
-	var keys = CharacterModel.hair_styles_for(String(look.get("gender", "m")))
-	v.add_child(_arrow_row("Saç Stili", keys.map(func(h): return CharacterModel.HAIR_STYLES[h]), maxi(0, keys.find(look.get("hair_style", ""))), func(i):
-		look["hair_style"] = keys[i]
-		refresh.call()))
+	if CharacterModel.VROID_ON and not look.get("no_vr", false):
+		# 2026-12-14 kullanıcı: saç ayarı yeni (VRoid) sisteme göre; eski saç listesi VRoid'de rastgele bir saça eşleniyordu
+		var VF = preload("res://scripts/actors/vroid_face.gd")
+		LazyFx.g("Gear").ensure_vr(look)
+		var cur := String(look.get("hair_style", ""))
+		if not cur.begins_with("vh:") and cur != "kel":   # eski adlı saç: oyunda görünen VRoid saçının aynısı
+			var tmp := look.duplicate()
+			CharacterModel.settle_hair(tmp)
+			cur = String(tmp["hair_style"])
+		var hks: Array = VF.sets("HairSet").keys()
+		hks.sort()
+		var hlabs: Array = []
+		for i in hks.size():
+			hlabs.append("%s %d" % [LazyFx.g("Lang").t("Saç Takımı"), i + 1])
+		hks.push_front("kel")
+		hlabs.push_front(LazyFx.g("Lang").t("Kel"))
+		var hidx = hks.map(func(k): return "kel" if k == "kel" else VF.hair_set(k)).find(cur)
+		if hidx < 0:
+			hidx = 0 if cur == "kel" else -1
+		var labs2 := hlabs.duplicate()
+		if hidx < 0:   # elle birleştirilmiş saç: listede yok
+			labs2.push_front(LazyFx.g("Lang").t("Özel saç"))
+			hks.push_front("")
+			hidx = 0
+		v.add_child(_arrow_row("Saç Takımı", labs2, hidx, func(i):
+			if String(hks[i]) == "":
+				return
+			look["hair_style"] = "kel" if hks[i] == "kel" else VF.hair_set(hks[i])
+			refresh.call()))
+		var db = LazyFx.g("UI").button(LazyFx.g("Lang").t("Ayrıntılı Saç: kapat") if _hair_detail else LazyFx.g("Lang").t("Ayrıntılı Saç (parça parça)"), func():
+			_hair_detail = not _hair_detail
+			refresh.call(), 300)
+		db.custom_minimum_size = Vector2(0, 40)
+		v.add_child(db)
+		if _hair_detail:
+			# yaratıcının "Saç" bölümüyle aynı: ön / arka / yan / bağlı / uçuşan / tepe / tam saç ayrı ayrı
+			var hp: Dictionary = VF.hair_parts_of(cur)
+			for h in VF.HAIR_PICKS:
+				var opts: Array = [""] + VF.cat_parts_hair(String(h[1]))
+				var idx = maxi(0, opts.find(String(hp.get(h[1], ""))))
+				var labs: Array = []
+				for k in opts.size():
+					labs.append(LazyFx.g("Lang").t("Yok") if k == 0 else "%s %d" % [LazyFx.g("Lang").t(h[0]), k])
+				v.add_child(_arrow_row(h[0], labs, idx, func(i):
+					if i == 0:
+						hp.erase(h[1])
+					else:
+						hp[h[1]] = opts[i]
+						if h[1] == "AllHair":   # tam saç ön / arka saçın yerine geçer
+							hp.erase("Front"); hp.erase("Back")
+						elif h[1] in ["Front", "Back"]:
+							hp.erase("AllHair")
+					look["hair_style"] = VF.hair_style_of(hp)
+					refresh.call()))
+	else:
+		var keys = CharacterModel.hair_styles_for(String(look.get("gender", "m")))
+		v.add_child(_arrow_row("Saç Stili", keys.map(func(h): return CharacterModel.HAIR_STYLES[h]), maxi(0, keys.find(look.get("hair_style", ""))), func(i):
+			look["hair_style"] = keys[i]
+			refresh.call()))
 	# yüz boyası (Striker Face Paint): berberde de değiştirilebilir
 	var fpk: Array = CharacterModel.FACE_PAINTS.keys()
 	v.add_child(_arrow_row("Yüz Boyası", fpk.map(func(k): return CharacterModel.FACE_PAINTS[k]), maxi(0, fpk.find(String(look.get("face_paint", "yok")))), func(i):
@@ -4185,11 +4254,24 @@ static func _tab_skills(_main: Node, body: Control) -> void:
 		sdl.text = sdesc.call(String(styles[i]))
 		Hud.msg("Dövüş tarzı: %s" % LazyFx.g("FightingStyles").name_of(String(styles[i])), Color(0.95, 0.85, 0.55))))
 	v.add_child(sdl)
+	# 2026-12-14 kullanıcı: "dövüş tarzı değişmek buga giriyor, hep aynı şeyi yapıyor": seçim doğru kaydediliyor ama çekili silah ya da
+	# açık mod (pelerin, Kapılar, Sennin, Raiton zırhı...) kombonun önüne geçiyordu ve menü bunu söylemiyordu
+	var ovr := ""
+	var mk := String(LazyFx.g("Modes").player_style())
+	if mk != "":
+		ovr = LazyFx.g("Lang").t("Şu an açık modun tarzı geçerli: %s. Mod kapanınca seçtiğin tarza dönersin.") % LazyFx.g("FightingStyles").name_of(mk.substr(6) if LazyFx.g("FightingStyles").STYLES.has(mk.substr(6)) else "")
+	elif bool(pr.get("weapon_drawn", false)) and not LazyFx.g("Gear").weapon(pr).is_empty():
+		ovr = LazyFx.g("Lang").t("Elinde silah çekili: silahın kombosu geçerli. Seçtiğin tarz için silahı kınına koy [%s].") % Keys.name("weapon_draw")
+	if ovr != "":
+		var ol = LazyFx.g("UI").label(ovr, 14, Color(1.0, 0.75, 0.4))
+		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ol.custom_minimum_size = Vector2(1200, 0)
+		v.add_child(ol)
 	var how = {"ninjutsu": "Jutsu attıkça (mühür bozulsa da biraz). Yüksek rütbe teknikler için gerekli; mühür hızı.",
 		"taijutsu": "Yumrukla vurdukça; antrenman kuklası 2 kat.", "kenjutsu": "Silahla vurdukça; antrenman kuklası 2 kat.",
 		"chakra": LazyFx.g("Lang").t("Jutsu attıkça, %s ile meditasyon, duvar/ağaç tırmanma, su üstünde yürüme. Chakra havuzu ve toplama hızı.") % Keys.name("charge"),
 		"dayaniklilik": "Hasar aldıkça, taijutsu tekniği yaptıkça, asılı kütükle (Tsuri Maruta) ve kaya tırmanarak. Can ve stamina.",
-		"hiz": LazyFx.g("Lang").t("Ninja koşusunda (%s) koştukça. Hareket hızı.") % Keys.name("dash"),
+		"hiz": LazyFx.g("Lang").t("Ninja koşusunda (%s) koştukça, kaçış / atılma / süper zıplamayla ve ağırlıkla yürüyünce. Hareket hızı.") % Keys.name("dash"),
 		"genjutsu": "Genjutsu yaptıkça. Genjutsu gücü + sana atılan genjutsunun etkisi azalır.", "fuinjutsu": "Mühürleme teknikleri yaptıkça. Fūinjutsu gücü.", "iryo": "Tıbbi teknikler yaptıkça (Shōsen...). İyileştirme gücü.",
 		"senjutsu": "Senjutsu teknikleri yaptıkça. Senjutsu gücü + Sage Modu güçlenir.", "kuchiyose": "Çağırma teknikleri yaptıkça. Çağrının canı ve hasarı artar.", "shurikenjutsu": "Kunai, shuriken, senbon ve shurikenjutsu teknikleri attıkça. Atış hasarı artar, alet ve teknik bekleme süresi kısalır.", "gizlilik": "Fark edilmeden sızdıkça, şüpheden sıyrıldıkça, sorgudan kurtuldukça, sessiz suikastla. Lay Low hızlanır, sessizleşir, chakra izin küçülür; sorguda inandırıcı olursun."}
 	# 12 dal: iki sütun + kaydırma (tek sütunda alttakiler ekranın dışına taşıyordu)

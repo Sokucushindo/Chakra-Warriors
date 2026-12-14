@@ -338,6 +338,10 @@ static func roll(arch: String, village := "") -> Dictionary:
 	if CIV_WEAR.has(arch):
 		var opts: Array = CIV_WEAR[arch]
 		var csid: String = String(opts[randi() % opts.size()])
+		if arch == "genin":
+			var grng := RandomNumberGenerator.new()
+			grng.randomize()
+			csid = genin_wear(village, (String(L["gender"]) == "f") if L.has("gender") else null, grng)
 		# köyün kendi sivil kıyafetleri (core/village_wear, köy temasında 10 set): sokak halkının çoğu bunları giyer; kendi renkleriyle kalır
 		var vw: Dictionary = load("res://scripts/core/village_wear.gd").VILLAGE
 		var own := false
@@ -452,10 +456,45 @@ static func modernize(L: Dictionary) -> void:
 const CIV_WEAR := {
 	"civ": ["set_heimin_m", "set_heimin_m", "set_heimin_f", "set_heimin_f", "set_shonin", "set_hyakusho", "set_rodosha"],
 	"farmer": ["set_hyakusho"], "worker": ["set_rodosha"], "merchant": ["set_shonin"], "noble": ["set_kizoku"],
-	"elder": ["set_rojin"], "kid": ["set_kodomo"], "student": ["set_kodomo"], "genin": ["set_genin", "set_shinobi", "set_kodomo"],
+	"elder": ["set_rojin"], "kid": ["set_kodomo"], "student": ["set_kodomo"], "genin": ["set_genin"],
 	"traveler": ["set_tabibito", "set_awa", "set_heimin_m"], "monk": ["set_soryo"], "medic": ["set_iryonin"], "samurai": ["set_samurai"],
 	"bandit": ["set_ronin"], "guard": ["set_samurai"],
 }
+## Genin kıyafeti (2026-12-14 oyuncu: "geninler hep aynı tulumları giyiyor, keşişe benziyor"): yalnız ninja setleri, ağırlıklı;
+## köyünün kendi ninja giysisi olan küçük köylerde o öne çıkar. Klan seti ayrıca (type_set). Çocuk kosodesi çıkarıldı (keşiş gibi duruyordu).
+const GENIN_WEAR := [["set_genin", 3.0], ["set_shinobi", 3.0], ["set_kurenai_kenpo", 2.0], ["set_kage_no", 2.0], ["set_kenpo", 1.5],
+	["set_tabibito", 1.5], ["set_iryonin", 1.0], ["set_taka_kunoichi", 1.5], ["set_yuki_tabi", 0.6], ["set_goken", 0.5]]
+const GENIN_VILLAGE := {"suna": "set_suna", "oto": "set_oto", "taki": "set_taki"}
+
+
+## female: null = bilinmiyor (cinsiyete özel setler atlanır)
+static func genin_wear(village: String, female, rng: RandomNumberGenerator) -> String:
+	var pool: Array = []
+	var tot := 0.0
+	var add := func(sid: String, w: float):
+		var it: Dictionary = Gear.item(sid)
+		if it.is_empty() or (it.get("parts", []) as Array).is_empty():
+			return
+		var sx = String(it.get("sex", ""))
+		if sx != "" and (female == null or sx != ("f" if female else "m")):
+			return
+		pool.append([sid, w])
+	for e in GENIN_WEAR:
+		add.call(String(e[0]), float(e[1]))
+	if GENIN_VILLAGE.has(village):
+		add.call(String(GENIN_VILLAGE[village]), 6.0)
+	for e in pool:
+		tot += float(e[1])
+	if pool.is_empty():
+		return "set_genin"
+	var r := rng.randf() * tot
+	for e in pool:
+		r -= float(e[1])
+		if r <= 0.0:
+			return String(e[0])
+	return String(pool[-1][0])
+
+
 const CIV_DYE := {
 	"civ": SOFT + KIMONO + EARTH, "farmer": EARTH, "worker": [Color(0.18, 0.23, 0.36), Color(0.3, 0.3, 0.33), Color(0.4, 0.3, 0.22)],
 	"merchant": EARTH + KIMONO, "noble": [Color(0.29, 0.16, 0.35), Color(0.55, 0.12, 0.15), Color(0.2, 0.25, 0.5), Color(0.85, 0.82, 0.75)],

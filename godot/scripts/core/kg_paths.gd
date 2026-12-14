@@ -66,11 +66,11 @@ const SOY := {
 	"ranton": {"name": "Ranton Soyu", "nature": "ranton", "level": 1, "villages": ["kumo"], "desc": "Kumo'da Darui gibi klan adı olmayan bir soy: su ve şimşeği tek chakrada taşır."},
 	"yoton": {"name": "Yōton Soyu", "nature": "yoton", "level": 1, "villages": ["iwa"], "desc": "Iwa'da Kurotsuchi gibi ateş ve toprağı eriten kan."},
 	"bakuton": {"name": "Bakuton Soyu", "nature": "bakuton", "level": 1, "villages": ["iwa"], "desc": "Iwa Patlama Birliği'nin kanı (Gari gibi): chakra dokunduğu yerde patlar."},
-	"shakuton": {"name": "Shakuton Soyu", "nature": "shakuton", "level": 1, "villages": ["suna"], "desc": "Suna'da Pakura gibi nadir bir kan: ateş ve rüzgâr kavurucu kürelere döner."},
+	"shakuton": {"name": "Shakuton Soyu", "nature": "shakuton", "level": 1, "villages": ["suna", "kusa"], "desc": "Suna'da Pakura gibi nadir bir kan: ateş ve rüzgâr kavurucu kürelere döner."},
 	"koton": {"name": "Kōton Soyu", "nature": "koton", "level": 1, "chance": 0.04, "villages": ["iwa"], "desc": "Ishigakure'li Metoro Konjiki gibi nadir bir kan: toprak ve şimşek chakrası çeliğe döner."},
 	"taiton": {"name": "Taiton Soyu", "nature": "taiton", "level": 1, "chance": 0.03, "villages": ["kiri"], "desc": "Su Ülkesi adalarında Nowaki gibi nadir doğan kan: rüzgârı tayfuna çevirir. Çocukken köyünü yıkan fırtınanın suçu ona yüklendi."},
 	"meiton": {"name": "Meiton Soyu", "nature": "meiton", "level": 1, "chance": 0.01, "villages": ["konoha", "suna", "kiri", "kumo", "iwa"], "desc": "Adı bilinmeyen nadir bir kan (Hiruko onu Kimera tekniğiyle çaldı): elindeki işaretten rakibin chakrasını emer ve geri salar."},
-	"jinton_swift": {"name": "Hız Soyu", "nature": "jinton_swift", "level": 1, "chance": 0.01, "villages": ["konoha", "suna", "kiri", "kumo", "iwa"], "desc": "Adı bilinmeyen nadir bir kan (Hiruko onu da Kimera ile aldı): rüzgâr ve şimşek bedeni bir bulanıklık hızına taşır."},
+	"jinton_swift": {"name": "Hız Soyu", "nature": "jinton_swift", "level": 1, "chance": 0.01, "villages": ["konoha", "suna", "kiri", "kumo", "iwa", "kusa"], "desc": "Adı bilinmeyen nadir bir kan (Hiruko onu da Kimera ile aldı): rüzgâr ve şimşek bedeni bir bulanıklık hızına taşır."},
 	"deiton": {"name": "Deiton Soyu", "nature": "deiton", "level": 1, "chance": 0.02, "villages": ["iwa", "kiri"], "desc": "Ameyuki gibi pek bilinmeyen bir kan: su ve toprak tek chakrada çamura döner; bu çamur sertleşip kile dönüşür. Kirli diye dışlanır."},
 	"shoton": {"name": "Shōton Soyu", "nature": "shoton", "level": 1, "villages": ["konoha", "suna", "kiri", "kumo", "iwa"], "desc": "Guren gibi nadir doğan kristal kanı: chakra kristale dönüşür."},
 }
@@ -179,16 +179,19 @@ static func interact_site(it: Dictionary) -> void:
 		elif Gear.eff_rank(p) < 2:
 			need = "Kayıtlara bakılırsa denekler en az Chūnin seviyesindeymiş. Bedenin henüz dayanamaz."
 	if need == "" and int(p.get("level", 1)) < int(s["level"]):
-		need = "Henüz hazır değilsin (Güç %d gerekli)." % int(s["level"])
+		need = LazyFx.g("Lang").t("Henüz hazır değilsin (Güç %d gerekli).") % int(s["level"])
 	var intro = {"lab": "Paslı demir kapının ardında kırık cam tüpler ve kurumuş kökler var. Duvardaki kayıt: \"Denek 60/60... yalnız biri hayatta. Hücreler yabancı bedeni reddediyor.\"
 
 Nakil Mokuton'u açar ama bedenin hücrelerle savaşır: Mokuton teknikleri %30 fazla chakra yer, Hashirama seviyesi teknikler (Mokujin, Mokuryū, Shin Sūsenju...) hiç açılmaz.",
 		"dust": "Kayalara oyulmuş kulübede yaşlı bir Iwa ustası seni süzüyor: \"Üç doğayı tek küpte birleştiren, her şeyi toza çevirir. Bu sırrı ustam bana, ben de yalnız bir çırağa veririm.\""}.get(kind, "")
+	# 2026-12-14 Discord: "Root lab intro is in Turkish": parçalar birleştirilmeden önce çevrilir (birleşik metin çeviride eşleşmiyordu)
+	intro = LazyFx.g("Lang").t(intro)
+	need = LazyFx.g("Lang").t(need) if need != "" else ""
 	if need != "":
 		Hud.dialog(s["title"], intro + "\n\n" + need, [])
 		return
 	if not Missions.active().is_empty():
-		Hud.dialog(s["title"], intro + "\n\nÖnce elindeki görevi bitir.", [])
+		Hud.dialog(s["title"], intro + "\n\n" + LazyFx.g("Lang").t("Önce elindeki görevi bitir."), [])
 		return
 	Hud.dialog(s["title"], intro, [{"label": "Sınavı kabul et", "cb": func(): Missions.accept(site_quest(kind, at))}])
 
@@ -210,7 +213,7 @@ static func _moon_site(it: Dictionary, s: Dictionary) -> void:
 	if not both:
 		need = "Mühürleri yalnızca iki gözünde de tam ustalaşmış (3/3) Byakugan olan görebilir."
 	elif int(p.get("level", 1)) < int(s["level"]):
-		need = "Henüz hazır değilsin (Güç %d gerekli)." % int(s["level"])
+		need = LazyFx.g("Lang").t("Henüz hazır değilsin (Güç %d gerekli).") % int(s["level"])
 	else:
 		var tod = float(Game.world.env.time_of_day) if Game.world and Game.world.get("env") else 0.5
 		if not (tod < 0.2 or tod > 0.8):

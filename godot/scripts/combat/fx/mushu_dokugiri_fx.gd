@@ -104,7 +104,9 @@ static func burst(who: Node3D, pos: Vector3) -> void:
 	var fl = Game.jutsu_floor_at(pos).y
 	var c = Vector3(pos.x, fl + 0.4 if pos.y - fl < 3.0 else pos.y, pos.z)
 	var s = {"t": 0.0, "acc": 0.0, "mi": null}
+	var wid = who.get_instance_id() if is_instance_valid(who) else 0   # atan silinince yakalanmış düğüm her karede hata basıyordu
 	var fn = func(dt: float) -> bool:
+		var wo = instance_from_id(wid) if wid != 0 and is_instance_id_valid(wid) else null
 		s["t"] += dt
 		var t: float = s["t"]
 		(s["mi"] as GeometryInstance3D).set_instance_shader_parameter("fade_k", 1.0 - smoothstep(LIFE - 1.5, LIFE, t))
@@ -112,12 +114,12 @@ static func burst(who: Node3D, pos: Vector3) -> void:
 		var inside = false
 		if float(s["acc"]) >= 0.3:
 			s["acc"] = 0.0
-			if is_instance_valid(who):
+			if is_instance_valid(wo):
 				for f in Kit.fighters():
-					if Combat.hostile(who, f) and not f.is_dead() and f.global_position.distance_to(c) < R:
+					if Combat.hostile(wo, f) and not f.is_dead() and f.global_position.distance_to(c) < R:
 						_numb(f)
 		var pl = Game.player
-		if pl != null and is_instance_valid(pl) and is_instance_valid(who) and Combat.hostile(who, pl) and pl.global_position.distance_to(c) < R and t < LIFE - 0.6:
+		if pl != null and is_instance_valid(pl) and is_instance_valid(wo) and Combat.hostile(wo, pl) and pl.global_position.distance_to(c) < R and t < LIFE - 0.6:
 			inside = true
 		_veil_tick(dt, inside)
 		return t >= LIFE

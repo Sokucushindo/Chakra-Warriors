@@ -11243,6 +11243,20 @@ const DANGLE_RANGE := 24.0
 const DANGLE_BUDGET := 4   # kare başına 4 m dışı sallanma adımı (bkz. _dangle_process)
 static var _dg_frame := -1
 static var _dg_used := 0
+var _dg_asleep := false
+var _dg_sleep_n := -1
+
+
+## Kare başına uzak sallanma bütçesi. Kilit YOK: iş parçacığı gruplarında kilit çekişmesi taban süreç süresini 38 -> 115 ms yaptı;
+## kilitsiz yarışta en kötü ihtimalle bir karede bütçe birkaç model aşılır (zararsız)
+static func _dg_take_slot(fr: int) -> bool:
+	if _dg_frame != fr:
+		_dg_frame = fr
+		_dg_used = 0
+	var ok := _dg_used < DANGLE_BUDGET
+	if ok:
+		_dg_used += 1
+	return ok
 
 # ---- uzun VRoid saçının sallanma paketi arka planda (köylü / düşman)
 static var _vh_job := -1
@@ -11493,10 +11507,22 @@ func _dangle_process(dt: float) -> void:
 	var cam = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var d2 = cam.global_position.distance_squared_to(global_position) if cam != null else 0.0
 	if d2 > DANGLE_RANGE * DANGLE_RANGE or not is_visible_in_tree():
+		# uzak / gizli: bir kez sıfırlanır (eskiden her karede her parça sıfırlanıyordu)
+		if not _dg_asleep or _dg_sleep_n != _dangles.size():
+			for d in _dangles:
+				if is_instance_valid(d):
+					d.reset()
+			_dg_sleep_n = _dangles.size()
+			_dg_asleep = true
+		_dangle_acc = 0.0
+		return
+	if _dg_asleep:   # uyanınca taze duruştan başlar
 		for d in _dangles:
 			if is_instance_valid(d):
 				d.reset()
-		return
+		_dg_asleep = false
+		_dg_sleep_n = -1
+		_dangle_acc = 0.0
 	# uzaktakiler seyrek güncellenir (birikmiş süreyle)
 	_dangle_acc += dt
 	_dangle_fr += 1
@@ -11504,15 +11530,9 @@ func _dangle_process(dt: float) -> void:
 	if _dangle_fr % every != 0:
 		return
 	# kalabalıkta (baskın, 20 kişilik savaş) kare başına uzak karakter bütçesi: 4 m içi her zaman, gerisi sırayla (süre birikir, kaybolmaz)
-	if every > 1:
-		var fr := Engine.get_process_frames()
-		if fr != _dg_frame:
-			_dg_frame = fr
-			_dg_used = 0
-		if _dg_used >= DANGLE_BUDGET:
-			_dangle_fr -= 1   # bir sonraki karede yeniden dene
-			return
-		_dg_used += 1
+	if every > 1 and not _dg_take_slot(Engine.get_process_frames()):
+		_dangle_fr -= 1   # bir sonraki karede yeniden dene
+		return
 	dt = minf(_dangle_acc, 0.05)
 	_dangle_acc = 0.0
 	if _dcol_bones.is_empty() or _dcol_n != skel.get_child_count():   # giysi / sırt eşyası sonradan eklendiyse (kademeli kurulum) yeniden

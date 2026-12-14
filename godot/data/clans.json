@@ -129,7 +129,7 @@
  },
  "senju": {
   "name": "Senju",
-  "desc": "Güçlü yaşam gücü: yaraları hızla kapanır, chakrası büyüktür. Mokuton yalnız Doton ve Suiton birlikte varsa uyanır — nadir kan.",
+  "desc": "Dev chakra havuzu ve kusursuz chakra kontrolü: chakrası iki kat hızlı dolar; Senju hücresi yaraları da çabuk kapatır. Mokuton yalnız Doton ve Suiton birlikte varsa uyanır — nadir kan.",
   "kg": "Extraordinary chakra/life force; very rare Wood Release (Mokuton) kekkei genkai;",
   "eye": [
    0.3,
@@ -141,8 +141,8 @@
   ],
   "kg_level": 15,
   "bonus": {
-   "hp": 40,
-   "chakra": 20
+   "hp": 20,
+   "chakra": 60
   },
   "villages": [
    "konoha"
@@ -150,7 +150,7 @@
  },
  "uzumaki": {
   "name": "Uzumaki",
-  "desc": "Muazzam chakra ve yaşam gücü: chakrası çok hızlı dolar. Fūinjutsu ustası; Kongō Fūsa mühür zincirleri ve mühür teknikleri.",
+  "desc": "Olağanüstü yaşam gücü: canı yüksektir, yaraları üç kat hızlı kapanır, chakrası da hızlı dolar. Fūinjutsu ustası; Kongō Fūsa mühür zincirleri ve mühür teknikleri.",
   "kg": "Exceptional life force and chakra; master sealing techniques (fuinjutsu); rare A",
   "eye": [
    0.25,
@@ -158,8 +158,8 @@
    0.85
   ],
   "bonus": {
-   "hp": 20,
-   "chakra": 60
+   "hp": 60,
+   "chakra": 20
   },
   "villages": [
    "konoha"
@@ -723,6 +723,23 @@
   },
   "villages": [
    "kusa"
+  ]
+ },
+ "suien": {
+  "name": "Suien",
+  "desc": "Takigakure'nin kutsal yeşil suyunu yöneten soy (水淵一族). Şelalenin dibindeki ağacın verdiği Kahraman Suyu'nun bekçileri: suyu bükerek saldırır, korur ve chakrayı arındırır. Denge, kontrol ve destek ustaları. Suiton yatkın.",
+  "kg": "Seisui (Kutsal Su)",
+  "eye": [
+   0.12,
+   0.42,
+   0.34
+  ],
+  "bonus": {
+   "chakra": 40,
+   "jutsu": 0.03
+  },
+  "villages": [
+   "taki"
   ]
  }
 }

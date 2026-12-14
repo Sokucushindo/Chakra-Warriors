@@ -264,6 +264,17 @@ const PANIM := {
 	"katon_karyudan": {"base": "summon", "pre": 0.45, "post": 0.9, "wind": {"R": [Vector3(-0.2, -0.4, 0.9), Vector3(0.5, 0.75, 0.4), Vector3(0.2, 0.95, 0.2)], "L": [Vector3(0.2, -0.4, 0.9), Vector3(-0.5, 0.75, 0.4), Vector3(-0.2, 0.95, 0.2)], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "fL": [0.0, 0.0, 1.5, 1.5, 0.9]}, "rel": {"R": [Vector3(-0.2, 0.8, 0.55), Vector3(-0.1, 0.85, 0.5), Vector3(0.0, 0.9, 0.4)], "L": [Vector3(0.9, 0.4, 0.15), Vector3(0.9, 0.35, 0.2), Vector3(0.9, 0.3, 0.2)], "fR": [0.6, 0.6, 0.6, 0.6, 0.4], "fL": [0, 0, 0, 0, 0], "spine": -10.0, "neck": -15.0}},
 	"kusakage_happasho": {"base": "rush", "pre": 0.12, "post": 0.4},
 	"tenro_kaken": {"base": "power", "pre": 0.45, "post": 0.4},
+	"suien_ryuso": {"base": "charge", "pre": 0.1, "post": 0.3},
+	"suien_mikazuki_suijin": {"base": "throw", "pre": 0.2, "post": 0.3},
+	"suien_suihonryu": {"base": "two_palm", "pre": 0.35, "post": 0.4},
+	"suien_kiyome_no_ike": {"base": "seal", "pre": 0.3, "post": 0.3},
+	"suien_midori_uzu": {"base": "sense", "pre": 0.35, "post": 0.4},
+	"suien_wakimizu_hashira": {"base": "ground", "pre": 0.35, "post": 0.4},
+	"suien_shugo_izumi": {"base": "seal", "pre": 0.2, "post": 0.3},
+	"suien_ryokuu": {"base": "sky", "pre": 0.4, "post": 0.5},
+	"suien_chakra_junkan": {"base": "power", "pre": 0.3, "post": 0.4},
+	"suien_eiyu_no_hana": {"base": "seal", "pre": 0.5, "post": 0.6},
+	"seisui_ryujin_no_taki": {"base": "seal", "pre": 0.6, "post": 0.8},
 	"katon_goka_tenro": {"base": "palm", "pre": 0.5, "post": 0.7},
 	"kuchiyose_sototo_kaenken": {"base": "summon", "pre": 0.5, "post": 0.6},
 	"tenro_kai": {"base": "seal", "pre": 0.4, "post": 0.4},
@@ -18672,6 +18683,42 @@ func p_kusakage_happasho(c: Node3D, t: Node3D) -> void:
 
 
 ## Tenrō Kaken: sağ elde alev kılıcı (süreli)
+# ------------------------------------------------------------------ Suien klanı (Takigakure, kutsal yeşil su): SuienFX
+func p_suien_ryuso(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").ryuso(self, c, t)
+
+func p_suien_mikazuki_suijin(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").mikazuki_suijin(self, c, t)
+
+func p_suien_suihonryu(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").suihonryu(self, c, t)
+
+func p_suien_kiyome_no_ike(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").kiyome_no_ike(self, c, t)
+
+func p_suien_midori_uzu(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").midori_uzu(self, c, t)
+
+func p_suien_wakimizu_hashira(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").wakimizu_hashira(self, c, t)
+
+func p_suien_shugo_izumi(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").shugo_izumi(self, c, t)
+
+func p_suien_ryokuu(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").ryokuu(self, c, t)
+
+func p_suien_chakra_junkan(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").chakra_junkan(self, c, t)
+
+func p_seisui_ryujin_no_taki(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").seisui_ryujin(self, c, t)
+
+
+func p_suien_eiyu_no_hana(c: Node3D, t: Node3D) -> void:
+	LazyFx.g("SuienFX").eiyu_no_hana(self, c, t)
+
+
 func p_tenro_kaken(c: Node3D, t: Node3D) -> void:
 	LazyFx.g("TenroClanFX").tenro_kaken(self, c, t)
 

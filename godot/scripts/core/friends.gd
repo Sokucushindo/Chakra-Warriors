@@ -1613,7 +1613,8 @@ func _visit(dt: float) -> void:
 		var v = Game.village(Progress.home())
 		if v.is_empty() or Game.to_map(Game.player.global_position).distance_to(Vector2(v["x"], v["y"])) > float(v["r"]):
 			return
-	var cands = all().keys().filter(func(k): return not all()[k].get("party", false) and available(all()[k]))
+	var trio := _orphan_trio()
+	var cands = all().keys().filter(func(k): return not all()[k].get("party", false) and available(all()[k]) and not String(all()[k].get("wid", "")) in trio)
 	if cands.is_empty():
 		return
 	var id = String(cands.pick_random())
@@ -1623,6 +1624,15 @@ func _visit(dt: float) -> void:
 	visit_t = 0.0
 	var b = int(f["bond"])
 	Hud.msg(("%s seni gördü, yanına geliyor." if b >= 0 else "%s sana doğru geliyor... pek dostça görünmüyor.") % f["name"], level_color(b))
+
+
+## Amegakure'nin üç yetimi birlikte gezer (WorldAkatsuki yürütür): tanıdık olsalar da ziyaretçi olarak tek başına gelmezler
+## (2026-12-14 Discord: arkadaş olunca Rinnegan'lı çocuk ötekilerle gezmeyi bırakıyordu)
+static func _orphan_trio() -> Array:
+	var o = pr().get("orphans", {})
+	if not o is Dictionary or pr().get("orphan_start", false):
+		return []
+	return [String(pr().get("aka_heir", "")), String(o.get("lead", "")), String(o.get("girl", ""))].filter(func(x): return x != "")
 
 
 var _prep_looks := {}   # id -> sahneye girmeden hazırlanan görünüş
@@ -1673,6 +1683,10 @@ func _spawn_npc(id: String, at: Vector3, walk: bool) -> Villager:
 	vg.display_override = String(f["name"])
 	vg.set_meta("friend_id", id)
 	get_parent().add_child(vg)
+	var ek0: Array = f.get("eye", [0, 0])
+	if String(f.get("clan", "")) == "" and int(ek0[0]) > 0 and not f.has("eye_sides") and vg.get("model") and vg.model:
+		# klansız ama gözü olan dünya kişisi (Rinnegan'lı yetim...): düz köylü olarak doğup gözsüz görünüyordu (2026-12-14 Discord)
+		vg.model.set_dojutsu_eyes(int(ek0[0]), int(ek0[1]), int(ek0[0]), int(ek0[1]), false)
 	if f.has("eye_sides") and vg.get("model") and vg.model:   # nakille göz başına dōjutsu (tek göz — Kakashi): gündelik hayatta Mangekyō kapalı
 		var sd: Array = f["eye_sides"]
 		var vv = []
@@ -1714,6 +1728,19 @@ static func where(id: String) -> Vector3:
 
 
 static func show_on_map(id: String) -> void:
+	# 2026-12-14 Discord (hauw): kaçakken annemi haritada gösterdim, "vardın" dedi ama kimse yok — köyde kalan yakınlar dışarıda
+	# doğmaz (kaçağı görmezden gelirler); aileni ancak gece evinde gizlice görürsün: evin kapısı işaretlenir
+	var f0: Dictionary = all().get(id, {})
+	if Orgs.is_rogue() and not f0.is_empty() and String(f0.get("status", "")) == "" and not is_rogue(f0):
+		if LazyFx.g("KinDrama").is_family(id) and HomeLife.door_pos() != Vector3.INF:
+			var hd: Vector3 = HomeLife.door_pos()
+			Game.profile["waypoint"] = [hd.x, hd.y, hd.z, LazyFx.g("Lang").t("Evin (gece gizlice)")]
+			Game.profile["track"] = "waypoint"
+			Game.profile.erase("find_friend")
+			Hud.msg(LazyFx.g("Lang").t("Kaçaksın: %s seni köyde açıkta görmez. Ailenle ancak gece evinde, gizlice buluşabilirsin; evin işaretlendi.") % String(f0["name"]), Color(0.95, 0.8, 0.5), 7.0)
+		else:
+			Hud.msg(LazyFx.g("Lang").t("Kaçaksın: %s köyde kaldı ve artık seninle görüşmüyor.") % String(f0["name"]), Color(1, 0.7, 0.5), 6.0)
+		return
 	var p = where(id)
 	if p == Vector3.INF:
 		var ff: Dictionary = all().get(id, {})
@@ -2379,7 +2406,7 @@ static func begin_activity(id: String, kind: String) -> void:
 func _dest_for(kind: String) -> Dictionary:
 	var pp = Game.player.global_position
 	var best = {}
-	var bd = 900.0
+	var bd = 2500.0   # 2026-12-14: Konoha antrenman alanı lokantalara ~1150 m: 900 m sınırında "yakında yer yok" çıkıyordu
 	match kind:
 		"meal", "date":
 			for it in Interact.items:
@@ -2554,8 +2581,10 @@ func _act_arrive() -> void:
 				Progress.add_ryo(-150)
 				add_bond(id, 5)
 			elif not date:
-				Progress.add_ryo(-150)
+				if not act.get("free", false):   # yemeğe çağıran dost ısmarlar (MealInvite)
+					Progress.add_ryo(-150)
 				add_bond(id, 4)
+				Aging.feed(0.03)
 			else:
 				f["love"] = mini(100, int(f.get("love", 0)) + 8)
 				add_bond(id, 3, true)
@@ -3235,6 +3264,7 @@ func _process(dt: float) -> void:
 		Wedding.tick(dt)
 		LazyFx.g("SchoolVisit").tick()
 		_world_tick(dt)
+		LazyFx.g("MealInvite").tick(dt)   # acıkınca kardeş / yakın dost yemeğe çağırır
 		if not Missions.quiet():
 			life_t -= dt
 			_circle_tick(dt)

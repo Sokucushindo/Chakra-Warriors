@@ -2098,6 +2098,18 @@ static func look_hidden(p: Dictionary, slot: String) -> bool:
 	return slot in HIDE_SLOTS and bool((p.get("hide_look", {}) as Dictionary).get(slot, false))
 
 
+## Oyuncunun VRoid yüz ayarı kayda kalıcı yazılır (2026-12-14 kullanıcı: "saçı değişirsen yüz de değişiyor"): VRoid'den önce
+## yaratılan karakterde yüz her model kurulumunda yeniden türetiliyordu, yüz kimliği kayıtta yoksa her seferinde rastgeleydi.
+## Bugüne kadar görünen yüzle aynı tohum (CharacterModel._vr_seed) kullanılır.
+static func ensure_vr(L: Dictionary) -> void:
+	if not CharacterModel.VROID_ON or L.get("no_vr", false) or L.get("vr") is Dictionary:
+		return
+	if int(L.get("face_id", -1)) < 0:
+		L["face_id"] = absi(hash(str(L.get("face")) + str(L.get("name", "")))) % 64
+	var sd := "%s|%s|%s|%s" % [L.get("age_seed", ""), L.get("face_id", ""), L.get("name", ""), L.get("gender", "m")]
+	L["vr"] = load("res://scripts/actors/vroid_face.gd").random_vr(sd, String(L.get("gender", "m")))
+
+
 static func apply_look(p: Dictionary) -> void:
 	for g0 in p.get("gear", []):   # oyundan kaldırılan Dev Shuriken: eldeki kopyalar Kyodai Shuriken'e döner
 		if String(g0.get("id", "")) == "el_shuriken":
@@ -2107,6 +2119,7 @@ static func apply_look(p: Dictionary) -> void:
 		elif String(g0.get("id", "")) == "ikiz_hancer":   # oyundan kaldırıldı: tantoya döner
 			g0["id"] = "tanto"
 	var L: Dictionary = p["look"]
+	ensure_vr(L)
 	# Kage seti giyiliyse şapka o köyün renginde/kanjisinde (Kazekage seti -> yeşil şapka, rüzgâr)
 	L["kage_vid"] = {"set_hokage": "konoha", "set_kazekage": "suna", "set_mizukage": "kiri", "set_raikage": "kumo", "set_tsuchikage": "iwa"}.get(String(equipped(p, "set").get("id", "")), null)
 	for k in ["band", "vest", "mask", "weapon_r", "weapon_l", "head_style", "face_style", "outer_style", "back_item", "guards", "eye_r", "eye_l", "hood", "crest", "leg_warmers", "neck_warmer", "anbu_arm", "anbu_band", "anbu_leg", "anbu_tasset"]:

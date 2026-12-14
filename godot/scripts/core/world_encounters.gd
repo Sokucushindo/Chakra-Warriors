@@ -706,7 +706,7 @@ func _start_rumor(c: Vector3) -> void:
 Bir de şunu duydum: %s" % news.back()) if not news.is_empty() else ""
 		Hud.dialog(n.display, "Gördüm! Dev bir yaratık... kuyrukları vardı! %s tarafında, gökyüzü bile karardı. Oraya gitme, delilik bu!%s" % [Game.region_name(at), extra], [
 			{"label": "Yerini haritada işaretle", "cb": func():
-				Game.profile["waypoint"] = [at.x, at.y, at.z, String(L["name"]).split(" — ")[0]]
+				Game.profile["waypoint"] = [at.x, at.y, at.z, String(L["name"]).split(" — ")[0], "beast:" + String(L["id"])]
 				Game.profile["track"] = "waypoint"
 				Hud.msg("İşaretlendi: %s" % String(L["name"]).split(" — ")[0], Color(1, 0.7, 0.4))
 				finish(10.0)},

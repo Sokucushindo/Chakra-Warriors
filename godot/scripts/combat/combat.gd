@@ -144,12 +144,14 @@ func punch_fist(model, style_id: String, armed: bool, dur: float) -> void:
 	ov.set_meta("fist_tok", tok)
 	ov.fist["Right"] = 1.0
 	ov.fist["Left"] = 1.0
+	var wov = weakref(ov)   # model silinince yakalanmış düğüm hata basıyordu
 	get_tree().create_timer(maxf(0.2, dur)).timeout.connect(func():
-		if is_instance_valid(ov) and int(ov.get_meta("fist_tok", -1)) == tok:
-			if float(ov.fist.get("Right", 0.0)) == 1.0:
-				ov.fist.erase("Right")
-			if float(ov.fist.get("Left", 0.0)) == 1.0:
-				ov.fist.erase("Left"))
+		var ox = wov.get_ref()
+		if ox != null and is_instance_valid(ox) and int(ox.get_meta("fist_tok", -1)) == tok:
+			if float(ox.fist.get("Right", 0.0)) == 1.0:
+				ox.fist.erase("Right")
+			if float(ox.fist.get("Left", 0.0)) == 1.0:
+				ox.fist.erase("Left"))
 
 
 ## Güç farkı (kanon: güçlü ninja zayıfın bağını / yavaşlatmasını kırar). Tekniği yapan hedeften zayıfsa süre güç oranı kadar
@@ -382,6 +384,8 @@ func touching(attacker: Node3D, pt: Vector3, r: float) -> bool:
 	var hq := hurt_query(pt, r)
 	for f in get_tree().get_nodes_in_group("fighters"):
 		if f == attacker or not is_instance_valid(f):
+			continue
+		if f.has_meta("_hurt") and not hq.has(f):   # fizik sorgusu dışarıda bıraktı (body_hit de aynı kararı verir): erken ele
 			continue
 		var fr0 = f.get("radius")
 		if fr0 != null and not f.has_method("hit_test"):
@@ -1070,6 +1074,12 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 	if String(info.get("element", "")) == "fuuton" and get_tree().has_group("kemuri_bulut"):
 		load("res://scripts/combat/fx/kemuridama_fx.gd").wind(center, radius)   # rüzgâr dumanı dağıtır
 	for f in get_tree().get_nodes_in_group("fighters"):
+		if not is_instance_valid(f):
+			continue
+		# Mevcut fizik hurtbox sorgusu kesin olarak dışarıda bıraktıysa
+		# pahalı takım/düşmanlık ve dar faz sorgusuna girme.
+		if f.has_meta("_hurt") and not hq.has(f):
+			continue
 		# önce ucuz uzaklık elemesi: gövdesi (yarıçap + boy) alana erişemeyecek kadar uzaktakiler için düşmanlık sorgusu yok
 		var fr0 = f.get("radius")
 		if fr0 != null and not f.has_method("hit_test"):
@@ -1077,10 +1087,6 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 			var fp0: Vector3 = f.global_position
 			if absf(fp0.x - center.x) > reach0 or absf(fp0.z - center.z) > reach0:
 				continue
-		# Mevcut fizik hurtbox sorgusu kesin olarak dışarıda bıraktıysa
-		# pahalı takım/düşmanlık ve dar faz sorgusuna girme.
-		if f.has_meta("_hurt") and not hq.has(f):
-			continue
 		if f in exclude or not hostile(attacker, f) or f.is_dead():
 			continue
 		if body_hit(hq, center, f, radius):
@@ -1118,7 +1124,7 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 	if dbg_hits != null:
 		dbg_hits.append([center, radius, Time.get_ticks_msec(), ("block" if _blk else "hit") if not hits.is_empty() else "miss", attacker])
 	if not hits.is_empty() and info.get("hitstop", 0.0) > 0.0:
-		hitstop(info["hitstop"])
+		_hitstop_hits(attacker, hits, info["hitstop"])
 	return hits
 
 
@@ -1206,7 +1212,7 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 		f.take_hit(inf)
 		hits.append(f)
 	if not hits.is_empty() and info.get("hitstop", 0.0) > 0.0:
-		hitstop(info["hitstop"])
+		_hitstop_hits(attacker, hits, info["hitstop"])
 	return hits
 
 
@@ -1216,6 +1222,7 @@ func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0
 		return null
 	var bd2: float = max_d * max_d
 	var origin: Vector3 = from.global_position
+	var smoke_fx = load("res://scripts/combat/fx/kemuridama_fx.gd") if get_tree().has_group("kemuri_bulut") else null
 	for f in get_tree().get_nodes_in_group("fighters"):
 		if not is_instance_valid(f) or f == from:
 			continue
@@ -1225,7 +1232,7 @@ func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0
 			continue
 		if not hostile(from, f) or f.is_dead():
 			continue
-		if get_tree().has_group("kemuri_bulut") and load("res://scripts/combat/fx/kemuridama_fx.gd").veiled(from, f):
+		if smoke_fx != null and smoke_fx.veiled(from, f):
 			continue
 		if dir != Vector3.ZERO and cone > -1.0:
 			var vf = Vector3(v.x, 0, v.z).normalized()
@@ -1248,6 +1255,16 @@ func player_comp() -> float:
 	if not self_slow or hitstop_until > 0 or base_time_scale >= 0.999:
 		return 1.0
 	return 1.0 / maxf(0.1, base_time_scale)
+
+
+## Vuruş duraksaması yalnız oyuncunun içinde olduğu vuruşta: uzaktaki NPC-NPC dövüşü bütün dünyayı yavaşlatıyordu
+## (15 kişilik dövüşte duraksamalar üst üste binip oyun sürekli 0.05 hızda kalıyordu)
+func _hitstop_hits(attacker, hits: Array, t: float) -> void:
+	var pl = Game.player
+	if pl != null and (attacker == pl or pl in hits):
+		hitstop(t)
+	elif Engine.has_meta("hs_skip"):
+		Engine.set_meta("hs_skip", float(Engine.get_meta("hs_skip")) + t)
 
 
 func hitstop(t: float) -> void:

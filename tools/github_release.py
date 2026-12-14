@@ -21,10 +21,11 @@ try:
 except urllib.error.HTTPError as e:
     sys.exit('release hata %s %s' % (e.code, e.read()[:300]))
 up = r['upload_url'].split('{')[0] + '?name=' + zipn
-data = open(zipn, 'rb').read()
-req = urllib.request.Request(up, data=data, headers=dict(H, **{'Content-Type': 'application/zip'}), method='POST')
-a = json.load(urllib.request.urlopen(req, timeout=3600))
-print('OK', r['html_url'], a['state'], a['size'])
+# curl -T ile akışla (2026-12-14: read() 1.4 GB'ı belleğe alıp bellek darlığında öldü, urllib akışı sonda 408 aldı)
+cp = subprocess.run(['curl', '-sS', '-X', 'POST', '-T', zipn, '-H', 'Authorization: token ' + tok, '-H', 'Content-Type: application/zip', up],
+                    capture_output=True, text=True)
+a = json.loads(cp.stdout or '{}')
+print('OK', r['html_url'], a.get('state'), a.get('size'), cp.stderr[-300:])
 # launcher ayrıca: yeni oyuncu yalnız bu küçük exe'yi indirir, oyunu o kurar ve günceller (tools/build_launcher.py)
 ln = os.path.join('launcher', 'bin', 'ChakraWarriorsLauncher.exe')
 req = urllib.request.Request(r['upload_url'].split('{')[0] + '?name=ChakraWarriorsLauncher.exe', data=open(ln, 'rb').read(),

@@ -152,6 +152,7 @@ const PATHS := {
 	"KgPaths": "res://scripts/core/kg_paths.gd",
 	"KidLife": "res://scripts/core/kid_life.gd",
 	"Kin": "res://scripts/core/kin.gd",
+	"MealInvite": "res://scripts/core/meal_invite.gd",
 	"KinDrama": "res://scripts/core/kin_drama.gd",
 	"KinScene": "res://scripts/core/kin_scene.gd",
 	"KinTalk": "res://scripts/core/kin_talk.gd",
@@ -316,6 +317,7 @@ const PATHS := {
 	"HozukiCastle": "res://scripts/world/hozuki_castle.gd",
 	"TenroFX": "res://scripts/combat/fx/tenro_fx.gd",
 	"TenroClanFX": "res://scripts/combat/fx/tenro_clan_fx.gd",
+	"SuienFX": "res://scripts/combat/fx/suien_fx.gd",
 	"OrgPanel": "res://scripts/ui/org_panel.gd",
 	"BeastTransfer": "res://scripts/core/beast_transfer.gd",
 	"PlayerOrg": "res://scripts/core/player_org.gd",
@@ -335,7 +337,7 @@ static var _main_id := OS.get_main_thread_id()
 const CORE := ["ClanPolitics", "ClanFolk", "KageSummit", "KageGuard", "KageInvest", "ClanScene", "Epithet", "Kidnap", "AkatsukiPanel",
 	"Capture", "AkaRecruit", "PlayerOrg", "Renown", "WorldKin", "WorldNews", "WorldAmbition", "WorldRelations", "VillageRise", "Furni",
 	"KageOffice", "SecretUnits", "KageAttire", "VillageFall", "Outfits", "Props", "Loft", "AkaExtract", "BeastTransfer", "OrgPanel",
-	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "RogueKin", "WorldFolk",
+	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "MealInvite", "RogueKin", "WorldFolk",
 	"GiantSteps"]   # dev çağrı / bijū ilk adımında 80-110 ms derleniyordu
 static var _core_req := false
 static func warm_core() -> void:
@@ -350,13 +352,15 @@ static func warm_core() -> void:
 static func g(n: String):
 	var s = _c.get(n)
 	if s == null:
+		var t0 := Time.get_ticks_usec()
+		var branch := "sync"
 		if _core_req and ResourceLoader.load_threaded_get_status(PATHS[n]) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]:
+			branch = "thread_get"
 			s = ResourceLoader.load_threaded_get(PATHS[n])   # arka çekirdekte derleniyor / derlendi: bitmesini bekle, yeniden derleme
 		else:
-			var t0 := Time.get_ticks_usec()
 			s = load(PATHS[n])
-			if OS.has_environment("LZPROF") and Time.get_ticks_usec() - t0 > 20000:
-				print("LZ %s %.0f ms" % [n, (Time.get_ticks_usec() - t0) / 1000.0])
+		if OS.has_environment("LZPROF") and Time.get_ticks_usec() - t0 > 5000:   # GEÇİCİ ölçüm: iki kol da
+			print("LZ kare=%d %.0f ms %s %s" % [Engine.get_process_frames(), (Time.get_ticks_usec() - t0) / 1000.0, branch, n])
 		if OS.get_thread_caller_id() == _main_id:   # model iş parçacıklarından ortak sözlüğe yazılmaz (motor kendi önbelleğinden verir)
 			_c[n] = s
 	return s

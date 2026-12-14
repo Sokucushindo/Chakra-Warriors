@@ -80,6 +80,8 @@ uniform bool roof_by_uv = false;   // birleşik uzak ev kabuğu: tek malzeme, UV
 uniform sampler2D roof_tex : filter_linear_mipmap, repeat_enable;
 uniform float roof_tex_amt = 0.0;
 uniform float roof_tex_scale = 0.5;
+uniform bool architecture_detail = false;   // yalnız bina duvar / çatı malzemesi (Props.building_toon): açık türev örnekleme + ince ışık kabartması (ChatGPT GRAPHICS 4/4)
+varying vec3 v_arch_relief;
 uniform sampler2D leaf_tex : filter_linear_mipmap, repeat_enable;   // yaprak/iğne dokusu (yeşil köşeler)
 uniform float leaf_tex_amt = 0.0;
 uniform bool detail_brown_only = false;   // ağaçlar: doku yalnız kahverengi (gövde) köşelere, yapraklara değil
@@ -321,8 +323,20 @@ int cloth_slot(vec3 p) {
 	return p.y < wrap_top ? 4 : 0;
 }
 
+// açık türevli üç yönlü örnek: dallı akışta tanımsız örtük lod olmasın; düz yüzde tek okuma
+float arch_sample(sampler2D tex_a, vec3 p, vec3 w, vec3 dx, vec3 dy) {
+	if (w.x > 0.995) return textureGrad(tex_a, p.zy, dx.zy, dy.zy).r;
+	if (w.y > 0.995) return textureGrad(tex_a, p.xz, dx.xz, dy.xz).r;
+	if (w.z > 0.995) return textureGrad(tex_a, p.xy, dx.xy, dy.xy).r;
+	return textureGrad(tex_a, p.zy, dx.zy, dy.zy).r * w.x
+		+ textureGrad(tex_a, p.xz, dx.xz, dy.xz).r * w.y
+		+ textureGrad(tex_a, p.xy, dx.xy, dy.xy).r * w.z;
+}
+
 void fragment() {
 	v_nospec = 0.0;
+	v_arch_relief = vec3(0.0);
+	float arch_footprint = 0.0;
 	if (hm_cut(hm_p)) discard;
 	vec4 tx = texture(tex, UV);
 	vec4 c = tint * tx;
@@ -1219,7 +1233,41 @@ void fragment() {
 		float n = vnoise(wpos.xz * 0.9 + wpos.y * 0.7) * 0.6 + vnoise(wpos.xy * 3.1) * 0.4;
 		c.rgb *= 1.0 + (n - 0.5) * detail_noise;
 	}
-	if (detail_tex_amt > 0.0) {
+	if (architecture_detail) {
+		vec3 wx = dFdx(wpos);
+		vec3 wy = dFdy(wpos);
+		arch_footprint = length(abs(wx) + abs(wy));
+		vec3 wn = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		wn = pow(wn, vec3(4.0));
+		wn /= max(wn.x + wn.y + wn.z, 1e-4);
+		bool shell_roof = roof_by_uv && UV.x > 0.5;
+		bool arch_roof = roof_tiles || shell_roof;
+		float amt = detail_tex_amt;
+		float tv = 0.5;
+		if (shell_roof) {
+			amt = roof_tex_amt;
+			tv = arch_sample(roof_tex, wpos * roof_tex_scale, wn, wx * roof_tex_scale, wy * roof_tex_scale);
+		} else {
+			tv = arch_sample(detail_tex, wpos * detail_tex_scale, wn, wx * detail_tex_scale, wy * detail_tex_scale);
+		}
+		c.rgb *= 1.0 + (tv - 0.5) * 2.0 * amt;
+		// gri doku yükseklik değil: çok küçük sözde kabartma, yalnız ışıkta (NORMAL yazılmaz: çizgi / SSAO beneklenmesin)
+		float near_d = 1.0 - smoothstep(0.025, 0.16, arch_footprint);
+		float hh = (tv - 0.5) * (arch_roof ? 0.025 : 0.012) * near_d;
+		float dhx = dFdx(hh);
+		float dhy = dFdy(hh);
+		vec3 dxv = dFdx(VERTEX);
+		vec3 dyv = dFdy(VERTEX);
+		vec3 r1 = cross(dyv, NORMAL);
+		vec3 r2 = cross(NORMAL, dxv);
+		float det = dot(dxv, r1);
+		if (abs(det) > 1e-9 && dot(NORMAL, NORMAL) > 0.5) {
+			vec3 nbv = abs(det) * NORMAL - sign(det) * (dhx * r1 + dhy * r2);
+			if (dot(nbv, nbv) > 1e-20) {
+				v_arch_relief = (normalize(nbv) - normalize(NORMAL)) * near_d;
+			}
+		}
+	} else if (detail_tex_amt > 0.0) {
 		// üç yönlü (triplanar) doku: UV gerektirmez, her yüzeye dünya konumundan oturur
 		vec3 wn = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		wn = pow(wn, vec3(4.0));
@@ -1246,7 +1294,20 @@ void fragment() {
 		}
 	}
 	if (scalp && scalp_col.a >= 0.5) { c.rgb = scalp_col.rgb * 0.75; v_nospec = 1.0; }
-	if (roof_tiles || (roof_by_uv && UV.x > 0.5)) {
+	if (architecture_detail && (roof_tiles || (roof_by_uv && UV.x > 0.5))) {
+		// bina kiremidi: derz yalnız dar ek yerinde (eski smoothstep ters kenarla karonun çoğunu koyulaştırıyordu), uzakta desen söner (titreşme yok)
+		vec3 roof_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		bool flat_top = abs(roof_n.y) > 0.9995;
+		float row = flat_top ? wpos.z / 0.42 : wpos.y / 0.32;
+		float fr = fract(row);
+		float col_ = (flat_top ? wpos.x : wpos.x + wpos.z) / 0.42 + step(0.5, fract(row * 0.5)) * 0.5;
+		float scallop = 0.5 + 0.5 * cos(fract(col_) * 6.2832);
+		float edge = smoothstep(0.0, 0.18 + scallop * 0.12, fr);
+		float seam = smoothstep(0.45, 0.50, abs(fract(col_) - 0.5));
+		float pattern = mix(0.72, 1.0, edge) * (1.0 - seam * 0.18) * (0.94 + 0.12 * hash(floor(vec2(col_, row))));
+		float tile_detail = 1.0 - smoothstep(0.025, 0.19, arch_footprint);
+		c.rgb *= mix(1.0, pattern, tile_detail);
+	} else if (roof_tiles || (roof_by_uv && UV.x > 0.5)) {
 		// kiremit: eğim yönünde 0.45 m sıralar, her sıranın alt kenarı koyu gölge (tırtıklı kenar), sıralar arası şaşırtmalı derz
 		float row = wpos.y / 0.32;
 		float fr = fract(row);
@@ -1303,6 +1364,9 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		// anime gölgesi: tamamen kararmaz, hafif soğuk tonlu (yalnız güneş/ay)
 		vec3 shade = mix(vec3(0.29, 0.31, 0.43) * g_shade, vec3(1.0), lit);   // koyu, belirgin anime gölgesi
+		if (architecture_detail) {
+			shade *= 1.0 + clamp(dot(v_arch_relief, LIGHT) * 0.85, -0.13, 0.13) * clamp(ATTENUATION, 0.0, 1.0);
+		}
 		DIFFUSE_LIGHT += LIGHT_COLOR * shade / PI;
 	} else {
 		// fener/efekt ışıkları: sadece gerçekten aydınlattığı yerde, yumuşak

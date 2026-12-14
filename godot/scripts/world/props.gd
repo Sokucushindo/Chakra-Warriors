@@ -19,11 +19,21 @@ static func toon() -> ShaderMaterial:
 	return _toon
 
 
+static var _building: ShaderMaterial
+## Bina duvarı / çatısı: toon + architecture_detail (yalnız binalar; karakter / jutsu / kaya eski yoldan)
+static func building_toon() -> ShaderMaterial:
+	if _building == null:
+		_building = toon().duplicate()
+		_building.set_shader_parameter("architecture_detail", true)
+		_building.set_shader_parameter("rim_amount", 0.06)
+	return _building
+
+
 static var _roof: ShaderMaterial
 ## Çatılar: toon + kiremit deseni (sıra sıra tırtıklı kiremit çizgileri)
 static func roof_toon() -> ShaderMaterial:
 	if _roof == null:
-		_roof = toon().duplicate()
+		_roof = building_toon().duplicate()
 		_roof.set_shader_parameter("roof_tiles", true)
 		_roof.set_shader_parameter("detail_tex", load("res://assets/tex/roof.png"))   # gerçek kil kiremit dokusu
 		_roof.set_shader_parameter("detail_tex_amt", 0.55)
@@ -35,7 +45,7 @@ static var _shell: ShaderMaterial
 ## Uzak ev kabuğu: duvar + çatı tek ağ, tek malzeme (çatı köşeleri UV.x = 1) -> hücre başına tek çizim
 static func shell_toon() -> ShaderMaterial:
 	if _shell == null:
-		_shell = toon().duplicate()
+		_shell = building_toon().duplicate()
 		var r := roof_toon()
 		_shell.set_shader_parameter("roof_by_uv", true)
 		_shell.set_shader_parameter("roof_tex", r.get_shader_parameter("detail_tex"))

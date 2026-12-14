@@ -70,11 +70,12 @@ func _make_sea() -> void:
 	water = MeshInstance3D.new()
 	var pm = PlaneMesh.new()
 	pm.size = Vector2(60000, 60000)
-	pm.subdivide_width = 240
-	pm.subdivide_depth = 240
+	pm.subdivide_width = 32   # 240 idi: ~250 m hücre zaten küçük dalgayı çözemiyordu (~116k -> ~2.2k üçgen)
+	pm.subdivide_depth = 32
 	water.mesh = pm
 	var m = ShaderMaterial.new()
 	m.shader = load("res://shaders/water.gdshader")
+	m.set_shader_parameter("surface_displacement", 0.0)   # deniz düz; dalga normalle (göl / dere / jutsu suyu varsayılan 1)
 	water.material_override = m
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.custom_aabb = AABB(Vector3(-30000, -20, -30000), Vector3(60000, 40, 60000))

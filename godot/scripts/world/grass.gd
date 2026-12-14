@@ -7,6 +7,9 @@ const RADIUS := 58.0
 var mat: ShaderMaterial
 var snap := SPACING * 4.0
 var _road_ver := -1
+# çimen ayarına göre çizilen tutam sayısı (MultiMesh öneki): Az / Orta yarıçap dışını hiç göndermez (ChatGPT GRAPHICS 3/4 A)
+var _draw_counts: Array[int] = [0, 0, 0, 0]
+const GRASS_RADII := [0.0, 30.0, 42.0, 58.0]
 
 
 func _ready() -> void:
@@ -18,13 +21,25 @@ func _ready() -> void:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 7
 	# düz ızgara: kayma/dönüş/boy gölgelendiricide DÜNYA konumundan gelir (ızgara oyuncuyla kayınca tutamlar zıplamasın)
+	# yakından uzağa üç kova (Az / Orta / Çok): visible_instance_count önekten çizer. Pay: ızgara kenetlenmesi (< snap) + hücre kayması (yarım aralık)
+	var buckets: Array = [[], [], []]
+	var pad := (snap + SPACING * 0.5) * sqrt(2.0)
+	var low_sq := pow(float(GRASS_RADII[1]) + pad, 2.0)
+	var med_sq := pow(float(GRASS_RADII[2]) + pad, 2.0)
 	var h = n / 2
 	for z in n:
 		for x in n:
 			var p = Vector3((x - h) * SPACING, 0, (z - h) * SPACING)
-			if Vector2(p.x, p.z).length() > RADIUS:
+			var rr: float = p.length_squared()
+			if rr > RADIUS * RADIUS:
 				continue
-			xf.append(Transform3D(Basis.IDENTITY, p))
+			var bucket := 0 if rr <= low_sq else (1 if rr <= med_sq else 2)
+			buckets[bucket].append(Transform3D(Basis.IDENTITY, p))
+	for bucket in buckets:
+		xf.append_array(bucket)
+	_draw_counts[1] = buckets[0].size()
+	_draw_counts[2] = _draw_counts[1] + buckets[1].size()
+	_draw_counts[3] = xf.size()
 	mm.instance_count = xf.size()
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
@@ -43,6 +58,18 @@ func _ready() -> void:
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # gür çimende gölge pahalı; dipteki koyulaşma oturtuyor
 	custom_aabb = AABB(Vector3(-RADIUS - 5, -500, -RADIUS - 5), Vector3(RADIUS * 2 + 10, 1500, RADIUS * 2 + 10))
+	set_grass_level(int(Game.settings.get("grass", 3)))
+
+
+## Çimen ayarı (0 kapalı, 1 az, 2 orta, 3 çok): yarıçap + gönderilen tutam sayısı
+func set_grass_level(level: int) -> void:
+	var g := clampi(level, 0, 3)
+	visible = g > 0
+	if multimesh == null or mat == null:
+		return
+	multimesh.visible_instance_count = _draw_counts[g]
+	if g > 0:
+		mat.set_shader_parameter("radius", GRASS_RADII[g])
 
 
 func _tuft_mesh() -> ArrayMesh:
