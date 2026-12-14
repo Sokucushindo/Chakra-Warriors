@@ -46,6 +46,7 @@ var last_air_vy = 0.0
 var cam_lift = 0.0   # dev dönüşümlerde kamera hedefini yükselt (kuyruklu canavar, Susanoo)
 var cam_range := Vector2(2.2, 14.0)   # fare tekeri yakınlaştırma sınırı (dev dönüşümde büyür)
 var model_lift := 0.0   # model görsel olarak bu kadar yukarıda (Susanoo içinde süzülme)
+var model_seat_off := Vector3.ZERO   # uçan Susanoo öne eğilince oturağın kayması (Discord 2026-12-14: beden Susanoo'nun dışında kalıyordu)
 ## Binişte kamera: uzakken hedef far_lift kadar yukarıda (bütün dev görünür), tekerlekle yakınlaştıkça near_lift'e iner —
 ## en yakında kamera kafadaki karakterinin hemen arkasında durur
 var ride_stand_ms := -9999   # binek her kare yazar: bu sürede karakter kafada ayakta durur (düşme / süzülme pozu oynamaz)
@@ -1035,7 +1036,7 @@ func _fly_move(dt: float) -> void:
 	if hv.length() > 0.5 and (combat == null or not combat.busy()):
 		facing = lerp_angle(facing, atan2(-hv.x, -hv.z), minf(1.0, dt * 5.0))
 	model.rotation = Vector3(0, facing, -clampf(wish.dot(global_transform.basis.x) * 0.25, -0.3, 0.3))
-	model.position = Vector3(0, model_lift, 0)
+	model.position = Vector3(0, model_lift, 0) + model_seat_off
 	if combat == null or not combat.busy():
 		if fly_cfg.get("stand", false):
 			# ayakta taşınma (Gaara'nın kum bulutu): dik durur, bacak açıp süzülme pozu yok

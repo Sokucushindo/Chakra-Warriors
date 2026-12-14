@@ -779,7 +779,11 @@ func _seal_dialog(b) -> void:
 			pl.chakra -= cost
 			_finish_seal(b, "ms")})
 	opts.append({"label": "Serbest bırak", "tip": "Canavar sana saygı duyar; ileride bağ kurmak kolaylaşır.", "cb": func(): _finish_seal(b, "free")})
-	Hud.dialog("%s — Mühürleme" % nm, "Canavar diz çökmüş, chakrası dağılıyor. Ne yapacaksın?", opts)
+	# Discord 2026-12-14: kavanoz / jinchūriki seçeneği neden yok — şart pencerenin kendisinde yazsın (bildirim gözden kaçıyordu)
+	var body: String = Lang.t("Canavar diz çökmüş, chakrası dağılıyor. Ne yapacaksın?")
+	if not can_seal:
+		body += "\n\n" + Lang.t("Mühür kabına hapsetmek ya da içine mühürlemek için bir canavar mühürleme tekniği gerekir (Shiki Fūjin, Shishō Fūin, Hakke no Fūin Shiki, Bijū Fūin, Genryū Kyū Fūjin ya da Uzumaki mühürleri).")
+	Hud.dialog("%s — Mühürleme" % nm, body, opts)
 
 
 func _finish_seal(b, how: String) -> void:

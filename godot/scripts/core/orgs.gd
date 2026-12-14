@@ -628,7 +628,7 @@ const ROGUE_KINDS := ["rogue_broker", "rogue_tailor", "rogue_weapons", "rogue_sc
 ## [tür, etiket, tabela, yan eşya]
 const ROGUE_STALLS := [["rogue_tailor", "[F] Kara Terzi (kıyafet, zırh, maske)", "裏呉服", "crate"],
 	["rogue_weapons", "[F] Kara Silahçı (alet, silah)", "裏武器", "barrel"],
-	["rogue_scrolls", "[F] Kara Parşömenci (element jutsu parşömenleri)", "裏巻物", "sack"],
+	["rogue_scrolls", "[F] Kara Parşömenci (parşömenler, mühür teknikleri)", "裏巻物", "sack"],
 	["rogue_summoner", "[F] Kaçak Sözleşme Ustası (kuchiyose)", "口寄せ", "crate"],
 	["rogue_surgeon", "[F] Kara Cerrah (göz nakli, tedavi)", "闇医者", "barrel"]]
 
@@ -646,10 +646,18 @@ func rogue_shop(kind: String) -> void:
 		"rogue_scrolls":
 			var r = rogue_rank()
 			var sc = Progress.scroll_shop_items(10 + r * 3, 2 + r * 3)
-			if sc.is_empty():
-				Hud.dialog("Kara Parşömenci", "Doğana uygun yeni parşömen yok. Gücün ya da şöhretin artınca tekrar uğra.", [])
+			# Discord 2026-12-14: kaçak fūinjutsu'yu (canavar mühürleri dahil) hiçbir yerden öğrenemiyordu — köy eğitmenine giremez.
+			# Kara Parşömenci köy eğitmeninin mühür dalını öğretir; rütbe şartı kaçak şöhretinden (Gear.eff_rank)
+			var fo: Array = Progress.trainer_options(["fuin"])
+			var so: Array = []
+			if not sc.is_empty():
+				so.append({"label": "Element parşömenleri", "cb": func(): Hud.shop("Kara Parşömenci", sc)})
+			if not fo.is_empty():
+				so.append({"label": "Mühür teknikleri (fūinjutsu)", "cb": func(): Hud.dialog("Kara Parşömenci", "Mühür sanatı köylerin tekelinde değil. Ryō'nu getir, öğreteyim.", fo)})
+			if so.is_empty():
+				Hud.dialog("Kara Parşömenci", "Sana uygun yeni parşömen ya da mühür tekniği yok. Gücün ya da şöhretin artınca tekrar uğra.", [])
 			else:
-				Hud.shop("Kara Parşömenci", sc)
+				Hud.dialog("Kara Parşömenci", "Ne arıyorsun?", so)
 		"rogue_summoner":
 			LazyFx.g("Contracts").keeper_interact({"village": "*rogue"})
 		"rogue_surgeon":

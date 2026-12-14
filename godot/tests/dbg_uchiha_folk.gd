@@ -35,5 +35,26 @@ func _ready() -> void:
 		if n is Villager and (n as Node3D).global_position.distance_to(sp) < 90.0:
 			names.append("%s(%s)" % [String(n.display), String(n.role)])
 	print("UF yakindaki kisiler %d: %s" % [names.size(), ", ".join(names)])
+	# göz denetimi: klan üyesi işaretli sakinleri dövüşçüye çevir, gözünü yaz
+	var CF = LazyFx.g("ClanFolk")
+	var ns := 0; var nshar := 0
+	for m in CF.members("konoha", "uchiha"):
+		if int(CF.eye_of(m, "uchiha")[0]) > 0:
+			nshar += 1
+		ns += 1
+	print("UF nufus=%d sharingan_uyanmis=%d" % [ns, nshar])
+	var vs := []
+	for n in main.find_children("*", "", true, false):
+		if n is Villager and n.has_meta("clan_folk") and (n as Node3D).global_position.distance_to(sp) < 120.0:
+			vs.append(n)
+	print("UF klan_uyesi_isaretli=%d" % vs.size())
+	for v in vs.slice(0, 6):
+		if not is_instance_valid(v):
+			continue
+		var cf: Array = v.get_meta("clan_folk")
+		var fp: Dictionary = CF.rec("konoha", "uchiha")["m"].get(String(cf[2]), {})
+		var e = Crime.inst().attack(v)
+		await get_tree().process_frame
+		print("UF donusum %s rutbe=%d beklenen_goz=%s dusman=%s goz=%s" % [String(v.display) if is_instance_valid(v) else "?", int(fp.get("r", -1)), str(CF.eye_of(fp, "uchiha")), str(e != null), str(e.get_meta("eyes") if e and e.has_meta("eyes") else "-")])
 	main.shot("uchiha_folk")
 	get_tree().quit()

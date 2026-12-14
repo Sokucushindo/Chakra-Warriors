@@ -482,6 +482,25 @@ static func pick_fighter(vid: String, clan: String, used: Dictionary) -> Diction
 	return p
 
 
+## Kayıtlı üyenin klan gözü (Discord 2026-12-14: klan mahallesindeki Uchiha'lar öldürülünce hiç göz çıkmıyordu): kişinin kimliğiyle
+## sabit — aynı kişi her doğuşta aynı. Sharingan uyanmış olmak ninjalığa bağlı (rütbe arttıkça olası, WorldPeople ile aynı oran);
+## sivil / çocukta Sharingan yok. Byakugan doğuştan, Ketsuryūgan yetişkinde.
+static func eye_of(p: Dictionary, clan: String) -> Array:
+	var k := int(ClanWorld.EYE_KIND.get(clan, 0))
+	var r := int(p.get("r", 0))
+	var y := years(p)
+	if k == 0 or y < 6.0:
+		return [0, 0]
+	if k == 2:
+		return [2, clampi(r, 1, 3)]
+	if k == 3:
+		return [3, 1] if y >= 17.0 else [0, 0]
+	if r <= 0:
+		return [0, 0]
+	var roll := float(absi(hash(String(p["id"]) + "|eye")) % 1000) / 1000.0
+	return [1, clampi(r, 1, 3)] if roll < 0.35 + r * 0.18 else [0, 0]
+
+
 static func level_of(p: Dictionary) -> int:
 	return int(RANK_LV[int(p["r"])]) + (10 if p.get("hd", false) else 0)
 

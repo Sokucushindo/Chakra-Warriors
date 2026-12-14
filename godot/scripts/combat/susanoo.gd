@@ -1852,7 +1852,14 @@ func _process(dt: float) -> void:
 				body.overlay.set_pose("leap", 0.8)
 			var hv = Vector3(pl.velocity.x, 0, pl.velocity.z).length() if "velocity" in pl else 0.0
 			body.rotation.x = lerpf(body.rotation.x, -clampf(hv / 40.0, 0.0, 0.45), minf(1.0, dt * 3.0))
+			# kullanıcının oturağı gövdeyle birlikte eğilir: dik oturak yüksekliği (model_lift) eğik gövdenin dik ekseni boyunca
+			if "model_seat_off" in pl:
+				var L: float = float(pl.model_lift)
+				var up_t: Vector3 = body.global_basis.y.normalized()
+				pl.model_seat_off = pl.global_basis.inverse() * (up_t * L - Vector3.UP * L)
 		else:
+			if pl != null and "model_seat_off" in pl:
+				pl.model_seat_off = Vector3.ZERO
 			if body.overlay:
 				body.overlay.set_pose("leap", 0.0)
 			body.rotation.x = lerpf(body.rotation.x, 0.0, minf(1.0, dt * 4.0))

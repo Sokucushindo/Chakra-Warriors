@@ -913,6 +913,7 @@ func _end_susanoo() -> void:
 	susanoo = false
 	LazyFx.g("BeastSus").sync(p)
 	p.model_lift = 0.0
+	p.model_seat_off = Vector3.ZERO
 	LazyFx.g("BeastSus").cam(p)
 	if p.has_meta("wing_flight"):
 		p.remove_meta("wing_flight")

@@ -658,7 +658,11 @@ func _villager(role: String, at: Vector3, pts: Array, extra := {}, skey := "", f
 		vg = Villager.new()
 		vg.role = role
 	for k in extra:
-		vg.set(k, extra[k])
+		if k == "meta":
+			for mk in extra[k]:
+				vg.set_meta(mk, extra[k][mk])
+		else:
+			vg.set(k, extra[k])
 	vg.points = pts
 	vg.night = phase == "gece"
 	if plain and allow_defer and hair_wait < 60:
@@ -789,7 +793,7 @@ func _open_clan_home(key: String, s: Dictionary) -> void:
 		var role := "kid" if y < 12.0 else ("chat" if y >= 62.0 or randf() < 0.3 else "walker")
 		var at: Vector3 = pts.pick_random()
 		queue.append(["site", key, role, {"pos": at, "look_extra": lk, "display_override": CF.pname(p, cl), "wander_r": 14.0,
-			"lines_override": VillagerJobs.LINES.get(cl, [])}])
+			"lines_override": VillagerJobs.LINES.get(cl, []), "meta": {"clan_folk": [vid, cl, String(p["id"])]}}])   # gerçek klan üyesi: saldırılınca kendi rütbesi / gözüyle dövüşür, ölünce nüfustan düşer
 
 
 func _update_sites(v: Dictionary, p: Vector3) -> void:
@@ -1053,7 +1057,7 @@ func _spawn_site_actor(key: String, role: String, d: Dictionary) -> void:
 	if not active_sites.has(key):
 		return
 	var extra = {}
-	for k in ["fixed_face", "work_anims", "work_points", "display_override", "lines_override", "eat_mode", "wander_r", "job", "jd", "look_extra", "stall_kind"]:
+	for k in ["fixed_face", "work_anims", "work_points", "display_override", "lines_override", "eat_mode", "wander_r", "job", "jd", "look_extra", "stall_kind", "meta"]:
 		if d.has(k):
 			extra[k] = d[k]
 	# bu yerde tanıştığın biri varsa o gelir (adı, görünüşü); yoksa sıradan biri

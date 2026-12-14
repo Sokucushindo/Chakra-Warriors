@@ -1877,7 +1877,7 @@ func _cast_wish() -> Vector3:
 		return Vector3.ZERO
 	if not grounded:
 		return Vector3(velocity.x, 0, velocity.z) if lv >= PlayerCombat.CAST_MOVE_AIR else Vector3.ZERO
-	if not (target is Node3D and is_instance_valid(target)):
+	if not (is_instance_valid(target) and target is Node3D):
 		return Vector3.ZERO
 	var to: Vector3 = target.global_position - global_position
 	to.y = 0.0

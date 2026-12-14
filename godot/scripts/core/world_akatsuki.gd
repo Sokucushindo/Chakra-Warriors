@@ -1039,7 +1039,21 @@ static func _beast_rule() -> void:
 	if _rule_t > 0.0:
 		return
 	_rule_t = 3.0
-	if player_in() and player_beast():
+	var d0 = D()
+	# Discord 2026-12-14: lider oyuncu (gözüyle canavar bağlamıştı) kendi örgütünden kovulup mağaraya giremedi. Kanon: Obito / Madara liderken
+	# Kurama'yı Sharingan'la yönetti — lider bu kurala girmez. v0.610'da yanlışlıkla kovulan lider yerine döner.
+	if String(d0.get("leader", "")) == "player" and slot_of("player") < 0:
+		var sl0: Array = d0["slots"]
+		if sl0.size() > 0 and String(sl0[0]) == "":
+			sl0[0] = "player"
+			d0["me"] = {"ring": 0}
+			d0["traitor"] = false
+			Exams.flags()["akatsuki_member"] = true
+			for f in (Game.player.get_tree().get_nodes_in_group("fighters") if Game.player else []):
+				if f is Enemy and int((f.arch as Dictionary).get("akatsuki", -1)) >= 0 and f.team == "enemy":
+					f.team = "neutral"
+			Hud.msg(LazyFx.g("Lang").t("Rei yüzüğü yeniden parmağında: örgütün lideri sensin."), Color(0.9, 0.4, 0.4), 6.0)
+	if player_in() and player_beast() and String(d0.get("leader", "")) != "player":
 		var why = "içinde kuyruklu bir canavar taşıyorsun" if String(Game.profile.get("jinchuriki", "")) != "" else "gözlerinle bir kuyruklu canavarı emrine aldın"
 		leave()
 		Hud.banner("AKATSUKİ'DEN KOVULDUN", LazyFx.g("Lang").t("Lider yüzüğünü geri istedi: %s. Artık sen de avlanacak canavarlardan birisin.") % LazyFx.g("Lang").t(why), Color(0.85, 0.15, 0.15))

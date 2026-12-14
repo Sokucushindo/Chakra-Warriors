@@ -62,7 +62,7 @@ func _ready() -> void:
 			shooter = Enemy.new()
 			get_tree().current_scene.add_child(shooter)
 			shooter.global_position = p0 + Vector3(0, 0, -14)
-		var TIMES := {"rasengan": [0.4, 0.7, 0.85, 1.0, 1.2], "fuuton_rasenshuriken": [0.5, 0.9, 1.3, 1.6, 2.2], "katon_goukakyuu": [1.5, 1.8, 2.1, 2.4, 2.9], "suien_ryuso": [0.3, 0.45, 0.7], "suien_mikazuki_suijin": [0.4, 0.55, 0.75], "suien_suihonryu": [0.6, 0.85, 1.15], "suien_kiyome_no_ike": [1.0, 2.5, 4.0],
+		var TIMES := {"rasengan": [0.4, 0.7, 0.85, 1.0, 1.2], "fuuton_rasenshuriken": [0.5, 0.9, 1.3, 1.6, 2.2], "katon_goukakyuu": [2.0, 2.12, 2.3, 2.55, 2.9], "suien_ryuso": [0.3, 0.45, 0.7], "suien_mikazuki_suijin": [0.4, 0.55, 0.75], "suien_suihonryu": [0.6, 0.85, 1.15], "suien_kiyome_no_ike": [1.0, 2.5, 4.0],
 			"suien_midori_uzu": [1.0, 2.2, 3.4], "suien_wakimizu_hashira": [1.05, 1.3, 1.6], "suien_shugo_izumi": [0.8, 1.6, 2.6], "suien_ryokuu": [1.5, 3.5, 5.5],
 			"suien_chakra_junkan": [1.0, 2.0, 3.0], "suien_eiyu_no_hana": [1.5, 1.95, 2.3], "seisui_ryujin_no_taki": [2.6, 3.6, 4.4]}
 		var times: Array = TIMES.get(id, [0.5, 1.0, 1.7])
