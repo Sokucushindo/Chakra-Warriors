@@ -557,7 +557,9 @@ static func _eye_panel(main: Node, dv: VBoxContainer, pr: Dictionary) -> void:
 		if LazyFx.g("Gear").item(g["id"]).get("slot", "") == "goz" and not LazyFx.g("Gear").is_equipped(pr, g):
 			jars.append(g)
 	dv.add_child(HSeparator.new())
-	dv.add_child(LazyFx.g("UI").label("SAKLANAN GÖZLER (%d)" % jars.size(), 16, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+	# 2026-12-16 Discord: kavanoz iki göz panelinde de aynı listeyle görünüyordu; tek göz "çift" sanılıyordu (sol göze takınca
+	# sağ paneldeki satır da kayboluyor -> "ikisini birden harcadı"). Kavanoz ortak: her satır TEK göz, düğme hangi göze takıldığını söyler.
+	dv.add_child(LazyFx.g("UI").label("KAVANOZ — iki göz için ortak (%d göz, her satır tek göz)" % jars.size(), 16, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
 	if jars.is_empty():
 		dv.add_child(LazyFx.g("UI").label("Kavanozunda göz yok. Yendiğin dōjutsu sahiplerinin gözlerini alabilirsin.", 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var slot_here = _eq_slot
@@ -565,19 +567,19 @@ static func _eye_panel(main: Node, dv: VBoxContainer, pr: Dictionary) -> void:
 		var gname = EyeSurgery.eye_label(g)
 		var own = String(g.get("origin", "dogustan")) == "dogustan" and bool(g.get("own", false))
 		var row = LazyFx.g("UI").hbox(8)
-		row.add_child(LazyFx.g("UI").label("• " + gname, 14, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+		row.add_child(LazyFx.g("UI").label("• " + gname + LazyFx.g("Lang").t("  (tek göz)"), 14, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 		dv.add_child(row)
 		var uid = int(g["uid"])
 		if own:
 			# kendi çıkardığın gözü geri takmak nakil gerektirmez
-			dv.add_child(LazyFx.g("UI").button("Bu göze geri tak", func():
+			dv.add_child(LazyFx.g("UI").button("Sağ gözüne geri tak" if slot_here == "sag_goz" else "Sol gözüne geri tak", func():
 				_eye_insert(pr, uid, slot_here)
 				ninja_menu(main, "eyes"), 300, "eye"))
 		else:
 			# başkasının gözü: tıbbi nakil (kanon şartı tutmuyorsa nedeni yazılır, düğme yok)
 			var why = EyeSurgery.block_reason(pr, g)
 			if why == "":
-				dv.add_child(LazyFx.g("UI").button("Bu göze nakil yap", func(): EyeSurgery.menu_offer(uid, slot_here), 300, "eye"))
+				dv.add_child(LazyFx.g("UI").button("Sağ gözüne nakil yap" if slot_here == "sag_goz" else "Sol gözüne nakil yap", func(): EyeSurgery.menu_offer(uid, slot_here), 300, "eye"))
 			else:
 				dv.add_child(LazyFx.g("UI").label("Takılamaz: " + why, 13, Color(1, 0.6, 0.5), HORIZONTAL_ALIGNMENT_LEFT, true))
 		var juid = int(g["uid"])
@@ -3156,7 +3158,12 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 			view = LazyFx.g("Icons").view("hair", 44, Color(pr["look"].get("hair", LazyFx.g("UI").TEXT)).lightened(0.2))
 			item_name = String(CharacterModel.HAIR_STYLES.get(String(pr["look"].get("hair_style", "")), ""))
 			if String(pr["look"].get("hair_style", "")).begins_with("vh:"):
-				item_name = LazyFx.g("Lang").t("VRoid saç")
+				# saç takımı numarası (berberdeki listeyle aynı); listede yoksa elle birleştirilmiş saç
+				var VFh = preload("res://scripts/actors/vroid_face.gd")
+				var hks: Array = VFh.sets("HairSet").keys()
+				hks.sort()
+				var hi: int = hks.map(func(k): return VFh.hair_set(k)).find(String(pr["look"]["hair_style"]))
+				item_name = "%s %d" % [LazyFx.g("Lang").t("Saç Takımı"), hi + 1] if hi >= 0 else LazyFx.g("Lang").t("Özel saç")
 		elif sl == "susanoo":
 			view = LazyFx.g("Icons").view("susanoo", 44, Color(0.7, 0.55, 1.0))
 			item_name = "Kademe %d" % Susanoo.cur_tier(pr)

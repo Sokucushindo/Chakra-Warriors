@@ -66,8 +66,9 @@ static func feared_by(v: Node) -> bool:
 	if pr().is_empty() or v.get("interior"):
 		return false
 	var vid: String = LazyFx.g("VillageFall").vid_at(v.global_position, 1.1)
-	# kendi köyünde Kage'ysen ya da köy seni seviyorsa (itibar) eski suçların yüzünden kimse kaçmaz
-	if vid != "" and vid == Progress.home() and not Orgs.is_rogue() and (Kage.is_kage() or Missions.rep(vid) >= 1000):
+	# kendi köyünde (vatandaşıysan) eski suçların yüzünden kimse kaçmaz: köy seni kabul etti (2026-12-16 Discord: kaçaklıktan
+	# Konoha vatandaşlığına geçen oyuncudan siviller hâlâ "adını duydum, yaklaşma" diye kaçıyordu; eskiden Kage ya da 1000 itibar şarttı)
+	if vid != "" and vid == Progress.home() and not Orgs.is_rogue():
 		return false
 	if infamy() >= 55:
 		return true

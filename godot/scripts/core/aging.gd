@@ -4,6 +4,7 @@ class_name Aging
 ## Güce ya da ölüme etkisi YOK (yalnız görünüş).
 
 const YEAR := 2400.0   # sn / yıl (oyunda 2 gün): 450'de karakter günde ~2.7 yaş büyüyordu (kullanıcı: çok hızlı yaşlanıyor)
+const AGE_RATE := 0.5   # oyun saatinin yaş saatine oranı
 const RANK_START := [8.0, 12.0, 16.0, 22.0, 26.0]   # yaşı bilinmeyen eski kayıt
 const GREY := Color(0.7, 0.7, 0.72)
 const WHITE := Color(0.94, 0.94, 0.95)
@@ -16,12 +17,17 @@ static func clock() -> float:
 	return float(Game.profile.get("clock", 0.0))
 
 
+## Yaş saati: doğum anları (born_t) ve yaşlar bununla ölçülür (dünya saatinden yavaş, bkz. AGE_RATE)
+static func aclock() -> float:
+	return clock() - float(Game.profile.get("age_lag", 0.0))
+
+
 static func years(d: Dictionary) -> float:
-	return (clock() - float(d.get("born_t", clock()))) / YEAR
+	return (aclock() - float(d.get("born_t", aclock()))) / YEAR
 
 
 static func set_years(d: Dictionary, y: float) -> void:
-	d["born_t"] = clock() - y * YEAR
+	d["born_t"] = aclock() - y * YEAR
 
 
 static func stage(y: float) -> String:
@@ -173,6 +179,10 @@ static func train(n: float) -> void:
 static func tick(dt: float) -> void:
 	var pr: Dictionary = Game.profile
 	pr["clock"] = clock() + dt
+	# 2026-12-16 Discord: Güç 100'e varınca karakter 50-60 yaşında oluyordu -> yaşlanma yarı hızda (yıl ~80 dk). Sabit YEAR ve
+	# dünya saati değişmez (bekleme süreleri, mevsimler aynı; mevcut kayıtlarda herkesin yaşı olduğu gibi kalır): yaş saati
+	# (aclock) dünya saatinin gerisinde kalır. Zaman atlamaları (mühür bekleyişi, Sonsuz Tsukuyomi uykusu) yaşa tam yansır.
+	pr["age_lag"] = float(pr.get("age_lag", 0.0)) + dt * (1.0 - AGE_RATE)
 	var b = body()
 	b["mus"] = maxf(0.0, float(b["mus"]) - dt * 0.000017)   # çalışmazsan günde ~0,02 erir
 	_chk -= dt
@@ -184,7 +194,7 @@ static func tick(dt: float) -> void:
 		return
 	preload("res://scripts/core/vessel.gd").tick(pl)   # Fushi Tensei: beden reddi
 	var y = player_years()
-	if y >= lifespan() - 3.0:
+	if y >= lifespan() - 3.0 and not Cheats.on("noage"):   # Hileler > Yaşlılıktan ölüm yok
 		LazyFx.g("Legacy").old_age(y, lifespan())
 	var sh = player_shape()
 	var m = pl.model

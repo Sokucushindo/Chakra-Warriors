@@ -1367,7 +1367,13 @@ static func arch(f: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------ dinamik yaşam
 func _life_event() -> void:
 	var fs = all()
-	var home_ids = fs.keys().filter(func(k): return String(fs[k].get("status", "")) == "")
+	# seni arayan / yanına yürüyen / seninle etkinlikteki dost o an hayat olayına (göreve çıkma, yaralanma...) seçilmez
+	# (2026-12-16 Discord: "Enji seni arıyor" bildiriminden hemen sonra uzun göreve çıkıyor, hiç gelmiyordu)
+	var busy_id := ""
+	if is_instance_valid(visitor):
+		busy_id = String(visitor.get_meta("friend_id", ""))
+	var act_id := String(act.get("id", ""))
+	var home_ids = fs.keys().filter(func(k): return String(fs[k].get("status", "")) == "" and String(k) != busy_id and String(k) != act_id)
 	if not home_ids.is_empty():
 		var id = String(home_ids.pick_random())
 		var f: Dictionary = fs[id]
@@ -2702,9 +2708,27 @@ var funeral := {}      # süren tören
 static func listed() -> Dictionary:
 	var out = {}
 	for id in all():
-		if not all()[id].get("buried", false):
+		# ailen (anne, baba, kardeş, eş, çocuk) defnedilse de listede ÖLDÜ olarak kalır (2026-12-16 Discord: ölü anne-babası
+		# İlişkiler'de görünmüyordu; Rinne Tensei ile diriltmek istiyordu)
+		if not all()[id].get("buried", false) or is_family(id):
 			out[id] = all()[id]
 	return out
+
+
+static func is_family(id: String) -> bool:
+	var f: Dictionary = all().get(id, {})
+	return String(f.get("kin", "")) in ["baba", "anne", "kardeş"] or bool(f.get("child", false)) or id == String(pr().get("spouse", ""))
+
+
+## Ölü dostu geri getirir (Gedō: Rinne Tensei): mezardan kalkar, köyünde yeniden yaşar
+static func revive(id: String) -> void:
+	var f: Dictionary = all().get(id, {})
+	if f.is_empty() or String(f.get("status", "")) != "öldü":
+		return
+	f["status"] = ""
+	for k in ["buried", "died_t", "killer"]:
+		f.erase(k)
+	log_event(f, "Gedō: Rinne Tensei ile hayata döndü")
 
 
 func _funeral_tick() -> void:

@@ -261,6 +261,7 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	_boot_ok()
 	if world and is_instance_valid(world) and world.get("vegetation"):
 		world.vegetation.finish_tasks()   # bitki iş parçacıkları oyun verisi silinmeden bitsin
 	LazyFx.g("Lang").shutdown()
@@ -271,10 +272,47 @@ func _ready() -> void:
 	get_tree().node_added.connect(_thr_node_added)
 	_load_build_info()
 	load_settings()
+	if _driver_guard():
+		return
 	if "--test=res://tests/test_gdcheck.gd" in OS.get_cmdline_user_args():
 		return   # sözdizimi denetimi: dünya verisi gerekmez (~4 sn)
 	_load_world()
 	DirAccess.make_dir_recursive_absolute(save_dir())
+
+
+## Eski sürücüde Vulkan çökmesi (2026-12-16 Discord: AMD Radeon tümleşik, Vulkan 1.2.196 — "Can't create buffer, VkResult -10",
+## ekran kartı belleği 0 MB görünüyor, oyun açılışta kapanıyor). Açılış bir işaret bırakır; oyun 90 sn ayakta kalır ya da düzgün
+## kapanırsa silinir. Önceki açılış Vulkan'da işaret silinmeden bittiyse (çöktü) exe'nin yanına DirectX 12 seçimi yazılır ve oyun
+## kendini DirectX 12 ile yeniden başlatır. Yalnız bir kez (DirectX 12 de çökerse döngüye girmez). true: yeniden başlatılıyor.
+const BOOT_GUARD := "user://boot_guard.cfg"
+func _driver_guard() -> bool:
+	if not OS.has_feature("template") or OS.get_name() != "Windows":
+		return false
+	var drv := RenderingServer.get_current_rendering_driver_name()
+	var cf := ConfigFile.new()
+	var crashed := cf.load(BOOT_GUARD) == OK and String(cf.get_value("boot", "driver", "")) == "vulkan" and drv == "vulkan"
+	if crashed:
+		var path := OS.get_executable_path().get_base_dir().path_join("override.cfg")
+		var oc := ConfigFile.new()
+		oc.load(path)
+		if String(oc.get_value("rendering", "rendering_device/driver.windows", "")) != "d3d12":
+			oc.set_value("rendering", "rendering_device/driver.windows", "d3d12")
+			if oc.save(path) == OK:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT_GUARD))
+				push_warning("Önceki açılış Vulkan'da çöktü: DirectX 12 ile yeniden başlatılıyor")
+				OS.create_process(OS.get_executable_path(), OS.get_cmdline_args())
+				get_tree().quit()
+				return true
+	cf = ConfigFile.new()
+	cf.set_value("boot", "driver", drv)
+	cf.save(BOOT_GUARD)
+	get_tree().create_timer(90.0).timeout.connect(_boot_ok)
+	return false
+
+
+func _boot_ok() -> void:
+	if FileAccess.file_exists(BOOT_GUARD):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT_GUARD))
 
 
 func _load_build_info() -> void:

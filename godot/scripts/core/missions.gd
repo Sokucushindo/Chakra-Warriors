@@ -1836,6 +1836,23 @@ func _spawn_boss(b: Dictionary, kind: String, at: Vector3) -> Enemy:
 		e.global_position = pp
 		e.home = pp
 		step_nodes.append(e)
+		# kanon: Akatsuki üyeleri ikili gezer — avlanan üyenin ortağı (hayattaysa ve sen değilsen) yanındadır
+		# (2026-12-16 Discord: peşlerine düşünce hep tek başına çıkıyorlardı)
+		if WorldAkatsuki.is_member(wp):
+			var mid := WorldAkatsuki.partner_of(String(wp["id"]))
+			if WorldAkatsuki._ok(mid):
+				var ma = WorldPeople.arch_of(WorldPeople.get_p(mid))
+				ma["respawn"] = false
+				var m2 = Enemy.new()
+				m2.setup(ma)
+				m2.set_meta("mission", true)
+				m2.set_meta("q", _key())
+				m2.set_meta("akatsuki", String(WorldPeople.get_p(mid).get("name", "")))
+				get_tree().current_scene.add_child(m2)
+				var mp = open_ground(pp + Vector3(randf_range(-4, 4), 0, randf_range(3, 6)), 20.0)
+				m2.global_position = mp
+				m2.home = mp
+				step_nodes.append(m2)
 		return e
 	if kind == "samurai":
 		kind = "rogue"

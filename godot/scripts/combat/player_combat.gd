@@ -1128,6 +1128,8 @@ func _update_charge(dt: float) -> void:
 	# yerde ya da ağaca/duvara chakrayla yapışıkken (kanon: ayaklarla chakra tutunması) toplanabilir; duvarda olduğu yerde tutunur
 	var on_wall = p.wall_n != Vector3.ZERO
 	var want = Input.is_action_pressed("charge") and (p.grounded or on_wall) and (action == "" or action == "charge") and not Game.ui_open
+	if want and modes and modes.cloak and modes.cloak.level == 6:
+		want = false   # tam dönüşümde / canavara binince C canavarın üçüncü tekniği (chakra toplama değil)
 	if want and action == "charge":
 		LazyFx.g("Mastery").gain(Game.profile, "chakra", dt * 0.06)   # meditasyon / chakra toplama antrenmanı (0.01 idi)
 	if want:

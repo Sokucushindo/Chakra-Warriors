@@ -647,6 +647,10 @@ func vanish() -> void:
 	if fading:
 		return
 	fading = true
+	# kaybolurken konuşulamaz (2026-12-16 Discord: düellodan sonra kaybolan kişiyle yeniden konuşup ikinci düello açınca
+	# silinmekte olan düğüme bağlanan olay oyunu çökertiyordu)
+	remove_from_group("talkers")
+	remove_meta("friend_id")
 	var tw = create_tween()
 	tw.tween_property(model, "scale", Vector3(0.05, model.scale.y, 0.05), 0.35)
 	tw.tween_callback(queue_free)

@@ -194,7 +194,7 @@ static func named(vid: String, clan: String) -> Array:
 
 
 static func years(p: Dictionary) -> float:
-	return (Aging.clock() - float(p["b"])) / Aging.YEAR
+	return (Aging.aclock() - float(p["b"])) / Aging.YEAR
 
 
 static func pname(p: Dictionary, clan: String) -> String:
@@ -294,7 +294,7 @@ static func _new(r: Dictionary, rng: RandomNumberGenerator, clan: String, h: int
 		g = String(pool[rng.randi() % pool.size()])
 		tries += 1
 	used[g + str(female)] = true
-	var p := {"id": id, "g": g, "f": female, "b": Aging.clock() - y * Aging.YEAR, "r": 0, "h": h, "p": [], "s": ""}
+	var p := {"id": id, "g": g, "f": female, "b": Aging.aclock() - y * Aging.YEAR, "r": 0, "h": h, "p": [], "s": ""}
 	_set_rank(p, rng, clan, y)
 	(r["m"] as Dictionary)[id] = p
 	return p
@@ -326,7 +326,7 @@ static func tick(dt: float) -> void:
 	if _t > 0.0 or Game.profile.is_empty():
 		return
 	_t = 20.0
-	var yr := int(floor(Aging.clock() / Aging.YEAR))
+	var yr := int(floor(Aging.aclock() / Aging.YEAR))
 	var last := int(Game.profile.get("clan_folk_y", yr))
 	Game.profile["clan_folk_y"] = yr
 	if yr <= last:

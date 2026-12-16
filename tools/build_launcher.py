@@ -15,7 +15,8 @@ out = os.path.join(L, 'bin', 'ChakraWarriorsLauncher.exe')
 refs = ['System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll',
         'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll']
 cmd = [csc, '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', '/codepage:65001', '/utf8output',
-       '/out:' + out, '/win32icon:' + os.path.join(L, 'icon.ico'), '/resource:' + os.path.join(L, 'bg.jpg') + ',bg.jpg']
+       '/out:' + out, '/win32icon:' + os.path.join(L, 'icon.ico'), '/resource:' + os.path.join(L, 'bg.jpg') + ',bg.jpg',
+       '/resource:' + os.path.join(L, 'scroll_roller.png') + ',scroll_roller.png', '/resource:' + os.path.join(L, 'shuriken.png') + ',shuriken.png', '/resource:' + os.path.join(L, 'hitai_plate.png') + ',hitai_plate.png']   # Blender'da çizilen arayüz parçaları (plan/blender/assets/ui_kit.py)
 cmd += ['/r:' + os.path.join(FW, r) for r in refs]
 cmd += [os.path.join(L, 'Launcher.cs')]
 r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')

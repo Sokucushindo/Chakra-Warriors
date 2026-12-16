@@ -1213,6 +1213,10 @@ static func gate(it: Dictionary) -> void:
 ## AkatsukiCave._dress bitince çağırır
 static func inside_built(I: Interiors) -> void:
 	raid = []
+	if D().has("extracting") and not LazyFx.g("AkaExtract").running:
+		# sahne yarıda kalmış (oyun kapandı / yüklendi): eski işaret baskını sonsuza dek kapatıyordu (2026-12-16 Discord: mağaraya
+		# girdim, ne üyeler geldi ne canavarı kurtarabildim)
+		D().erase("extracting")
 	if D().has("extracting"):
 		return   # çıkarma sahnesi (AkaExtract): baskın / mühür bozma yok, tören sahnede oynar
 	var me: Dictionary = D()["me"]

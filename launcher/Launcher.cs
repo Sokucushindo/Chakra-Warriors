@@ -83,6 +83,7 @@ class LauncherForm : Form
 
     // ---- görünüm
     Image bg;
+    static Image rollerImg, shurikenImg, hitaiImg;   // Blender'da çizilen parşömen sopası / shuriken
     Font fTitle, fSeal, fTag, fStatus, fDetail, fBtn, fNoteH, fNoteSub, fNote, fSmall, fNoteDate;
     PointF mouse = new PointF(-1, -1);
     bool mouseDown = false;
@@ -97,7 +98,10 @@ class LauncherForm : Form
     RectangleF rBtn = new RectangleF(W - 330, H - 104, 290, 66);
     RectangleF rNotes = new RectangleF(W - 400, 92, 360, 410);
     RectangleF rFolder = new RectangleF(60, H - 40, 140, 22);
-    RectangleF rGit = new RectangleF(210, H - 40, 140, 22);
+    RectangleF rGit = new RectangleF(210, H - 40, 110, 22);
+    RectangleF rCoffee = new RectangleF(330, H - 44, 196, 28);
+    const string COFFEE = "https://buymeacoffee.com/exgon";
+    Bitmap paper;   // parşömen dokusu (bir kez çizilir)
 
     string[] argv;
 
@@ -130,12 +134,18 @@ class LauncherForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = true;
-        BackColor = Color.FromArgb(14, 12, 11);
+        BackColor = Color.FromArgb(58, 44, 30);
         try { Icon = Icon.ExtractAssociatedIcon(selfExe); } catch { }
         using (Graphics g = CreateGraphics()) sc = g.DpiX / 96f;
         ClientSize = new Size((int)(W * sc), (int)(H * sc));
         Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("bg.jpg");
         if (s != null) bg = Image.FromStream(s);
+        Stream s2 = Assembly.GetExecutingAssembly().GetManifestResourceStream("scroll_roller.png");
+        if (s2 != null) rollerImg = Image.FromStream(s2);
+        Stream s3 = Assembly.GetExecutingAssembly().GetManifestResourceStream("shuriken.png");
+        if (s3 != null) shurikenImg = Image.FromStream(s3);
+        Stream s4 = Assembly.GetExecutingAssembly().GetManifestResourceStream("hitai_plate.png");
+        if (s4 != null) hitaiImg = Image.FromStream(s4);
 
         fTitle = MkFont("Segoe UI Black", 50f, FontStyle.Regular, "Segoe UI", FontStyle.Bold);
         fSeal = MkFont("Yu Gothic UI", 17f, FontStyle.Bold, "MS Gothic", FontStyle.Bold);
@@ -668,6 +678,65 @@ class LauncherForm : Form
     static readonly Color CREAM = Color.FromArgb(242, 232, 214);
     static readonly Color MUTED = Color.FromArgb(160, 150, 138);
     static readonly Color GOLD = Color.FromArgb(214, 178, 110);
+    static readonly Color ORANGE = Color.FromArgb(242, 128, 30);    // Konoha turuncusu
+    static readonly Color INK = Color.FromArgb(46, 34, 26);         // parşömen mürekkebi
+    static readonly Color PAPER = Color.FromArgb(236, 222, 190);
+    static readonly Color WOOD = Color.FromArgb(92, 52, 30);
+
+    // parşömen kâğıdı: düz krem + lif + kenar sararması (boyalı, sade)
+    Bitmap MakePaper(int w, int h)
+    {
+        Bitmap b = new Bitmap(w, h);
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (SolidBrush br = new SolidBrush(PAPER)) g.FillRectangle(br, 0, 0, w, h);
+            Random rnd = new Random(17);
+            for (int i = 0; i < 26; i++)
+            {
+                float x = (float)rnd.NextDouble() * w, y = (float)rnd.NextDouble() * h, r = 30 + (float)rnd.NextDouble() * 90;
+                using (SolidBrush br = new SolidBrush(Color.FromArgb(7, 150, 110, 60))) g.FillEllipse(br, x - r, y - r * 0.6f, r * 2, r * 1.2f);
+            }
+            for (int i = 0; i < 260; i++)
+            {
+                float x = (float)rnd.NextDouble() * w, y = (float)rnd.NextDouble() * h, l = 4 + (float)rnd.NextDouble() * 14, a = (float)(rnd.NextDouble() * Math.PI);
+                using (Pen p = new Pen(Color.FromArgb(22, 120, 90, 50), 0.7f)) g.DrawLine(p, x, y, x + (float)Math.Cos(a) * l, y + (float)Math.Sin(a) * l);
+            }
+            using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(0, 0, 24, h), Color.FromArgb(70, 150, 100, 40), Color.FromArgb(0, 150, 100, 40), 0f)) g.FillRectangle(lg, 0, 0, 24, h);
+            using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(w - 24, 0, 24, h), Color.FromArgb(0, 150, 100, 40), Color.FromArgb(70, 150, 100, 40), 0f)) g.FillRectangle(lg, w - 24, 0, 24, h);
+        }
+        return b;
+    }
+
+    // parşömen sopası: koyu ahşap silindir + uçlarda altın başlık
+    static void Roller(Graphics g, float x, float y, float w)
+    {
+        if (rollerImg != null) { g.DrawImage(rollerImg, new RectangleF(x - 12, y - 5, w + 24, 24)); return; }
+        RectangleF r = new RectangleF(x, y, w, 14);
+        using (LinearGradientBrush lg = new LinearGradientBrush(r, Color.FromArgb(130, 80, 46), Color.FromArgb(58, 30, 16), 90f)) g.FillRectangle(lg, r);
+        using (Pen p = new Pen(Color.FromArgb(150, 255, 220, 170), 1f)) g.DrawLine(p, x + 2, y + 3, x + w - 2, y + 3);
+        foreach (float cx in new float[] { x - 10, x + w })
+        {
+            RectangleF c = new RectangleF(cx, y - 2, 10, 18);
+            using (LinearGradientBrush lg = new LinearGradientBrush(c, Color.FromArgb(236, 196, 112), Color.FromArgb(150, 104, 40), 90f)) g.FillRectangle(lg, c);
+        }
+    }
+
+    // kâğıt tılsım (ofuda) düğme: krem kâğıt, kırmızı mürekkep çerçeve, sol uçta mühür
+    void Ofuda(Graphics g, RectangleF r, bool en, bool hv)
+    {
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(110, 0, 0, 0))) g.FillRectangle(b, r.X + 3, r.Y + 5, r.Width, r.Height);
+        if (paper != null) g.DrawImage(paper, r, new RectangleF(40, 40, r.Width, r.Height), GraphicsUnit.Pixel);
+        if (!en) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 60, 56, 52))) g.FillRectangle(b, r);
+        if (hv) using (SolidBrush b = new SolidBrush(Color.FromArgb(60, ORANGE))) g.FillRectangle(b, r);
+        Color ink = en ? (hv ? Color.FromArgb(214, 70, 20) : RED) : Color.FromArgb(150, 120, 100);
+        using (Pen p = new Pen(ink, 2.4f)) g.DrawRectangle(p, r.X + 6, r.Y + 6, r.Width - 12, r.Height - 12);
+        using (Pen p = new Pen(Color.FromArgb(150, ink), 1f)) g.DrawRectangle(p, r.X + 10, r.Y + 10, r.Width - 20, r.Height - 20);
+        RectangleF sl = new RectangleF(r.X + 18, r.Y + (r.Height - 36) / 2, 36, 36);
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(en ? 230 : 120, ink))) g.FillRectangle(b, sl);
+        StringFormat cf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        using (SolidBrush b = new SolidBrush(PAPER)) g.DrawString("忍", fSeal, b, sl, cf);
+    }
 
     // kuru fırça darbesi: üst üste ince, boyu ve tonu değişen çizgiler (oyundaki kırmızı fırça çizgileri gibi)
     static void Brush(Graphics g, RectangleF r, Color c, int seed, float fill)
@@ -719,17 +788,20 @@ class LauncherForm : Form
         g.ScaleTransform(sc, sc);
         // arka plan + okunurluk için sol ve alt karartma
         if (bg != null) g.DrawImage(bg, 0, 0, W, H);
-        using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(0, 0, 720, H), Color.FromArgb(150, 8, 7, 6), Color.FromArgb(0, 8, 7, 6), 0f))
+        using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(0, 0, 720, H), Color.FromArgb(120, 40, 26, 14), Color.FromArgb(0, 40, 26, 14), 0f))
             g.FillRectangle(lg, 0, 0, 720, H);
-        using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(0, H - 230, W, 231), Color.FromArgb(0, 8, 7, 6), Color.FromArgb(215, 8, 7, 6), 90f))
+        using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(0, H - 230, W, 231), Color.FromArgb(0, 40, 26, 14), Color.FromArgb(200, 40, 26, 14), 90f))
             g.FillRectangle(lg, 0, H - 230, W, 231);
-        using (Pen p = new Pen(Color.FromArgb(60, GOLD), 1f)) g.DrawRectangle(p, 0.5f, 0.5f, W - 1, H - 1);
+        using (Pen p = new Pen(Color.FromArgb(90, ORANGE), 1.5f)) g.DrawRectangle(p, 0.75f, 0.75f, W - 1.5f, H - 1.5f);
+        if (paper == null) paper = MakePaper(420, 520);
 
         // başlık (yükleme ekranıyla aynı düzen)
-        using (SolidBrush b = new SolidBrush(RED)) g.DrawString("忍 の 道", fSeal, b, 62, 58);
+        if (hitaiImg != null) g.DrawImage(hitaiImg, 58, 22, 150, 60);
+        else using (SolidBrush b = new SolidBrush(ORANGE)) g.DrawString("忍 の 道", fSeal, b, 62, 58);
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 30, 18, 8))) g.DrawString("CHAKRA WARRIORS", fTitle, b, 57, 80);   // yumuşak gölge
         using (SolidBrush b = new SolidBrush(CREAM)) g.DrawString("CHAKRA WARRIORS", fTitle, b, 54, 76);
-        Brush(g, new RectangleF(64, 150, 230, 11), Color.FromArgb(230, RED), 7, 1f);
-        using (SolidBrush b = new SolidBrush(MUTED)) g.DrawString(L("Açık dünya ninja oyunu", "Open-world ninja game"), fTag, b, 64, 170);
+        Brush(g, new RectangleF(64, 150, 230, 11), Color.FromArgb(235, ORANGE), 7, 1f);
+        using (SolidBrush b = new SolidBrush(CREAM)) g.DrawString(L("Açık dünya ninja oyunu", "Open-world ninja game"), fTag, b, 64, 170);
 
         // pencere düğmeleri
         WinBtn(g, rMin, "min");
@@ -752,9 +824,9 @@ class LauncherForm : Form
         {
             // belirsiz: kısa bir fırça darbesi bar boyunca gidip gelir
             float pos = (float)(0.5 + 0.5 * Math.Sin(t * 2.2));
-            Brush(g, new RectangleF(bar.X + pos * (bar.Width - 120), bar.Y, 120, bar.Height), Color.FromArgb(200, RED), 3, 1f);
+            Brush(g, new RectangleF(bar.X + pos * (bar.Width - 120), bar.Y, 120, bar.Height), Color.FromArgb(200, ORANGE), 3, 1f);
         }
-        else Brush(g, bar, Color.FromArgb(235, RED), 11, frac);
+        else Brush(g, bar, Color.FromArgb(235, ORANGE), 11, frac);
         using (SolidBrush b = new SolidBrush(MUTED))
         {
             RectangleF dr = new RectangleF(62, y + 64, 660, 40);
@@ -764,25 +836,38 @@ class LauncherForm : Form
         // alt bağlantılar
         Link(g, rFolder, L("Oyun klasörü", "Game folder"), "folder");
         Link(g, rGit, "GitHub", "git");
+        CoffeeLink(g);
 
-        // ana düğme: kırmızı fırça hap
+        // ana düğme: kâğıt tılsım (ofuda)
         bool en = BtnEnabled();
         bool hv = en && hover == "btn";
         RectangleF br = rBtn;
         if (hv && mouseDown) br.Offset(0, 1.5f);
-        Color bc = !en ? Color.FromArgb(120, 70, 64, 60) : (hv ? Color.FromArgb(255, 226, 58, 40) : Color.FromArgb(240, RED));
-        using (GraphicsPath gp = Round(br, 4f))
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(!en ? 90 : 120, 0, 0, 0))) { g.TranslateTransform(0, 4); g.FillPath(b, gp); g.TranslateTransform(0, -4); }
-        Brush(g, new RectangleF(br.X - 8, br.Y, br.Width + 16, br.Height), bc, 21, 1f);
+        Ofuda(g, br, en, hv);
         StringFormat cf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        using (SolidBrush b = new SolidBrush(en ? Color.FromArgb(255, 250, 244) : Color.FromArgb(190, 180, 170)))
-            g.DrawString(BtnText(), fBtn, b, br, cf);
+        RectangleF tr2 = new RectangleF(br.X + 50, br.Y, br.Width - 56, br.Height);
+        using (SolidBrush b = new SolidBrush(en ? INK : Color.FromArgb(120, 100, 90)))
+            g.DrawString(BtnText(), fBtn, b, tr2, cf);
+    }
+
+    // destek bağlantısı: turuncu fincan + yazı (en altta)
+    void CoffeeLink(Graphics g)
+    {
+        bool hv = hover == "coffee";
+        RectangleF r = rCoffee;
+        using (GraphicsPath gp = Round(r, 12f))
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(hv ? 255 : 225, ORANGE))) g.FillPath(b, gp);
+        float cx = r.X + 13, cy = r.Y + 8;
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 252, 244))) g.FillRectangle(b, cx, cy + 2, 11, 10);
+        using (Pen p = new Pen(Color.FromArgb(255, 252, 244), 1.6f)) g.DrawArc(p, cx + 9, cy + 4, 6, 6, -90, 180);
+        using (Pen p = new Pen(Color.FromArgb(180, 255, 252, 244), 1.2f)) { g.DrawLine(p, cx + 3, cy, cx + 4, cy - 3); g.DrawLine(p, cx + 7, cy, cx + 8, cy - 3); }
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 22, 10))) g.DrawString("Buy Me a Coffee", fNoteSub, b, r.X + 36, r.Y + 5);
     }
 
     void WinBtn(Graphics g, RectangleF r, string id)
     {
         bool hv = hover == id;
-        if (hv) using (SolidBrush b = new SolidBrush(id == "close" ? Color.FromArgb(200, RED) : Color.FromArgb(60, 255, 255, 255))) g.FillRectangle(b, r);
+        if (hv) using (SolidBrush b = new SolidBrush(id == "close" ? Color.FromArgb(220, ORANGE) : Color.FromArgb(60, 255, 255, 255))) g.FillRectangle(b, r);
         using (Pen p = new Pen(hv ? Color.White : CREAM, 1.4f))
         {
             float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
@@ -793,17 +878,27 @@ class LauncherForm : Form
 
     void Link(Graphics g, RectangleF r, string text, string id)
     {
-        using (SolidBrush b = new SolidBrush(hover == id ? CREAM : MUTED)) g.DrawString(text, fSmall, b, r.X, r.Y);
+        using (SolidBrush b = new SolidBrush(hover == id ? Color.White : CREAM)) g.DrawString(text, fSmall, b, r.X, r.Y);
         if (hover == id)
         {
             SizeF s = g.MeasureString(text, fSmall);
-            using (Pen p = new Pen(Color.FromArgb(160, RED), 1f)) g.DrawLine(p, r.X + 2, r.Y + s.Height - 2, r.X + s.Width - 4, r.Y + s.Height - 2);
+            using (Pen p = new Pen(Color.FromArgb(200, ORANGE), 1f)) g.DrawLine(p, r.X + 2, r.Y + s.Height - 2, r.X + s.Width - 4, r.Y + s.Height - 2);
         }
     }
 
     // dönen ensō (yükleme ekranındaki gibi)
     void Enso(Graphics g, PointF c, float r)
     {
+        if (shurikenImg != null)
+        {
+            GraphicsState gs = g.Save();
+            g.TranslateTransform(c.X, c.Y);
+            g.RotateTransform((t * 300f) % 360f);
+            float s = r * 2.6f;
+            g.DrawImage(shurikenImg, -s / 2, -s / 2, s, s);
+            g.Restore(gs);
+            return;
+        }
         float a0 = (t * 260f) % 360f;
         for (int i = 0; i < 24; i++)
         {
@@ -817,18 +912,18 @@ class LauncherForm : Form
     void PaintNotes(Graphics g)
     {
         RectangleF r = rNotes;
-        using (GraphicsPath gp = Round(r, 6f))
-        {
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(185, 10, 9, 8))) g.FillPath(b, gp);
-            using (Pen p = new Pen(Color.FromArgb(55, GOLD), 1f)) g.DrawPath(p, gp);
-        }
+        // parşömen: kâğıt + üstte / altta ahşap sopa
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillRectangle(b, r.X + 4, r.Y + 6, r.Width, r.Height);
+        if (paper != null) g.DrawImage(paper, r, new RectangleF(0, 0, r.Width, r.Height), GraphicsUnit.Pixel);
+        Roller(g, r.X - 6, r.Y - 9, r.Width + 12);
+        Roller(g, r.X - 6, r.Bottom - 5, r.Width + 12);
         using (SolidBrush b = new SolidBrush(RED)) g.DrawString("新", fSeal, b, r.X + 16, r.Y + 13);
-        using (SolidBrush b = new SolidBrush(CREAM)) g.DrawString(L("GÜNCELLEME NOTLARI", "PATCH NOTES"), fNoteSub, b, r.X + 40, r.Y + 14);
-        Brush(g, new RectangleF(r.X + 16, r.Y + 42, 120, 4), Color.FromArgb(200, RED), 5, 1f);
+        using (SolidBrush b = new SolidBrush(INK)) g.DrawString(L("GÜNCELLEME NOTLARI", "PATCH NOTES"), fNoteSub, b, r.X + 40, r.Y + 14);
+        Brush(g, new RectangleF(r.X + 16, r.Y + 42, 120, 4), Color.FromArgb(220, RED), 5, 1f);
         RectangleF inner = new RectangleF(r.X + 16, r.Y + 56, r.Width - 30, r.Height - 66);
         if (notes.Count == 0)
         {
-            using (SolidBrush b = new SolidBrush(MUTED))
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(130, 110, 90)))
                 g.DrawString(st == St.Checking ? L("Yükleniyor...", "Loading...") : L("Notlar alınamadı.", "Could not load the notes."), fNote, b, inner.X, inner.Y);
             return;
         }
@@ -843,7 +938,7 @@ class LauncherForm : Form
             if (lr.Bottom < inner.Y || lr.Y > inner.Bottom) continue;
             NoteLine n = kv.Value;
             Font f = NoteFont(n.Kind);
-            Color c = n.Kind == 0 ? CREAM : n.Kind == 1 ? MUTED : n.Kind == 2 ? GOLD : Color.FromArgb(215, 206, 192);
+            Color c = n.Kind == 0 ? INK : n.Kind == 1 ? Color.FromArgb(130, 110, 90) : n.Kind == 2 ? Color.FromArgb(170, 70, 20) : Color.FromArgb(70, 56, 44);
             if (n.Kind == 3)
             {
                 using (SolidBrush b = new SolidBrush(RED)) g.FillEllipse(b, lr.X - 11, lr.Y + 7, 4.5f, 4.5f);
@@ -855,14 +950,14 @@ class LauncherForm : Form
         g.Restore(gs);
         // alt kenar: yazı keskin kesilmesin, panele karışarak solsun
         if (notesHeight - notesScroll > inner.Height)
-            using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(inner.X, inner.Bottom - 34, inner.Width, 35), Color.FromArgb(0, 10, 9, 8), Color.FromArgb(235, 10, 9, 8), 90f))
+            using (LinearGradientBrush lg = new LinearGradientBrush(new RectangleF(inner.X, inner.Bottom - 34, inner.Width, 35), Color.FromArgb(0, PAPER), Color.FromArgb(240, PAPER), 90f))
                 g.FillRectangle(lg, inner.X, inner.Bottom - 34, inner.Width, 35);
         // kaydırma çubuğu
         if (notesHeight > inner.Height)
         {
             float h = inner.Height * inner.Height / notesHeight;
             float y = inner.Y + (inner.Height - h) * (notesScroll / (notesHeight - inner.Height));
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(hover == "notes" ? 140 : 70, GOLD))) g.FillRectangle(b, r.Right - 8, y, 3, h);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(hover == "notes" ? 170 : 90, WOOD))) g.FillRectangle(b, r.Right - 8, y, 3, h);
         }
     }
 
@@ -907,6 +1002,7 @@ class LauncherForm : Form
         if (rBtn.Contains(p)) return "btn";
         if (rFolder.Contains(p)) return "folder";
         if (rGit.Contains(p)) return "git";
+        if (rCoffee.Contains(p)) return "coffee";
         if (rNotes.Contains(p)) return "notes";
         return "";
     }
@@ -918,7 +1014,7 @@ class LauncherForm : Form
     {
         mouse = Lg(e.Location);
         string h = HitTest(mouse);
-        if (h != hover) { hover = h; Cursor = (h == "btn" && BtnEnabled()) || h == "folder" || h == "git" || h == "close" || h == "min" ? Cursors.Hand : Cursors.Default; }
+        if (h != hover) { hover = h; Cursor = (h == "btn" && BtnEnabled()) || h == "folder" || h == "git" || h == "coffee" || h == "close" || h == "min" ? Cursors.Hand : Cursors.Default; }
     }
 
     protected override void OnMouseLeave(EventArgs e) { hover = ""; Cursor = Cursors.Default; }
@@ -947,6 +1043,7 @@ class LauncherForm : Form
         else if (h == "min") WindowState = FormWindowState.Minimized;
         else if (h == "btn" && BtnEnabled()) Primary();
         else if (h == "folder") { try { Process.Start("explorer.exe", "\"" + dir + "\""); } catch { } }
+        else if (h == "coffee") { try { Process.Start(COFFEE); } catch { } }
         else if (h == "git") { try { Process.Start("https://github.com/" + REPO + "/releases"); } catch { } }
     }
 

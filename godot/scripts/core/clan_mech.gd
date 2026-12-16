@@ -151,7 +151,7 @@ static func su_refill(pos: Vector3, swimming: bool, has_flask: bool) -> float:
 	var terr: float = Game.terrain_height(pos.x, pos.z)
 	var wl: float = Game.water_level(pos.x, pos.z, terr)   # köy havuzu / kanal / gölet yüzeyleri dahil (yalnız deniz değil)
 	if swimming or terr < -0.3 or (wl > terr + 0.1 and pos.y < wl + 1.2):   # suyun içinde ya da üstünde (su üstü yürüme)
-		r = 25.0
+		r = 10.0   # 25 idi: suyun yanındaki Hōzuki fiziksel darbeye ölümsüzdü (8 su/darbe), Kiri baskını bitmiyordu (2026-12-16 Discord)
 	elif Game.world and Game.world.env and String(Game.world.env.weather) == "yağmur":
 		r = 6.0
 	if has_flask:
@@ -200,14 +200,21 @@ static func on_player_hit(info: Dictionary) -> void:
 ## Güçlü bir hedefin kalbi: sahibinin doğasıyla birlikte (doğası yoksa rastgele); 4'ten fazlası en eskisinin yerine geçer
 static func steal_heart(tt: Node3D) -> void:
 	var pr = Game.profile
-	var el = String(tt.get("element")) if tt.get("element") != null else ""
-	if not el in ["katon", "fuuton", "raiton", "suiton"]:
-		el = ["katon", "fuuton", "raiton", "suiton"].pick_random()
 	if not pr.has("kakuzu_hearts"):
 		pr["kakuzu_hearts"] = []
 	var hs: Array = pr["kakuzu_hearts"]
 	if hs.size() >= HEART_MAX:   # dört maske doluyken yenisi eskisinin yerine geçmez: maske ancak yok edilince (kalp kırılınca) yer açılır (oyuncu 2026-12-12: seçtiği doğalar değişiyordu)
 		Hud.msg("Dört maske de dolu — bir kalp kırılmadan yenisi takılmaz.", Color(0.8, 0.5, 0.5))
+		return
+	# kanon: Kakuzu her maskeye AYRI bir doğanın kalbini toplar (Katon, Fūton, Raiton, Suiton). Aynı doğadan ikinci kalp
+	# tutmaz (2026-12-16 Discord: Kumo yakınında dört kalbin dördü de Raiton olmuştu). Doğası olmayan kurbanın kalbi
+	# eksik doğalardan birine uyar; doğası zaten göğüste olanın kalbi alınmaz — başka doğadan bir kurban gerekir.
+	var el = String(tt.get("element")) if tt.get("element") != null else ""
+	var missing: Array = ["katon", "fuuton", "raiton", "suiton"].filter(func(x): return not x in hs)
+	if not el in ["katon", "fuuton", "raiton", "suiton"]:
+		el = missing.pick_random()
+	elif el in hs:
+		Hud.msg("%s kalbi zaten göğsünde — başka bir doğanın kalbini bul (eksik: %s)." % [Elements.NAMES.get(el, el), ", ".join(missing.map(func(x): return Elements.NAMES.get(x, x)))], Color(0.8, 0.5, 0.5))
 		return
 	hs.append(el)
 	_masks_refresh()
@@ -232,14 +239,23 @@ static func try_extra_life() -> bool:
 	if Game.player and PathJutsu.izanagi_rewrite(Game.player):
 		return true   # açık İzanagi: ölüm yanılsamaydı
 	var hs: Array = pr.get("kakuzu_hearts", [])
-	if hs.is_empty() or Game.player == null:
+	if Game.player == null:
+		return false
+	# az önce kalp kırıldıysa (2.5 sn) beden ipliklerle tutuluyor: yeni kalp harcanmaz, ölmez (aynı darbe / süren etki
+	# dört kalbi birden yiyordu)
+	if Game.now() < float(Game.player.get_meta("heart_guard", -99.0)):
+		Game.player.hp = maxf(Game.player.hp, 1.0)
+		return true
+	if hs.is_empty():
 		return false
 	var el = hs.pop_back()
 	_masks_refresh()
 	var pl = Game.player
 	pl.hp = pl.max_hp * 0.5
+	pl.purge_afflictions()
+	pl.set_meta("heart_guard", Game.now() + 2.5)
 	if pl.combat:
-		pl.combat.invuln = 2.0
+		pl.combat.invuln = 2.5
 	FX.aura(pl, Color(0.1, 0.1, 0.12), 1.4, Vector3(0, 0.9, 0), 2.0)
 	for k in 10:
 		var a = k * TAU / 10.0

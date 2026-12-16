@@ -84,7 +84,13 @@ func ride_start(b) -> void:
 	p.global_position = Vector3(at.x, maxf(at.y, p.global_position.y), at.z)
 	p.velocity = Vector3.ZERO
 	set_level(6)
-	Hud.banner("BİJŪ'YA BİNDİN", "%s artık senin kontrolünde (%d sn)  •  Sol tık: pençe  •  Sağ tık: Kuyruklu Canavar Topu  •  F: in" % [String(LazyFx.g("BeastModels").INFO[ride_id]["name"]).split(" — ")[0], int(ride_life)], chakra_col())
+	Hud.banner("BİJŪ'YA BİNDİN", "%s artık senin kontrolünde (%d sn)  •  Sol tık: pençe  •  Sağ tık: Kuyruklu Canavar Topu  •  %s: teknikler  •  F: in" % [String(LazyFx.g("BeastModels").INFO[ride_id]["name"]).split(" — ")[0], int(ride_life), _tech_keys()], chakra_col())
+
+
+## Tam dönüşümde teknik tuşları (ayarlardan değişmiş olabilir): "R / T / C"
+func _tech_keys() -> String:
+	var n := mini(3, LazyFx.g("BijuuArts").techs(beast_id()).size())
+	return " / ".join(["throw", "tool_next", "charge"].slice(0, n).map(func(k): return Keys.name(k)))
 
 
 func ride_end(respawn := true) -> void:
@@ -291,6 +297,18 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		if e.is_action_pressed("guard"):
 			_bomb()
+			return true
+		# tam dönüşüm / Mangekyō ile binilen canavar: R / T / C canavarın ilk üç tekniği (2026-12-16 Discord: "R T C'ye basıyorum,
+		# canavar tekniğini kullanmıyor" — o tuşlar alet fırlatmaya gidiyordu; binilen canavarın teknikleri yuvada da yoktu)
+		var ti := -1
+		if e.is_action_pressed("throw"):
+			ti = 0
+		elif e.is_action_pressed("tool_next"):
+			ti = 1
+		elif e.is_action_pressed("charge"):
+			ti = 2
+		if ti >= 0:
+			_tech(ti)
 			return true
 	return false
 
@@ -757,7 +775,7 @@ func tech_hint() -> String:
 			parts.append(l[i]["name"])
 	if parts.is_empty():
 		return ""
-	return "Slottan kullanılabilir: " + "  •  ".join(parts) + ("  •  [Sol] pençe  [Sağ] Kuyruklu Canavar Topu" if level == 6 else "")
+	return "Slottan kullanılabilir: " + "  •  ".join(parts) + ("  •  [Sol] pençe  [Sağ] Kuyruklu Canavar Topu  [%s] teknikler" % _tech_keys() if level == 6 else "")
 
 
 func _scale() -> float:

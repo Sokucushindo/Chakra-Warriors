@@ -2073,7 +2073,18 @@ static func gedo_rinne_tensei_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> 
 			else:
 				c.set_meta("rinne_bedel", true)
 			Combat.popup_text(c.global_position + Vector3.UP * 2.8, "Yaşamın bedeli ödendi", Color(0.9, 0.9, 0.9))
-			if c is Player and targets.is_empty():
+			# kanon (Obito, Madara'yı yıllar sonra diriltti): ruhu çağrılan ölü AİLEN de geri döner — anne, baba, kardeş, eş, çocuk.
+			# Mezardan kalkar, köyündeki evinde yeniden yaşar (İlişkiler'de görünür).
+			var back: Array = []
+			if c is Player:
+				var FR = LazyFx.g("Friends")
+				for fid in FR.all():
+					if String(FR.all()[fid].get("status", "")) == "öldü" and FR.is_family(String(fid)):
+						FR.revive(String(fid))
+						back.append(String(FR.all()[fid].get("name", "?")))
+				if not back.is_empty():
+					Hud.banner("RİNNE TENSEİ", LazyFx.g("Lang").t("Ruhları geri döndü: %s") % ", ".join(back), Color(0.75, 1.0, 0.85))
+			if c is Player and targets.is_empty() and back.is_empty():
 				Hud.msg("Rinne Tensei: diriltilecek yakın zamanda ölmüş müttefik yok — müttefikler iyileşti.", Color(0.75, 1.0, 0.85)))
 	tw.tween_interval(1.4)
 	tw.tween_property(kh["jaw"], "rotation:x", 0.0, 0.3)

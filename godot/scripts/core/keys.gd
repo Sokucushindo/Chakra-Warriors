@@ -21,12 +21,16 @@ const GROUPS := [
 		["map", "Harita", [KEY_M]], ["track_next", "Harita işaretçisini değiştir", [KEY_L]], ["notify_log", "Bildirim kutusu (büyüt: kaydır, türe göre süz)", [KEY_X]]]],
 	["Jutsu yuvaları", [["slot1", "Yuva 1", [KEY_1]], ["slot2", "Yuva 2", [KEY_2]], ["slot3", "Yuva 3", [KEY_3]], ["slot4", "Yuva 4", [KEY_4]],
 		["slot5", "Yuva 5", [KEY_5]], ["slot6", "Yuva 6", [KEY_6]], ["slot7", "Yuva 7", [KEY_7]], ["slot8", "Yuva 8", [KEY_8]], ["slot9", "Yuva 9", [KEY_9]],
-		["build_next", "Sonraki kurulum (jutsu çubuğu)", [KEY_0]]]],
+		["build_prev", "Önceki kurulum (jutsu çubuğu)", [KEY_QUOTELEFT]], ["build_next", "Sonraki kurulum (jutsu çubuğu)", [KEY_0]]]],
 ]
 const RESERVED := [KEY_ESCAPE, KEY_F3, KEY_F4, KEY_F5, KEY_F8, KEY_F9, KEY_META, KEY_PRINT, -4, -5, -6, -7]
 const SPECIAL := {KEY_SPACE: "Space", KEY_SHIFT: "Shift", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab", KEY_CAPSLOCK: "Caps Lock",
 	KEY_ENTER: "Enter", KEY_KP_ENTER: "Num Enter", KEY_BACKSPACE: "Backspace", KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→",
 	-1: "Sol tık", -2: "Sağ tık", -3: "Orta tık", -8: "Fare 4", -9: "Fare 5"}
+## Noktalama tuşları motorda adıyla gelir ("QuoteDbl"): ekranda üstünde yazan işaret görünsün
+const PUNCT := {KEY_QUOTEDBL: "\"", KEY_QUOTELEFT: "`", KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
+	KEY_BACKSLASH: "\\", KEY_SEMICOLON: ";", KEY_MINUS: "-", KEY_EQUAL: "=", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]",
+	KEY_ASTERISK: "*", KEY_LESS: "<", KEY_GREATER: ">", KEY_SECTION: "§", KEY_ASCIITILDE: "~"}
 
 static var binds := {}        # eylem -> [kod, ...] (varsayılanla aynı sayıda)
 static var capturing := false  # Kontroller ekranı yeni tuş bekliyor: oyun tuşları işlenmez
@@ -133,7 +137,7 @@ static func code_name(code: int) -> String:
 	var n: String = SPECIAL.get(code, "")
 	if n == "" and code > 0:
 		var lab := DisplayServer.keyboard_get_label_from_physical(code)   # oyuncunun klavyesinde o tuşun üstünde yazan
-		n = OS.get_keycode_string(lab if lab != 0 else code)
+		n = PUNCT[lab if lab != 0 else code] if PUNCT.has(lab if lab != 0 else code) else OS.get_keycode_string(lab if lab != 0 else code)
 		if n == "":
 			n = OS.get_keycode_string(code)
 	if n == "":

@@ -813,6 +813,8 @@ func _finish_seal(b, how: String) -> void:
 				pr["beast_ms"] = []
 			if not id in pr["beast_ms"]:
 				pr["beast_ms"].append(id)
+			pr["beast_ms_pick"] = id
+			LazyFx.g("SpecialSlots").refresh(pr)   # «Bijū Kuchiyose» hemen Jutsular listesine girsin (2026-12-16 Discord: zapt edince gelmiyordu)
 			Hud.banner("BOYUN EĞDİ", "%s Mangekyō'nun iradesine bağlandı. Jutsular (K) > «Bijū Kuchiyose» yuvaya koy; gözler açıkken çağır." % LazyFx.g("BeastModels").INFO[id]["name"].split(" — ")[0], Color(0.95, 0.15, 0.15))
 		"free":
 			beasts()[id]["state"] = "free"

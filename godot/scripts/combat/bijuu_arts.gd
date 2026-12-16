@@ -352,6 +352,9 @@ static func _corrode(f: Node3D, dur: float, dps: float, col: Color, label := "A�
 		st["t"] += 0.5
 		if not is_instance_valid(f) or f.is_dead():
 			return
+		if not f.get_meta("corroding", false):   # arındı (Kakuzu kalbiyle dirilme / hastanede uyanma): aşınma biter
+			tm.queue_free()
+			return
 		f.hp -= dps * 0.5
 		Combat.damage_number(f.global_position + Vector3.UP * f.height, dps * 0.5, col)
 		if col.s < 0.15:

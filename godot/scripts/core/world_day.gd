@@ -651,7 +651,7 @@ static func meet(v: Node, silent := false) -> void:
 	f["rank"] = clampi(int(p["rank"]), 0, 3)   # Elit Jōnin (3) korunur (oyuncu bildirimi: tanışınca jōnin'e iniyordu)
 	f["element"] = String((p["els"] as Array)[0])
 	f["village"] = String(p["village"])
-	f["born_t"] = Aging.clock() - Aging.person_years(p) * Aging.YEAR
+	f["born_t"] = Aging.aclock() - Aging.person_years(p) * Aging.YEAR
 	f["title"] = ("%s klanı" % ClanWorld.clan_name(String(p["clan"]))) if String(p["clan"]) != "" else "%s ninjası" % WorldPeople.vname(String(p["village"]))
 	var fam = []
 	for r in LazyFx.g("WorldKin").relatives(p):

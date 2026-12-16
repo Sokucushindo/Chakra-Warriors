@@ -1903,7 +1903,15 @@ func floor_lift(pos: Vector3) -> Vector3:
 	return Vector3(pos.x, maxf(pos.y, pos.y + up + 0.02 - (up + 0.02) * float(r[0]) + 0.03), pos.z)
 
 
+## Süreğen dertler silinir (zehir, yanık, kanama, bağ, mühür, aşınma): yeniden doğuşta / Kakuzu kalbiyle dirilişte.
+## 2026-12-16 Discord: süren etki kalp kırıldıktan sonra da işleyip dört kalbi art arda yedi, hastanede uyanınca yine öldürdü.
+func purge_afflictions() -> void:
+	statuses.clear()
+	set_meta("corroding", false)
+
+
 func respawn(pos: Vector3) -> void:
+	purge_afflictions()
 	global_position = floor_lift(pos)
 	velocity = Vector3.ZERO
 	hp = max_hp

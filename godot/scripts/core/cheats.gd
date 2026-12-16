@@ -19,6 +19,7 @@ const TOGGLES := [
 	["jump", "Süper zıplama", "Zıplaman iki kat yükseğe çıkar."],
 	["fly", "Serbest uçuş", "Space yüksel, Ctrl alçal, Shift hızlan; duvarların ve evlerin içinden geçersin."],
 	["noblind", "Mangekyō körlüğü yok", "Mangekyō gözlerini karartmaz; birikmiş körlük de silinir."],
+	["noage", "Yaşlılıktan ölüm yok", "Yaşlanırsın ama ömrün dolunca ölmezsin; yolunu çocuğuna bırakmak zorunda kalmazsın."],
 	["nomodecost", "Mod bedelleri yok", "Sekiz Kapı can yemez, Ölüm Kapısı öldürmez, üst üste açık modlar chakra yemez, canavar pelerini bedeni yakmaz ve kontrolden çıkmaz."],
 ]
 
@@ -194,6 +195,23 @@ static func heal() -> void:
 	FX.aura(p, Color(0.5, 1, 0.6), 0.8)
 	Sfx.play("heal", p.global_position)
 	Hud.msg("İyileştin: can, chakra ve dayanıklılık doldu.", Color(0.6, 1.0, 0.7))
+
+
+## Yaşı büyütür / küçültür (en az 8). Anne, baba ve kardeşlerin yaşı da seninle aynı miktarda kayar.
+static func shift_age(dy: float) -> void:
+	var pr = Game.profile
+	var y: float = Aging.player_years()
+	var ny: float = maxf(8.0, y + dy)
+	var sh: float = (ny - y) * Aging.YEAR
+	if absf(sh) < 1.0:
+		return
+	mark()
+	pr["born_t"] = float(pr["born_t"]) - sh
+	Aging._kin_shift(sh)
+	(pr.get("flags", {}) as Dictionary).erase("old_warned")
+	if Game.player and is_instance_valid(Game.player):
+		Game.player.rebuild_model()
+	Hud.msg(LazyFx.g("Lang").t("Yaşın artık %d.") % int(ny), Color(0.85, 0.8, 0.7))
 
 
 static func add_ryo(n := 100000) -> void:
@@ -677,6 +695,10 @@ static func build_tab(body: Control, lw: float, pick: Callable, redraw: Callable
 	# ---- anında
 	var a = Menus._set_section(body, "heart", "Anında")
 	_btn_row(a, lw, "İyileş", "Can, chakra ve dayanıklılık dolar; yanık, zehir, sersemlik gibi durumlar ve Mangekyō körlüğü silinir.", [["Uygula", "heart", func(): heal()]])
+	_btn_row(a, lw, "Yaş", LazyFx.g("Lang").t("Karakterinin yaşı (şu an %d). Anne, baba ve kardeşlerin de seninle birlikte büyür / küçülür.") % int(Aging.player_years()),
+		[["-1 yaş", "star", again.call(func(): shift_age(-1.0))], ["+1 yaş", "star", again.call(func(): shift_age(1.0))]])
+	_btn_row(a, lw, "Yaş (5'er)", "Yaşı beşer yıl değiştirir.",
+		[["-5 yaş", "star", again.call(func(): shift_age(-5.0))], ["+5 yaş", "star", again.call(func(): shift_age(5.0))]])
 	_btn_row(a, lw, "Ryō ekle", "Kesene 100.000 Ryō eklenir (şu an %d Ryō)." % int(pr.get("ryo", 0)), [["+100.000 Ryō", "coin", again.call(func(): add_ryo())]])
 	# ---- göz
 	var e = Menus._set_section(body, "eye", "Göz Ver")

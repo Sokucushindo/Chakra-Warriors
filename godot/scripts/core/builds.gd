@@ -1,10 +1,8 @@
 extends RefCounted
 ## Kurulumlar (Discord önerisi asdasdasd.png, 2026-12-13): dört ayrı jutsu çubuğu. Etkin çubuk her zaman profile["slots"];
-## geçişte o anki çubuk kendi kurulumuna yazılır, yenisi yüklenir. Savaşta da geçilir (0 tuşu); peş peşe geçişe kısa ara.
+## geçişte o anki çubuk kendi kurulumuna yazılır, yenisi yüklenir. Savaşta da geçilir (0 ileri, " geri), beklemesiz.
 
 const N := 4
-const SWITCH_CD := 1.5
-static var _last := -100.0
 
 
 static func _p() -> Dictionary:
@@ -38,11 +36,7 @@ static func switch_to(i: int, from_key := false) -> bool:
 	var cur := index()
 	if i == cur:
 		return false
-	var now := Time.get_ticks_msec() / 1000.0
-	if from_key and now - _last < SWITCH_CD:
-		Hud.msg(Lang.t("Kurulum değiştirmek için biraz bekle."), Color(1, 0.7, 0.5), 1.0)
-		return false
-	_last = now
+	# 2026-12-16 Discord: geçiş bekleme süresi kalktı; " tuşu geri, 0 ileri (Ayarlar > Kontroller'den değiştirilebilir)
 	var b := _ensure()
 	b[cur] = {"slots": (p.get("slots", []) as Array).duplicate()}
 	var nb: Dictionary = b[i]
@@ -62,3 +56,7 @@ static func switch_to(i: int, from_key := false) -> bool:
 
 static func next() -> void:
 	switch_to(index() + 1, true)
+
+
+static func prev() -> void:
+	switch_to(index() - 1, true)

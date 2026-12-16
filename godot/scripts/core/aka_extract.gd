@@ -7,6 +7,7 @@ extends RefCounted
 ## (WorldAkatsuki mühür sırası, NPC jinchūriki'lerle aynı kural), sonra ölüm akışı (Progress.on_player_died) normal sürer.
 
 const STAY := 15.0   # sahne süresi (sn)
+static var running := false   # sahne şu an oynuyor (kayıttaki "extracting" işareti yarıda kalmış olabilir)
 
 
 static func L(): return LazyFx.g("Lang")
@@ -31,6 +32,7 @@ static func begin(id: String, ids: Array, fin: Callable) -> void:
 	var pl = Game.player
 	var d: Dictionary = WorldAkatsuki.D()
 	d["extracting"] = id
+	running = true
 	var gp: Vector3 = AkatsukiCave.gate_pos()
 	pl.respawn(gp + Vector3(0, 0, 9.0))
 	pl.hp = pl.max_hp * 0.15
@@ -210,6 +212,7 @@ static func _tint(n: Node, m: Material) -> void:
 static func _end(id: String, fin: Callable) -> void:
 	var d: Dictionary = WorldAkatsuki.D()
 	d.erase("extracting")
+	running = false
 	var b: Dictionary = TailedBeasts.beasts().get(id, {})
 	if String(b.get("state", "")) == "aka_seal":
 		b["seal_end"] = Aging.clock()   # tören sahnede bitti: üç günlük mühür beklemez

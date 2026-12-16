@@ -1619,6 +1619,10 @@ static func _gen_mastery_resist() -> float:
 static func genjutsu_resist(t: Node) -> float:
 	if t == Game.player:
 		var pl = Game.player
+		# kanon: Rinnegan genjutsuyu görür (Sonsuz Tsukuyomi'yi bile yansıttı) — göz takılıysa açık/kapalı fark etmez
+		# (2026-12-16 Discord: "genjutsu tutmaz" yazıyor ama en zayıf genjutsu bile tutuyordu)
+		if pl.combat and pl.combat.modes and pl.combat.modes.eyes and (pl.combat.modes.eyes._raw_kind("sag") == 6 or pl.combat.modes.eyes._raw_kind("sol") == 6):
+			return 0.0
 		if pl.combat and pl.combat.modes and pl.combat.modes.eyes and pl.combat.modes.eyes.active:
 			var ey = pl.combat.modes.eyes
 			var best = 0

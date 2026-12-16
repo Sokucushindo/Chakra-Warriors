@@ -186,11 +186,39 @@ func cc_power_k(n: Node) -> float:
 	return clampf(power_of(src) / maxf(power_of(n), 1.0), 0.2, 1.0)
 
 
+## Bu kilit az önce yapılan bir genjutsudan mı geliyor (kaynağın son tekniği genjutsu kategorisinde)
+func _genjutsu_src(n: Node) -> bool:
+	var now = Time.get_ticks_msec() / 1000.0
+	if cc_src == null or not is_instance_valid(cc_src) or now - cc_src_t > 4.0 or cc_src == n or not cc_src.has_meta("jid"):
+		return false
+	if now - float(cc_src.get_meta("jid_t", -99.0)) > 6.0:
+		return false
+	return String(Data.jutsu.get(String(cc_src.get_meta("jid")), {}).get("category", "")) == "genjutsu"
+
+
 func cc_dur(n: Node, kind: String, d: float) -> float:
 	if d <= 0.0:
 		return d
 	if kind in ["fear", "kokuangyo"] and load("res://scripts/combat/fx/chakura_yoroi_fx.gd").stops_genjutsu(n):
 		return 0.0   # Chakura no Yoroi: genjutsu tutmaz
+	# genjutsu bağışıklığı (Rinnegan, açık 3 tomoe Sharingan / Mangekyō): genjutsudan gelen her kilit (sersem, korku, bağ, uyku)
+	# tutmaz. Eskiden yalnız Sharingan genjutsuları denetliyordu; diğer genjutsular durumu doğrudan uyguluyordu. Oyuncu ve NPC aynı.
+	if kind in CC and (kind in ["fear", "kokuangyo"] or _genjutsu_src(n)) and Eyes.genjutsu_resist(n) <= 0.0:
+		if float(n.get_meta("_gimm_pop", 0.0)) < Time.get_ticks_msec() / 1000.0:
+			n.set_meta("_gimm_pop", Time.get_ticks_msec() / 1000.0 + 2.0)
+			_cc_pop(n, "Genjutsu tutmadı")
+		return 0.0
+	# genjutsuların çoğu hasar vermez, kilitler: atanın jutsu güçlendirmesi (Lanetli Mühür, modlar...) kilidi uzatır / kısaltır
+	# (2026-12-16 Discord: Tayuya mührü açıkken genjutsular hiç güçlenmiyordu). Oyuncu ve NPC aynı.
+	# Genjutsu ustalığı da kilidi uzatır (Ustalık 100 -> x1.4, en çok x1.6); NPC'de aynı eğri Güç (level) ile. Tutan genjutsu
+	# oyuncunun genjutsu ustalığını ayrıca geliştirir (atış başına kazanca ek; hasarsız teknikler ustalıkta geri kalıyordu).
+	if kind in CC and _genjutsu_src(n):
+		var bm := Buffs.mod("jutsu") if cc_src == Game.player else (float(cc_src.buff_mod("jutsu")) if cc_src.has_method("buff_mod") else 1.0)
+		var gv := Mastery.get_v(Game.profile, "genjutsu") if cc_src == Game.player else (float(cc_src.get("level")) if cc_src.get("level") != null else 0.0)
+		d *= clampf(bm, 0.5, 1.6) * (1.0 + clampf(gv, 0.0, 150.0) * 0.004)
+		if cc_src == Game.player and n.is_in_group("fighters") and float(n.get_meta("_gen_xp_t", -99.0)) < Time.get_ticks_msec() / 1000.0:
+			n.set_meta("_gen_xp_t", Time.get_ticks_msec() / 1000.0 + 3.0)   # aynı hedefe aynı genjutsudan bir kez
+			Mastery.gain(Game.profile, "genjutsu", 0.25)
 	if kind in SLOWS:
 		return d * cc_power_k(n)
 	if not kind in CC:
