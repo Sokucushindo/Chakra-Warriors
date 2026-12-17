@@ -174,6 +174,11 @@ static func birth(id: String) -> void:
 		lk["hair_style"] = same["hair_style"]
 	var kid = {"rel": "Kızı" if kf else "Oğlu", "name": nm, "alive": true, "born": Time.get_unix_time_from_system(), "clan": clan, "look": lk,
 		"el": String(f.get("element", "katon"))}
+	var kgs: Array = []   # kanla gelen kekkei genkai: ebeveynden ayrı zar (KidLife.ensure ile aynı %50)
+	for e in f.get("kg_els", []):
+		if not String(e) in kgs and randf() < 0.5:
+			kgs.append(String(e))
+	kid["kg_els"] = kgs
 	if sp_clan != "" and my_clan != "" and sp_clan != my_clan:
 		kid["mix"] = "%s × %s melezi" % [ClanWorld.clan_name(my_clan), ClanWorld.clan_name(sp_clan)]
 	(f["family"] as Array).append(kid)
@@ -213,6 +218,7 @@ static func graduate_all(now: float, grow: float) -> Array:
 			n["village"] = vid
 			n["loyalty"] = 90
 			n["element"] = String(m.get("el", f.get("element", "katon")))
+			n["kg_els"] = (m.get("kg_els", []) as Array).duplicate()
 			n["pupil_lv"] = float(randi_range(8, 16))
 			n["family"] = [{"rel": "Annesi" if fem(f) else "Babası", "name": String(f["name"]), "alive": true, "fid": id}]
 			Aging.set_years(n, 12.0)
@@ -269,7 +275,10 @@ static func on_inherit(hid: String, cf: Dictionary) -> void:
 			f["child"] = true
 			f["title"] = title(1, fem(f))
 			f["bond"] = maxi(int(f.get("bond", 0)), 70)
-			f["family"] = [{"rel": "Ebeveyni", "name": "%s (sen)" % String(cf["name"]), "alive": true}]
+			# yalnız ebeveyn bağı güncellenir: eşi ve çocukları (kendi ailesi) kalır
+			var fam2: Array = (f.get("family", []) as Array).filter(func(m): return not String(m.get("rel", "")) in ["Annesi", "Babası", "Ebeveyni"])
+			fam2.push_front({"rel": "Ebeveyni", "name": "%s (sen)" % String(cf["name"]), "alive": true})
+			f["family"] = fam2
 		elif hit:
 			f["gen"] = d
 			f["title"] = title(d, fem(f))

@@ -136,8 +136,11 @@ func _loading_progress(v: float, label: String) -> void:
 # ------------------------------------------------------------------ menü
 func to_main_menu() -> void:
 	if player:
+		if LazyFx.g("BijuModes").tier > 0:
+			LazyFx.g("BijuModes").stop()   # açık canavar modu bu karakterde kapanır (Baryon bedeli bu kayda yazılır, sonraki yuvaya değil)
 		Game.save_game()
 		Buffs.reset()
+		LazyFx.g("Modes").reset_state()
 		player.queue_free()
 		player = null
 		Game.player = null
@@ -147,6 +150,7 @@ func to_main_menu() -> void:
 	# oturumun düşmanlığı sonraki oyuna taşınmaz: köy alarmı, saldırılan kişiler, peşindeki düşmanlar temizlenir
 	LazyFx.g("Crime").inst().clear_session()
 	Orgs.clear_session()
+	Missions.bb_session_end()   # Bingo canlı av tablosu: düğümleri aşağıda silinir, yeni oturumda aynı kimlikle yeniden doğsun (#79)
 	for f in get_tree().get_nodes_in_group("fighters"):
 		if f is Enemy and is_instance_valid(f) and not f.is_dead() and (f.has_meta("village_guard") or f.has_meta("hunter_nin")):
 			f.queue_free()
@@ -675,13 +679,7 @@ func _route(e: InputEvent) -> void:
 				if tk:
 					tk.talk()
 	elif e.is_action_pressed("tool_next"):
-		var tools = ["kunai", "shuriken", "mushu_dokugiri", "kosho_mimikazari", "hiko_tsubasa", "yuki_ita", "toge_dama", "kemuri_fuda", "chusha_bari", "senbon", "tag", "makibishi", "smoke", "kemuri_senkodan", "okarina", "eiyu_mizu", "agiz_kozu", "aobiko", "inochi_kare", "genjutsu_kosui", "genjutsu_yaku", "hikaridama", "togarashi_dama", "doku", "gedokuyaku", "kibaku_dama", "hyodama", "raizutsu", "suzu", "boenkyo", "bakusaidama", "kibaku_fuda", "kosen", "sode_kunai", "nuno_maki", "fuin_fuda", "kekkai_fuda"]
-		var i = tools.find(Game.profile.get("throw_sel", "kunai"))
-		for k in tools.size():
-			i = (i + 1) % tools.size()
-			if PlayerCombat.tool_on(tools[i]):   # sahip olunan ve envanterde çıkarılmamış aletler
-				break
-		Game.profile["throw_sel"] = tools[i]
+		PlayerCombat.next_tool()   # liste eşya verisinden (Bijūgan dahil her "throw" türü)
 	elif e.is_action_pressed("salve"):
 		use_item("salve")
 	elif e.is_action_pressed("pill"):
@@ -721,32 +719,42 @@ const PILL_CD := 60.0   # asker hapı bekleme süresi (sn)
 
 ## Asker hapının kalan bekleme süresi (0 = hazır)
 func pill_cooldown() -> float:
-	var at = float(Game.profile.get("pill_ready_at", 0.0))
-	var now = Time.get_ticks_msec() / 1000.0
-	if at - now > PILL_CD + 1.0:
-		Game.profile["pill_ready_at"] = 0.0   # oyun yeniden açıldı (saat sıfırlandı): kayıttaki eski süre geçersiz
+	return cd_left("pill_ready_c", PILL_CD)
+
+
+## Hap / merhem bekleme süreleri kayıtlı oyun saatiyle (Aging.clock: kayıtla birlikte saklanır, yeniden açılışta sıfırlanmaz).
+## Eski kayıtlardaki süreç-başı saniye damgaları (pill_ready_at / salve_ready_at) tutarsızdı: okunurken silinir (= hazır).
+static func cd_left(key: String, cd: float) -> float:
+	var pr: Dictionary = Game.profile
+	pr.erase(key.trim_suffix("_c") + "_at")
+	var left = float(pr.get(key, 0.0)) - Aging.clock()
+	if left > cd + 1.0:   # saat geri gitti (yeni karakter / çocuğa geçiş): eski damga geçersiz
+		pr.erase(key)
 		return 0.0
-	return maxf(0.0, at - now)
+	return maxf(0.0, left)
+
+
+static func cd_start(key: String, cd: float) -> void:
+	Game.profile[key] = Aging.clock() + cd
 
 
 const SALVE_CD := 300.0   # kullanıcı: 5 dk (2 dk çok çabuk geliyordu)
 ## Merhem de bitmez: bekleme süresiyle (asker hapı gibi)
 func salve_cooldown() -> float:
-	var at = float(Game.profile.get("salve_ready_at", 0.0))
-	var now = Time.get_ticks_msec() / 1000.0
-	if at - now > SALVE_CD + 1.0:
-		Game.profile["salve_ready_at"] = 0.0
-		return 0.0
-	return maxf(0.0, at - now)
+	return cd_left("salve_ready_c", SALVE_CD)
 
 
 func use_item(id: String) -> void:
 	if id == "salve":
+		# sahiplik kuralı arayüzle aynı (Stats.unlimited: bir kez alınır = envanterde 1); sahip değilsen H çalışmaz
+		if int(Game.profile.get("inventory", {}).get("salve", 0)) <= 0:
+			Hud.msg("Hiç %s yok." % Data.items.get("salve", {"name": "Merhem"})["name"], Color(1, 0.6, 0.5))
+			return
 		var sl = salve_cooldown()
 		if sl > 0.0:
 			Hud.msg("Merhem için %d sn bekle." % ceili(sl), Color(0.6, 1.0, 0.65))
 			return
-		Game.profile["salve_ready_at"] = Time.get_ticks_msec() / 1000.0 + SALVE_CD
+		cd_start("salve_ready_c", SALVE_CD)
 		player.hp = minf(player.max_hp, player.hp + maxf(50.0, player.max_hp * 0.35) * (1.0 + LazyFx.g("Stats").skill(Game.profile, "heal")))
 		FX.aura(player, Color(0.5, 1, 0.6), 0.8)
 		Sfx.play("heal", player.global_position)
@@ -763,7 +771,7 @@ func use_item(id: String) -> void:
 		if left > 0.0:
 			Hud.msg("Asker hapı için %d sn bekle." % ceili(left), Color(1, 0.75, 0.45))
 			return
-		Game.profile["pill_ready_at"] = Time.get_ticks_msec() / 1000.0 + PILL_CD
+		cd_start("pill_ready_c", PILL_CD)
 		player.chakra = minf(player.max_chakra, player.chakra + maxf(60.0, player.max_chakra * 0.35))
 		Buffs.add("pill", 20.0, {"melee": 1.15})
 		if String(Game.profile.get("clan", "")) == "akimichi":
@@ -979,8 +987,8 @@ func _process(dt: float) -> void:
 		menu_cam.look_at(c + Vector3(0, 30, 0), Vector3.UP)
 	if mode == "game" and player and Engine.get_process_frames() % 30 == 0:
 		Sfx.music(_music_state())
-	if mode == "game" and Engine.get_process_frames() % 3600 == 0:
-		Game.save_game_async()   # dakikada bir otomatik kayıt iş parçacığında (ana akışta yazmak her dakika donma yapıyordu)
+	# otomatik kayıt tek yoldan: Game._process (ayardaki aralık, kapalıysa hiç; dövüşte bekler). Burada kare sayısına bağlı ikinci
+	# yol vardı: "Kapalı" seçilse de 3600 karede bir yazıyordu (ChatGPT incelemesi #4)
 
 
 var _fight_t := 0.0

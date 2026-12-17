@@ -116,4 +116,9 @@ func _process(dt: float) -> void:
 		if active[k]["t"] <= 0.0:
 			if k == "henge" and Game.player:
 				Jutsu.end_henge(Game.player)
+			# "_on_end": buff süresi doğal bittiğinde bedel (Akimichi kırmızı hapı). Duraklatmada işlemez; reset() / remove()
+			# (kayıt değişimi, soy devri, ölüm) bedeli çağırmadan siler: eski bedel yeni bedene düşmez
+			var end_cb = active[k]["mods"].get("_on_end")
 			active.erase(k)
+			if end_cb is Callable and (end_cb as Callable).is_valid():
+				(end_cb as Callable).call()

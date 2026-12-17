@@ -127,7 +127,7 @@ static func motives() -> Dictionary:
 			foes.append(String(f["name"]))
 	var old := 0
 	for e in Missions._bingo()["list"]:
-		if e.has("kin_victim") and String(e.get("status", "")) == "alive":
+		if String(e.get("status", "")) == "alive" and _murdered_by(e):   # yalnız gerçek cinayet: kurtarılan rehine sayılmaz (#87)
 			old += 1
 	var oc: float = foes.size() * 0.12 + old * 0.25 + minf(0.25, LazyFx.g("Crime").heat() * 0.01)
 	if oc > 0.0:
@@ -144,6 +144,17 @@ static func motives() -> Dictionary:
 		if not _kg_victims("kan").is_empty():
 			m["kan"] = 0.15
 	return m
+
+
+## Bu Bingo girdisi yakınlarından birini gerçekten öldürdü mü (dostun killer alanı + eski tek kurban alanı)
+static func _murdered_by(e: Dictionary) -> bool:
+	var eid := int(e.get("id", -1))
+	for fid in Friends.all():
+		var f: Dictionary = Friends.all()[fid]
+		if String(f.get("status", "")) == "öldü" and int(f.get("killer", -1)) == eid:
+			return true
+	var kv := String(e.get("kin_victim", ""))
+	return kv != "" and String(Friends.all().get(kv, {}).get("status", "")) == "öldü"
 
 
 static func _pick_motive(m: Dictionary) -> String:
@@ -201,6 +212,7 @@ static func tick(dt: float) -> void:
 		return
 	if Interiors.inst == null or Interiors.inst.inside != "":
 		return
+	Missions._bb_prune()   # bayat (silinmiş düğümlü) av kaydı kampı / zaman aşımını sonsuza dek kilitlemesin (#79)
 	var nodes = Missions._bb_spawned.get(int(dd["eid"]))
 	if nodes != null and is_instance_valid(nodes[0]) and not nodes[0].dead and Game.player.global_position.distance_to(nodes[0].global_position) < 110.0:
 		_spawn("camp", fid)
@@ -281,10 +293,8 @@ static func begin(fid: String, motive := "") -> bool:
 			elif LazyFx.g("Crime").heat() > 0:
 				why = "Bir zamanlar canını yaktığın birinin yakını — öç alıyor!"
 	(e["crimes"] as Array).insert(0, "Kaçırdığı kişi: %s" % String(f["name"]))
-	for x in Missions._bingo()["list"]:
-		x["tracked"] = false
-	e["tracked"] = true
 	Missions._bingo()["list"].append(e)
+	Missions.set_tracked(int(e["id"]))   # tek hedef işaretli, ok ona (#88)
 	f["away"] = Time.get_unix_time_from_system() + 86400.0 * 7.0
 	f["abducted"] = true
 	f["party"] = false
@@ -338,6 +348,10 @@ static func _mark() -> void:
 
 
 static func _close(fid: String) -> void:
+	# kurtarma başarılı (rehine sağ): kaçıran "eski kurban" kaydı taşımaz; gerçek cinayet kaydı (ölü dost) kalır (#87)
+	var e0 = entry()
+	if not e0.is_empty() and String(e0.get("kin_victim", "")) == fid and String(Friends.all().get(fid, {}).get("status", "")) != "öldü":
+		e0.erase("kin_victim")
 	pr().erase("kin_drama")
 	pr()["kd_wait"] = randf_range(GAP[0], GAP[1])
 	if pr().has("waypoint") and String(pr()["waypoint"][3]).begins_with("Kaçırıldı:"):
@@ -445,9 +459,7 @@ static func slain(fid: String, body, foes: Array, at: Vector3, what: String) -> 
 	f["killer_name"] = "«%s» %s" % [e2["alias"], e2["name"]]
 	Friends.log_event(f, "%s — %s tarafından öldürüldü" % [what, f["killer_name"]])
 	if is_family(fid) or Friends.closeness(fid) >= 40:
-		for x in Missions._bingo()["list"]:
-			x["tracked"] = false
-		e2["tracked"] = true
+		Missions.set_tracked(int(e2["id"]))
 		Journal.add("%s öldü. Katili: %s. Bingo Kitabı'nda adı var — bulacağım." % [String(f["name"]), f["killer_name"]], "milestone")
 	Hud.banner("%s ÖLDÜ" % up, "Katili: %s. Adı Bingo Kitabı'na yazıldı — intikamını alabilirsin." % f["killer_name"], Color(1, 0.5, 0.45))
 	Game.save_game()
@@ -469,22 +481,43 @@ static func slain_far(fid: String, what: String) -> void:
 	f["killer_name"] = "«%s» %s" % [e2["alias"], e2["name"]]
 	Friends.log_event(f, "%s — %s tarafından öldürüldü" % [what, f["killer_name"]])
 	if is_family(fid) or Friends.closeness(fid) >= 40:
-		for x in Missions._bingo()["list"]:
-			x["tracked"] = false
-		e2["tracked"] = true
+		Missions.set_tracked(int(e2["id"]))
 		Journal.add("%s öldü. Katili: %s. Bingo Kitabı'nda adı var — bulacağım." % [String(f["name"]), f["killer_name"]], "milestone")
 	Hud.banner("%s ÖLDÜ" % String(f["name"]).to_upper(), "%s. Katili: %s — adı Bingo Kitabı'nda." % [what, f["killer_name"]], Color(1, 0.5, 0.45))
 	Game.save_game()
 
 
-## Bingo kaçağı öldürüldü (Missions._bingo_killed çağırır)
-static func on_bingo_killed(e: Dictionary) -> void:
-	var fid = String(e.get("kin_victim", ""))
-	if fid == "" or not Friends.all().has(fid):
+## Tanıdık uzakta öldü ama katili yok (canavarın kontrolünü kaybetmek, kaza): yalnız ölüm kaydı — uydurma katil / Bingo girdisi
+## açılmaz, izlenen av değişmez (inceleme 2026-12-17 #71). Zaten ölmüşse hiçbir şey yapmaz.
+static func died_far(fid: String, what: String) -> void:
+	if not Friends.all().has(fid):
 		return
 	var f: Dictionary = Friends.all()[fid]
-	if String(f.get("status", "")) == "öldü" and int(f.get("killer", -1)) == int(e["id"]):
+	if String(f.get("status", "")) == "öldü":
+		return
+	f["status"] = "öldü"
+	f["party"] = false
+	f.erase("injury")
+	Friends.log_event(f, what)
+	if is_family(fid) or Friends.closeness(fid) >= 40:
+		Journal.add("%s öldü: %s." % [String(f["name"]), what], "milestone")
+	Hud.banner("%s ÖLDÜ" % String(f["name"]).to_upper(), what, Color(0.85, 0.85, 0.95))
+	Game.save_game()
+
+
+## Bingo kaçağı öldürüldü (Missions._bingo_killed çağırır)
+## İnceleme #86: aynı katil birden çok yakını öldürmüş olabilir (girdideki tek kin_victim alanı yalnız sonuncusunu tutuyordu).
+## Katil kimliği bu girdi olan bütün ölü dostlar bir kez tamamlanır; eski tek kurbanlı kayıtlar da (dostun killer alanıyla) çalışır.
+static func on_bingo_killed(e: Dictionary, by_player := true) -> void:
+	var eid := int(e.get("id", -1))
+	for fid in Friends.all():
+		var f: Dictionary = Friends.all()[fid]
+		if String(f.get("status", "")) != "öldü" or int(f.get("killer", -1)) != eid or f.get("avenged", false):
+			continue
 		f["avenged"] = true
+		if not by_player:
+			Friends.log_event(f, "Katili başka birinin elinde öldü")
+			continue
 		Friends.log_event(f, "Katili senin elinle öldü")
 		Journal.add("Katil öldü; %s artık rahat uyuyabilir. Mezarına gidip söylemeliyim." % String(f["name"]), "milestone")
 		Hud.msg("İntikam alındı (%s). Mezarlığa git: ona haber ver." % String(f["name"]), Color(0.85, 0.85, 0.95), 7.0)
@@ -982,7 +1015,7 @@ func _late(cp: Vector3, away: Vector3) -> void:
 		e["hide"] = hide
 		e["area"] = [hide[0] + randf_range(-200, 200), hide[1] + randf_range(-200, 200)]
 		e["known"] = 300.0
-		e["tracked"] = true
+		Missions.set_tracked(int(e["id"]))   # diğer takipler kalkar: ok kaçırana döner (#88)
 	# yanına koşar, diz çöker
 	var knee = cp + away * 0.95 + side * 0.5
 	knee.y = Game.ground_height(knee.x, knee.z)

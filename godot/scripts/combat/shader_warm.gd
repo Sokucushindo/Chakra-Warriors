@@ -12,6 +12,30 @@ const W := Vector3(0, 2650, 0)
 const COLS := 8
 const ROWS := 5
 const LIFE := 4   # bir öğe kaç kare çizilir
+## Blender efekt modelleri (2026-12-17 Discord: "Rasengan / Gōkakyū / Rasenshuriken'den sonra oyun kasıyor"): kayıt listesi
+## onlardan önce alınmıştı; ilk atışta malzemeleri derlenip donduruyordu. Bu klasörlerdeki her .glb bir kez kurulup çizdirilir.
+const SCENE_DIRS := ["res://assets/fx_bl"]
+const SCENE_FX_ROOT := "res://assets/chars/bijuu"   # her canavarın fx/ klasörü
+
+
+static func scene_list() -> Array:
+	var out := []
+	var dirs: Array = SCENE_DIRS.duplicate()
+	var bd := DirAccess.open(SCENE_FX_ROOT)
+	if bd:
+		for sub in bd.get_directories():
+			dirs.append("%s/%s/fx" % [SCENE_FX_ROOT, sub])
+	for d in dirs:
+		var da := DirAccess.open(d)
+		if da == null:
+			continue
+		for f in da.get_files():
+			var fn := String(f).trim_suffix(".remap").trim_suffix(".import")   # dışa aktarılmış oyunda dosyalar .import adıyla görünür
+			var p := "%s/%s" % [d, fn]
+			if fn.ends_with(".glb") and not p in out:
+				out.append(p)
+	out.sort()
+	return out
 
 static var inst: Node
 static var done := false
@@ -37,7 +61,7 @@ static func start(host: Node) -> void:
 	if OS.has_feature("mobile") or OS.has_feature("android") or not FileAccess.file_exists(DATA):
 		done = true
 		return
-	var mark = "%s|%s|%s|%s" % [FileAccess.get_md5(DATA), RenderingServer.get_video_adapter_name(),
+	var mark = "%s|%s|%s|%s|%s" % [FileAccess.get_md5(DATA), str(scene_list()).md5_text(), RenderingServer.get_video_adapter_name(),
 		RenderingServer.get_video_adapter_api_version(), Engine.get_version_info().get("string", "")]
 	if not OS.has_environment("SW_FORCE") and FileAccess.file_exists(MARK) and FileAccess.get_file_as_string(MARK) == mark:
 		done = true
@@ -62,6 +86,8 @@ func _ready() -> void:
 		var items: Dictionary = d.get("items", {})
 		for k in items:
 			_q.append(items[k])
+	for sp in scene_list():   # sona eklenir: kuyruk sondan işlenir, efekt modelleri önce ısınır
+		_q.append({"scene": sp})
 	_total = _q.size()
 	_sv = SubViewport.new()
 	_sv.size = Vector2i(320, 180)
@@ -148,6 +174,20 @@ static var _tex: ImageTexture
 
 
 func _make(d: Dictionary) -> Node:
+	if d.has("scene"):
+		var ps = load(String(d["scene"])) if ResourceLoader.exists(String(d["scene"])) else null
+		if not ps is PackedScene:
+			return null
+		var sn: Node = ps.instantiate()
+		for ap in sn.find_children("*", "AnimationPlayer", true, false):   # şekil (morph) animasyonlu parçalar da o yoldan çizilsin
+			var ls: PackedStringArray = ap.get_animation_list()
+			if not ls.is_empty():
+				ap.play(ls[0])
+				ap.seek(0.5, true)
+		var holder := Node3D.new()
+		holder.add_child(sn)
+		holder.scale = Vector3.ONE * 0.05
+		return holder
 	var m := material_from(d)
 	if m == null:
 		return null

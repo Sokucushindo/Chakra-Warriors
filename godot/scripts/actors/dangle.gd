@@ -26,6 +26,9 @@ static var _nat = ClassDB.instantiate("CwNative") if ClassDB.class_exists("CwNat
 ## Tam C++ sallanma (CwDangle: zincir verisi + durum C++'ta, adım tek çağrı). _nat_full = false -> eski yarı yol / betik
 static var _nat_full: bool = ClassDB.class_exists("CwDangle") and OS.get_environment("CW_NONATIVE") == "" and OS.get_environment("CW_NOFULL") == ""
 var _sim = null               # dilim zincirleri için komşu zincir indeksleri
+## Grafik ayarı "Saç / kumaş fiziği" kapalı (2026-12-17 kullanıcı): sarkan parçalar sabit durur, fizik hiç hesaplanmaz
+static var off := false
+var _rigid_done := false
 
 
 ## Dilim zincirlerinin ("sec", "nsec") komşularını bul
@@ -217,10 +220,26 @@ func reset() -> void:
 func step(dt: float, cols: Array) -> void:
 	if chains.is_empty() or not is_visible_in_tree() or skel == null:
 		return
+	if off and _rigid_done and ext_root < 0:
+		return   # kendi iskeleti dinlenme pozunda: kemiğe takılı düğümle birlikte gelir, yeniden yazmaya gerek yok
 	var xf = skel.global_transform
 	var inv = xf.affine_inverse()
 	if ext_root >= 0:
 		xf = xf * skel.get_bone_global_pose(ext_root) * ext_rest_inv
+	if off:   # sabit görünüm: noktalar dinlenme yerinde, kemikler bir kez (dış iskelet: kalçayı izleyerek her kare) yazılır
+		_p.clear(); _o.clear()
+		for ch in chains:
+			var pw = PackedVector3Array()
+			for q in ch["rest"]:
+				pw.append(xf * q)
+			_p.append(pw)
+		_write_bones(inv)
+		_live = false
+		if _sim != null:
+			_sim.reset()
+		_rigid_done = true
+		return
+	_rigid_done = false
 	if _nat_full and _nat != null and ext_root < 0:   # dış iskelet modu (pelerin / etek kumaşı) C++ yolunda tüm iskeleti donduruyordu (2026-12-06): betik yolu
 		_step_native(xf, inv, dt, cols)
 		return
@@ -420,6 +439,10 @@ func step(dt: float, cols: Array) -> void:
 						cur = cc + dc * (rr / dl)
 				p[k] = cur
 			_p[ci] = p
+	_write_bones(inv)
+
+
+func _write_bones(inv: Transform3D) -> void:
 	for ci in chains.size():
 		var ch: Dictionary = chains[ci]
 		var rest: PackedVector3Array = ch["rest"]

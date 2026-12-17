@@ -205,7 +205,7 @@ static func _mark_gate() -> void:
 	var g: Vector3 = WorldAkatsuki.cave_pos()
 	if g == Vector3.ZERO:
 		return
-	Game.profile["waypoint"] = [g.x, Game.ground_height(g.x, g.z), g.z, LazyFx.g("Lang").t("Akatsuki: mühürlü kaya")]
+	Game.profile["waypoint"] = [g.x, Game.ground_height(g.x, g.z), g.z, LazyFx.g("Lang").t("Akatsuki: mühürlü kaya"), WorldAkatsuki.MARK_ID]
 	Game.profile["track"] = "waypoint"
 
 
@@ -441,7 +441,7 @@ static func interior(I: Interiors) -> void:
 ## Heykel (rise: çağırma anında yerden yükselir)
 static func _statue(I: Interiors, rise: bool) -> void:
 	var rng = I.rng
-	var sealed = WorldAkatsuki.sealed_n()
+	var sealed = WorldAkatsuki.mazo_n()   # açık gözler: yalnız mühürü bitmiş (mühürde olan henüz heykelde değil)
 	var g = GedoMazo.spawn(I.room, I.L(0, -SINK, STATUE_D), PI, clampi(sealed, 0, 9))
 	statue = g
 	g.set_pose("ritual", 0.0)

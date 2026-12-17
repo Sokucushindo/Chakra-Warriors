@@ -898,7 +898,7 @@ static func _die(why: String) -> void:
 		var pass_on = func():
 			if Interiors.inst and Interiors.inst.inside != "":
 				Interiors.inst.abort()
-			pr.erase("confiscated")
+			# el konan para / eşya silinmez: Legacy.inherit mirasa katar (bölüşüme girer), sonra kendisi temizler
 			var pos2: Vector3 = Progress._hospital_pos()
 			Legacy.fallen(heir_id)
 			Game.player.respawn(pos2)

@@ -1079,6 +1079,12 @@ static func birth() -> Dictionary:
 		"clans": [my_clan, sp_clan].filter(func(c): return c != "" and c != "none"), "born": Time.get_unix_time_from_system()}
 	if not pr().has("children"):
 		pr()["children"] = []
+	var taken: Array = (pr()["children"] as Array).map(func(c): return String(c.get("name", "")).split(" ")[-1])
+	for _t in 6:   # kardeşiyle aynı ad çıkmasın (soy ağacı / miras adla da eşleşiyordu)
+		if not String(kid["name"]).split(" ")[-1] in taken:
+			break
+		kid["name"] = "%s %s" % [sur, (ClanWorld.GIVEN_F if fem else ClanWorld.GIVEN_M).pick_random()]
+	LazyFx.g("KidLife").kid_id(kid)
 	LazyFx.g("KidLife").ensure(kid)   # kalıtım: saç / ten / göz / klan / doğa iki ebeveynden
 	pr()["children"].append(kid)
 	log_event(sp, "%s adında bir %s oldu (seninle)" % [kid["name"], "kızınız" if fem else "oğlunuz"])
@@ -1204,6 +1210,10 @@ static func _meet(v: Node, name_over := "", silent := false) -> void:
 		# jinchūriki: canavar kayıtta kalır (dost olarak da canavarının chakrası / teknikleriyle dövüşür), köyü taşıyıcının köyü
 		fs[id]["beast"] = jin
 		fs[id]["jin_name"] = given
+		# kalıcı kimlik bağı (inceleme #67): kayıt bu dostu gösterir; söküm / ölüm / yükleme onarımı adla değil kimlikle bulur
+		var jl := String(jh.get("friend", ""))
+		if jl == "" or not fs.has(jl) or String(fs[jl].get("status", "")) == "öldü":
+			jh["friend"] = id
 		fs[id]["village"] = String(jh.get("village", fs[id]["village"]))
 		fs[id]["title"] = "%s jinchūriki" % TailedBeasts._bname(jin)
 	if v.has_meta("site_key"):
@@ -3089,6 +3099,12 @@ func graduation() -> void:
 				all()[id]["kin"] = "kardeş"
 				all()[id]["title"] = "Kardeşin"
 				all()[id]["family"] = [{"rel": "Kardeşi", "name": "%s (sen)" % pr().get("name", ""), "alive": true}]
+			elif kid.has("aunt"):   # miras torunaysa: evdeki küçükler teyze / amca kuşağı (mirasçı olmaz)
+				var au := String(kid["aunt"])
+				all()[id].erase("child")
+				all()[id]["elder_kin"] = true
+				all()[id]["title"] = ("Teyzen" if fem else "Dayın") if au == "anne" else (("Halan" if fem else "Amcan") if au == "baba" else "Akraban")
+				all()[id]["family"] = []
 			log_event(all()[id], "Akademiden mezun oldu! Alın koruyucusunu sana gösterdi")
 			names.append("%s (senin %s)" % [kid["name"], "kızın" if fem else "oğlun"])
 	names.append_array(LazyFx.g("Lineage").graduate_all(now, CHILD_GROW))   # torunların: gerçek tanıdık kaydı olur

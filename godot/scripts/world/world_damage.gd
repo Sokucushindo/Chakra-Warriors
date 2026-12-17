@@ -65,7 +65,7 @@ func impact(pos: Vector3, radius: float, info: Dictionary, normal := Vector3.ZER
 		force *= 0.5     # ateş devirmez, yakar
 	if force < 12.0 and not fire and not water:
 		return
-	if pos.distance_to(Game.player.global_position) > 400.0:
+	if pos.distance_to(Game.player.global_position) > 400.0 + radius * 2.0:   # dev patlama (Bijūdama ~100 m) uzağa düşer: eskiden 400 m ötesi hiç işlenmiyordu
 		return
 	# aynı yerde aynı kare grubunda tekrar eden çağrıları birleştir
 	var rk = Vector3i(int(pos.x / 2.0), int(pos.y / 2.0), int(pos.z / 2.0))
@@ -547,7 +547,7 @@ func _hit_houses(pos: Vector3, radius: float, fire: bool, force: float, dmg: flo
 				rec["heat"] = float(rec.get("heat", 0.0)) + dmg
 			if st == "":
 				_ignite_house(rec)
-		elif force >= 46.0 and not _protected(rec):
+		elif force >= 46.0 and (not _protected(rec) or force >= 400.0):   # Bijūdama boyu patlama içinde iş yapılan binayı da yıkar (zamanla yeniden kurulur)
 			_collapse(rec, pos, false)
 			_blame(rec)
 		elif force >= 20.0:

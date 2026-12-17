@@ -11,7 +11,7 @@ const TOGGLES := [
 	["god", "Ölümsüzlük", "Hasar almazsın, ölmezsin; canın hep dolu kalır."],
 	["chakra", "Sınırsız chakra", "Chakran hiç azalmaz: jutsu, göz, mod ve uçuş bedava."],
 	["stamina", "Sınırsız dayanıklılık", "Koşu, kaçış atlayışı ve tırmanış dayanıklılığı hiç bitmez."],
-	["nocd", "Bekleme süresi yok", "Jutsu, göz tekniği, Kawarimi, alet, canavar bombası ve asker hapı beklemeleri sıfırlanır."],
+	["nocd", "Bekleme süresi yok", "Jutsu, mod, göz tekniği, Kawarimi, alet, canavar bombası ve asker hapı beklemeleri sıfırlanır."],
 	["onehit", "Tek vuruşta öldür", "Değen her darbe ve jutsun rakibi anında yere serer."],
 	["invis", "Düşmanlara görünmez", "Düşmanlar seni fark etmez; peşindeyse izini kaybeder."],
 	["ryo", "Sınırsız Ryō", "Kesende hep en az 1.000.000 Ryō olur."],
@@ -178,7 +178,15 @@ static func _clear_cooldowns(p: Node) -> void:
 		if m.cloak:
 			m.cloak.bomb_cd = 0.0
 			m.cloak.tech_cd.clear()
-	Game.profile["pill_ready_at"] = 0.0
+	Game.profile.erase("pill_ready_c")
+	Game.profile.erase("salve_ready_c")
+	# modlar (Discord 2026-12-17: "cooldown hilesi modlarda işe yaramıyor"): kapanınca yeniden açma beklemesi, bitkinlik,
+	# Baryon sonrası canavar uykusu da sıfırlanır
+	var MD = LazyFx.g("Modes")
+	MD._reopen.clear()
+	Game.profile.erase("beast_rest_by")
+	if Buffs.has("mode_tired"):
+		Buffs.remove("mode_tired")
 
 
 # ================================================================== anında

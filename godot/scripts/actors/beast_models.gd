@@ -62,14 +62,25 @@ static func build(id: String, height_m := -1.0) -> BeastRig:
 	var root = Node3D.new()
 	root.name = "Design"
 	r.add_child(root)
-	match id:
+	var mid: String = id
+	var bid: String = id if id != "jubi" or jubi_form <= 1 else "jubi%d" % jubi_form   # On Kuyruk'un her biçimi kendi Blender modeli
+	if not id in ["shukaku", "matatabi"] and load("res://scripts/actors/beast_bl.gd").has(bid):
+		load("res://scripts/actors/beast_bl.gd").build(r, root, bid)   # Blender modeli (iskelet + hareketler)
+		mid = "_bl"
+	match mid:
+		"_bl":
+			pass
 		"shukaku":
-			if SHUKAKU_EL and OS.get_environment("SHUKAKU_EL") != "0":
+			if load("res://scripts/actors/beast_bl.gd").has("shukaku"):
+				load("res://scripts/actors/beast_bl.gd").build(r, root, "shukaku")   # Blender modeli (iskelet + 36 hareket)
+			elif SHUKAKU_EL and OS.get_environment("SHUKAKU_EL") != "0":
 				load("res://scripts/actors/beast_el_shukaku.gd").build(r, root)
 			else:
 				BeastShukaku.build(r, root)
 		"matatabi":
-			if MATATABI_EL and OS.get_environment("MATATABI_EL") != "0":
+			if load("res://scripts/actors/beast_bl.gd").has("matatabi"):
+				load("res://scripts/actors/beast_bl.gd").build(r, root, "matatabi")
+			elif MATATABI_EL and OS.get_environment("MATATABI_EL") != "0":
 				load("res://scripts/actors/beast_el_matatabi.gd").build(r, root)
 			else:
 				BeastMatatabi.build(r, root)

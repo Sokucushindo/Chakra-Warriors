@@ -405,7 +405,7 @@ static func _strike() -> void:
 			finish.call()
 			return
 		var from: Vector3 = beast.rig.mouth_pos()
-		BijuuArts.use(beast, "jubi", "jubi_bijudama", {"s": clampf(beast.height / 14.0, 2.0, 3.5), "dmg": beast._dmg(30.0), "from": from, "aim": ruin_at + Vector3.UP * 3.0,
+		BijuuArts.use(beast, "jubi", "jubi_bijudama", {"s": beast.height / 8.0, "dmg": beast._dmg(30.0), "from": from, "aim": ruin_at + Vector3.UP * 3.0,
 			"fixed": true, "speed": speed, "col": beast.info["chakra"]})
 		Combat.popup_text(from + Vector3.UP * 6.0, "Jūbi Bijūdama", Color(0.85, 0.75, 1.0))
 		tree.create_timer(1.8 + from.distance_to(ruin_at) / speed).timeout.connect(finish))

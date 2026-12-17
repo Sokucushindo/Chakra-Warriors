@@ -607,7 +607,9 @@ var _fs_t := 0.0
 func _physics_process(dt: float) -> void:
 	# dövüş tarzı duruşu (oyuncuyla aynı kural): hedefi varken silahsız bekleyiş klanının / soyunun hazır duruşu
 	_fs_t -= dt
-	if _fs_t <= 0.0 and model != null:
+	# uzaktaki (aşağıdaki "far" sınırı: 170 m, arayan ekip 400 m) NPC'nin duruşu görünmez ve dövüşmez: seçim (klan / teknik
+	# verisine bakar) yaklaşınca ilk adımda yapılır (sayaç uzakta da azalır)
+	if _fs_t <= 0.0 and model != null and not (Game.player != null and global_position.distance_squared_to(Game.player.global_position) > (160000.0 if has_meta("seeker") else 28900.0)):
 		_fs_t = 0.4
 		var kid0 = _keyed_id0() if not dead else ""
 		var bare = (look.get("weapon_r") if look is Dictionary else null) in [null, ""]
@@ -875,7 +877,8 @@ func _think(dt: float) -> void:
 		if prev != null and is_instance_valid(prev) and not prev.is_dead() and Combat.hostile(self, prev) and state in ["chase", "leap", "attack", "recover"] 				and global_position.distance_to(prev.global_position) < (110.0 if _is_ninja() else 60.0) and not (prev == pl and Buffs.has("henge")) and not Combat.hidden_from(self, prev):
 			target = prev
 		# görüş: ninja düşmanlar uzaktan fark eder (eskiden 26 m, yanına kadar gelmek gerekiyordu)
-		var best = (55.0 if not (arch.get("jutsu", []) as Array).is_empty() else 40.0) if not Buffs.has("henge") else 0.0
+		# Henge yalnız oyuncuyu gizler (aşağıda oyuncu adayı atlanır); eskiden görüş 0'a iniyordu, NPC'ler birbirini de göremiyordu
+		var best = 55.0 if not (arch.get("jutsu", []) as Array).is_empty() else 40.0
 		var aw_d := INF
 		var aw_r: float = best
 		var my_pos: Vector3 = global_position
@@ -1064,7 +1067,11 @@ func _chase(dt: float) -> void:
 		ranged_cd = randf_range(1.6, 3.2) / (float(arch["aggr"]) * (1.0 + skill) * (1.0 + gap * 0.6))   # usta ninja daha sık jutsu atar; çok güçlüsü nefes aldırmaz
 		# her jutsu oyuncudakiyle aynı bekleme süresine tabi (aynı dalga jutsusu 15 sn'de 6 kez gelmez)
 		var nowj = Game.now()
-		var ready = jl.filter(func(id): return nowj >= float(jcd.get(id, 0.0)))
+		# jutsu arası (jgap) dolmadıysa aday süzülmez: sonuç zaten kullanılmıyordu (alet yolu aynen açık). Az önce şartı tutmayan
+		# adaylar (_jfail_ids) kısa süre yeniden süzülmez; yeni hazır olan teknik hemen değerlendirilir
+		var jf := _jfail_on()
+		var ready = jl.filter(func(id): return nowj >= float(jcd.get(id, 0.0)) and not (jf and _jfail_ids.has(id))) if nowj >= jgap else []
+		var ready0: Array = ready.duplicate()
 		ready = ready.filter(func(id): return String(Data.jutsu.get(id, {}).get("need", "")) != "juin2" or buffs.has("juin2"))   # oyuncuyla aynı şart
 		ready = ready.filter(func(id): return LazyFx.g("PathJutsu").gate_ok(self, String(id)) and LazyFx.g("CanonRules").block(self, String(id)) == "")   # kapı, Hiraishin işareti, Kirin fırtınası   # Sekiz Kapı: oyuncuyla aynı kapı şartı
 		ready = ready.filter(func(id):   # kuyruklu canavar teknikleri: yalnız jinchūriki düşman (oyuncuyla aynı kanon şartı)
@@ -1099,6 +1106,8 @@ func _chase(dt: float) -> void:
 		ready = ready.filter(func(id): return (stamina >= LazyFx.g("Stats").tai_stamina_cost(Data.jutsu.get(id, {}))) if LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(id, {})) else chakra >= jutsu_cost(id))   # chakrası/staminası yetmeyen teknik atılmaz
 		if ready.any(func(q): return String(Data.jutsu.get(q, {}).get("shape", "")) == "clone") and not ShadowClone.live_of(self).is_empty():
 			ready = ready.filter(func(q): return String(Data.jutsu.get(q, {}).get("shape", "")) != "clone")   # klonu varken yenisi yok (oyuncu gibi birikmez)
+		if ready.is_empty() and not ready0.is_empty():
+			_jfail_mark(ready0, nowj)   # hazır görünen ama şartı tutmayan adaylar: her adımda yeniden süzülmesin
 		if not ready.is_empty() and nowj >= jgap and randf() < 0.85 and _crowd_cast_ok():
 			var pick = _pick_jutsu(ready)
 			if LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(pick, {})):
@@ -1186,7 +1195,9 @@ func _chase(dt: float) -> void:
 		# jutsusu hazır ninja yumruğa girmez: chakrası ve bekleme süresi dolmuş tekniği varsa (ve sıradaki jutsuya 1.2 sn'den az kaldıysa)
 		# kombo başlatmak yerine mühüre geçer. Şartı tutmayan teknik yüzünden takılmasın diye en çok 1.5 sn bekler.
 		var j_wait = jgap - nowr
-		if _is_ninja() and j_wait < 1.2 and _jhold < 1.5 and not has_status("sealed") and jl.any(func(id): return nowr >= float(jcd.get(id, 0.0)) and not LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(id, {})) and chakra >= jutsu_cost(id)):
+		# az önce şartı tutmadığı görülen adaylar (kısa süre, durum değişince sıfırlanır) beklemeye yol açmaz: yumruğa girer
+		var jfw := _jfail_on() if j_wait < 1.2 else false
+		if _is_ninja() and j_wait < 1.2 and _jhold < 1.5 and not has_status("sealed") and jl.any(func(id): return nowr >= float(jcd.get(id, 0.0)) and not (jfw and _jfail_ids.has(id)) and not LazyFx.g("Stats").is_taijutsu(Data.jutsu.get(id, {})) and chakra >= jutsu_cost(id)):
 			_jhold += dt
 			ranged_cd = minf(ranged_cd, maxf(j_wait, 0.0))
 			return
@@ -1220,6 +1231,38 @@ func _crowd_cast_ok() -> bool:
 		_cast_tok -= 1.0
 		return true
 	return false
+
+
+## Başarısız seçim hafızası: bekleme süresi / chakrası tamam görünen ama şartı tutmayan (ör. jinchūriki olmayanın canavar
+## tekniği) adaylar kısa süre yeniden süzülmez. Eskiden "hazır" ön denetimi menzil sayacını sıfırlayıp aynı listeyi her
+## adımda baştan süzüyordu (90 adımda 68 boş tarama). Rastgele adaylar (İzanagi / Izanami) hafızaya girmez; hedef, canavar,
+## güçlendirme, göz, mühür / Fūin, silah değişince hafıza düşer. Yeni hazır olan teknik hemen değerlendirilir.
+const JFAIL_RETRY := 0.75
+var _jfail_until := 0.0
+var _jfail_sig := 0
+var _jfail_ids := {}
+func _jfail_key() -> int:
+	return hash([target.get_instance_id() if target != null and is_instance_valid(target) else 0, arch.has("beast"), buffs.size(),
+		int((get_meta("eyes", {}) as Dictionary).get("kind", 0)), has_status("sealed"), Game.now() < float(get_meta("fuin_until", 0.0)),
+		String(look.get("weapon_r", "")) if look is Dictionary else "", level])
+
+
+func _jfail_on() -> bool:
+	return Game.now() < _jfail_until and _jfail_key() == _jfail_sig
+
+
+func _jfail_mark(ids: Array, now: float) -> void:
+	if not _jfail_on():
+		_jfail_ids.clear()
+	for id in ids:
+		if String(id) in ["izanagi", "izanami"]:
+			continue
+		# chakrası / staminası yetmediği için düşen aday hafızaya girmez: dolunca hemen denenir (eşik değişimi)
+		var jd = Data.jutsu.get(id, {})
+		if (stamina >= LazyFx.g("Stats").tai_stamina_cost(jd)) if LazyFx.g("Stats").is_taijutsu(jd) else chakra >= jutsu_cost(id):
+			_jfail_ids[id] = true
+	_jfail_until = now + JFAIL_RETRY
+	_jfail_sig = _jfail_key()
 
 
 func _pick_jutsu(ready: Array) -> String:
@@ -2311,6 +2354,23 @@ func catch() -> void:
 static var fallen: Array = []
 
 
+## Ölümün payı kimde: "player" (oyuncu), "summon" (oyuncunun çağırdığı / klonu / yapısı: takımı "player", takım arkadaşı değil),
+## "teammate" (oyuncunun yanındaki takım arkadaşı), "npc" (bağımsız biri). Saldıran yoksa (yanık / zehir alanı) oyuncu yakındaysa onun.
+func kill_credit(info: Dictionary) -> String:
+	var at = info.get("attacker")
+	if at != null and is_instance_valid(at):
+		if at == Game.player:
+			return "player"
+		if at.has_meta("teammate") and bool(at.get_meta("teammate")):
+			return "teammate"
+		if String(at.get("team") if "team" in at else "") == "player":
+			return "summon"
+		return "npc"
+	if Game.player and is_instance_valid(Game.player) and Game.player.global_position.distance_to(global_position) < 60.0:
+		return "player"
+	return "npc"
+
+
 func die(info: Dictionary) -> void:
 	if has_meta("edo_id") and not dead and LazyFx.g("EdoTensei").on_down(self, info):
 		return   # Edo Tensei bedeni ölmez: kâğıt külüne dağılır, kap yıpranır (kap biterse beden yok olur)
@@ -2358,7 +2418,7 @@ func die(info: Dictionary) -> void:
 		var bid = String(get_meta("host_beast"))
 		var at0 = global_position
 		remove_meta("host_beast")
-		get_tree().create_timer(2.5).timeout.connect(func(): TailedBeasts.release_from_host(bid, at0))
+		TailedBeasts.release_from_host_later(bid, at0)   # kayıt hemen (arada kayıt alınsa da tutarlı), fışkırma 2.5 sn sonra
 	if has_token:
 		has_token = false
 		_tok_add(-1)
@@ -2396,6 +2456,7 @@ func die(info: Dictionary) -> void:
 	if has_meta("teammate"):
 		# takım arkadaşının düşmesi bayılmadır (Squad onu geri çeker, sonra döner): Mangekyō'yu yalnız kalıcı ölüm (KinDrama.slain) açar
 		return   # takım arkadaşı düştü: öldürme sayılmaz (XP, görev sayacı yok), yeniden doğmaz
+	set_meta("kill_credit", kill_credit(info))   # Bingo ödülü / öç kimin payı (inceleme #85)
 	Progress.on_enemy_killed(self)
 	if info.get("attacker") is Player and display_name != "" and (level >= 15 or self is Boss):
 		LazyFx.g("EdoTensei").add_dna(self)   # Edo Tensei: tam beden kaydı (görünüş, güç, teknikler) — Kuchiyose sekmesinde tabutlara atanır

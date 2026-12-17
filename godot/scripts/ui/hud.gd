@@ -486,7 +486,7 @@ func _draw_slot(i: int) -> void:
 	var d = st.duplicate()
 	d["col"] = LazyFx.g("UI").ELEMENT_COLORS.get(st["el"], LazyFx.g("UI").ELEMENT_COLORS[""])
 	d["icon"] = LazyFx.g("UI").ELEMENT_ICONS.get(st["el"], "chakra")
-	var cost := int(roundf(float(st.get("cost", 0.0))))
+	var cost := ceili(float(st.get("cost", 0.0)))   # yukarı yuvarla: gösterilen sayı gerçek bedelin altında kalmasın
 	d["badge"] = str(cost) if cost > 0 else ""
 	d["badge_col"] = (Color(1.0, 0.72, 0.35) if st.get("tai", false) else Color(0.55, 0.78, 1.0)) if st["ok"] else Color(1.0, 0.45, 0.4)
 	_paint_slot(slot_nodes[i][0], d, Keys.name("slot%d" % (i + 1)))
@@ -1200,16 +1200,20 @@ func _buy(id: String, title: String, items: Array) -> void:
 				msg("Asker Hapı bitmez: bekleme süresiyle kullanılır.", Color(1, 0.85, 0.5))
 				shop(title, items)
 				return
+			var is_throw = String(it.get("kind", "")) == "throw"   # merhem de sınırsız ama fırlatma aleti değil: alet yuvasına girmez
 			if int(Game.profile["inventory"].get(id, 0)) > 0:
-				msg("%s zaten sende (sınırsız, 30 sn bekleme)." % it["name"], Color(1, 0.85, 0.5))
+				msg(("%s zaten sende (sınırsız, 30 sn bekleme)." if is_throw else "%s zaten sende (bitmez, bekleme süresiyle kullanılır).") % it["name"], Color(1, 0.85, 0.5))
 				shop(title, items)
 				return
 			Progress.add_ryo(-LazyFx.g("Stats").price(int(it["price"])))
 			Game.profile["inventory"][id] = 1
-			Game.profile["throw_sel"] = id
-			Game.profile["tool_off"] = Array(Game.profile.get("tool_off", [])).filter(func(t): return t != id)
 			Sfx.play("coin")
-			msg("%s alındı — artık sınırsız! [R] fırlat, [T] değiştir." % it["name"], Color(0.6, 1, 0.6))
+			if is_throw:
+				Game.profile["throw_sel"] = id
+				Game.profile["tool_off"] = Array(Game.profile.get("tool_off", [])).filter(func(t): return t != id)
+				msg("%s alındı — artık sınırsız! [R] fırlat, [T] değiştir." % it["name"], Color(0.6, 1, 0.6))
+			else:
+				msg("%s alındı — artık bitmez! [%s] ile kullan (bekleme süreli)." % [it["name"], Keys.name(id)], Color(0.6, 1, 0.6))
 		else:
 			Progress.add_ryo(-LazyFx.g("Stats").price(int(it["price"])))
 			var n = 5 if id in ["kunai", "shuriken"] else 1
@@ -1385,7 +1389,7 @@ func _process(dt: float) -> void:
 		var mx = maxf(maxf(Combat.jutsu_cd(j), float(comb.cd_max.get(jid, 0.0)) if comb and not j.has("virtual") else 0.0), cd)
 		if st["cd"] > 0.0 and cd <= 0.0 and not st["empty"]:
 			st["flash"] = Time.get_ticks_msec()
-		if st["empty"] or st["el"] != el or absf(st["cd"] - cd) > 0.001 or st["ok"] != ok or st["max"] != mx or int(st.get("cost", -1.0)) != int(cost) or st.get("tai", false) != tai or Time.get_ticks_msec() - int(st.get("flash", -100000)) < 420:
+		if st["empty"] or st["el"] != el or absf(st["cd"] - cd) > 0.001 or st["ok"] != ok or st["max"] != mx or ceili(float(st.get("cost", -1.0))) != ceili(cost) or st.get("tai", false) != tai or Time.get_ticks_msec() - int(st.get("flash", -100000)) < 420:
 			st["empty"] = false; st["el"] = el; st["cd"] = cd; st["ok"] = ok; st["max"] = mx; st["cost"] = cost; st["tai"] = tai
 			sn[0].queue_redraw()
 	_update_side(pl, pr)

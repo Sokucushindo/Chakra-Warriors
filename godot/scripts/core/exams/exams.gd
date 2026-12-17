@@ -626,6 +626,9 @@ func jonin_offer() -> bool:
 		return true
 	if Missions.active().get("hook", "") == "Exams.jonin_done":
 		return false
+	if not Missions.active().is_empty():   # başvuru süren görevi sessizce silip yerine geçiyordu
+		Hud.dialog(kage, "Önce elindeki görevi bitir ya da bırak; terfi değerlendirmesi tüm dikkatini ister.", [])
+		return true
 	Hud.dialog(kage, "Görev kayıtların göz dolduruyor. Jōnin terfi değerlendirmesine başlamak istiyor musun? İki kıdemli jōninin tavsiyesini alacak, ardından gerçek bir kriz senaryosunda liderliğini kanıtlayacaksın.", [
 		{"label": "Değerlendirmeye başla", "cb": func(): Missions.accept(_jonin_mission())},
 		{"label": "Daha hazır değilim", "cb": func(): pass}])
@@ -669,7 +672,9 @@ func jonin_done(m: Dictionary, ok: bool) -> void:
 			LazyFx.g("Gear").grant(p(), "set_jonin")
 		var d_cb = func():
 			LazyFx.g("Journal").add("Jōnin oldun. Artık başkalarının hayatı senin kararlarına bağlı.", "milestone")
-			Hud.dialog(Progress.home_info()["kage"], "İki jōninin tavsiyesi ve kriz yönetimin oybirliğiyle kabul edildi. Bugünden itibaren bir JŌNİN'sin. Artık bir Tokubetsu Jōnin uzmanlığı da seçebilirsin (Kage Kulesi).", [])
+			# oy sayısına göre (tek tavsiyeyle de terfi var; "oybirliği" yalnız iki oyda doğru)
+			var vt = "İki jōninin tavsiyesi ve kriz yönetimin oybirliğiyle kabul edildi." if votes >= 2 else "Bir jōninin tavsiyesi ve kriz yönetimin kurulu ikna etti."
+			Hud.dialog(Progress.home_info()["kage"], LazyFx.g("Lang").t(vt) + " " + LazyFx.g("Lang").t("Bugünden itibaren bir JŌNİN'sin. Artık bir Tokubetsu Jōnin uzmanlığı da seçebilirsin (Kage Kulesi)."), [])
 			exam_finished.emit("jonin", true)
 		Ceremony.start("jonin", {"grant": g_cb, "done": d_cb})
 	else:
@@ -887,11 +892,15 @@ func _process(dt: float) -> void:
 					_bell_greeted = false
 	# Jōnin krizi: 4 dakika sınırı (görevin 3. adımı)
 	var m = Missions.active()
-	if m.get("hook", "") == "Exams.jonin_done" and int(m.get("step", 0)) == 2:
-		_crisis_t += dt
+	# süre görevin içinde tutulur (kayda girer: yeniden açınca sıfırdan başlamıyordu) ve "rehineyi kurtar" adımında da işler
+	# (görev metni: "4 dakika içinde kaçak jōnini yen, rehineyi kurtar")
+	if m.get("hook", "") == "Exams.jonin_done" and int(m.get("step", 0)) in [2, 3]:
+		_crisis_t = float(m.get("crisis_t", 0.0)) + dt
+		m["crisis_t"] = _crisis_t
 		Hud.objective_progress("KRİZ ⏰ %d sn" % maxi(0, int(240.0 - _crisis_t)))
 		if _crisis_t > 240.0:
 			_crisis_t = 0.0
+			m["crisis_t"] = 0.0
 			Missions.fail("Zaman doldu: rehine kaçırıldı.")
 	elif _crisis_t > 0.0 and m.get("hook", "") != "Exams.jonin_done":
 		_crisis_t = 0.0

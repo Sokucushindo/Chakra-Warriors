@@ -169,13 +169,26 @@ static func table() -> void:
 			opts.append({"label": L().t("Av emri ver"), "cb": _hunt_pick})
 		"kakumei":
 			var tgt := String(d.get("target", ""))
-			opts.append({"label": L().t("%s'ye saldırı emri ver (güç %d / gereken %d)") % [WorldPeople.vname(tgt), power(), _need(tgt)], "cb": _assault})
+			if tgt == "":   # hedef düştü: yeni hedef seçilir (kuklası olan köy seçilmez)
+				opts.append({"label": L().t("Yeni hedef köy seç"), "cb": func():
+					var vo := []
+					var pv: Array = puppets().map(func(x): return x[0])
+					for v in LazyFx.g("WorldRelations").GREAT:
+						if (v == Progress.home() and not Orgs.is_rogue()) or v in pv:
+							continue
+						var vv: String = v
+						vo.append({"label": WorldPeople.vname(vv), "cb": func(): D()["target"] = vv; table()})
+					Hud.dialog(String(d["name"]), L().t("Hangi köyün Kage'sini devireceksin?"), vo)})
+			else:
+				opts.append({"label": L().t("%s'ye saldırı emri ver (güç %d / gereken %d)") % [WorldPeople.vname(tgt), power(), _need(tgt)], "cb": _assault})
 	opts.append({"label": L().t("Örgütü dağıt"), "cb": func():
 		Hud.dialog(String(d["name"]), L().t("Örgütü dağıtırsan üyeler kendi yoluna gider. Emin misin?"), [
 			{"label": L().t("Dağıt"), "cb": dissolve}, {"label": L().t("Vazgeç"), "cb": func(): pass}])})
 	var txt: String = L().t("%s — amaç: %s\n%s\nÜye: %d / %d    Toplam güç: %d    Kasa: %d Ryō") % [String(d["name"]), L().t(String(g["name"])), L().t(String(g["desc"])), members().size(), MAX, power(), int(d.get("funds", 0))]
-	if String(d["goal"]) == "kakumei":
+	if String(d["goal"]) == "kakumei" and String(d.get("target", "")) != "":
 		txt += "\n" + L().t("Hedef: %s") % WorldPeople.vname(String(d.get("target", "")))
+	for pp in puppets():
+		txt += "\n" + L().t("Kukla Kage: %s (%s) — günlük haraç %d Ryō") % [String(pp[1]["name"]), WorldPeople.vname(String(pp[0])), TRIBUTE]
 	Hud.dialog(String(d["name"]), txt, opts)
 
 
@@ -315,6 +328,7 @@ static func _hunt_pick() -> void:
 	Hud.dialog(String(D()["name"]), L().t("Hangi canavar avlansın?"), opts)
 
 
+const TRIBUTE := 1500
 static func _need(vid: String) -> int:
 	var kw: Dictionary = LazyFx.g("ClanPolitics")._kage_person(vid)
 	return int(kw.get("level", 220)) * 3
@@ -339,8 +353,38 @@ static func _assault() -> void:
 	LazyFx.g("ClanPolitics")._crown(tgt, nk, "%s örgütünün saldırısıyla devrildi" % String(D()["name"]))
 	(D()["members"] as Array).erase(String(nk["id"]))
 	nk.erase("porg")
-	Hud.banner(L().t("İHTİLAL"), L().t("%s düştü! Yeni Kage örgütünden %s.") % [WorldPeople.vname(tgt), String(nk["name"])], Color(0.95, 0.4, 0.3))
+	# kukla Kage (Discord 2026-12-17: "ihtilal başarılı ama hiçbir şey olmadı; yeni Kage benim kuklam olmalı"): tahta oturan
+	# senin adamın. Köy hazinesinden ganimet, her gün haraç, köy sana dost, kan davası kalkar; kukla ölür ya da devrilirse bağ biter
+	var r: Dictionary = Kage.reign(tgt)
+	r["puppet"] = String(nk["id"])
+	var loot: int = _need(tgt) * 40
+	Game.profile["ryo"] = int(Game.profile.get("ryo", 0)) + loot / 2
+	D()["funds"] = int(D().get("funds", 0)) + loot / 2
+	var fd = Game.profile.get("kage_feud", {})
+	if fd is Dictionary:
+		fd.erase(tgt)
+	if tgt != Progress.home():
+		Kage.change_relation(tgt, 60)
+	var rp: Dictionary = Game.profile.get_or_add("rep", {})
+	rp[tgt] = maxi(int(rp.get(tgt, 0)), 0)
+	D()["target"] = ""
+	Hud.banner(L().t("İHTİLAL"), L().t("%s düştü! Yeni Kage örgütünden %s — artık senin kuklan. Köy hazinesinden %d Ryō (yarısı örgüt kasasına), her gün haraç; köy sana kapılarını açtı.") % [WorldPeople.vname(tgt), String(nk["name"]), loot], Color(0.95, 0.4, 0.3))
 	Journal.add(L().t("%s örgütü %s'nin Kage'sini devirdi.") % [String(D()["name"]), WorldPeople.vname(tgt)], "milestone")
+
+
+## Kuklan olan Kage'ler: [köy, kişi]; kukla ölmüş ya da tahttan inmişse bağ düşer
+static func puppets() -> Array:
+	var out := []
+	for vid in Game.profile.get("reigns", {}):
+		var r: Dictionary = Game.profile["reigns"][vid]
+		if not r.has("puppet"):
+			continue
+		var wp = WorldPeople.get_p(String(r["puppet"]))
+		if wp.is_empty() or String(wp.get("status", "")) == "öldü" or String(wp.get("kage", "")) != String(vid):
+			r.erase("puppet")
+			continue
+		out.append([String(vid), wp])
+	return out
 
 
 static func dissolve() -> void:
@@ -512,3 +556,5 @@ static func tick(dt: float) -> void:
 				Hud.banner(L().t("AV TAMAM"), L().t("Avcıların %s'yi yakalayıp mühür kabına koydu. Artık senin elinde.") % TailedBeasts._bname(tgt), Color(1, 0.75, 0.35))
 		"kakumei":
 			d["funds"] = int(d.get("funds", 0)) + lv * 10
+	for pp in puppets():   # kukla Kage'lerin haracı (amaçtan bağımsız: tahttaki adamın köy hazinesinden örgüte akar)
+		d["funds"] = int(d.get("funds", 0)) + TRIBUTE

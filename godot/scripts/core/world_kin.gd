@@ -309,15 +309,22 @@ static func _walk_tick() -> void:
 static func couple_in(vid2: String) -> Array:
 	var best = []
 	var plain = []
+	# yürüyecek yaşta çocuğu olan ebeveynler bir kez çıkarılır (2026-12-17 ölçüm: her adayda bütün çocuk listesi taranıyordu,
+	# köyde 4 sn'de bir 130-150 ms donma)
+	var walk_par := {}
+	for k in D()["kids"].values():
+		if float(k["age"]) >= KID_WALK:
+			walk_par[String(k["fa"])] = true
+			walk_par[String(k["mo"])] = true
 	for p in WorldPeople.all().values():
-		if not _ok(p) or String(p["village"]) != vid2 or p["female"]:
+		if String(p["village"]) != vid2 or p["female"] or not _ok(p):
 			continue
 		var sp = spouse_of(p)
 		if not _ok(sp):
 			continue
-		if [p, sp].any(func(q): return WorldDay.away(q) or WorldDay.hurt(q) or WorldDay.staged(String(q["id"])) != null):
+		if WorldDay.away(p) or WorldDay.hurt(p) or WorldDay.away(sp) or WorldDay.hurt(sp) or WorldDay.staged(String(p["id"])) != null or WorldDay.staged(String(sp["id"])) != null:
 			continue   # biri görevde / hastanede / köyde başka işte
-		if kids_of(p).any(func(k): return float(k["age"]) >= KID_WALK):
+		if walk_par.has(String(p["id"])):
 			best.append([p, sp])
 		else:
 			plain.append([p, sp])
@@ -346,6 +353,11 @@ static func _villager(p: Dictionary, at: Vector3, lines: Array) -> Villager:
 	m.look_extra = lk
 	m.display_override = String(p["name"])
 	m.lines_override = lines
+	# model sahne dışında aşamalı kurulur (2026-12-17 ölçüm: gezinen aile her doğuşta 134-152 ms donduruyordu)
+	await _staged(m)
+	if Game.player == null or not is_instance_valid(Game.player):
+		m.free()
+		return null
 	Game.player.get_tree().current_scene.add_child(m)
 	at.y = Game.ground_height(at.x, at.z)
 	m.global_position = at
@@ -354,6 +366,16 @@ static func _villager(p: Dictionary, at: Vector3, lines: Array) -> Villager:
 	m.set_physics_process(false)
 	WorldDay.on_stage(p, m, "takim")   # aynı kişi köyde ikinci kez doğmasın; tanışılabilir
 	return m
+
+
+## Kişinin modelini arka planda / karelere yayarak kurar (klan sakinleriyle aynı yol: CharacterModel.staged_model)
+static func _staged(m: Villager) -> void:
+	m.plan_look()
+	if Game.player == null or not is_instance_valid(Game.player):
+		return
+	var pm = await CharacterModel.staged_model(Game.player, m.look)
+	if pm != null:
+		m.model = pm
 
 
 ## Kendi hayatından cümleler (kayıttan)
@@ -392,11 +414,12 @@ func _spawn_family(at) -> void:
 		if _village_at(base) != vid:
 			base = Missions.open_ground(pl.global_position + pl.face_dir() * 22.0, 14.0)
 	# aile üyeleri ayrı karelerde kurulur (2026-12-02 ölçüm: üç model aynı karede 546 ms donma)
-	a = _villager(pa, base, lines_of(pa))
-	await get_tree().process_frame
-	if not _alive_ok():
+	a = await _villager(pa, base, lines_of(pa))
+	if not _alive_ok() or a == null:
 		return
-	b = _villager(pb, base + Vector3(0.8, 0, 0), lines_of(pb))
+	b = await _villager(pb, base + Vector3(0.8, 0, 0), lines_of(pb))
+	if not _alive_ok() or b == null:
+		return
 	var ks = kids_of(pa).filter(func(k): return float(k["age"]) >= KID_WALK)
 	if not ks.is_empty():
 		await get_tree().process_frame
@@ -422,6 +445,11 @@ func _spawn_family(at) -> void:
 		kid.display_override = String(k["name"])
 		var par = "Babam" if randf() < 0.5 else "Annem"
 		kid.lines_override = ["%s bana kunai tutmayı gösterdi!" % par, "Ben de ninja olacağım. %s gibi!" % par, "Dango alacaklar bana, söz verdiler!"]
+		await _staged(kid)
+		if not _alive_ok():
+			kid.free()
+			kid = null
+			return
 		get_tree().current_scene.add_child(kid)
 		kid.global_position = base + Vector3(0.4, 0, 0.9)
 		kid.global_position.y = Game.ground_height(kid.global_position.x, kid.global_position.z)
@@ -661,6 +689,10 @@ static func mourn_at(vid2: String, gy: Node3D) -> void:
 	var first = "%s %s burada yatıyor." % [mine, dn]
 	if String(p.get("vendetta", "")) == dn:
 		first += " ...Seni tanıyorum. Onu sen aldın benden."
-	s.a = _villager(p, slot + Vector3(0, 0, 1.05), [first, "Her hafta gelirim. Anlatacak bir şeyler hep oluyor.", "Mezar taşları konuşmaz derler. Ben konuşuyorum yine de."])
+	s.a = await _villager(p, slot + Vector3(0, 0, 1.05), [first, "Her hafta gelirim. Anlatacak bir şeyler hep oluyor.", "Mezar taşları konuşmaz derler. Ben konuşuyorum yine de."])
+	if s.a == null or not is_instance_valid(s) or not s.is_inside_tree():
+		if is_instance_valid(s.a):
+			s.a.queue_free()
+		return
 	s._look_at(s.a, slot + Vector3(0, 0, -0.2))
 	s._pose(s.a, "clap", {"anim": "idle", "sit": "seiza"})

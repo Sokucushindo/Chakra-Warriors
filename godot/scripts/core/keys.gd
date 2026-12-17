@@ -64,15 +64,10 @@ static func setup() -> void:
 						ok = false
 				if ok:
 					binds[a] = v.map(func(c): return int(c))
-	# bozuk / elle düzenlenmiş dosya: aynı tuş iki eylemdeyse sonraki varsayılanına döner
-	var seen := {}
-	for a in binds:
-		for i in binds[a].size():
-			if seen.has(binds[a][i]):
-				binds[a] = (_defs[a] as Array).duplicate()
-				break
-		for c in binds[a]:
-			seen[c] = a
+	# bozuk / elle düzenlenmiş / yarım dosya: aynı tuş iki eylemdeyse önce takas denenir (yalnız forward=S yazılıysa geri W'ye
+	# geçer, oyuncunun ataması korunur), olmazsa değiştirilmiş olan varsayılanına döner. Tüm atamalar sonunda benzersiz olana dek
+	# tekrarlanır (eskiden tek geçişte varsayılana dönen eylem başka bir atamayla çakışık kalabiliyordu: ileri ve geri aynı tuş).
+	_dedupe()
 	for a in binds:
 		_apply(a)
 	if not InputMap.has_action("pause"):
@@ -82,6 +77,35 @@ static func setup() -> void:
 	ev.physical_keycode = KEY_ESCAPE
 	InputMap.action_add_event("pause", ev)
 	_refresh()
+
+
+static func _dedupe() -> void:
+	for _pass in 64:
+		var owner := {}
+		var clash := []
+		for a in binds:
+			for c in binds[a]:
+				if owner.has(c) and owner[c] != a:
+					clash = [owner[c], a, c]
+					break
+				owner[c] = a
+			if not clash.is_empty():
+				break
+		if clash.is_empty():
+			break
+		var x: String = clash[0]
+		var y: String = clash[1]
+		var cust: String = x if binds[x] != _defs[x] else y   # oyuncunun değiştirdiği
+		var other: String = y if cust == x else x
+		if binds[cust] == _defs[cust] and binds[other] == _defs[other]:
+			break   # varsayılanlar çakışmaz; buraya gelinmez
+		var ci: int = binds[cust].find(clash[2])
+		var mine = _defs[cust][ci] if ci >= 0 and ci < _defs[cust].size() else null
+		var oi: int = binds[other].find(clash[2])
+		if binds[other] == _defs[other] and mine != null and not owner.has(mine) and oi >= 0:
+			binds[other][oi] = mine   # takas: öbür eylem bu eylemin eski tuşunu alır
+		else:
+			binds[cust] = (_defs[cust] as Array).duplicate()
 
 
 static func _apply(action: String) -> void:
@@ -222,12 +246,16 @@ static func fix(text: String) -> String:
 	if _rx == null:
 		_rx = RegEx.new()
 		_rx.compile("\\[([^\\[\\]]{1,10})\\]")
-	var out := text
+	# tek geçişte, ilk metindeki konumlardan kurulur (W ile S takas edilince "[W] + [S]" -> "[W] + [W]" oluyordu: ikinci replace
+	# birincinin yazdığını yeniden değiştiriyordu)
+	var out := ""
+	var at := 0
 	for m in _rx.search_all(text):
 		var a = _tokens.get(m.get_string(1), "")
 		if a != "" and binds[a][0] != _defs[a][0]:
-			out = out.replace(m.get_string(0), "[%s]" % code_name(binds[a][0]))
-	return out
+			out += text.substr(at, m.get_start() - at) + "[%s]" % code_name(binds[a][0])
+			at = m.get_end()
+	return out + text.substr(at)
 
 
 ## Olay bir jutsu yuvası tuşuna basış mı: yuva sırası (0-8) ya da -1

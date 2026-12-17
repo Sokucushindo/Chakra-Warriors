@@ -91,7 +91,7 @@ static func ride_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("attack"):
 		w._want_act = "smash"
-	elif e.is_action_pressed("throw"):
+	elif e.is_action_pressed("guard") or e.is_action_pressed("throw"):   # afişte yazan sağ tık (blok tuşu); eski R de çalışır
 		w._want_act = "roar"
 	else:
 		var si: int = Keys.slot_pressed(e)

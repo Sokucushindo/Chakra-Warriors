@@ -35,7 +35,8 @@ The game starts in English; you can switch the language in the settings.
 | W A S D | Move |
 | Space / Ctrl / Shift | Jump / long leap / dash |
 | Left click / Right click | Attack / block |
-| 1–6 | Jutsu slots |
+| 1–9 | Jutsu slots |
+| ` / 0 | Previous / next jutsu build |
 | G | Hand seal mode |
 | Q | Kawarimi (substitution) |
 | C | Charge chakra |
@@ -43,7 +44,11 @@ The game starts in English; you can switch the language in the settings.
 | E or middle click | Lock on target |
 | F | Interact / talk |
 | H / Y / O | Salve / pill / switch pill |
-| V / Z / X / B | Eye / Sage / Beast / Gates modes |
+| V | Dōjutsu: open / close eyes (hold: Susanoo) |
+| B | Selected mode (Tab > Modes): open / next tier; hold to close; jinchūriki with no mode on: hold to enter the mindscape |
+| Z | Lay Low (blend in / hide) |
+| X | Notification box |
+| Caps Lock / Alt / P | Walk / weapon stance / weights (Omori) |
 | N | Draw weapon |
 | J / U | Summon command / summon special |
 | L | Switch map marker (mission, friend, wanted, target) |

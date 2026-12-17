@@ -21,6 +21,8 @@ static func gate(p: Node3D, id: String, cd: float, single := false, hold := 0.0,
 	if single:
 		var inv: Dictionary = Game.profile["inventory"]
 		inv[id] = int(inv.get(id, 0)) - 1
+		if int(inv[id]) <= 0 and String(Game.profile.get("throw_sel", "")) == id:   # son kapsül / şişe: seçim eldeki bir alete geçer
+			PlayerCombat.next_tool()
 	if hold > 0.0 and (c.action == "" or c.action == "guard"):
 		c.action = "throw"
 		c.t = 0.35 - hold

@@ -1124,7 +1124,7 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 	# görsel: nefesle şişen benekli dev top (yarıçap ≈ zemin üstü yüksekliği: yerde yuvarlanır)
 	var R = 1.6 * g
 	# Blender modeli (assets/fx_bl/gokakyu.glb, 60 kare/sn): top 21-50 şişer, 51-110 benekli yuvarlanma döngüsü; yeri oyun taşır
-	var ball = BlFx.make("gokakyu", R / GK_BL_R, ["GK_stream", "GK_explosion"])
+	var ball = BlFx.make("gokakyu_ball", R / GK_BL_R)   # model Blender çıkışında üçe bölündü (top / nefes / patlama): her atış yalnız kendi parçalarını kurar
 	ball.drop_track("GK_fireball")
 	var fbp = ball.part("GK_fireball")
 	if fbp:
@@ -1140,7 +1140,7 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 	light.omni_range = 18.0 * g
 	pr.add_child(light)
 	# nefes akışı: modelin 1-50 ağız akışı, ağızdan atış yönüne
-	var breath = BlFx.make("gokakyu", R / GK_BL_R, ["GK_fireball", "GK_explosion"])
+	var breath = BlFx.make("gokakyu_stream", R / GK_BL_R)
 	js.get_tree().current_scene.add_child(breath)
 	breath.global_position = js._mouth(c)
 	breath.look_at(breath.global_position + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
@@ -1185,7 +1185,7 @@ static func katon_goukakyuu(js, c: Node3D, t: Node3D) -> void:
 		# anime: top hedefi yutar, bir an orada kabarıp yanar, sonra dağılır (eskiden değdiği an söner, top hiç görünmezdi)
 		# patlama: modelin 111-200 Storm patlaması (parlama, dışa fışkıran alev dilleri, yerde alev halkası, alev sütunu, kıvılcım).
 		# modelde patlama topun 110. karedeki yerinde: model, o nokta değdiği yere gelecek şekilde konur
-		var eng = BlFx.make("gokakyu", R / GK_BL_R * s0, ["GK_fireball", "GK_stream"])
+		var eng = BlFx.make("gokakyu_explosion", R / GK_BL_R * s0)
 		js.get_tree().current_scene.add_child(eng)
 		eng.global_position = pos
 		var fd = Vector3(dir.x, 0.0, dir.z)

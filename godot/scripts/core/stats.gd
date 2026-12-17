@@ -182,6 +182,8 @@ static func normalize_unlimited(p: Dictionary) -> void:
 				inv.erase(k)
 	if not inv.has("pill"):
 		inv["pill"] = 1   # Asker Hapı bitmez (bekleme süresiyle)
+	if not inv.has("salve"):
+		inv["salve"] = 1   # merhem de bitmez (bekleme süresiyle); eski kayıtta tükenmişse H çalışmaz kalmasın
 
 
 ## Sarf malzemesi istif sınırı: merhem/hap 10, atılabilir 40; "carry" ile artar

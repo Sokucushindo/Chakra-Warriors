@@ -315,10 +315,12 @@ func _start_step() -> void:
 static func cast_cost(j: Dictionary) -> float:
 	if Game.has_meta("sandbox"):
 		return 0.0
-	return float(j.get("cost", 0)) if LazyFx.g("Stats").is_taijutsu(j) else jutsu_cost(j)
+	return LazyFx.g("Stats").tai_stamina_cost(j) if LazyFx.g("Stats").is_taijutsu(j) else jutsu_cost(j)
 
 
 static func jutsu_cost(j: Dictionary) -> float:
+	if j.has("virtual"):   # özel (göz / canavar / Kamui / Kurama) teknik: bedelini kendi sistemi düşer, katsayı yok (HUD 2 kat gösteriyordu)
+		return float(j.get("cost", 0))
 	var c = float(j.get("cost", 0)) * LazyFx.g("Stats").JUTSU_COST_K * clampf(1.0 + LazyFx.g("Stats").skill(Game.profile, "jutsu_cost"), 0.7, 1.0)
 	# nakil Senju hücresi: beden yabancı hücreyle savaşır, Mokuton daha çok chakra yer (Senju kanında yok)
 	if "mokuton" in j.get("elements", []) and Game.profile.get("flags", {}).get("senju_cells", false) and String(Game.profile.get("clan", "")) != "senju":
@@ -369,20 +371,17 @@ func _air_attack() -> void:
 ## Duvar/ağaç tırmanışında (move_override çağrılmaz): bekleme süreleri işlesin ve C ile chakra toplanabilsin
 ## (eskiden tırmanırken cooldown'lar donuyor, chakra toplanamıyordu)
 func climb_tick(dt: float) -> void:
-	for k in tool_cd.keys():
-		tool_cd[k] = maxf(0.0, float(tool_cd[k]) - dt)
-	for k in cooldowns.keys():
-		cooldowns[k] -= dt
-	jutsu_gcd -= dt
-	sub_bars = minf(4.0, sub_bars + dt / 6.0)
-	_update_charge(dt)
+	tick_shared(dt)
 
 
-## Player'ın hareket fizik koduna çağrılır; true dönerse normal hareket atlanır
-func move_override(dt: float) -> bool:
-	t += dt
-	combo_reset -= dt
-	guard_t += dt
+## Hareket kipinden bağımsız ortak sayaçlar (bekleme, dokunulmazlık, son darbe, yedek tahta, chakra toplama):
+## fizik adımı başına TAM BİR KEZ işler (tırmanış / tutunma / uçuşta dokunulmazlık donuyordu; iki çağrı çift saymaz)
+var _shared_frame := -1
+func tick_shared(dt: float) -> void:
+	var fr = Engine.get_physics_frames()
+	if fr == _shared_frame:
+		return
+	_shared_frame = fr
 	last_hit_t += dt
 	invuln -= dt
 	sub_bars = minf(4.0, sub_bars + dt / 6.0)
@@ -397,6 +396,14 @@ func move_override(dt: float) -> bool:
 	if strain_t <= 0.0:
 		strain = 0
 	_update_charge(dt)
+
+
+## Player'ın hareket fizik koduna çağrılır; true dönerse normal hareket atlanır
+func move_override(dt: float) -> bool:
+	t += dt
+	combo_reset -= dt
+	guard_t += dt
+	tick_shared(dt)
 	_update_guard()
 	match action:
 		"attack":
@@ -1342,6 +1349,28 @@ static func tool_on(id: String) -> bool:
 	return tool_owned(id) and not (id in Game.profile.get("tool_off", []))
 
 
+## [T] döngüsündeki aletler: eşya verisindeki her "throw" türü (elle yazılan liste Bijūgan'ı kaçırıyordu)
+static func throw_tools() -> Array:
+	var out: Array = []
+	for id in Data.items:
+		if Data.items[id] is Dictionary and String(Data.items[id].get("kind", "")) == "throw":
+			out.append(String(id))
+	return out
+
+
+## seçili aletten sonraki kullanılabilir alete geç (yoksa seçim kalır); seçili alet tükendiyse de çağrılır
+static func next_tool() -> void:
+	var tools = throw_tools()
+	if tools.is_empty():
+		return
+	var i = tools.find(String(Game.profile.get("throw_sel", "kunai")))
+	for k in tools.size():
+		i = (i + 1) % tools.size()
+		if tool_on(tools[i]):   # sahip olunan ve envanterde çıkarılmamış aletler
+			Game.profile["throw_sel"] = tools[i]
+			return
+
+
 func throw_tool() -> void:
 	_break_henge()
 	var sel_u = str(Game.profile.get("throw_sel", "kunai"))
@@ -1422,7 +1451,12 @@ func _do_chakra_dash(dt: float) -> bool:
 
 
 # ------------------------------------------------------------------ jutsu
-func begin_cast(jid: String) -> void:
+## Elle mühür (G + tuşlar) indirimi: gerçek bedelin (chakra ya da taijutsuda stamina) %30'u düşer
+const MANUAL_SEAL_K := 0.7
+
+## manual: mühürler oyuncu tarafından elle örüldü (PlayerModes._finish_seals) — aynı şart / bekleme / ustalık
+## denetiminden geçer, yalnız bedel indirimli ve mühür süresi kısa (dizi zaten örüldü)
+func begin_cast(jid: String, manual := false) -> void:
 	if LazyFx.g("SpecialSlots").cast(p, jid):   # göz / kuyruklu canavar tekniği (slotta)
 		return
 	if jid != "henge":
@@ -1576,6 +1610,8 @@ func begin_cast(jid: String) -> void:
 	var tai = LazyFx.g("Stats").is_taijutsu(j)   # taijutsu chakra değil stamina harcar
 	if tai and not Game.has_meta("sandbox"):
 		cost = LazyFx.g("Stats").tai_stamina_cost(j)   # stamina bedeli seviyeyle şişmez (büyüyen şey stamina barı: dayanıklılık/taijutsu ustalığı)
+	if manual:
+		cost *= MANUAL_SEAL_K   # elle mühür indirimi gerçek bedele (kaynağına) uygulanır
 	if tai and p.stamina < cost:
 		Hud.msg("Nefesin tükendi! Biraz soluklan (stamina)", Color(1, 0.75, 0.35))
 		return
@@ -1619,10 +1655,12 @@ func begin_cast(jid: String) -> void:
 		var f = p.cam_forward()
 		p.facing = atan2(-f.x, -f.z)
 	# mühürler + jutsuya özel hazırlık/salınım koreografisi (CastAnim)
-	cast_anim = CastAnim.play(p, jid, 0.3 if from_combo else -1.0)
+	cast_anim = CastAnim.play(p, jid, 0.3 if from_combo or manual else -1.0)
 	cast_time = cast_anim.release_t * LazyFx.g("Limbs").seal_mul(p, seals.size())   # tek kolla mühür yavaş (NPC ile aynı)
 	Jutsu.jutsu_prep.emit(p, jid, cast_time)
-	if seals.size() > 0:
+	if manual:
+		Hud.msg(("Kusursuz mühürler! %s (-%%30 stamina)" if tai else "Kusursuz mühürler! %s (-%%30 chakra)") % j["name"], Color(1, 0.85, 0.5))
+	elif seals.size() > 0:
 		Hud.show_seals(seals)
 
 

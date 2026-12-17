@@ -690,7 +690,14 @@ static func tick(dt: float) -> void:
 	if p.is_empty() or not WorldPeople.alive(p):
 		despawn()
 		return
-	if (mate == null or not is_instance_valid(mate)) and is_instance_valid(WorldAkatsuki.mate) and not WorldAkatsuki.mate.is_dead():
+	# sahnedeki ortak başka kişiyse (ortak değişti): iki ref de temizlenir, kimlikle eşleşen yeniden doğar
+	if mate != null and is_instance_valid(mate) and not mate.is_dead() and String(mate.get_meta("aka_pid", "")) != pid:
+		if WorldAkatsuki.mate == mate:
+			WorldAkatsuki.mate = null
+		mate.queue_free()
+		mate = null
+	if (mate == null or not is_instance_valid(mate)) and is_instance_valid(WorldAkatsuki.mate) and not WorldAkatsuki.mate.is_dead() \
+			and String(WorldAkatsuki.mate.get_meta("aka_pid", "")) == pid:
 		mate = WorldAkatsuki.mate   # av buluşmasında doğmuş ortak: aynı kişi (2026-11-30: ortağın iki kopyası geziyordu)
 	if mate == null or not is_instance_valid(mate) or mate.is_dead():
 		if mate != null and is_instance_valid(mate) and mate.is_dead():
@@ -698,6 +705,7 @@ static func tick(dt: float) -> void:
 			mate = null
 			return
 		mate = Kage._real_ninja(p, "player")
+		mate.set_meta("aka_pid", pid)
 		mate.set_meta("on_talk", func(_n): talk_member(pid))
 		mate.set_meta("talk_face", true)
 		mate.set_meta("teammate", true)

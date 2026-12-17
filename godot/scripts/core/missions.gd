@@ -52,6 +52,7 @@ func quiet() -> bool:
 		return true
 	if Game.player and Game.player.get("scene_hold") and float(Game.player.input_locked) > 0.0:
 		return true   # ara sahne (miras, son nefes, son düello, tören): ulak / olay araya girmez
+	_bb_prune()   # ölen / silinen hedefin bayat kaydı sessizliği sonsuza dek açık tutmasın (#78/#79)
 	if not _bb_spawned.is_empty():   # Bingo Kitabı hedefi (jinchūriki dahil) sahnede: av sürüyor
 		return true
 	return Hud.boss != null and is_instance_valid(Hud.boss)
@@ -977,6 +978,8 @@ func board_missions(vid: String, refresh := false) -> Array:
 		if not gm.is_empty():
 			gen.append(gm)
 	gen.shuffle()
+	# önce sınır uygulanır: garanti kontrolü oyuncunun göreceği liste üzerinde yapılsın (yerel ilanlar sınırı aşabilir)
+	out = out.slice(0, int(lim["max"]))
 	# panoda en yüksek rütbeden en az bir görev hep olsun (terfi şartı görevleri kaybolmasın)
 	var top = ranks[ranks.size() - 1]
 	var want_top = 2 if top == "A" and int(Game.profile["rank"]) == 2 else 1   # chūnin: jōnin için A-rank'lar hep panoda
@@ -2207,12 +2210,15 @@ func _lair_mouth(c: Vector3, lab: bool, room := "", label := "") -> Node3D:
 		LazyFx.g("CampKit").fire_fx(root, root.global_transform * Vector3(sx * 2.6, 2.3, 0.6), 0.45)
 	root.set_meta("lair_mouth", true)
 	var door = {"pos": c + face * 0.6 + Vector3(0, 0.4, 0), "radius": 2.6, "kind": "enter", "label": label if label != "" else "[F] %s" % ("İne gir" if lab else "Mağaraya gir"),
-		"room": room if room != "" else ("lair_lab" if lab else "lair_cave"), "out": c + face * 3.0 + Vector3(0, 0.2, 0), "seed": int(c.x)}
+		"room": room if room != "" else ("lair_lab" if lab else "lair_cave"), "out": c + face * 3.0 + Vector3(0, 0.2, 0), "seed": int(c.x),
+		"node": root.get_instance_id()}   # her mağaranın kapısı ayrı: aynı yere yeniden kurulan mağaranın kapısı eskisiyle karışmaz
 	Interact.add(door)
-	root.tree_exiting.connect(func(): Interact.items.erase(door))
+	# kapı kimliğiyle silinir: içerik eşitliğiyle silince, aynı yere yeniden kurulan sığınağın (kaçak sığınağı) YENİ kapısı da
+	# eskisi sahneden kalkarken siliniyordu, sığınağa girilemiyordu (Discord 2026-12-17)
+	root.tree_exiting.connect(func(): Interact.items = Interact.items.filter(func(it): return not is_same(it, door)))
 	# düğüm sahneden çıkarılıp geri konunca (uzak nesne ayıklama / iç mekân) kapı da geri gelsin: içerideyken kapı siliniyor,
 	# çıkınca mağaraya bir daha girilemiyordu (Discord 2026-12-06, kaçırma görevi)
-	root.tree_entered.connect(func(): if not door in Interact.items: Interact.add(door))
+	root.tree_entered.connect(func(): if not Interact.items.any(func(it): return is_same(it, door)): Interact.add(door))
 	root.set_meta("lair_door", door)
 	return root
 
@@ -3882,6 +3888,7 @@ func add_swordsman(id: String, h: Dictionary) -> void:
 	e["hp"] = 300.0 + lv * 28.0
 	e["power"] = 1.3 + lv * 0.038
 	e["bounty"] = int(lv * 90 / 50) * 50
+	_bb_fit_rank(e)   # güç + ödül listeye girerken birlikte (kitap = sahne = yeniden yükleme, #84)
 	e["look"]["village"] = "kiri"
 	e["crimes"] = ["Sis'in Yedi Kılıç Ustası'ndan; Kirigakure'den kaçtı", "Taşıdığı kılıç: %s" % LazyFx.g("Swordsmen").sword_name(id), String(LazyFx.g("Swordsmen").INFO[id]["tech"])]
 	_bingo()["list"].append(e)
@@ -3910,6 +3917,7 @@ func add_weapon_holder(id: String, h: Dictionary) -> void:
 	e["hp"] = 300.0 + lv * 28.0
 	e["power"] = 1.3 + lv * 0.038
 	e["bounty"] = int(lv * 90 / 50) * 50
+	_bb_fit_rank(e)   # güç + ödül listeye girerken birlikte (kitap = sahne = yeniden yükleme, #84)
 	e["look"]["village"] = e["village"]
 	e["look"]["gender"] = String(h.get("gender", "m"))
 	for k in (WH.INFO[id].get("look", {}) as Dictionary):   # silahın tarzına uygun görünüş (Uchiha yakası, Kiri kimonosu...)
@@ -3949,6 +3957,7 @@ func _bingo_tick(dt: float) -> void:
 	WH.state()   # efsane silah sahipleri (oyun başına bir kez üretilir)
 	var lst: Array = bb["list"]
 	_bb_spared_fix(lst)
+	_bb_level_fix(bb)
 	var alive = lst.filter(func(x): return x["status"] == "alive")
 	bb["refresh"] = float(bb.get("refresh", 900.0)) - dt
 	if alive.size() < 6 or float(bb["refresh"]) <= 0.0:
@@ -3965,11 +3974,20 @@ func _bingo_tick(dt: float) -> void:
 	if _bb_t > 0.0:
 		return
 	_bb_t = 0.5
+	_bb_prune()
 	var pp = Game.player.global_position
 	for e in alive:
 		var hp = Game.from_map(Vector2(e["hide"][0], e["hide"][1]))
 		var d = Vector2(pp.x, pp.z).distance_to(Vector2(hp.x, hp.z))
 		var sp = _bb_spawned.get(int(e["id"]))
+		if sp != null and d > 450.0:
+			# inceleme #80: eski saklanma noktasından değil canlı düşmanın yerinden ve dövüş durumundan karar ver (oyuncunun yanında
+			# dövüşen kaçak, saklandığı yerden uzaklaştı diye silinmesin)
+			var bl = sp[0] if (sp as Array).size() > 0 else null
+			if is_instance_valid(bl) and not bl.dead:
+				var dl = Vector2(pp.x, pp.z).distance_to(Vector2(bl.global_position.x, bl.global_position.z))
+				if dl < 450.0 or (bl.target == Game.player and String(bl.state) != "idle" and dl < 900.0):
+					d = 0.0
 		if sp == null and d < 220.0:
 			_bb_spawn(e, hp)
 		elif sp != null and d > 450.0:
@@ -3988,6 +4006,69 @@ func _bingo_tick(dt: float) -> void:
 				if e.get("tracked", false):
 					e["area"] = [Game.to_map(boss.global_position).x, Game.to_map(boss.global_position).y]
 					e["known"] = 20.0
+
+
+## Canlı av kaydı (_bb_spawned) yalnız "alive" girdiler ve geçerli düğümler için tutulur (inceleme #78/#79): hedef öldü / teslim
+## edildi / bağışlandı / dışarıdan durumu değişti ya da düğümleri silindiyse (ana menü, sahne değişimi) anahtar düşer — quiet()
+## sonsuza dek açık kalmaz, yeni oturumda yeniden doğar. Ceset / eskort düğümlerine dokunulmaz (ceset etkileşimi kalır).
+func _bb_prune() -> void:
+	if _bb_spawned.is_empty():
+		return
+	var live := {}
+	for x in _bingo()["list"]:
+		if String(x.get("status", "")) == "alive":
+			live[int(x["id"])] = true
+	for k in _bb_spawned.keys():
+		var arr = _bb_spawned[k]
+		var any_ok := false
+		if arr is Array:
+			for n in arr:
+				if is_instance_valid(n) and not n.is_queued_for_deletion():
+					any_ok = true
+					break
+		if not live.has(int(k)) or not any_ok:
+			_bb_spawned.erase(k)
+		elif not is_instance_valid(arr[0]) or arr[0].is_queued_for_deletion():
+			for n in arr:   # hedefin kendisi silinmiş, eskortlar kalmış: yaşayan hedef yeniden doğunca çift kopya olmasın
+				if is_instance_valid(n) and not n.is_queued_for_deletion():
+					n.queue_free()
+			_bb_spawned.erase(k)
+
+
+## Oturum bitti (ana menü / kayıt yükleme): sahnedeki av düğümleri gidiyor, tablo boşalır
+func bb_session_end() -> void:
+	for k in _bb_spawned:
+		var arr = _bb_spawned[k]
+		if arr is Array:
+			for n in arr:
+				if is_instance_valid(n) and not n.is_queued_for_deletion():
+					n.queue_free()
+	_bb_spawned.clear()
+
+
+## Kaydı rütbesinin güç aralığına çeker; güç, can ve ödül birlikte belirlenir (inceleme #84: kitapta Güç 50 / 4500 Ryō görünen S-rank
+## silah sahibi doğarken Güç 200 oluyordu). Zaten aralıktaysa dokunmaz.
+func _bb_fit_rank(e: Dictionary) -> void:
+	var rr: Array = BB_RANKS.get(String(e.get("rank", "")), [])
+	if rr.is_empty() or int(e["level"]) >= int(rr[2]):
+		return
+	var lv := randi_range(int(rr[2]), int(rr[3]))
+	e["level"] = lv
+	e["hp"] = 300.0 + lv * 28.0
+	e["power"] = LazyFx.g("Stats").npc_power(lv)
+	e["bounty"] = maxi(int(e.get("bounty", 0)), int(randi_range(int(rr[0]), int(rr[1])) / 50) * 50)
+
+
+## Eski kayıt: rütbe aralığının altında kalan canlı kaçaklar BİR KEZ (sürüm bayrağıyla) rütbesine çekilir; sonradan eklenen girdiler
+## (intikam katili vb. kendi gerçek gücüyle) dönüştürülmez
+const BB_LV_V := 2
+func _bb_level_fix(bb: Dictionary) -> void:
+	if int(bb.get("lv_v", 0)) >= BB_LV_V:
+		return
+	bb["lv_v"] = BB_LV_V
+	for x in bb["list"]:
+		if String(x.get("status", "")) == "alive" and not x.get("org", false) and not x.get("self", false):
+			_bb_fit_rank(x)
 
 
 ## Bağışlanıp dost olan kaçak (kampı olan dost kaydı) Bingo'da "alive" kalmışsa (eski kayıt): "spared" yap,
@@ -4023,11 +4104,7 @@ func _bb_spawn(e: Dictionary, at: Vector3) -> void:
 	a["respawn"] = false
 	a["name"] = "«%s» %s" % [e["alias"], e["name"]]
 	var bb_rank = String(e.get("rank", "B"))
-	# eski kayıt: yeni rütbe aralığının altında kalan kaçak, rütbesinin gücüne çekilir (efsanevi S'ler zaten üstünde)
-	var rr: Array = BB_RANKS.get(bb_rank, [])
-	if not rr.is_empty() and int(e["level"]) < int(rr[2]):
-		e["level"] = randi_range(int(rr[2]), int(rr[3]))
-		a["xp"] = int(e["level"]) * 30
+	# eski kayıt dönüşümü artık doğuşta değil, bir kez kitapta yapılır (_bb_level_fix): güç kitapta / sahnede / yüklemede aynı (#84)
 	LazyFx.g("Stats").npc_ninja(a, int(e["level"]), {"C": 1.3, "B": 1.6, "A": 2.0, "S": 2.6}.get(bb_rank, 1.6))   # Bingo kaçağı = elit: rütbe çarpanı (S = Kage canı)
 	if bb_rank in ["S", "A"]:
 		a["power"] = LazyFx.g("Stats").npc_power(int(e["level"]))   # Kage gibi: rol yalnız cana, vuruş aynı Güç'teki ninjanınki (yoksa A, S'den sert vuruyordu)
@@ -4113,6 +4190,13 @@ func _bingo_killed(boss: Node) -> void:
 		if int(e["id"]) == id and e["status"] == "alive":
 			e["status"] = "dead"
 			e["tracked"] = false
+			_bb_spawned.erase(id)   # canlı av bitti (ceset sahnede kalır); quiet() ve dünya olayları yeniden işler (#78)
+			# pay (#85): oyuncu / çağırdığı / takım arkadaşı ödülü alır; bağımsız biri öldürdüyse ödül, ganimet, "oyuncu öldürdü" kaydı
+			# ve ailenin öç zinciri yok (teslim / infaz yolları kill_credit koymaz: oyuncunundur)
+			var credit := String(boss.get_meta("kill_credit", "player"))
+			if credit == "npc":
+				_bingo_died_elsewhere(e, boss)
+				return
 			Hud.banner("ARANAN ETKİSİZ", "«%s» %s — %d Ryō ödül" % [e["alias"], e["name"], int(e["bounty"])], Color(1, 0.8, 0.3))
 			WorldPeople.on_bingo_killed(e)
 			LazyFx.g("KinDrama").on_bingo_killed(e)   # yakınının katiliyse: intikam
@@ -4123,7 +4207,7 @@ func _bingo_killed(boss: Node) -> void:
 			if e.has("beast"):   # taşıyıcı yenildi: canavar bedeninden fışkırır
 				var bid = String(e["beast"])
 				var at = boss.global_position
-				get_tree().create_timer(2.5).timeout.connect(func(): TailedBeasts.release_from_host(bid, at))
+				TailedBeasts.release_from_host_later(bid, at)   # kayıt ödülle birlikte şimdi, yalnız fışkırma 2.5 sn sonra (#66)
 			if WorldAkatsuki.player_in():
 				# kanon (Kakuzu'nun kasası): Akatsuki üyesinin ödül avı örgütü besler; yarısı kasaya, yarısı sana
 				var cut := int(e["bounty"]) / 2
@@ -4139,6 +4223,29 @@ func _bingo_killed(boss: Node) -> void:
 				Hud.msg("Ganimet: %s  [Tab > Ekipman]" % LazyFx.g("Gear").item(gid)["name"], Color(0.7, 0.9, 1.0))
 			_rep(Progress.home(), REP_GAIN.get(e["rank"], 5) * 2)
 			Game.save_game()
+
+
+## Bingo hedefini oyuncu tarafı dışında biri öldürdü: kayıt kapanır, taşıdığı canavar / silah dünyada kalır (oyuncuya geçmez)
+func _bingo_died_elsewhere(e: Dictionary, boss: Node) -> void:
+	Hud.msg("«%s» %s başkasının elinde öldü; ödül sana yazılmadı." % [e["alias"], e["name"]], Color(0.85, 0.8, 0.7), 5.0)
+	var pid := String(e.get("person_id", ""))
+	if pid != "" and WorldPeople.all().has(pid) and WorldPeople.alive(WorldPeople.all()[pid]):
+		WorldPeople._die(WorldPeople.all()[pid], "Başka bir ninjanın elinde öldü")   # slain_by_player yok: ailesi oyuncudan öç peşine düşmez
+	LazyFx.g("KinDrama").on_bingo_killed(e, false)   # yakınının katili öldü (senin elinle değil)
+	if e.has("mist_sword"):   # kılıç Kirigakure'ye döner, yeni sahibiyle (avcı ninjaların yakaladığı kaçak gibi)
+		var ss: Dictionary = LazyFx.g("Swordsmen").state()
+		var sid := String(e["mist_sword"])
+		if ss.has(sid):
+			ss[sid] = {"state": "kiri", "name": LazyFx.g("Swordsmen")._name(), "level": randi_range(34, 58)}
+	if e.has("legend_weapon"):   # efsane silah kaybolmaz: onu alan yeni bir sahip Bingo'ya girer
+		var ws: Dictionary = WH.state()
+		var wid := String(e["legend_weapon"])
+		if ws.has(wid) and String(ws[wid].get("state", "")) == "holder":
+			ws[wid] = WH._new_holder(wid)
+			add_weapon_holder(wid, ws[wid])
+	if e.has("beast"):
+		TailedBeasts.release_from_host_later(String(e["beast"]), boss.global_position)
+	Game.save_game()
 
 
 func _tracked_bounty() -> Dictionary:
@@ -4170,22 +4277,67 @@ func _bingo_entries_raw() -> Array:
 	return out
 
 
+## Kitaptaki bu kayıt izlenebilir mi: gerçek Bingo listesinde, canlı, örgüt / oyuncunun kendi kaydı değil (inceleme #81: kitapta
+## oyuncunun kendi ödülü ve Akatsuki üyeleri eksi kimlikle görünüyor; track_bounty(-1) mevcut takibi siliyordu)
+func bounty_trackable(id: int) -> bool:
+	if id < 0:
+		return false
+	for e in _bingo()["list"]:
+		if int(e["id"]) == id:
+			return String(e.get("status", "")) == "alive" and not e.get("org", false) and not e.get("self", false)
+	return false
+
+
+## Takibi tek yerden değiştir (#88): tam olarak bir hedef işaretlenir, ok ona döner. Geçersiz hedefte mevcut takip bozulmaz.
+func set_tracked(id: int) -> bool:
+	if not bounty_trackable(id):
+		return false
+	for e in _bingo()["list"]:
+		e["tracked"] = int(e["id"]) == id
+	Game.profile["track"] = "bounty"   # aktif görev varken de ok kaçağı göstersin (L ile değiştirilir)
+	return true
+
+
 ## Bir arananı haritada takip et (yalnız biri takip edilir)
 func track_bounty(id: int) -> void:
-	for e in _bingo()["list"]:
-		e["tracked"] = int(e["id"]) == id and e["status"] == "alive"
+	if not set_tracked(id):
+		Hud.msg("Bu kayıt izlenemez (ölü, teslim edilmiş ya da yalnız bilgi sayfası).", Color(1, 0.6, 0.45))
+		return
 	var t = _tracked_bounty()
 	if not t.is_empty():
-		Game.profile["track"] = "bounty"   # aktif görev varken de ok kaçağı göstersin (L ile değiştirilir)
 		Hud.msg("Takipte: «%s» — tahmini bölge haritada. L: görev / diğer hedefler." % t["alias"], Color(1, 0.8, 0.5))
 
 
-## Muhbire sor: bölge daralır ve gerçek saklanma yerine yaklaşır
-func ask_informant(id: int) -> void:
+## Muhbirin bu kayıt için verebileceği (inceleme #82/#83): ok zaten gerçek saklanma yerini / kişiyi gösterir; muhbir yalnız haritadaki
+## arama alanını daraltır. Kaçak sahnedeyse (yeri canlı biliniyor) ya da alan daha fazla daralmıyorsa ücret alınmaz.
+## {"ok", "cost", "why" (olmuyorsa neden), "to" (yeni alan m)}
+func informant_info(id: int) -> Dictionary:
 	for e in _bingo()["list"]:
 		if int(e["id"]) != id:
 			continue
 		var cost = maxi(50, int(int(e["bounty"]) * 0.05))
+		if not bounty_trackable(id):
+			return {"ok": false, "cost": cost, "why": "Bu kayıt için muhbir bir şey bilmez."}
+		if _bb_spawned.has(id):
+			return {"ok": false, "cost": cost, "why": "Kaçak şu an buralarda: yeri zaten belli."}
+		var nk := maxf(40.0, float(e["known"]) * 0.5)
+		var na := Vector2(lerpf(e["area"][0], e["hide"][0], 0.55), lerpf(e["area"][1], e["hide"][1], 0.55))
+		if float(e["known"]) - nk < 1.0 and Vector2(float(e["area"][0]), float(e["area"][1])).distance_to(na) < 5.0:
+			return {"ok": false, "cost": cost, "why": "Muhbir bundan fazlasını bilmiyor (alan ~%d m)." % int(e["known"])}
+		return {"ok": true, "cost": cost, "why": "", "to": int(nk), "from": int(e["known"])}
+	return {"ok": false, "cost": 0, "why": "Kayıt bulunamadı."}
+
+
+## Muhbire sor: haritadaki arama alanı daralır ve gerçek saklanma yerine yaklaşır (ok değişmez)
+func ask_informant(id: int) -> void:
+	var inf := informant_info(id)   # ödeme anında yeniden: hedef ölmüş / kapanmış / yeri belli olabilir
+	if not bool(inf["ok"]):
+		Hud.msg(String(inf["why"]), Color(1, 0.7, 0.45))
+		return
+	for e in _bingo()["list"]:
+		if int(e["id"]) != id:
+			continue
+		var cost := int(inf["cost"])
 		if int(Game.profile["ryo"]) < cost:
 			Hud.msg("Muhbir için %d Ryō lazım." % cost, Color(1, 0.5, 0.4))
 			return
@@ -4193,6 +4345,15 @@ func ask_informant(id: int) -> void:
 		e["known"] = maxf(40.0, float(e["known"]) * 0.5)
 		e["area"] = [lerpf(e["area"][0], e["hide"][0], 0.55), lerpf(e["area"][1], e["hide"][1], 0.55)]
 		Hud.dialog("Muhbir", "«%s» en son %s civarında görülmüş. Arayacağın bölge artık ~%d m." % [e["alias"], Game.region_name(Game.from_map(Vector2(e["area"][0], e["area"][1]))), int(e["known"])], [])
+		return
+
+
+## Muhbir düğmesinin yazısı: ne vereceği satın almadan önce açık (#83)
+func informant_label(id: int) -> String:
+	var inf := informant_info(id)
+	if not bool(inf["ok"]):
+		return "Muhbir: %s" % String(inf["why"])
+	return "Muhbir (%d Ryō): harita alanı ~%d → ~%d m" % [int(inf["cost"]), int(inf["from"]), int(inf["to"])]
 
 
 ## Aranıyor panosu / ninja menüsü için bağımsız Bingo Kitabı diyaloğu
@@ -4218,8 +4379,7 @@ func _bingo_detail(id: int) -> void:
 		var txt = "Takma ad: «%s»\nKöy: %s (kaçak)\nTehlike: %s-rank  •  Güç ~%d\nElement: %s\nSuçları: %s\nSon görüldüğü yer: %s (~%d m alan)\nÖdül: %d Ryō%s" % [
 			e["alias"], e["village_name"], e["rank"], int(e["level"]), e["element"], ", ".join(WorldPeople.rank_crimes(e["crimes"])), e["region"], int(e["known"]), int(e["bounty"]),
 			"\nDİKKAT: Yenilmek üzereyken kaçmaya çalışır." if e["rank"] in ["B", "A", "S"] else ""]
-		var cost = maxi(50, int(int(e["bounty"]) * 0.05))
-		if e.get("org", false) or e.get("self", false):
+		if e.get("org", false) or e.get("self", false) or not bounty_trackable(id):
 			# Akatsuki / kendi kaydın: izlenemez
 			Hud.dialog("%s" % e["name"], txt + "
 
@@ -4227,5 +4387,5 @@ func _bingo_detail(id: int) -> void:
 			return
 		Hud.dialog("%s" % e["name"], txt, [
 			{"label": "Takip et (haritada işaretle)", "cb": func(): track_bounty(id)},
-			{"label": "Muhbire sor (%d Ryō) — bölgeyi daralt" % cost, "cb": func(): ask_informant(id)},
+			{"label": informant_label(id), "cb": func(): ask_informant(id)},
 			{"label": "Listeye dön", "cb": open_bingo_dialog}])

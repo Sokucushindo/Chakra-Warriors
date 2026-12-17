@@ -97,7 +97,7 @@ static func ensure(kid: Dictionary) -> void:
 	var els: Array = []
 	var kgs: Array = []
 	var par_els: Array = []
-	for e in pr().get("elements", []):
+	for e in Legacy.blood_natures(pr()):   # temel doğalar + kanla gelen / klanın uyandırdığı kekkei genkai (edinilmişler geçmez)
 		par_els.append(String(e))
 	for e in sp.get("kg_els", []):
 		par_els.append(String(e))
@@ -183,6 +183,13 @@ static func stage_text(kid: Dictionary) -> String:
 	return "%s%s%s  •  %s" % [t, (Lang.t("  •  doğası ") + el) if el != "" and s != "bebek" else "", ("  •  " + ", ".join(parts)) if not parts.is_empty() else "", fr]
 
 
+## Doğum kimliği (eski kayıtta yoksa ilk istendiğinde verilir)
+static func kid_id(kid: Dictionary) -> String:
+	if String(kid.get("kid_id", "")) == "":
+		kid["kid_id"] = "k%d_%d" % [int(float(kid.get("born", 0.0))), randi() % 1000000]
+	return String(kid["kid_id"])
+
+
 ## Mezuniyet: dost kaydına kalıtım ve eğitim işlenir
 static func graduate_into(kid: Dictionary, f: Dictionary) -> void:
 	ensure(kid)
@@ -191,6 +198,7 @@ static func graduate_into(kid: Dictionary, f: Dictionary) -> void:
 	f["pupil_lv"] = power(kid)
 	f["taught"] = []
 	f["child"] = true
+	f["kid_id"] = kid_id(kid)   # doğum kimliği: aynı adlı kardeşler mirasta karışmaz
 	if kid.get("adopted", false):
 		f["adopted"] = true   # evlatlık: soy ağacında "Evlatlığın", mirasçı olabilir
 	var cl: Array = kid.get("clans", [])
@@ -214,4 +222,6 @@ static func parent_word(kid: Dictionary) -> String:
 	var fem = String(pr().get("gender", "m")) == "f"
 	if kid.get("sib", false):
 		return "Abla" if fem else "Ağabey"
+	if kid.has("aunt"):   # mirasçı torunsa evdeki küçükler teyze / amca kuşağı: adınla seslenir
+		return String(pr().get("name", "")).split(" ")[-1]
 	return "Anne" if fem else "Baba"

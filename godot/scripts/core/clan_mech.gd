@@ -295,9 +295,7 @@ static func use_extra_pill(id: String) -> void:
 		return
 	if not load(EXTRA_PILLS[id]).use(Game.player):
 		return
-	if not Game.profile.has("aki_pill_cd"):
-		Game.profile["aki_pill_cd"] = {}
-	Game.profile["aki_pill_cd"][id] = Time.get_ticks_msec() / 1000.0 + float(AKI_PILL_CD[id])
+	aki_pill_start(id)
 
 
 static func pill_sel() -> String:
@@ -313,13 +311,22 @@ static func next_pill() -> void:
 	Hud.msg(("Seçili [Y]: %s" if l[i] == "mizu_tsutsu" else "Seçili hap: %s") % AKI_PILL_NAMES.get(l[i], l[i]), Color(1.0, 0.75, 0.4), 1.5)
 
 
+## Bekleme damgası kayıtlı oyun saatiyle (Aging.clock, kayıtla saklanır); eski süreç-başı damgalar ("aki_pill_cd") silinir = hazır
 static func aki_pill_left(id: String) -> float:
-	var at = float(Game.profile.get("aki_pill_cd", {}).get(id, 0.0))
-	var now = Time.get_ticks_msec() / 1000.0
-	if at - now > float(AKI_PILL_CD.get(id, 0.0)) + 1.0:   # eski oturumdan kalan zaman damgası
-		Game.profile["aki_pill_cd"][id] = 0.0
+	Game.profile.erase("aki_pill_cd")
+	var at = float(Game.profile.get("aki_pill_cc", {}).get(id, 0.0))
+	var left = at - Aging.clock()
+	if left > float(AKI_PILL_CD.get(id, 0.0)) + 1.0:   # saat geri gitti (yeni karakter / çocuğa geçiş)
+		Game.profile["aki_pill_cc"].erase(id)
 		return 0.0
-	return maxf(0.0, at - now)
+	return maxf(0.0, left)
+
+
+static func aki_pill_start(id: String) -> void:
+	Game.profile.erase("aki_pill_cd")
+	if not Game.profile.has("aki_pill_cc"):
+		Game.profile["aki_pill_cc"] = {}
+	Game.profile["aki_pill_cc"][id] = Aging.clock() + float(AKI_PILL_CD[id])
 
 
 ## [Y] seçili Akimichi hapı (yeşil / sarı / kırmızı); seçili hap asker hapıysa false
@@ -339,9 +346,7 @@ static func use_aki_pill() -> bool:
 		return true
 	if Buffs.has(id):
 		return true
-	if not Game.profile.has("aki_pill_cd"):
-		Game.profile["aki_pill_cd"] = {}
-	Game.profile["aki_pill_cd"][id] = Time.get_ticks_msec() / 1000.0 + float(AKI_PILL_CD[id])
+	aki_pill_start(id)
 	var pl = Game.player
 	match stage:
 		0:
@@ -355,15 +360,21 @@ static func use_aki_pill() -> bool:
 			FX.aura(pl, Color(1.0, 0.85, 0.3), 1.4)
 		2:
 			# kırmızı hap: bütün yağ chakraya dönüşür — Kelebek Modu; bittiğinde beden ölümün eşiğine gelir
-			Buffs.add("hap_togarashi", 30.0, {"_name": "Kırmızı Hap (Tōgarashi)", "_desc": "Kelebek Modu; sonunda beden tükenir"})
+			# bedel hap etkisi BİTİNCE (Buffs süresi: duraklatmada işlemez); can yalnız düşer, asla yükselmez (%3 iken %10'a çıkıyordu).
+			# Ölüm / kayıt değişimi / soy devri buff'ı siler: bedel yeni bedene düşmez
+			var prof: Dictionary = Game.profile
+			Buffs.add("hap_togarashi", 30.0, {"_name": "Kırmızı Hap (Tōgarashi)", "_desc": "Kelebek Modu; sonunda beden tükenir", "_on_end": func():
+				if not is_instance_valid(pl) or pl != Game.player or not is_same(prof, Game.profile) or pl.hp <= 0.0:
+					return
+				pl.hp = minf(pl.hp, maxf(1.0, pl.max_hp * 0.1))
+				Game.profile["kalori"] = 0.0
+				Buffs.caster = null   # bedel oyuncunun (o karede başkası jutsu atıyor olsa da)
+				Buffs.add("aki_tukenme", 90.0, {"melee": 0.5, "speed": 0.7, "_name": "Tükenmiş Beden", "_desc": "kırmızı hap bedeni sıfırladı"})
+				Hud.msg("Kırmızı hapın bedeli: beden tükendi, zayıf düştün.", Color(1.0, 0.45, 0.4), 5.0)})
+			if pl.has_signal("died"):
+				pl.died.connect(func(): Buffs.remove("hap_togarashi"), CONNECT_ONE_SHOT)
 			Hud.banner("TŌGARASHI", "Kırmızı hap: bütün kaloriler chakraya döndü — Kelebek Modu!", Color(1.0, 0.3, 0.25))
 			Jutsu.execute(pl, "cho_modo", null)
-			pl.get_tree().create_timer(30.0).timeout.connect(func():
-				if is_instance_valid(pl) and pl.hp > 0.0:
-					pl.hp = maxf(1.0, pl.max_hp * 0.1)
-					Game.profile["kalori"] = 0.0
-					Buffs.add("aki_tukenme", 90.0, {"melee": 0.5, "speed": 0.7, "_name": "Tükenmiş Beden", "_desc": "kırmızı hap bedeni sıfırladı"})
-					Hud.msg("Kırmızı hapın bedeli: beden tükendi, zayıf düştün.", Color(1.0, 0.45, 0.4), 5.0))
 	Sfx.play("heal", pl.global_position, 0.7)
 	return true
 

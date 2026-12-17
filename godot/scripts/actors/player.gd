@@ -306,6 +306,12 @@ func _wall_dodge() -> void:
 	wall_dodge_t = 0.28
 
 
+## Tam dönüşümde canavarın Blender modeli (yoksa null). Canavar teknikleri (BijuuArts) kendi efektlerini "rig" üzerinden bulur:
+## eskiden oyuncuda bu yoktu, dönüşmüş oyuncu Rendan / Bijūdama Rasengan'ı eski ortak efektle atıyordu (2026-12-18 kullanıcı).
+var rig: Node3D:
+	get:
+		var cl = combat.modes.cloak if combat and combat.modes else null
+		return cl.rig if cl != null and cl.level == 6 and is_instance_valid(cl.rig) else null
 var forced_wish := Vector3.ZERO   # öfke krizi: canavar bedeni yönetir (BeastCloak._rampage_drive)
 
 
@@ -746,6 +752,8 @@ func _physics_process(dt: float) -> void:
 		return
 	_death_sent = false
 	_update_leap_charge(dt)
+	if combat and combat.has_method("tick_shared"):
+		combat.tick_shared(dt)   # bekleme / dokunulmazlık / son darbe sayaçları her hareket kipinde (tırmanış, tutunma, uçuş) adım başına bir kez
 	if fly_src != "":
 		_fly_move(dt)
 	elif mantle_t >= 0.0:

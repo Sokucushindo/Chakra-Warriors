@@ -397,6 +397,8 @@ static func kill_one(vid: String, clan: String, p: Dictionary, why: String) -> v
 	p["d"] = true
 	p["w"] = why
 	p["dt"] = Aging.clock()
+	if p.has("beast"):   # köyün jinchūriki'si (Kage'nin seçtiği) başka yoldan öldü: canavar serbest, taşıyıcı kaydı kapanır (#69)
+		LazyFx.g("BeastTransfer").folk_died(vid, clan, p, why)
 	if p.get("hd", false):   # yeni klan başı: en yaşlı jōnin
 		p["hd"] = false
 		if LazyFx.g("VillageFall").siege(vid):

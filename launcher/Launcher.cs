@@ -75,6 +75,7 @@ class LauncherForm : Form
     long done = 0, total = 0;
     double speed = 0;           // bayt / sn
     volatile bool cancel = false;
+    Thread worker = null;       // süren indirme işçisi: devam etmeden önce eskisinin durması beklenir (iki yazıcı aynı dosyada olmasın)
     bool selfUpdate = false;
     List<NoteLine> notes = new List<NoteLine>();
     float notesScroll = 0, notesHeight = 0;
@@ -351,11 +352,18 @@ class LauncherForm : Form
 
     void StartDownload()
     {
-        cancel = false;
         errText = "";
         st = St.Downloading;
         done = 0; total = assetSize; speed = 0;
-        new Thread(UpdateThread) { IsBackground = true }.Start();
+        Thread prev = worker;
+        worker = new Thread(delegate ()
+        {
+            // duraklat -> hemen devam: önceki işçi ağ okumasında bekliyor olabilir; o çıkmadan iptal bayrağı kapatılmaz
+            if (prev != null && prev.IsAlive) prev.Join();
+            cancel = false;
+            UpdateThread();
+        }) { IsBackground = true };
+        worker.Start();
     }
 
     void UpdateThread()
@@ -380,7 +388,13 @@ class LauncherForm : Form
                 File.Move(part, zip);
             }
             Ui(delegate { st = St.Extracting; done = 0; total = 1; });
-            Extract(zip);
+            try { Extract(zip); }
+            catch (InvalidDataException)
+            {
+                // boyu tutan ama bozuk arşiv: silinir, "tekrar dene" yeniden indirir (eskiden aynı bozuk dosyayı açıp duruyordu)
+                try { File.Delete(zip); } catch { }
+                throw new Exception(L("İndirilen paket bozuk çıktı, tekrar denersen yeniden indirilecek", "The downloaded package was corrupt; retrying will download it again"));
+            }
             File.WriteAllText(verFile, latest);
             try { Directory.Delete(tmpDir, true); } catch { }
             Log("Kuruldu " + latest);
@@ -465,6 +479,11 @@ class LauncherForm : Form
             long got = 0;
             total = Math.Max(1, sum);
             string root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
+            // iki aşama: önce HER dosya yanına (.partial) açılır; hepsi açılınca yerine konur, yerine koyarken hata olursa
+            // o ana dek değişenler eskisine döner (yarım güncelleme iki sürümün dosyalarını karıştırmasın)
+            List<string[]> staged = new List<string[]>();
+            try
+            {
             foreach (ZipArchiveEntry e in z.Entries)
             {
                 string name = e.FullName.Replace('\\', '/');
@@ -492,12 +511,31 @@ class LauncherForm : Form
                         done = got;
                     }
                 }
+                staged.Add(new string[] { tmp, target });
+            }
+            }
+            catch
+            {
+                foreach (string[] s in staged) { try { File.Delete(s[0]); } catch { } }
+                throw;
+            }
+            List<string[]> moved = new List<string[]>();
+            try
+            {
+            foreach (string[] s in staged)
+            {
+                string tmp = s[0], target = s[1];
                 for (int i = 0; ; i++)
                 {
                     try
                     {
-                        if (File.Exists(target)) File.Delete(target);
+                        if (File.Exists(target))
+                        {
+                            if (File.Exists(target + ".old")) File.Delete(target + ".old");
+                            File.Move(target, target + ".old");
+                        }
                         File.Move(tmp, target);
+                        moved.Add(s);
                         break;
                     }
                     catch (IOException)
@@ -512,6 +550,20 @@ class LauncherForm : Form
                     }
                 }
             }
+            }
+            catch
+            {
+                // geri al: yerine konanlar silinir, eskileri döner; açılmış ama konmamışlar atılır
+                for (int k = moved.Count - 1; k >= 0; k--)
+                {
+                    string target = moved[k][1];
+                    try { if (File.Exists(target)) File.Delete(target); } catch { }
+                    try { if (File.Exists(target + ".old")) File.Move(target + ".old", target); } catch { }
+                }
+                foreach (string[] s in staged) { try { if (File.Exists(s[0])) File.Delete(s[0]); } catch { } }
+                throw;
+            }
+            foreach (string[] s in moved) { try { if (File.Exists(s[1] + ".old")) File.Delete(s[1] + ".old"); } catch { } }
         }
     }
 

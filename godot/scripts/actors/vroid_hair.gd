@@ -47,6 +47,20 @@ static func _spline(pts: Array) -> PackedVector3Array:
 
 ## keys: ["Front/043", "Back/012", ...]  -> tek yüzeyli ArrayMesh (VRM model uzayı)
 static func build(keys: Array, width_k := 1.0, length_k := 1.0) -> ArrayMesh:
+	var R := build_arrays(keys, width_k, length_k)
+	var V: PackedVector3Array = R[0]; var N: PackedVector3Array = R[1]; var UV: PackedVector2Array = R[2]; var I: PackedInt32Array = R[3]
+	var am := ArrayMesh.new()
+	if V.is_empty():
+		return am
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = UV; arr[Mesh.ARRAY_INDEX] = I
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+
+## build ile aynı köşeler, ağ kurmadan: [V, N, UV, I]. Yalnız hesap -> iş parçacığında güvenli (data() önce ana akışta yüklenmeli)
+static func build_arrays(keys: Array, width_k := 1.0, length_k := 1.0) -> Array:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var UV := PackedVector2Array(); var I := PackedInt32Array()
 	var d := data()
 	for key in keys:
@@ -85,11 +99,4 @@ static func build(keys: Array, width_k := 1.0, length_k := 1.0) -> ArrayMesh:
 				for e in 2:
 					var b := a + 3
 					I.append_array([a + e, b + e, b + e + 1, a + e, b + e + 1, a + e + 1])
-	var am := ArrayMesh.new()
-	if V.is_empty():
-		return am
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = UV; arr[Mesh.ARRAY_INDEX] = I
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return am
+	return [V, N, UV, I]

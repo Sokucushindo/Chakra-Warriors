@@ -120,15 +120,13 @@ static func fallen(h: String) -> void:
 	Aging.set_years(me, float(yrs))
 	me["status"] = "öldü"
 	me["party"] = false
-	me["title"] = "Rahmetli annen" if String(me.get("kin", "")) == "anne" else "Rahmetli baban"
+	me["title"] = _late_title(me)
 	Friends.log_event(me, "%d yaşında, savaşta öldü" % yrs)
 	Aging.set_years(p, kid_years)
 	p.erase("life")
 	p["body"] = {"fat": 0.0, "mus": 0.0}
 	p["ironman"] = was_iron
-	if p.has("flags"):
-		p["flags"].erase("old_warned")
-		p["flags"].erase("old_noheir")
+	_clear_end_flags(p)   # inherit zaten temizler; açık olsun diye
 	if Orgs.is_rogue():
 		Orgs.flags()["rogue"] = false
 		Orgs.flags().erase("hideout")
@@ -335,15 +333,12 @@ func _pass_on(why: String) -> String:
 	Aging.set_years(me, float(yrs))
 	me["status"] = "öldü"
 	me["party"] = false
-	me["title"] = "Rahmetli annen" if String(me.get("kin", "")) == "anne" else "Rahmetli baban"
+	me["title"] = _late_title(me)
 	Friends.log_event(me, "%d yaşında, %s" % [yrs, why])
 	Aging.set_years(p, kid_years)
 	p.erase("life")
 	p["body"] = {"fat": 0.0, "mus": 0.0}
-	if p.has("flags"):
-		for k in ["old_warned", "old_noheir", "end_asked", "end_natural"]:
-			p["flags"].erase(k)
-	p.erase("last_duel")
+	_clear_end_flags(p)
 	if Orgs.is_rogue():
 		Orgs.flags()["rogue"] = false
 		Orgs.flags().erase("hideout")
@@ -666,13 +661,12 @@ func _last_breath() -> void:
 	Aging.set_years(me, float(yrs))
 	me["status"] = "öldü"      # köy mezarlığı + cenaze: Friends'in kendi akışı
 	me["party"] = false
-	me["title"] = "Rahmetli annen" if String(me.get("kin", "")) == "anne" else "Rahmetli baban"
+	me["title"] = _late_title(me)
 	Friends.log_event(me, "%d yaşında, yaşlılıktan öldü" % yrs)
 	Aging.set_years(p, kid_years)
 	p.erase("life")
 	p["body"] = {"fat": 0.0, "mus": 0.0}
-	p["flags"].erase("old_warned")
-	p["flags"].erase("old_noheir")
+	_clear_end_flags(p)
 	if Orgs.is_rogue():        # suç eski bedenle gömülür
 		Orgs.flags()["rogue"] = false
 		Orgs.flags().erase("hideout")
@@ -860,11 +854,99 @@ static func _avg_for(power: float) -> float:
 	return 100.0 * pow(maxf(power, 1.0) / 100.0, 1.0 / 0.7)
 
 
+## Soy kaydının (çocuk / torun / ...) yukarı zinciri: [kendisi, ebeveyni, ..., senin çocuğun, "ME"]. Kopuksa boş.
+static func _up_chain(fs: Dictionary, id: String) -> Array:
+	var o: Array = []
+	var at_id := id
+	while o.size() < 10:
+		if not fs.has(at_id):
+			return []
+		var f: Dictionary = fs[at_id]
+		o.append(at_id)
+		if f.get("child", false):
+			o.append("ME")
+			return o
+		if int(f.get("gen", 0)) < 2:
+			return []
+		at_id = String(f.get("parent_fid", ""))
+	return []
+
+
+## Mirasçıdan k kuşak yukarıdaki ata (k >= 2) için unvan
+static func _anc_title(k: int, female: bool) -> String:
+	if k == 2:
+		return "Büyükannen" if female else "Deden"
+	if k == 3:
+		return "Büyük ninen" if female else "Büyük deden"
+	return "Akraban"
+
+
+## Ölen eski senin aile kaydına yazılan unvan (mirasçı torunsa "rahmetli deden")
+static func _late_title(me: Dictionary) -> String:
+	var k := String(me.get("kin", ""))
+	if k == "anne":
+		return "Rahmetli annen"
+	if k == "baba":
+		return "Rahmetli baban"
+	return "Rahmetli büyükannen" if Lineage.fem(me) else "Rahmetli deden"
+
+
+## Her devir yolunda (tören, yaşlılık, düello, Sakumo, savaşta / hapiste ölüm) ömür sonu bayrakları temizlenir:
+## kalırsa yeni karakterin "yolun sonu" sorusu hiç gelmez
+static func _clear_end_flags(p: Dictionary) -> void:
+	if p.has("flags"):
+		for k in ["old_warned", "old_noheir", "end_asked", "end_natural"]:
+			(p["flags"] as Dictionary).erase(k)
+	p.erase("last_duel")
+
+
+## Doğuştan, kanla geçen doğalar (çocuğa doğumda zar atılır): temel doğalar + kanla gelmiş kekkei genkai (elements),
+## klanın / soyun uyandırdığı kekkei genkai. Eğitimle birleştirilen, canavardan, hücre naklinden, ustadan, gözden gelen doğa geçmez.
+static func blood_natures(p: Dictionary) -> Array:
+	var o: Array = []
+	for e in p.get("elements", []):
+		if not String(e) in o:
+			o.append(String(e))
+	var kgn: Array = (Data.clans.get(String(p.get("clan", "none")), {}) as Dictionary).get("kg_natures", [])
+	var soy: Dictionary = KgPaths.SOY.get(String(p.get("soy", "")), {})
+	for n in p.get("natures", []):
+		var ns := String(n)
+		if ns in o:
+			continue
+		if ns in kgn or (not soy.is_empty() and ns == String(soy.get("nature", ""))):
+			o.append(ns)
+	return o
+
+
 ## Kayıt çocuğa döner; eski sen bir aile kaydı olur. Dönüş: eski senin kayıt kimliği
 static func inherit(fid: String) -> String:
 	var p = pr()
 	var fs = Friends.all()
 	var cf: Dictionary = fs[fid]
+	_clear_end_flags(p)
+	# --- mirasçının soydaki yeri (çocuk / torun / torununun çocuğu): akrabalıklar onun ebeveyn zincirinden
+	var hanc: Array = _up_chain(fs, fid)
+	if hanc.is_empty():
+		hanc = [fid, "ME"]
+	var dg: int = hanc.size() - 1   # 1: çocuğun, 2: torunun, 3: torununun çocuğu
+	var ai := {}
+	for i in hanc.size():
+		ai[String(hanc[i])] = i
+	var par_id: String = String(hanc[1]) if dg >= 2 else ""
+	var par_fem: bool = Lineage.fem(fs[par_id]) if par_id != "" else String(p.get("gender", "m")) == "f"
+	var lin_rel := {}   # soy kaydı -> [i, j] (i: ortak atanın mirasçıya uzaklığı, j: kayda uzaklığı)
+	var co_heirs: Array = []   # mirastan pay alan öteki çocukların (hayatta, mezun)
+	for oid0 in fs:
+		var f0: Dictionary = fs[oid0]
+		if oid0 == fid or not (f0.get("child", false) or int(f0.get("gen", 0)) >= 2):
+			continue
+		if f0.get("child", false) and String(f0.get("status", "")) != "öldü":
+			co_heirs.append(String(oid0))
+		var ch: Array = _up_chain(fs, String(oid0))
+		for j in ch.size():
+			if ai.has(String(ch[j])):
+				lin_rel[String(oid0)] = [int(ai[String(ch[j])]), j]
+				break
 	var old_name = String(p.get("name", ""))
 	var old_f = String(p.get("gender", "m")) == "f"
 	var old_power = int(p.get("level", 1))
@@ -891,47 +973,100 @@ static func inherit(fid: String) -> String:
 	if eye_lvl > 0:
 		me["eye"] = [int(ClanWorld.EYE_KIND.get(old_clan, 0)), mini(eye_lvl, 3)]
 	Friends.log_event(me, "Alın koruyucusunu %s'e bıraktı" % String(cf["name"]).split(" ")[-1])
-	# --- eski ailen: bir kuşak yukarı
-	var oldk: Dictionary = p.get("kin_ids", {})
-	for rel in oldk:
-		if not fs.has(String(oldk[rel])):
+	# --- eski ailen (anne-baban, kardeşlerin): mirasçıya göre yukarı kuşak. Akrabalık mirasçının ebeveyn zincirinden
+	# (mirasçı torunsa sen dedesin, çocuğun ebeveyni, öteki çocukların teyze / amcası).
+	for oid_k in fs:
+		var kf: Dictionary = fs[oid_k]
+		var krel := String(kf.get("kin", ""))
+		if oid_k == me_id or not krel in ["baba", "anne", "kardeş"]:
 			continue
-		var kf: Dictionary = fs[String(oldk[rel])]
-		var kfem = String(kf.get("look", {}).get("gender", "m")) == "f"
+		var kfem := Lineage.fem(kf)
 		kf.erase("kin")
 		kf["elder_kin"] = true
-		match String(rel):
-			"baba": kf["title"] = "Deden"
-			"anne": kf["title"] = "Büyükannen"
-			"kardeş": kf["title"] = ("Teyzen" if kfem else "Dayın") if old_f else ("Halan" if kfem else "Amcan")
-	var kin_ids = {"anne" if old_f else "baba": me_id}
-	me["kin"] = "anne" if old_f else "baba"
-	# --- eşin: diğer ebeveynin
+		if krel == "kardeş":
+			kf["title"] = (("Teyzen" if kfem else "Dayın") if old_f else ("Halan" if kfem else "Amcan")) if dg == 1 else "Akraban"
+		else:
+			kf["title"] = _anc_title(dg + 1, kfem)
+	var kin_ids := {}
+	if dg == 1:
+		kin_ids["anne" if old_f else "baba"] = me_id
+		me["kin"] = "anne" if old_f else "baba"
+	else:
+		me["elder_kin"] = true
+		me["title"] = _anc_title(dg, old_f)
+	# --- eşin: diğer ebeveynin (mirasçı torunsa büyükannesi / dedesi)
 	var sid = Friends.spouse_id()
 	if sid != "" and fs.has(sid):
 		var sf: Dictionary = fs[sid]
-		sf["kin"] = "baba" if old_f else "anne"
-		sf["title"] = "Baban" if old_f else "Annen"
 		sf.erase("romance")
 		sf["love"] = 0
-		kin_ids[sf["kin"]] = sid
+		if dg == 1:
+			sf["kin"] = "baba" if old_f else "anne"
+			sf["title"] = "Baban" if old_f else "Annen"
+			kin_ids[sf["kin"]] = sid
+		else:
+			sf.erase("kin")
+			sf["elder_kin"] = true
+			sf["title"] = _anc_title(dg, Lineage.fem(sf))
 	p.erase("spouse")
 	p.erase("baby_due")
 	p.erase("birth_wait")
-	# --- diğer çocukların: kardeşlerin
-	for oid in fs:
+	# --- soyun öteki kayıtları: mirasçının ebeveyni, kardeşleri, teyze / amcaları kin olur; uzaktakiler (yeğen, kuzen) dostlardan sonra
+	var far := {}
+	for oid in lin_rel:
 		var of: Dictionary = fs[oid]
-		if oid != fid and of.get("child", false):
-			of.erase("child")
+		var ii: int = int(lin_rel[oid][0])
+		var jj: int = int(lin_rel[oid][1])
+		if ii == 0:
+			continue   # mirasçının kendi soyu: Lineage.on_inherit
+		of.erase("child")
+		of.erase("gen")
+		if jj == 0:   # mirasçının atası
+			if ii == 1:
+				of["kin"] = "anne" if Lineage.fem(of) else "baba"
+				of["title"] = "Annen" if Lineage.fem(of) else "Baban"
+				kin_ids[String(of["kin"])] = oid
+			else:
+				of["elder_kin"] = true
+				of["title"] = _anc_title(ii, Lineage.fem(of))
+		elif ii == 1 and jj == 1:
 			of["kin"] = "kardeş"
 			of["title"] = "Kardeşin"
 			if not kin_ids.has("kardeş"):
 				kin_ids["kardeş"] = oid
+		elif ii == 2 and jj == 1:
+			var ofem := Lineage.fem(of)
+			of["elder_kin"] = true
+			of["title"] = ("Teyzen" if ofem else "Dayın") if par_fem else ("Halan" if ofem else "Amcan")
+		else:
+			far[oid] = "Yeğenin" if ii == 1 else ("Kuzenin" if ii == 2 and jj == 2 else "Akraban")
+	# --- evdeki küçükler (KidLife): senin çocuğunsa mirasçının kardeşi (dg 1) ya da teyze / amcası; önceki kuşaktan kalan
+	# kardeş / teyze kayıtları bir kuşak yukarı kayar. Mirasçının kendi kaydı doğum kimliğiyle düşer.
 	var young = []
+	var young_heirs := 0   # mirastan pay alan, henüz mezun olmamış çocukların
+	var cf_kid := String(cf.get("kid_id", ""))
+	var dropped := false
 	for kid in p.get("children", []):
-		if String(kid.get("name", "")) == String(cf["name"]):
-			continue   # mirasçının kendi kaydı
-		kid["sib"] = true   # evdeki küçükler artık kardeşin
+		if not dropped and dg == 1:
+			var same := false
+			if cf_kid != "":
+				same = String(kid.get("kid_id", "")) == cf_kid
+			elif kid.get("grad", false) and not kid.has("kid_id") and not kid.get("sib", false) and not kid.has("aunt"):
+				same = String(kid.get("name", "")) == String(cf["name"])   # eski kayıt (kimliksiz): adla, yalnız ilk mezun eşleşme
+			if same:
+				dropped = true
+				continue   # mirasçının kendi kaydı
+		var prev_gen: bool = kid.get("sib", false) or kid.has("aunt")
+		if prev_gen:
+			kid.erase("sib")
+			kid["aunt"] = ("anne" if old_f else "baba") if dg == 1 and not kid.has("aunt") else "-"
+		else:
+			if not kid.get("grad", false):
+				young_heirs += 1
+			if dg == 1:
+				kid["sib"] = true   # evdeki küçükler artık kardeşin
+			else:
+				kid["aunt"] = ("anne" if par_fem else "baba") if dg == 2 else "-"
 		young.append(kid)
 	p["children"] = young
 	p["kin_ids"] = kin_ids
@@ -949,6 +1084,8 @@ static func inherit(fid: String) -> String:
 		of2.erase("romance")
 		of2.erase("pupil")
 		of2["party"] = false
+	for oid_f in far:   # soyun uzak kolları: dost gibi bir kuşak geri çekilir, unvanı akrabalık
+		(fs[oid_f] as Dictionary)["title"] = String(far[oid_f])
 	# --- kimlik
 	var anc: Array = p.get("ancestors", [])
 	anc.append({"name": old_name, "rank": old_rank, "power": old_power})
@@ -963,6 +1100,10 @@ static func inherit(fid: String) -> String:
 	for kge in cf.get("kg_els", []):   # kanla gelen kekkei genkai doğası
 		if not String(kge) in p["elements"]:
 			p["elements"].append(String(kge))
+	# eski bedenin uyanmış / edinilmiş doğaları (birleşim, canavar, Senju hücresi, usta, Rinnegan) çocuğa geçmez: doğumda
+	# kanla tutmayan kekkei genkai de yok. Klanın / soyun kendi kekkei genkai'si ve canavarın doğası Progress / TailedBeasts'te yeniden uyanır.
+	p["natures"] = []
+	(p.get("flags", {}) as Dictionary).erase("senju_cells")
 	p["element_known"] = true
 	p["rank"] = clampi(int(cf.get("rank", 0)), 0, 3)
 	p["missions_done"] = {"D": 0, "C": 0, "B": 0, "A": 0, "S": 0}
@@ -1045,24 +1186,21 @@ static func inherit(fid: String) -> String:
 		Friends._acc_back(cf, String(gsl))
 	var cfs: Dictionary = p.get("confiscated", {})
 	if not cfs.is_empty():
-		var cinv: Dictionary = p.get("inventory", {})
+		if not p.has("inventory"):
+			p["inventory"] = {}
+		var cinv: Dictionary = p["inventory"]
 		for ck in cfs.get("inv", {}):
 			cinv[ck] = int(cinv.get(ck, 0)) + int(cfs["inv"][ck])
 		p["ryo"] = int(p.get("ryo", 0)) + int(cfs.get("ryo", 0))
 		p.erase("confiscated")
-	var heir_names := {String(cf["name"]): true}   # mezun olan çocuk hem evdeki küçükler listesinde hem dost kaydında: adla tekil sayılır
-	for kid2 in young:
-		heir_names[String(kid2.get("name", ""))] = true
-	for oid2 in fs:
-		var sf2: Dictionary = fs[oid2]
-		if oid2 != fid and String(sf2.get("kin", "")) == "kardeş" and String(sf2.get("status", "")) != "öldü" and String(sf2.get("title", "")) == "Kardeşin":
-			heir_names[String(sf2.get("name", ""))] = true
-	var heirs := heir_names.size()
+	# pay sahipleri: mirasçı + hayattaki öteki mezun çocukların (dost kaydından; ölmüş olanın evdeki mezun kaydı sayılmaz)
+	# + henüz mezun olmamış çocukların. Önceki kuşaktan kalan kardeş / teyze kayıtları yeniden pay almaz.
+	var heirs: int = 1 + co_heirs.size() + young_heirs
 	var all_ryo := int(p.get("ryo", 0))
 	if heirs > 1 and all_ryo > 0:
 		var share := int(all_ryo / heirs)
-		for oid3 in fs:
-			if oid3 != fid and String((fs[oid3] as Dictionary).get("title", "")) == "Kardeşin" and String((fs[oid3] as Dictionary).get("status", "")) != "öldü":
+		for oid3 in co_heirs:
+			if fs.has(oid3):
 				Friends.log_event(fs[oid3], "Mirastan payını aldı (%d ryō)" % share)
 		p["ryo"] = all_ryo - share * (heirs - 1)
 		p["heir_note"] = LazyFx.g("Lang").t("Miras %d çocuk arasında bölündü: payın %d ryō. Eşyaların hepsi sana kaldı.") % [heirs, int(p["ryo"])]

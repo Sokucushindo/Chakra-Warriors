@@ -338,7 +338,7 @@ const CORE := ["ClanPolitics", "ClanFolk", "KageSummit", "KageGuard", "KageInves
 	"Capture", "AkaRecruit", "PlayerOrg", "Renown", "WorldKin", "WorldNews", "WorldAmbition", "WorldRelations", "VillageRise", "Furni",
 	"KageOffice", "SecretUnits", "KageAttire", "VillageFall", "Outfits", "Props", "Loft", "AkaExtract", "BeastTransfer", "OrgPanel",
 	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "MealInvite", "RogueKin", "WorldFolk",
-	"GiantSteps"]   # dev çağrı / bijū ilk adımında 80-110 ms derleniyordu
+	"GiantSteps", "Adoption"]   # Adoption: her kare çağrılır, ilk karede 140 ms derleniyordu (2026-12-17 ölçüm); dev çağrı / bijū ilk adımında 80-110 ms derleniyordu
 static var _core_req := false
 static func warm_core() -> void:
 	if _core_req or OS.has_feature("mobile") or OS.has_feature("android"):

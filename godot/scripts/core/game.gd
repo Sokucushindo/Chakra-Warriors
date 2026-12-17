@@ -78,8 +78,30 @@ func model_thread_scan(m: Node) -> bool:
 			m._thr_block = true
 			m._thr_on = false
 			m._thr_apply(false)
+			_thr_watch(ch, m)
 			return true
 	return false
+
+
+## Engelleyen betikli düğüm modelden çıkınca model yeniden taranır: başka engelleyen yoksa engel kalkar (eskiden yalnız model
+## yeniden kurulunca kalkıyordu; efekt bitse de model ana iş parçacığında kalıyordu). İş parçacığına geçişi yine _thr_update
+## ister ve model_thread geçişten önce bir kez daha tarar: güvensiz model iş parçacığına alınmaz.
+func _thr_watch(ch: Node, m: Node) -> void:
+	if ch.has_meta("_thr_w"):
+		return
+	ch.set_meta("_thr_w", true)
+	ch.tree_exited.connect(_thr_blocker_gone.bind(ch.get_instance_id(), weakref(m)), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+
+func _thr_blocker_gone(cid: int, wm: WeakRef) -> void:
+	var ch = instance_from_id(cid)   # silinmiş olabilir
+	if ch != null and is_instance_valid(ch):
+		ch.remove_meta("_thr_w")   # yeniden eklenirse yeniden izlenir
+	var m = wm.get_ref()
+	if m == null or not is_instance_valid(m) or not m._thr_block or not m.is_inside_tree():
+		return
+	m._thr_block = false
+	model_thread_scan(m)   # başka engelleyen varsa engel geri gelir (ve o düğüm izlenir)
 
 
 ## İş parçacığındaki modellerin silah yerleştirmesi (görünürlük, kın-el geçişi, zincir / ip, efekt) her kare burada, ana iş
@@ -92,7 +114,7 @@ func thr_tick(dt: float) -> void:
 		if not is_instance_valid(m) or not m._thr_live:
 			thr_models.remove_at(i)
 		elif m.is_inside_tree() and m.can_process():
-			m._weapon_process(dt)
+			m._weapon_thr(dt)   # uzak model kendi adım karesinde (ana iş parçacığındaki modelle aynı kademe)
 		i -= 1
 
 
@@ -111,6 +133,7 @@ func _thr_node_added(n: Node) -> void:
 				p._thr_block = true
 				p._thr_on = false
 				p._thr_apply(false)
+				_thr_watch(n, p)   # bu düğüm çıkınca engel yeniden değerlendirilir
 			return
 		p = p.get_parent()
 		depth += 1
@@ -148,10 +171,24 @@ func _crowd_rate(dt: float) -> void:
 	elif not crowd and get_tree().node_added.is_connected(cb):
 		get_tree().node_added.disconnect(cb)
 		_fxl.clear()
+		_fxl_restore(FXL_MAX * 100)   # kalabalık dağıldı: bu sistemin kapattığı ışıklar geri yanar
 
 
 const FXL_MAX := 8
 var _fxl: Array = []   # açık uzak efekt ışıkları (weakref)
+var _fxl_off: Array = []   # bu sistemin kapattığı ışıklar (weakref): yer açılınca / kalabalık bitince geri yanar
+
+
+func _fxl_restore(n_free: int) -> void:
+	for i in range(_fxl_off.size() - 1, -1, -1):
+		if n_free <= 0:
+			break
+		var l = _fxl_off[i].get_ref()
+		_fxl_off.remove_at(i)
+		if l != null and is_instance_valid(l) and l.is_inside_tree():
+			(l as Node3D).visible = true
+			_fxl.append(weakref(l))
+			n_free -= 1
 func _fxl_added(n: Node) -> void:
 	if not (n is OmniLight3D or n is SpotLight3D):
 		return
@@ -178,8 +215,10 @@ func _fxl_check(w: WeakRef) -> void:
 		var l = _fxl[i].get_ref()
 		if l == null or not is_instance_valid(l) or not l.is_inside_tree() or not l.visible:
 			_fxl.remove_at(i)
+	_fxl_restore(FXL_MAX - _fxl.size())   # sönen ışıklardan boşalan yere önce bekleyenler
 	if _fxl.size() >= FXL_MAX:
 		(n as Node3D).visible = false
+		_fxl_off.append(weakref(n))
 		return
 	_fxl.append(weakref(n))
 
@@ -198,12 +237,11 @@ func _process(dt: float) -> void:
 		var every := int(settings.get("autosave", 10))
 		if every > 0 and player and not profile.is_empty():
 			_autosave_t += dt
-			if _autosave_t >= every * 60.0 and not _in_fight():   # dövüşte bekler, bitince kaydeder
+			if _autosave_t >= every * 60.0 and not _in_fight() and not _save_busy:   # dövüşte bekler, bitince kaydeder
 				_autosave_t = 0.0
 				var t0 := Time.get_ticks_usec()
-				save_game()
+				save_game_async(true)   # tek otomatik kayıt yolu: ayara bağlı, yazma iş parçacığında (ana akışta donma yok)
 				last_save_ms = (Time.get_ticks_usec() - t0) / 1000.0
-				Hud.msg("Otomatik kaydedildi.", Color(0.6, 1, 0.6))
 
 
 var last_save_ms := 0.0
@@ -1790,6 +1828,7 @@ func _quality_details(q: int) -> void:
 func apply_graphics() -> void:
 	apply_frame()
 	apply_audio()
+	Dangle.off = not bool(settings.get("dangle_phys", true))   # saç / kumaş / bant fiziği (kapalı: sabit görünüm)
 	var q = int(settings.get("quality", 2))
 	if world == null:
 		return
@@ -2023,9 +2062,10 @@ func apply_frame() -> void:
 ## pencere arka plandayken 10. Testler (ayrı masaüstünde, odaksız) etkilenmez.
 var _fps_eff := -1
 var _focused := true
+var perf_uncap := false   # performans paneli F5 denemesi: FPS sınırı yok (ayarlara kaydedilmez)
 var _is_test := (Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--test")) or Array(OS.get_cmdline_args()).any(func(a): return String(a).begins_with("--test"))) and not OS.has_environment("FPSCAP_REAL")
 func _fps_tick() -> void:
-	var cap := maxi(0, int(settings.get("max_fps", 60)))
+	var cap := 0 if perf_uncap else maxi(0, int(settings.get("max_fps", 60)))
 	if not _is_test:
 		if not _focused:
 			cap = 10
@@ -2080,11 +2120,19 @@ func set_save_dir(path: String) -> bool:
 	f.close()
 	DirAccess.remove_absolute(probe)
 	if ProjectSettings.globalize_path(old) != ProjectSettings.globalize_path(nd):
-		var da := DirAccess.open(old)
-		if da != null:
-			for fn in da.get_files():
-				if fn.begins_with("kayit_") and not FileAccess.file_exists(nd.path_join(fn)):
-					da.copy(old.path_join(fn), nd.path_join(fn))
+		# yuva tek takım taşınır (ana kayıt + yedeği): hedefte o yuvadan herhangi bir dosya varsa hiçbirine dokunulmaz — eskiden dosya
+		# dosya kopyalanıyordu, iki klasörün farklı geçmişleri karışıyordu (ana dosya bir klasörden, yedek öbüründen)
+		_flush_saves()
+		for s in [1, 2, 3]:
+			var fns := ["kayit_%d.json" % s, "kayit_%d.json.bak" % s]
+			var src := fns.filter(func(fn): return FileAccess.file_exists(old.path_join(fn)))
+			if src.is_empty() or fns.any(func(fn): return FileAccess.file_exists(nd.path_join(fn)) or DirAccess.dir_exists_absolute(nd.path_join(fn))):
+				continue
+			for fn in src:
+				# kopya doğrulanır: hata ya da boyu tutmayan dosya -> ayar değişmez, kayıtlar eski yerde kalır
+				if DirAccess.copy_absolute(old.path_join(fn), nd.path_join(fn)) != OK or not FileAccess.file_exists(nd.path_join(fn)) \
+						or FileAccess.get_file_as_bytes(nd.path_join(fn)).size() != FileAccess.get_file_as_bytes(old.path_join(fn)).size():
+					return false
 	settings["save_dir"] = path
 	save_settings()
 	return true
@@ -2096,6 +2144,8 @@ func save_path(slot: int) -> String:
 
 ## Kayıt yuvasını kalıcı olarak sil
 func delete_slot(slot: int) -> void:
+	_flush_saves()
+	_save_gen += 1   # bekleyen eski yazma silinen kaydı geri getirmesin
 	var p := save_path(slot)
 	if FileAccess.file_exists(p):
 		DirAccess.remove_absolute(p)
@@ -2115,9 +2165,11 @@ func _save_pos() -> Array:
 	return [p.x, p.y + 0.5, p.z]
 
 
-func save_game() -> void:
+func save_game() -> bool:
 	if profile.is_empty():
-		return
+		return false
+	_flush_saves()   # süren arka plan yazması bitsin: aynı yuvaya iki yazıcı aynı .tmp / .bak'ı kullanmasın
+	_save_gen += 1
 	if player:
 		profile["pos"] = _save_pos()
 	if world and world.has_method("get_time_of_day"):
@@ -2127,6 +2179,8 @@ func save_game() -> void:
 	var path := save_path(int(profile.get("slot", 1)))
 	if not _write_save(path, JSON.stringify(profile, " ")):
 		Hud.msg(Lang.t("Kayıt yazılamadı! Disk dolu olabilir ya da kayıt klasörüne yazma izni yok. Eski kaydın korunuyor."), Color(1, 0.4, 0.35), 6.0)
+		return false
+	return true
 
 
 ## Kaydı güvenli yaz (2026-12-04 Discord: "kaydettim, menüye döndüm, her şey gitti"): sayı olmayan değerler (nan / inf)
@@ -2134,9 +2188,30 @@ func save_game() -> void:
 static func _json_clean(txt: String) -> String:
 	if not ("nan" in txt or "inf" in txt):
 		return txt
+	# yalnız tırnak dışındaki sayı yerleri: metin içindeki "Akira,inf,Test" değişmez
 	var re := RegEx.new()
-	re.compile(r"([:\[,]\s*)-?(?:nan|inf)(?=\s*[,\]\}])")
-	return re.sub(txt, "$1 0", true)
+	re.compile(r"(\"(?:[^\"\\]|\\.)*\")|([:\[,]\s*)-?(?:nan|inf)(?=\s*[,\]\}])")
+	var out := ""
+	var at := 0
+	for m in re.search_all(txt):
+		if m.get_string(1) != "":
+			continue
+		out += txt.substr(at, m.get_start() - at) + m.get_string(2) + "0"
+		at = m.get_end()
+	return out + txt.substr(at)
+
+
+## Kayıt geçerli mi: boş / eksik dosya ({} ya da görünüşü olmayan) yükleme ekranını ve oyunu bozuyordu, sağlam yedeğin yerine geçiyordu
+static func valid_save(d) -> bool:
+	return d is Dictionary and d.has("name") and d.get("look") is Dictionary
+
+
+## Diskteki dosya geçerli bir kayıt mı (yazmadan önce: geçersiz ana dosya sağlam yedeğin üstüne geçmesin)
+static func _file_valid(p: String) -> bool:
+	if not FileAccess.file_exists(p):
+		return false
+	var txt := FileAccess.get_file_as_string(p)
+	return txt.length() > 64 and txt.contains("\"look\"") and txt.contains("\"name\"")
 
 
 func _write_save(path: String, txt: String) -> bool:
@@ -2157,9 +2232,14 @@ func _write_save(path: String, txt: String) -> bool:
 		push_warning("KAYIT yarım yazıldı (disk dolu?): %s" % path)
 		return false
 	if FileAccess.file_exists(path):
-		if FileAccess.file_exists(path + ".bak"):
-			DirAccess.remove_absolute(path + ".bak")
-		DirAccess.rename_absolute(path, path + ".bak")
+		if _file_valid(path) or not _file_valid(path + ".bak"):
+			if FileAccess.file_exists(path + ".bak"):
+				DirAccess.remove_absolute(path + ".bak")
+			DirAccess.rename_absolute(path, path + ".bak")
+		else:   # ana dosya bozuk, yedek sağlam: yedek korunur, bozuk dosya ayrı adla saklanır
+			if FileAccess.file_exists(path + ".bozuk"):
+				DirAccess.remove_absolute(path + ".bozuk")
+			DirAccess.rename_absolute(path, path + ".bozuk")
 	if DirAccess.rename_absolute(tmp, path) != OK:
 		if FileAccess.file_exists(path + ".bak") and not FileAccess.file_exists(path):
 			DirAccess.rename_absolute(path + ".bak", path)   # yerine koyamadık: eskisi geri
@@ -2171,9 +2251,21 @@ func _write_save(path: String, txt: String) -> bool:
 ## Eskiden ~1 MB kayıt her dakika ana akışta girintili metne çevrilip yazılıyordu: her yerde dakikada bir ~140 ms donma.
 ## Geçici dosyaya yazılıp yerine konur (yazarken oyun kapanırsa kayıt bozulmaz).
 var _save_busy := false
+var _save_task := -1
+var _save_gen := 0       # her elle kayıt / silme artırır: eski arka plan yazması sonradan gelip üstüne yazmaz
+var _save_ok := true
+var _save_notify := false
 
 
-func save_game_async() -> void:
+## Süren arka plan yazmasını bekle (elle kayıt, yuva silme, klasör değişimi öncesi)
+func _flush_saves() -> void:
+	if _save_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_save_task)
+		_save_task = -1
+		_save_busy = false
+
+
+func save_game_async(notify := false) -> void:
 	if profile.is_empty() or _save_busy:
 		return
 	var t0 := Time.get_ticks_usec()
@@ -2186,35 +2278,60 @@ func save_game_async() -> void:
 	var snap: Dictionary = profile.duplicate(true)
 	var path := save_path(int(profile.get("slot", 1)))
 	_save_busy = true
-	WorkerThreadPool.add_task(_save_worker.bind(snap, path))
+	_save_notify = notify
+	_save_task = WorkerThreadPool.add_task(_save_worker.bind(snap, path, _save_gen))
 	print("KAYIT oto: ana akışta %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 
 
-func _save_worker(snap: Dictionary, path: String) -> void:
-	_write_save(path, JSON.stringify(snap))
-	_save_done.call_deferred()
+func _save_worker(snap: Dictionary, path: String, gen: int) -> void:
+	var ok := true
+	if gen == _save_gen:   # bu arada elle kaydedildi / silindi: eski anlık görüntü yazılmaz
+		ok = _write_save(path, JSON.stringify(snap))
+	_save_done.call_deferred(ok)
 
 
-func _save_done() -> void:
+func _save_done(ok: bool) -> void:
 	_save_busy = false
+	if _save_task >= 0 and WorkerThreadPool.is_task_completed(_save_task):
+		WorkerThreadPool.wait_for_task_completion(_save_task)
+		_save_task = -1
+	_save_ok = ok
+	if not ok:
+		Hud.msg(Lang.t("Kayıt yazılamadı! Disk dolu olabilir ya da kayıt klasörüne yazma izni yok. Eski kaydın korunuyor."), Color(1, 0.4, 0.35), 6.0)
+	elif _save_notify:
+		Hud.msg(Lang.t("Otomatik kaydedildi."), Color(0.6, 1, 0.6))
+
+
+## Yuvanın okunabilir kaydı: ana dosya, o yoksa / bozuksa yedeği (ana dosya taşınırken kesinti olursa yalnız yedek kalabilir)
+func _slot_data(slot: int):
+	var p := save_path(slot)
+	for f in [p, p + ".bak"]:
+		if FileAccess.file_exists(f):
+			var d = _read_save(f)
+			if valid_save(d):
+				var rk = d.get("rank", 0)
+				d["rank"] = clampi(int(rk) if (rk is int or rk is float) else 0, 0, Data.RANKS.size() - 1)
+				return d
+	return null
 
 
 func load_game(slot: int) -> bool:
-	var p := save_path(slot)
-	if not FileAccess.file_exists(p):
-		return false
-	var d = _read_save(p)
-	if d == null and FileAccess.file_exists(p + ".bak"):
-		d = _read_save(p + ".bak")   # son kayıt bozuksa bir önceki
+	_flush_saves()
+	var d = _slot_data(slot)
 	if d == null:
 		return false
 	profile = d
 	profile["slot"] = slot
 	Buffs.reset()   # önceki kaydın buff'ları bu kayda taşınmasın
+	LazyFx.g("Modes").reset_state()   # önceki karakterin mod beklemeleri / açık canavar modu bu karaktere geçmesin
 	if int(profile.get("world_ver", 1)) != WORLD_VERSION:
 		profile["pos"] = null  # dünya ölçeği değişti: eski konum anlamsız, köyde başla
 		profile["world_ver"] = WORLD_VERSION
 	_migrate_jutsu_ids()
+	# doğum zamanı eksik çocuk (eski kayıt): her denetimde "şimdi doğdu" sayılıp akademide takılı kalıyordu; bir kez yazılır
+	for kid in profile.get("children", []):
+		if kid is Dictionary and not (kid.get("born") is float or kid.get("born") is int):
+			kid["born"] = Time.get_unix_time_from_system()
 	# eski kayıt: Hoshigaki oyuncu normal tenle kalmış olabilir (klan teni mavi / soluk gri)
 	if String(profile.get("clan", "")) == "hoshigaki" and profile.get("look") is Dictionary:
 		var sk = profile["look"].get("skin")
@@ -2276,15 +2393,16 @@ func _read_save(p: String):
 
 
 func slot_summary(slot: int) -> String:
-	var p := save_path(slot)
-	if not FileAccess.file_exists(p):
+	var d: Dictionary = {}
+	var d0 = _slot_data(slot)
+	if d0 is Dictionary:
+		d = d0
+	if d.is_empty():
+		var p := save_path(slot)
+		if FileAccess.file_exists(p) or FileAccess.file_exists(p + ".bak"):
+			return Lang.t("⚠ Kayıt okunamadı (dosya bozuk) — yükleme denenebilir, yedek aranır")
 		return ""
-	var d = _read_save(p)
-	if d == null and FileAccess.file_exists(p + ".bak"):
-		d = _read_save(p + ".bak")
-	if d == null:
-		return ""
-	return "%s — %s, Güç %d  (%s)" % [d.get("name", "?"), Data.RANKS[int(d.get("rank", 0))], int(d.get("level", 1)), d.get("saved_at", "")]
+	return "%s — %s, Güç %d  (%s)" % [d.get("name", "?"), Data.RANKS[int(d["rank"])], int(d.get("level", 1)), d.get("saved_at", "")]
 
 
 ## Sonsuz tekrarlı Tween: yayın motorunda süre harcamayan tur (hedefi silinmiş, süresi 0) oyunu kilitler; her tur en az 1 ms sürsün.

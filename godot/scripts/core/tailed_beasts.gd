@@ -60,6 +60,11 @@ func beasts() -> Dictionary:
 	if not pr.get("hosts_init", false):
 		pr["hosts_init"] = true
 		_init_hosts(pr["beasts"])
+	if not pr.get("beast_free_v", false):
+		pr["beast_free_v"] = true   # eski kayıt: oyuncunun bıraktığı canavar "free" kalıp inde hiç doğmuyordu -> inine ("wild")
+		for bid in pr["beasts"]:
+			if String(pr["beasts"][bid].get("state", "")) == "free":
+				pr["beasts"][bid]["state"] = "wild"
 	return pr["beasts"]
 
 
@@ -95,7 +100,7 @@ func _control_chance(id: String, lv: int, will := 0.5) -> float:
 func _host_train() -> void:
 	for id in beasts():
 		var h: Dictionary = host_of(id)
-		if h.is_empty() or bool(h.get("control", false)):
+		if h.is_empty() or host_controls(id, h):   # eski kayıt dönüşümü (ctl_v) antrenmandan ÖNCE bir kez: kazanılan kontrol yeniden zarlanmaz (#73)
 			continue
 		if not h.has("since"):
 			h["since"] = Aging.clock()
@@ -158,13 +163,30 @@ func _news(title: String, text: String, col := Color(1, 0.6, 0.35)) -> void:
 		pr["beast_news"].pop_front()
 
 
+## Köyünden kaçabilecek taşıyıcılar (Bingo S-rank ve saatlik kaçış olayı ortak süzgeç, inceleme #70): köyünde yaşayan; dost
+## kaydı olan (takımdaki dost dahil — kendi dost hayatıyla yaşar), dünya kişisi (kendi hikâyesi WorldPeople'da), şu an sahnede
+## dövüşen ya da Bingo'da zaten canlı kaydı olan taşıyıcı seçilmez.
+func rogue_candidates() -> Array:
+	var out := []
+	var FR = LazyFx.g("Friends")
+	for id in LAIRS:
+		var h: Dictionary = host_of(id)
+		if h.is_empty() or h.get("rogue", false) or h.has("friend") or h.has("wp") or host_fighting(id) or Missions.bingo_host_spawned(id):
+			continue
+		var linked := false
+		for fid in FR.all():   # eski kayıt: bağsız ama dost kaydında bu canavarı taşıyan biri (takımda olabilir)
+			var f: Dictionary = FR.all()[fid]
+			if String(f.get("beast", "")) == id and String(f.get("status", "")) == "" and (bool(f.get("party", false)) or String(f.get("jin_name", f.get("name", ""))) == String(h.get("name", ""))):
+				linked = true
+				break
+		if not linked:
+			out.append(id)
+	return out
+
+
 ## Bingo Kitabı S-rank kaçak jinchūriki isterse: köyden kaçan bir taşıyıcı (yoksa "")
 func take_rogue_host() -> Dictionary:
-	var ids = []
-	for id in LAIRS:
-		var h = host_of(id)
-		if not h.is_empty() and not h.get("rogue", false):
-			ids.append(id)
+	var ids = rogue_candidates()
 	if ids.is_empty():
 		return {}
 	var id: String = ids.pick_random()
@@ -175,14 +197,43 @@ func take_rogue_host() -> Dictionary:
 
 ## Kaçak jinchūriki yenildi: canavar bedeninden fışkırır ve yorgun düşüp diz çöker — mühürlemek için kısa fırsat
 func release_from_host(id: String, at: Vector3) -> void:
+	var h := free_host(id)
+	if not h.is_empty():
+		_spawn_freed(id, at, h)
+
+
+## İnceleme 2026-12-17 (#66): taşıyıcı ölümü + ödül hemen kaydediliyor ama canavar 2.5 sn sonra çıkıyordu; arada kayıt alınınca
+## hedef ölü, canavar hâlâ "host" kalıyordu. Kayıt değişikliği hemen (free_host), yalnız görünen fışkırma gecikir; gecikmeli adım
+## aynı profilde, aynı serbest kalış anında (free_t) ve canavar hâlâ serbestken çalışır (başka kayıt / profil yüklendiyse hiçbir şey yapmaz).
+func release_from_host_later(id: String, at: Vector3, delay := 2.5) -> void:
+	var h := free_host(id)
+	if h.is_empty():
+		return
+	var pr: Dictionary = Game.profile
+	var ft = beasts().get(id, {}).get("free_t", 0.0)
+	get_tree().create_timer(delay).timeout.connect(func():
+		if not is_same(Game.profile, pr):
+			return
+		var b2: Dictionary = beasts().get(id, {})
+		if String(b2.get("state", "")) != "wild" or b2.get("free_t", -1.0) != ft:
+			return
+		_spawn_freed(id, at, h))
+
+
+## Taşıyıcıdan çıkış kaydı: canavar serbest, taşıyıcı (dost / köylü / dünya kişisi) ölür. Çıkarılan taşıyıcı kaydını döndürür ({} = taşıyıcı yoktu)
+func free_host(id: String) -> Dictionary:
 	var b: Dictionary = beasts().get(id, {})
 	if String(b.get("state", "")) != "host":
-		return
+		return {}
 	var h: Dictionary = b.get("host", {})
 	b["state"] = "wild"
 	b["free_t"] = Time.get_unix_time_from_system()   # taşıyıcısı yeni öldü: köyler onu hemen yeniden yakalayamaz
 	b.erase("host")
-	LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "İçindeki %s bedeninden koptu" % _bname(id))   # kanon: canavarı çekilen taşıyıcı ölür (dost / köylü kaydı da)
+	LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "İçindeki %s bedeninden koptu" % _bname(id), false)   # katil oyuncu (uydurma Bingo katili yok); kanon: canavarı çekilen taşıyıcı ölür (dost / köylü kaydı da)
+	return h if not h.is_empty() else {"name": ""}
+
+
+func _spawn_freed(id: String, at: Vector3, h: Dictionary) -> void:
 	if spawned.has(id) and is_instance_valid(spawned[id]):
 		return
 	var tb = TailedBeast.new()
@@ -226,8 +277,8 @@ func _host_events() -> void:
 		bs[id]["state"] = "host"
 		bs[id]["host"] = _new_host(id, vid)
 		_news("SÖYLENTİ", "%s yakalandı! %s onu yeni jinchūriki'sine mühürledi: %s." % [_bname(id), _vname(vid), bs[id]["host"]["name"]])
-	elif roll < 0.6 and not village_h.filter(func(i): return not bs[i]["host"].has("friend")).is_empty() and randf() < 0.35:
-		var id: String = village_h.filter(func(i): return not bs[i]["host"].has("friend")).pick_random()   # dost taşıyıcı köyden kendi dost hayatıyla kaçar (Bingo kopyası yok)
+	elif roll < 0.6 and not rogue_candidates().is_empty() and randf() < 0.35:
+		var id: String = rogue_candidates().pick_random()   # Bingo S-rank ile ortak süzgeç: dost / dünya kişisi / dövüşen taşıyıcı kaçmaz (dost kendi dost hayatıyla yaşar)
 		var h: Dictionary = bs[id]["host"]
 		Missions.add_rogue_jinchuriki(id, h)
 		_news("KAÇAK JİNCHŪRİKİ", "%s köyünden %s kaçtı; içinde %s var. Bingo Kitabı'na girdi." % [_vname(String(h["village"])), h["name"], _bname(id)], Color(1, 0.4, 0.3))
@@ -246,7 +297,7 @@ func _host_events() -> void:
 		var h: Dictionary = bs[id]["host"]
 		bs[id]["state"] = "wild"
 		bs[id].erase("host")
-		LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "İçindeki %s kontrolden çıkıp bedeninden koptu" % _bname(id))
+		LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "İçindeki %s kontrolden çıkıp bedeninden koptu" % _bname(id), false)   # katil yok: yalnız ölüm kaydı (#71)
 		_news("SÖYLENTİ", "%s köyünün jinchūriki'si %s canavarın kontrolünü kaybetti; %s köyden kaçıp inine döndü." % [_vname(String(h["village"])), h["name"], _bname(id)], Color(1, 0.45, 0.3))
 
 
@@ -535,7 +586,9 @@ func _process(dt: float) -> void:
 		var st = beast_state(id)
 		var lair: Vector2 = LAIRS[id]
 		var d = pp.distance_to(lair)
-		if st == "wild":
+		if _lair_hold.has(id) and d >= SPAWN_R:
+			_lair_hold.erase(id)   # serbest bırakan inden uzaklaştı: dönüşünde canavar yine inde
+		if st == "wild" and not _lair_hold.has(id):
 			if d < SPAWN_R + 900.0 and not warned.has(id):
 				warned[id] = true
 				var lvl = int(Game.profile.get("level", 1))
@@ -601,6 +654,23 @@ func ms_pool() -> Array:
 	return out
 
 
+## Oyuncunun serbest bıraktığı canavar (mühür penceresi / Tab menüsü, tek ortak geçiş): inlerin doğma kuralıyla aynı durum
+## ("wild": haritada işaretli, inde doğar), 2 saat köylerce yakalanmaz (taşıyıcıdan kopmayla aynı koruma). Bırakıldığı an
+## oyuncu inin yanındaysa in, oyuncu uzaklaşana dek boş kalır (gömülen canavarın yerine hemen ikincisi doğmasın).
+var _lair_hold := {}
+
+
+func set_released(id: String) -> void:
+	var bs := beasts()
+	var b: Dictionary = bs.get(id, {})
+	b["state"] = "wild"
+	b["free_t"] = Time.get_unix_time_from_system()
+	b.erase("ctrl_by")
+	b.erase("host")
+	bs[id] = b
+	_lair_hold[id] = true
+
+
 ## Mangekyō'yla boyun eğdirilmiş ya da mühür kabındaki canavarı serbest bırak (2026-12-03 Discord: bırakmanın yolu yoktu).
 ## Kanon: Obito'nun Sharingan bağı kalkınca canavar kendi başına kalır; inine döner, yeniden yakalanabilir.
 func release_owned(id: String) -> bool:
@@ -611,12 +681,17 @@ func release_owned(id: String) -> bool:
 	if spawned.has(id) and is_instance_valid(spawned[id]):
 		Hud.msg("Canavar şu an dışarıda; önce geri dönmesini bekle.", Color(0.9, 0.8, 0.6))
 		return false
+	# çağrılmış (Bijū Kuchiyose) ya da sırtına binilmiş hâli varsa o da gider: aynı canavar hem inde hem sahada olmasın
+	var cl = Game.player.combat.modes.cloak if Game.player and Game.player.combat and Game.player.combat.modes else null
+	if cl != null and String(cl.ride_id) == id:
+		cl.ride_end(false)
+	for n in get_tree().get_nodes_in_group("fighters"):
+		if n is TailedBeast and String(n.id) == id and n.ally_owner != null and n.ally_owner == Game.player and not n.dead:
+			n.ally_life = 0.0   # bir sonraki karede dağılır
 	(Game.profile.get("beast_ms", []) as Array).erase(id)
 	if String(Game.profile.get("beast_ms_pick", "")) == id:
 		Game.profile.erase("beast_ms_pick")
-	b["state"] = "free"
-	b["trust"] = 10.0 if st == "ms_bound" else 20.0   # zorla bağlanan daha az güvenir
-	b.erase("ctrl_by")
+	set_released(id)
 	LazyFx.g("SpecialSlots").refresh(Game.profile)
 	Hud.banner("SERBEST", LazyFx.g("Lang").t("%s inine döndü.") % String(LazyFx.g("BeastModels").INFO.get(id, {}).get("name", id)).split(" — ")[0], Color(0.7, 0.9, 1.0))
 	Game.save_game()
@@ -714,24 +789,34 @@ func lair_markers() -> Array:
 
 
 # ------------------------------------------------------------------ ortak: Kuyruklu Canavar Topu
-func fire_ball(owner_f: Node3D, from: Vector3, dir: Vector3, size: float, col: Color, dmg: float, spd := 70.0) -> Projectile:
+func fire_ball(owner_f: Node3D, from: Vector3, dir: Vector3, size: float, col: Color, dmg: float, spd := 70.0, bid := "") -> Projectile:
+	var BL = load("res://scripts/actors/beast_bl.gd")
+	var own: bool = bid != "" and BL.fx_has(bid, "bijudama_shot")   # canavarın kendi Bijūdama'sı (Blender: top, iz, patlama)
 	var pr = Projectile.new()
 	pr.shooter = owner_f
 	pr.vel = dir.normalized() * spd
 	pr.radius = maxf(1.2, size)
-	pr.life = 5.0
+	pr.life = 12.0   # dev canavar uzağa (zemine) atar: 5 sn yetmeyip top havada sönüyordu
 	pr.blockable = false
 	pr.info = {"dmg": dmg, "knock": 40.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.15}
 	# anime Bijūdama (BijudamaFX): koyu girdaplı top, atışta şok halkaları + iz, çarpınca parlama + kubbe + dev zemin halkası
-	var vis = LazyFx.g("BijudamaFX").ball(maxf(1.0, size * 2.0))
-	pr.add_child(vis)
-	var boom = maxf(5.0, size * 6.0)
+	if not own:
+		var vis = LazyFx.g("BijudamaFX").ball(maxf(1.0, size * 2.0))
+		pr.add_child(vis)
+	var boom = maxf(8.0, size * 5.5)   # 2026-12-18 kullanıcı: "koskoca Bijūdama küçücük alanı etkiliyor" (eskiden 6 kat; 8.5 fazla geldi)
 	pr.on_hit = func(pos: Vector3, _t: Node3D) -> void:
-		LazyFx.g("BijudamaFX").explode(pos, boom)
+		if own:
+			var gp := Vector3(pos.x, Game.ground_height(pos.x, pos.z), pos.z)
+			BL.fx(bid, "bijudama_blast", gp if absf(pos.y - gp.y) < boom * 0.5 else pos, Vector3(dir.x, 0.0, dir.z), 1.0, boom / (48.0 * BL.fx_k(bid, 1.0)))
+		else:
+			LazyFx.g("BijudamaFX").explode(pos, boom)
 		Combat.hit_sphere(owner_f, pos, boom, {"dmg": dmg * 0.6, "knock": 44.0, "launch": 16.0, "kind": "heavy"}, pr.hit_list)
 	get_tree().current_scene.add_child(pr)
 	pr.global_position = from
-	LazyFx.g("BijudamaFX").launch(from, dir.normalized(), maxf(1.0, size * 2.0), pr)
+	if own:
+		BL.fx(bid, "bijudama_shot", from, dir, 1.0, size / (7.0 * BL.fx_k(bid, 1.0)), pr, true)   # top toplanmadaki boyunda (eskiden yarısıydı)
+	else:
+		LazyFx.g("BijudamaFX").launch(from, dir.normalized(), maxf(1.0, size * 2.0), pr)
 	Sfx.play("roar", from, 0.7)
 	return pr
 
@@ -761,29 +846,41 @@ func _seal_dialog(b) -> void:
 	var cost = 40.0 + 12.0 * float(b.num)
 	var nm = String(b.display_name).split(" — ")[0]
 	var opts = []
-	if can_seal and pl.chakra < cost:
-		Hud.msg("Mühürlemek için %d chakra gerekli! (C basılı: chakra topla)" % int(cost), Color(0.6, 0.8, 1))
-		return
+	# 2026-12-17 inceleme: chakra yetmese de pencere açılır (bedava «Serbest bırak» hep seçilebilir); bedelli her seçenek
+	# kendi bedelini seçildiği an denetler (Mangekyō yolu mühür bilmeyende bedelsiz geçiyor, chakra eksiye düşüyordu)
 	if not can_seal:
 		Hud.msg("Kuyruklu canavar mühürlemeyi bilmiyorsun (Shiki Fūjin, Shishō Fūin, Hakke no Fūin Shiki, Bijū Fūin, Genryū Kyū Fūjin ya da Uzumaki mühürleri).", Color(1, 0.6, 0.4))
 	if can_seal:
-		opts.append({"label": "İçime mühürle — Jinchūriki ol", "tip": "Canavar seninle yaşar: chakra pelerini, dönüşüm, Kuyruklu Canavar Topu. Güven düşükse kontrolü kaybedebilirsin.", "cb": func():
-			pl.chakra -= cost
-			_finish_seal(b, "player")})
+		opts.append({"label": "İçime mühürle — Jinchūriki ol", "tip": "Canavar seninle yaşar: chakra pelerini, dönüşüm, Kuyruklu Canavar Topu. Zihin dünyasında onu yenene dek kontrolü kaybedebilirsin.", "cb": func():
+			if _pay_seal(pl, b, cost):
+				_finish_seal(b, "player")})
 	if can_seal:
 		opts.append({"label": "Mühür kabına hapset", "tip": "Büyük ödül; canavar kabda saklanır, dilediğinde Tab > Kuyruklu Canavarlar'dan içine aktarabilirsin.", "cb": func():
-			pl.chakra -= cost
-			_finish_seal(b, "jar")})
+			if _pay_seal(pl, b, cost):
+				_finish_seal(b, "jar")})
 	if Progress.has_eye("mangekyo"):
 		opts.append({"label": "Sharingan ile boyun eğdir (Mangekyō)", "tip": "Canavar iradeni taşır: sonra jutsu yuvasından «Bijū Kuchiyose» ile savaşa çağırırsın (gözler açıkken).", "cb": func():
-			pl.chakra -= cost
-			_finish_seal(b, "ms")})
-	opts.append({"label": "Serbest bırak", "tip": "Canavar sana saygı duyar; ileride bağ kurmak kolaylaşır.", "cb": func(): _finish_seal(b, "free")})
+			if _pay_seal(pl, b, cost):
+				_finish_seal(b, "ms")})
+	opts.append({"label": "Serbest bırak", "tip": "Canavar inine döner; bağ kurmaz, onu yeniden bulup yenebilirsin.", "cb": func(): _finish_seal(b, "free")})
 	# Discord 2026-12-14: kavanoz / jinchūriki seçeneği neden yok — şart pencerenin kendisinde yazsın (bildirim gözden kaçıyordu)
 	var body: String = Lang.t("Canavar diz çökmüş, chakrası dağılıyor. Ne yapacaksın?")
 	if not can_seal:
 		body += "\n\n" + Lang.t("Mühür kabına hapsetmek ya da içine mühürlemek için bir canavar mühürleme tekniği gerekir (Shiki Fūjin, Shishō Fūin, Hakke no Fūin Shiki, Bijū Fūin, Genryū Kyū Fūjin ya da Uzumaki mühürleri).")
+	if opts.size() > 1 and pl.chakra < cost:
+		body += "\n\n" + Lang.t("Mühürlemek için %d chakra gerekli! (C basılı: chakra topla)") % int(cost)
 	Hud.dialog("%s — Mühürleme" % nm, body, opts)
+
+
+## Bedelli mühür seçeneği: chakra seçildiği an denetlenir (pencere açıkken chakra değişebilir); yetmezse hiçbir şey olmaz
+func _pay_seal(pl, b, cost: float) -> bool:
+	if pl == null or not is_instance_valid(pl) or b == null or not is_instance_valid(b):
+		return false
+	if float(pl.chakra) < cost:
+		Hud.msg(Lang.t("Mühürlemek için %d chakra gerekli! (C basılı: chakra topla)") % int(cost), Color(0.6, 0.8, 1))
+		return false
+	pl.chakra -= cost
+	return true
 
 
 func _finish_seal(b, how: String) -> void:
@@ -817,8 +914,7 @@ func _finish_seal(b, how: String) -> void:
 			LazyFx.g("SpecialSlots").refresh(pr)   # «Bijū Kuchiyose» hemen Jutsular listesine girsin (2026-12-16 Discord: zapt edince gelmiyordu)
 			Hud.banner("BOYUN EĞDİ", "%s Mangekyō'nun iradesine bağlandı. Jutsular (K) > «Bijū Kuchiyose» yuvaya koy; gözler açıkken çağır." % LazyFx.g("BeastModels").INFO[id]["name"].split(" — ")[0], Color(0.95, 0.15, 0.15))
 		"free":
-			beasts()[id]["state"] = "free"
-			beasts()[id]["trust"] = 30.0
+			set_released(id)
 			Progress.add_xp(2500)
 			b.subdued = false
 			b._end_fight()
@@ -982,7 +1078,7 @@ func _host_npcs() -> void:
 			continue   # 2026-12-09 kullanıcı: "jinchūriki ile dövüştüm, yedi tane çıktı" — dövüşen taşıyıcının yerine 0.5 sn'de yenisi doğuyor, vuruş ona da değip yeni bir jinchūriki daha açıyordu
 		var npc = host_npcs.get(id)
 		var vid = String(h.get("village", ""))
-		var ok = not h.is_empty() and not h.get("rogue", false) and vid != "" and not h.has("friend")   # dost taşıyıcı kendi dost kaydıyla dünyada (ikinci kopya yok)
+		var ok = not h.is_empty() and not h.get("rogue", false) and vid != "" and not h.has("friend") and not LazyFx.g("BeastTransfer").folk_dead(h)   # ölmüş klan üyesi taşıyıcı doğmaz (#69); dost taşıyıcı kendi dost kaydıyla dünyada (ikinci kopya yok)
 		var v = Game.village(vid) if ok else {}
 		var near = ok and not v.is_empty() and Game.to_map(pp).distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v.get("r", 300)) * 1.2
 		if near and (npc == null or not is_instance_valid(npc)):
@@ -994,12 +1090,9 @@ func _host_npcs() -> void:
 			vg.display_override = "%s (%s jinchūriki)" % [String(h["name"]), _bname(id)]
 			vg.lines_override = ["İçimdeki %s'i kontrol etmek ömür boyu süren bir antrenman." % _bname(id), "Köyüm beni silah olarak görüyor... ama ben onu korumayı seçtim.",
 				"Bana bakan gözlerden korku okuyorum. Alıştım."]
-			var known_fid := ""
-			for fid in LazyFx.g("Friends").all():   # tanışılmış taşıyıcı: yeniden kurulunca da aynı dost (yeniden tanışma istemez)
-				var fr: Dictionary = LazyFx.g("Friends").all()[fid]
-				if (String(fr.get("beast", "")) == id and String(fr.get("jin_name", "")) == String(h["name"])) or String(fr.get("name", "")) == String(h["name"]):
-					known_fid = String(fid)
-					break
+			# tanışılmış taşıyıcı: yeniden kurulunca da aynı dost (yeniden tanışma istemez). Yalnız doğrulanabilir tek eşleşme: aynı adlı
+			# başka bir dost bu taşıyıcıya dönüşmez (#77)
+			var known_fid: String = LazyFx.g("BeastTransfer").unique_name_match(id, h)
 			# 2026-12-09 Discord (Cottos): "jinchūriki yemeğe davet edince görünüşü değişiyor" — kıyafet her doğuşta zarla seçiliyordu.
 			# Tanışılmışsa kayıtlı görünüşü (yemek / ziyaret ile aynı), değilse adına bağlı sabit görünüş (her gelişte aynı kişi)
 			if known_fid != "":

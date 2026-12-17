@@ -62,6 +62,7 @@ func beast_id() -> String:
 var ride_id := ""
 var ride_life := 0.0
 var ride_phase := 1   # On Kuyruk: bindiğin formu (üçüncü formda insansı model) binişte ve inişte korur
+var ride_hp_r := 1.0   # binilen canavarın can oranı: inince canavar aynı yaralı hâliyle döner (tam canla yeniden doğmaz)
 var _ride_ending := false
 
 
@@ -78,6 +79,7 @@ func ride_start(b) -> void:
 	ride_id = String(b.id)
 	ride_life = float(b.ally_life)
 	ride_phase = int(b.get("phase")) if b.get("phase") != null else 1
+	ride_hp_r = clampf(float(b.hp) / maxf(1.0, float(b.max_hp)), 0.0, 1.0)
 	var at: Vector3 = b.global_position
 	b.dead = true
 	b.queue_free()
@@ -119,6 +121,7 @@ func ride_end(respawn := true) -> void:
 			b.display_name = "Jūbi (emrinde)"
 			if ride_phase > 1:
 				b.set_form(ride_phase)   # sırtından indiğin formda kalır
+		b.hp = b.max_hp * ride_hp_r   # bindiğin andaki can oranı (süre de kalan süre: inip binmek canavarı tazelemez)
 		Hud.msg("%s yanında savaşmaya devam ediyor (%d sn)." % [String(LazyFx.g("BeastModels").INFO[id]["name"]).split(" — ")[0], int(life)], chakra_col())
 	else:
 		Hud.msg("Sharingan bağı çözüldü: canavar geri döndü.", Color(0.85, 0.85, 0.9))
@@ -522,9 +525,9 @@ func _full_transform() -> void:
 		if is_instance_valid(tl[0]):
 			tl[0].visible = false
 	var id = beast_id()
-	var h = maxf(22.0, float(LazyFx.g("BeastModels").INFO[id]["height"]) * 0.4)
-	if ride_id != "":
-		h = float(LazyFx.g("BeastModels").INFO[id]["height"])   # 2026-12-03 Discord: binilen canavar dışarıdaki boyuyla aynı (0.4'e küçülüyordu)
+	# dönüşüm boyu = çağrılan / dünyadaki canavarın boyu (2026-12-18 kullanıcı: "normal kuchiyose boyu neyse dönüşüm de aynı";
+	# eskiden 0.4 katına küçülüyordu, On Kuyruk 150 m yerine 60 m). Binilen canavar zaten tam boydaydı (2026-12-03).
+	var h = float(LazyFx.g("BeastModels").INFO[id]["height"])
 	if id == "jubi" and ride_id == "jubi" and ride_phase > 1:
 		LazyFx.g("BeastModels").jubi_form = ride_phase
 	rig = LazyFx.g("BeastModels").build(id, h)
@@ -703,6 +706,39 @@ func _combo_hit(step: int, dir: Vector3, h: float, id: String, dmg: float) -> vo
 
 
 ## Kuyruklu Canavar Topu (pelerin seviyesine göre boy/hasar)
+## Dev gövdede nişan: kamera ışını canavarın ağzının ÖTESİNDEN başlar (kendi gövdesine / sırtındaki bedene çarpıp dibinde kalmaz),
+## 3 km'ye kadar gerçek zemini ya da bir yapıyı arar. Bulamazsa ya da nokta ağızdan yukarıdaysa bakış yönünde ilerideki zemine iner:
+## dönüşümde teknik ve top artık göğe gitmez (2026-12-18 kullanıcı: "sürekli havaya atıyor").
+func giant_aim(from: Vector3) -> Vector3:
+	var ar = p.aim_ray()
+	var o: Vector3 = ar[0]
+	var d: Vector3 = ar[1]
+	var t0: float = maxf(0.0, (from - o).dot(d)) + rig.height_m * 0.25
+	var t1 := 3000.0
+	var ex: Array = [p.get_rid()]
+	for cb in rig.find_children("*", "CollisionObject3D", true, false):
+		ex.append(cb.get_rid())
+	var q = PhysicsRayQueryParameters3D.create(o + d * t0, o + d * t1, 0xFFFFFFFF, ex)
+	var hit = p.get_world_3d().direct_space_state.intersect_ray(q)
+	var tend: float = t1 if hit.is_empty() else t0 + (o + d * t0).distance_to(hit["position"])
+	var pt := Vector3.INF
+	var t := t0
+	while t < tend:
+		var x: Vector3 = o + d * t
+		if x.y < Game.terrain_height(x.x, x.z):
+			pt = x
+			break
+		t += 4.0
+	if pt == Vector3.INF and not hit.is_empty():
+		pt = hit["position"]
+	if pt == Vector3.INF or (pt - from).normalized().y > -0.03:
+		var fd := Vector3(d.x, 0.0, d.z)
+		fd = fd.normalized() if fd.length() > 0.01 else p.face_dir()
+		pt = Vector3(from.x, 0.0, from.z) + fd * clampf(rig.height_m * 2.5, 70.0, 420.0)
+		pt.y = Game.terrain_height(pt.x, pt.z)
+	return pt
+
+
 func _bomb() -> void:
 	if bomb_cd > 0.0:
 		Hud.msg("Kuyruklu Canavar Topu hazırlanıyor (%.1f)" % bomb_cd, chakra_col())
@@ -718,7 +754,7 @@ func _bomb() -> void:
 	bomb_cd = 8.0 - level * 0.6
 	var from: Vector3
 	var size: float
-	var epic = level == 6 and is_instance_valid(rig) and beast_id() != "gyuki"
+	var epic = level == 6 and is_instance_valid(rig)   # Gyūki de kendi Bijūdama'sıyla (eskiden dörtlü küçük top yolundaydı, kendi efekti hiç çıkmıyordu)
 	if level == 6 and is_instance_valid(rig):
 		if not epic:
 			rig.play_action("ball", 1.2)
@@ -727,7 +763,7 @@ func _bomb() -> void:
 	else:
 		from = p.global_position + Vector3.UP * 1.6 + p.face_dir() * 1.2
 		size = 0.6 + level * 0.25
-	var aim_b = p.aim_point()
+	var aim_b = giant_aim(from) if (level == 6 and is_instance_valid(rig)) else p.aim_point()
 	var lt = c.lock_target
 	if lt and is_instance_valid(lt) and not lt.is_dead():
 		aim_b = lt.global_position + Vector3.UP * float(lt.height) * 0.5   # kilitliyse hedefe (teknikler gibi)
@@ -739,15 +775,20 @@ func _bomb() -> void:
 		var T = 2.4 * 0.86
 		rig.play_action("bijudama", 2.4)
 		bomb_cd = 10.0
-		LazyFx.g("BijudamaFX").charge(rig.mouth, D, T)
+		var BL = load("res://scripts/actors/beast_bl.gd")
+		if BL.fx_has(beast_id(), "bijudama_charge"):   # kendi Bijūdama'sı (Blender)
+			BL.fx(beast_id(), "bijudama_charge", rig.mouth.global_position, -rig.global_basis.z, 1.0, D / (18.0 * BL.fx_k(beast_id(), 1.0)), rig.mouth, false, 3.17 / T)
+		else:
+			LazyFx.g("BijudamaFX").charge(rig.mouth, D, T)
 		get_tree().create_timer(T).timeout.connect(func():
 			if not is_instance_valid(rig) or level != 6 or p.is_dead():
 				return
-			var f2 = LazyFx.g("BijudamaFX").muzzle(rig.mouth, D * 0.4)
-			var a2 = p.aim_point()
+			# kendi efekti olan canavarda eski ortak namlu parlaması yok (atış efekti canavarın kendi glb'sinde)
+			var f2: Vector3 = rig.mouth.global_position if BL.fx_has(beast_id(), "bijudama_shot") else LazyFx.g("BijudamaFX").muzzle(rig.mouth, D * 0.4)
+			var a2 = giant_aim(f2)
 			if lt and is_instance_valid(lt) and not lt.is_dead():
 				a2 = lt.global_position + Vector3.UP * float(lt.height) * 0.5
-			TailedBeasts.fire_ball(p, f2, (a2 - f2).normalized(), D * 0.5, chakra_col(), dmg * 2.2, 85.0))
+			TailedBeasts.fire_ball(p, f2, (a2 - f2).normalized(), D * 0.5, chakra_col(), dmg * 2.2, 85.0, beast_id()))
 		return
 	var delay = 0.9 if level == 6 else 0.4
 	if beast_id() == "gyuki":
@@ -756,12 +797,16 @@ func _bomb() -> void:
 			get_tree().create_timer(delay + i * 0.28).timeout.connect(func():
 				var f3 = rig.mouth_pos() if (level == 6 and is_instance_valid(rig)) else p.global_position + Vector3.UP * 1.6 + p.face_dir() * 1.2
 				var d3 = (aim_b - f3).normalized()
-				TailedBeasts.fire_ball(p, f3, d3, size * 0.6, chakra_col(), dmg * 0.45, 90.0))
+				TailedBeasts.fire_ball(p, f3, d3, size * 0.6, chakra_col(), dmg * 0.45, 90.0, beast_id()))
 		return
-	LazyFx.g("BijudamaFX").gather(from, size, delay)
+	var BLc = load("res://scripts/actors/beast_bl.gd")
+	if BLc.fx_has(beast_id(), "bijudama_charge"):   # pelerin seviyelerinde de canavarın kendi toplanma efekti (eski ortak efekt değil)
+		BLc.fx(beast_id(), "bijudama_charge", from, p.face_dir(), 1.0, size * 0.8 / (18.0 * BLc.fx_k(beast_id(), 1.0)), null, false, 3.17 / maxf(0.2, delay))
+	else:
+		LazyFx.g("BijudamaFX").gather(from, size, delay)
 	get_tree().create_timer(delay).timeout.connect(func():
 		var f2 = rig.mouth_pos() if (level == 6 and is_instance_valid(rig)) else from
-		TailedBeasts.fire_ball(p, f2, dir, size, chakra_col(), dmg, 80.0))
+		TailedBeasts.fire_ball(p, f2, dir, size, chakra_col(), dmg, 80.0, beast_id()))
 
 
 # ------------------------------------------------------------------ canavarın kendi teknikleri (BijuuArts)
@@ -780,7 +825,7 @@ func tech_hint() -> String:
 
 func _scale() -> float:
 	if level == 6 and is_instance_valid(rig):
-		return rig.height_m / 7.0
+		return rig.height_m / 8.0   # canavarın kendi yapay zekâsıyla aynı ölçek (BeastBL efektleri gövdenin ~1.25 katı: alan ve görüntü gövdeyle büyür)
 	return 1.0 + level * 0.12
 
 
@@ -840,10 +885,13 @@ func _tech(i: int) -> void:
 			var gp2: Vector3 = Vector3(from.x, 0.0, from.z) + fd2 * far2
 			gp2.y = Game.terrain_height(gp2.x, gp2.z)
 			aim = gp2
+		if giant:
+			aim = giant_aim(from)
 	if part:
 		_partial()
 	if giant:
 		rig.rotation.y = p.facing
+		rig.set_meta("bl_tech", [key, float(an[2]), String(an[0])])   # Blender modelli canavar: tekniğin kendi hareketi
 		rig.play_action(String(an[0]), float(an[1]))
 	else:
 		p.model.play("throw", 0.05, 1.6, true)

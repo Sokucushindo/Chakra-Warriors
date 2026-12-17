@@ -488,10 +488,103 @@ func _band_mesh(col: Color) -> Array:
 	return [mesh, Vector3(skull_c.x, by - 0.012, fz)]
 
 
+## VRoid parça saçı (2026-12-17 takılma ölçümü): saç ağı model kurulurken ana akışta üretiliyordu, her yeni kişide 20-116 ms
+## donma (klan sakini, köylü, olay ninjası). hair_prepare ağı arka planda hesaplar; kurulum hazırı alır.
+static var _vh_base := {}       # VR_F1 saç bağı: {"hb": Transform3D, "mat": Material} (bir kez)
+static var _vh_done := {}       # donor ("VH:...") -> [V, N, UV, I] (kafa çerçevesine taşınmış)
+static var _vh_jobs := {}       # donor -> WorkerThreadPool görevi
+static var _vh_mx := Mutex.new()
+
+
+static func _vh_base_get() -> Dictionary:
+	if not _vh_base.is_empty():
+		return _vh_base
+	var inst: Node = _scene("VR_F1").instantiate()
+	var sk: Skeleton3D = inst.find_child("GeneralSkeleton", true, false)
+	var mi: MeshInstance3D = sk.get_node_or_null("Hair001") if sk else null
+	if mi == null and sk:
+		mi = sk.get_node_or_null("Hair")
+	if mi != null and mi.skin != null:
+		var hb := Transform3D.IDENTITY
+		for i in mi.skin.get_bind_count():
+			var nm = String(mi.skin.get_bind_name(i))
+			if nm == "":
+				nm = String(sk.get_bone_name(mi.skin.get_bind_bone(i)))
+			if nm == "Head":
+				hb = mi.skin.get_bind_pose(i)
+				break
+		_vh_base = {"hb": hb, "mat": mi.mesh.surface_get_material(0)}
+	inst.free()
+	return _vh_base
+
+
+static func _vhm_job(donor: String, hb: Transform3D) -> void:
+	var R: Array = VroidHair.build_arrays(Array(donor.substr(3).split("+", false)))
+	var V: PackedVector3Array = R[0]
+	var N: PackedVector3Array = R[1]
+	for k in V.size():
+		V[k] = hb * V[k]
+		N[k] = (hb.basis * N[k]).normalized()
+	_vh_mx.lock()
+	_vh_done[donor] = [V, N, R[2], R[3]]
+	_vh_mx.unlock()
+
+
+## Saç ağı hazır mı (değilse arka planda başlatır)
+static func vh_ready(donor: String) -> bool:
+	if _donor_cache.has("%s|Hair001|HAIR" % donor):
+		return true
+	_vh_mx.lock()
+	var ok := _vh_done.has(donor)
+	_vh_mx.unlock()
+	if ok:
+		if _vh_jobs.has(donor):
+			WorkerThreadPool.wait_for_task_completion(_vh_jobs[donor])
+			_vh_jobs.erase(donor)
+		return true
+	if not _vh_jobs.has(donor):
+		var b := _vh_base_get()
+		if b.is_empty():
+			return true
+		VroidHair.data()   # JSON ana akışta yüklensin (iş parçacığı yalnız okur)
+		_vh_jobs[donor] = WorkerThreadPool.add_task(_vhm_job.bind(donor, b["hb"]))
+	return false
+
+
 static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> Dictionary:
 	var key = "%s|%s|%s" % [donor, mesh_name, mat_filter]
 	if _donor_cache.has(key):
 		return _donor_cache[key]
+	if donor.begins_with("VH:") and mesh_name == "Hair001":
+		var b := _vh_base_get()
+		var pre: Array = []
+		if not b.is_empty():
+			if _vh_jobs.has(donor):
+				WorkerThreadPool.wait_for_task_completion(_vh_jobs[donor])
+				_vh_jobs.erase(donor)
+			_vh_mx.lock()
+			pre = _vh_done.get(donor, [])
+			_vh_done.erase(donor)
+			_vh_mx.unlock()
+			if pre.is_empty():   # hazırlanmamış (oyuncunun kendi saçı vb.): aynı hesap burada
+				_vhm_job(donor, b["hb"])
+				pre = _vh_done.get(donor, [])
+				_vh_done.erase(donor)
+		var hmat: Material = b.get("mat")
+		var hname: String = hmat.resource_name if hmat else ""
+		var o2 := {}
+		if not pre.is_empty() and (pre[0] as PackedVector3Array).size() > 0 and (mat_filter == "" or hname.contains(mat_filter)):
+			var a2 := []
+			a2.resize(Mesh.ARRAY_MAX)
+			a2[Mesh.ARRAY_VERTEX] = pre[0]; a2[Mesh.ARRAY_NORMAL] = pre[1]; a2[Mesh.ARRAY_TEX_UV] = pre[2]; a2[Mesh.ARRAY_INDEX] = pre[3]
+			var am2 := ArrayMesh.new()
+			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+			var ab := AABB((pre[0] as PackedVector3Array)[0], Vector3.ZERO)
+			for q in pre[0]:
+				ab = ab.expand(q)
+			o2 = {"mesh": am2, "mats": [hmat], "aabb": ab, "iris": AABB(), "iris_c": [Vector3.ZERO, Vector3.ZERO, 0.02]}
+		_donor_cache[key] = o2
+		return o2
 	var out = {}
 	var vh_keys := []   # "VH:Front/043+Back/012": VRoid saç parçaları oyunda üretilir (VroidHair); iskelet / bind / doku VR_F1'den
 	var real_donor := donor
@@ -9054,6 +9147,9 @@ static func _hair_prepare(l: Dictionary) -> bool:
 	var st = String(HAIR_ALIAS.get(l.get("hair_style", "diken"), l.get("hair_style", "diken")))
 	if g == "m" and MALE_SWAP.has(st):
 		st = String(MALE_SWAP[st])   # settle_hair ile aynı kural
+	if st.begins_with("vh:"):   # VRoid parça saçı: ağı arka planda üretilir (eskiden "hazır" deyip kurulumda üretiliyordu)
+		_hp_why = "vh " + st
+		return vh_ready("VH:" + st.substr(3))
 	var hd: Array = HAIR_DONORS.get(st, [])
 	if hd.size() < 3 or String(hd[2]) == "" or not AnimeHair.has(hd[2]):
 		_hp_why = "noanime " + st
@@ -11537,6 +11633,11 @@ func _dangle_process(dt: float) -> void:
 		return
 	dt = minf(_dangle_acc, 0.05)
 	_dangle_acc = 0.0
+	if Dangle.off:   # grafik ayarı: saç / kumaş fiziği kapalı -> sabit görünüm, çarpışma küreleri hesaplanmaz
+		for d in _dangles:
+			if is_instance_valid(d):
+				d.step(dt, [])
+		return
 	if _dcol_bones.is_empty() or _dcol_n != skel.get_child_count():   # giysi / sırt eşyası sonradan eklendiyse (kademeli kurulum) yeniden
 		if _thr_live:
 			if not _dcol_req:
@@ -12249,6 +12350,19 @@ static func _reach_pose(kind: String, side: String) -> Array:
 		"belt":
 			return [[ua, Vector3(sx * 0.3, -0.94, -0.1)], [la, Vector3(sx * 0.05, -0.95, 0.3)]]
 	return [[ua, Vector3(sx * 0.25, -0.96, -0.05)], [la, Vector3(sx * 0.1, -0.97, 0.2)]]
+
+
+## İş parçacığındaki modelin silah işi (Game.thr_tick, ana iş parçacığı): ana iş parçacığındaki modelle aynı kademe — uzak
+## modelde (LOD 1-3) yalnız kendi adım karesinde, biriken süreyle (eskiden her karede çalışıyordu). Süre kaybolmaz: kın-el
+## geçişi ve zincir aynı toplam süreyle ilerler.
+var _wp_dt := 0.0
+func _weapon_thr(dt: float) -> void:
+	_wp_dt += dt
+	if _lod > 0 and (Engine.get_process_frames() + _lod_ph) % LOD_EVERY[_lod] != 0:
+		return
+	var d := _wp_dt
+	_wp_dt = 0.0
+	_weapon_process(d)
 
 
 func _weapon_process(dt: float) -> void:

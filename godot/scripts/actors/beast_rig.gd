@@ -22,6 +22,10 @@ var _shari: Array = []
 var tail_curl := -0.05     # segment başına sabit eğim (radyan): negatif yukarı kıvırır, pozitif aşağı sarkıtır
 var tail_cfg: Array = []  # her kuyruk: {"yaw","pitch","len","amp"}
 var weak_points: Array = []   # mühür noktaları (Node3D)
+var bl_ap: AnimationPlayer = null   # Blender modelli canavar (BeastBL): hareketler glb'den, iskelet noktaları kemiklere iliştirili
+var bl_sk: Skeleton3D = null
+var _bl_act := ""
+var _bl_ph := 0.0
 var colliders: Array = []
 var glow_mat: StandardMaterial3D
 var t = 0.0
@@ -472,6 +476,9 @@ func _process(dt: float) -> void:
 		action_t += dt
 		if action_t >= action_dur and action != "kneel":
 			action = ""
+	if bl_ap != null:
+		_bl_tick(dt)
+		return
 	var k = action_k()
 	var s = sin(k * PI)               # 0 → 1 → 0
 	var ap = _ap(k)
@@ -830,6 +837,69 @@ func _footfall(right: bool, k: float) -> void:
 	LazyFx.g("BeastFX").foot_dust(w, H, k)
 	if Game.world and dp < H * 2.5 and get_parent() != Game.player:
 		Game.world.env.add_shake(0.12 * k * clampf(H / 40.0, 0.4, 1.5))
+
+
+## Blender modelli canavar: oyunun hareket isteğini (eylem / yürüyüş / koşu / bekleme) glb animasyonuna çevirir.
+## Eylem animasyonu oyunun verdiği süreye sığacak hızda oynar; kök kemiğin ileri kayması sıfırlanır (yeri oyun taşır).
+func _bl_tick(dt: float) -> void:
+	var want := ""
+	var spd := 1.0
+	var restart := false
+	var BL = load("res://scripts/actors/beast_bl.gd")
+	if action == "" and has_meta("bl_tech"):
+		remove_meta("bl_tech")
+	if action != "":
+		var a: String = action if bl_ap.has_animation(action) else String((BL.MAP as Dictionary).get(action, ""))
+		var rel := -1.0
+		if has_meta("bl_tech"):   # tekniğin kendi hareketi (sk_<teknik>): etkinin çıktığı kare oyunun çıkış anına denk gelsin
+			var bt: Array = get_meta("bl_tech")
+			if bt.size() > 2 and String(bt[2]) == action and bl_ap.has_animation("sk_" + String(bt[0])):
+				a = "sk_" + String(bt[0])
+				rel = float(bt[1])
+		if a != "" and bl_ap.has_animation(a):
+			want = a
+			spd = bl_ap.get_animation(a).length / maxf(0.05, action_dur)
+			var rk: String = String(id).trim_suffix("2").trim_suffix("3") + ":" + a
+			if rel > 0.05 and ((BL.REL as Dictionary).has(rk) or (BL.REL as Dictionary).has(a)):
+				spd = (float(BL.REL.get(rk, BL.REL.get(a))) / 30.0) / maxf(0.05, action_dur * rel)
+			restart = action_t <= dt * 1.5 or _bl_act != action
+	_bl_act = action
+	var walk: float = move_speed
+	run = move_toward(run, run_target, dt * 2.5)
+	if want == "":
+		if walk > 0.04:
+			want = "run" if run > 0.5 else "walk"
+			spd = lerpf(0.55, 1.25, clampf(walk, 0.0, 1.0))
+		else:
+			want = "idle_aggro" if aggro and bl_ap.has_animation("idle_aggro") else "idle"
+	if restart:
+		bl_ap.play(want, 0.12)
+		bl_ap.seek(0.0, true)
+	elif bl_ap.current_animation != want:
+		bl_ap.play(want, 0.3)
+	bl_ap.speed_scale = spd
+	bl_ap.advance(dt)
+	var ri := bl_sk.find_bone("root")
+	if ri >= 0:
+		var rp := bl_sk.get_bone_pose_position(ri)
+		var rr := bl_sk.get_bone_rest(ri).origin
+		bl_sk.set_bone_pose_position(ri, Vector3(rr.x, rp.y, rr.z))
+	if has_meta("bl_flick"):   # alev katmanı titremesi (Blender biçim anahtarları)
+		var fm = get_meta("bl_flick")
+		if is_instance_valid(fm):
+			var tt := Time.get_ticks_msec() * 0.001
+			fm.set_blend_shape_value(fm.find_blend_shape_by_name("flicker_a"), 0.5 + 0.5 * sin(tt * TAU))
+			var ib: int = fm.find_blend_shape_by_name("flicker_b")
+			if ib >= 0:
+				fm.set_blend_shape_value(ib, 0.5 + 0.5 * sin(tt * 2.0 * TAU + 1.3))
+	# adım tozu / sarsıntı: yürüyüş döngüsünde iki adım
+	if want in ["walk", "run"]:
+		var ln := bl_ap.get_animation(want).length
+		var ph := fmod(bl_ap.current_animation_position / ln, 1.0)
+		if (ph < 0.5) != (_bl_ph < 0.5):
+			_last_step += 1
+			_footfall(ph >= 0.5, 0.6 + 0.8 * run)
+		_bl_ph = ph
 
 
 ## İniş darbesi (sıçrayış sonu, uçuştan konma): halka toz + sarsıntı

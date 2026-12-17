@@ -5,6 +5,7 @@ extends Fighter
 
 const PHASE2 := 0.66
 const PHASE3 := 0.33
+const PHASE4 := 0.12   # On Kuyruk (düşman): son form canı bu altına inince Tanrı Ağacı (Shinju) olur
 const SUBDUE := 0.08
 
 var id = ""
@@ -299,8 +300,9 @@ func _physics_process(dt: float) -> void:
 	rig.look_yaw = wrapf(atan2(-to.x, -to.z) - facing, -PI, PI)
 	# yöne dön
 	var want = atan2(-to.x, -to.z)
-	facing = lerp_angle(facing, want, minf(1.0, dt * (0.6 if atk == "" else 0.2)))
-	rig.rotation.y = facing
+	if phase < 4:   # Tanrı Ağacı kök salmıştır: dönmez, yürümez
+		facing = lerp_angle(facing, want, minf(1.0, dt * (0.6 if atk == "" else 0.2)))
+		rig.rotation.y = facing
 	# fazlar
 	var hpf = hp / max_hp
 	if ally_owner != null:
@@ -325,6 +327,14 @@ func _physics_process(dt: float) -> void:
 		else:
 			Hud.banner(display_name, "ÇILGINLIK — chakra taşıyor!", Color(1, 0.2, 0.2))
 		_begin("roar", 1.6)
+	elif phase == 3 and hpf < PHASE4 and id == "jubi":
+		# kanon: On Kuyruk Shinju'ya (Tanrı Ağacı) dönüşür; kök salar, kökleri savaş alanındakileri sarıp chakralarını emer
+		phase = 4
+		Hud.banner(display_name, "TANRI AĞACI — On Kuyruk Shinju'ya dönüştü: kökleri çevredeki herkesi sarıp chakrasını emiyor!", Color(0.75, 0.35, 0.85))
+		_swap_model(4)
+		WorldJubi._tint(0.35)
+		get_tree().create_timer(30.0).timeout.connect(func(): WorldJubi._tint(0.0))
+		_begin("shinju_rise", 3.0)
 	# saldırı yürüt
 	if atk != "":
 		atk_t += dt
@@ -334,6 +344,11 @@ func _physics_process(dt: float) -> void:
 			atk_cd = randf_range(1.6, 3.2) / (1.0 + (phase - 1) * 0.35)
 		return
 	atk_cd -= dt
+	if phase >= 4:   # Tanrı Ağacı: yerinden kıpırdamaz, kökleriyle saldırır
+		rig.move_speed = 0.0
+		if atk_cd <= 0.0:
+			_begin(["shinju", "shinju", "bud"].pick_random(), 0.0)
+		return
 	if dist > height * 0.75:
 		var far = dist > height * 1.6
 		rig.run_target = 1.0 if far else 0.0
@@ -496,6 +511,7 @@ func _begin(a: String, dur: float) -> void:
 				var an: Array = LazyFx.g("BijuuArts").anim(elem_key)
 				d = float(an[1]) + 0.3
 				elem_rel = float(an[1]) * float(an[2]) / d
+				rig.set_meta("bl_tech", [elem_key, float(an[2]), String(an[0])])   # Blender modelli canavar: tekniğin kendi hareketi
 				rig.play_action(String(an[0]), float(an[1]))
 			else:
 				elem_rel = 0.5
@@ -505,6 +521,12 @@ func _begin(a: String, dur: float) -> void:
 			_ball_start()
 		"minions":
 			d = 1.6; rig.play_action("roar", d)
+		"shinju_rise":   # Tanrı Ağacı yerden yükselir
+			d = 3.0; rig.play_action("summon", d)
+		"shinju":   # kökler yerden fışkırıp sarar, chakra emer
+			d = 2.2; rig.play_action("root_attack", d)
+		"bud":   # tomurcuk açılır, içindeki göz görünür: kökler daha geniş alana yayılır
+			d = 2.6; rig.play_action("bud_open", d)
 	atk_dur = d
 
 
@@ -607,6 +629,12 @@ func _run_attack(_dt: float) -> void:
 			if k > 0.4 and not atk_hit:
 				atk_hit = true
 				_minions()
+		"shinju", "bud":
+			if k > (0.33 if atk == "shinju" else 0.5) and not atk_hit:
+				atk_hit = true
+				var pl = _foe()
+				var ts = 5.5 if atk == "shinju" else 9.0   # kökler savaş alanına yayılır (kanon): ~120 m / tomurcuk açıkken ~200 m
+				LazyFx.g("BijuuArts").use(self, id, "shinju_ne", {"s": ts, "dmg": _dmg(30.0), "from": rig.mouth_pos(), "aim": pl.global_position if pl else global_position, "tgt": pl, "col": info["chakra"]})
 
 
 ## Yere vuruş: halka şok dalgası + krater izi
@@ -643,7 +671,7 @@ func _element_attack() -> void:
 		return
 	var dist = (pl.global_position - global_position).length()
 	# teknik ölçeği: dev ama oyuncunun ekranını kaplamayacak kadar (alan teknikleri oyuncunun çevresine iner)
-	var ts = clampf(height / 14.0, 2.0, 3.5)
+	var ts = height / 8.0   # oyuncunun tam dönüşümüyle aynı (eskiden 3.5'te kesiliyordu: 115 m Kurama'nın teknikleri gövdesinin üçte biri, "küçücük alan")
 	var key = elem_key if elem_key != "" else LazyFx.g("BijuuArts").pick_key(id, dist, ts)
 	elem_key = ""
 	if key != "":
@@ -761,7 +789,11 @@ var elem_rel := 0.5       # tekniğin çıktığı an (saldırı süresine oranl
 ## Anime Bijūdama: top ağzın önünde başı kadar büyür, canavar yutar, fırlatır
 func _ball_start() -> void:
 	Combat.popup_text(rig.mouth_pos() + Vector3.UP * 4.0, "Bijūdama!", Color(0.8, 0.5, 1.0))
-	LazyFx.g("BijudamaFX").charge(rig.mouth, height * 0.34, 4.2 * 0.86)
+	var BL = load("res://scripts/actors/beast_bl.gd")
+	if BL.fx_has(id, "bijudama_charge"):   # kendi Bijūdama'sı: kırmızı/mavi chakra toplanır, top büyür, sıkışır, yutulur
+		BL.fx(id, "bijudama_charge", rig.mouth.global_position, -rig.global_basis.z, 1.0, height * 0.34 / (18.0 * BL.fx_k(id, 1.0)), rig.mouth, false, 3.17 / (4.2 * 0.86))
+	else:
+		LazyFx.g("BijudamaFX").charge(rig.mouth, height * 0.34, 4.2 * 0.86)
 
 
 func _ball_tick(k: float) -> void:
@@ -770,9 +802,9 @@ func _ball_tick(k: float) -> void:
 		var pl = _foe()
 		if pl == null:
 			return
-		var from = LazyFx.g("BijudamaFX").muzzle(rig.mouth, height * 0.34 * 0.4)
+		var from: Vector3 = rig.mouth.global_position if load("res://scripts/actors/beast_bl.gd").fx_has(id, "bijudama_shot") else LazyFx.g("BijudamaFX").muzzle(rig.mouth, height * 0.34 * 0.4)
 		var aim = (pl.global_position + Vector3.UP - from).normalized()
-		TailedBeasts.fire_ball(self, from, aim, height * 0.17, info["chakra"], _dmg(110.0), 75.0)
+		TailedBeasts.fire_ball(self, from, aim, height * 0.17, info["chakra"], _dmg(110.0), 75.0, id)
 
 
 func _minions() -> void:

@@ -585,6 +585,15 @@ const REOPEN_S := {"cloak": 30.0, "gates": 45.0, "sage": 45.0, "biju": 90.0, "bi
 	"juin_ni_no_dankai": 90.0, "tenseigan_chakura_modo": 90.0}
 const REOPEN_DEF := 60.0
 static var _reopen := {}
+
+
+## Kayıt değişince (başka yuva / ana menü): bir karakterin mod izleri ötekine taşınmasın
+static func reset_state() -> void:
+	_was.clear()
+	_reopen.clear()
+	_acc = 0.0
+	LazyFx.g("BijuModes").tier = 0
+	LazyFx.g("BijuModes").bid = ""
 static func reopen_s(id: String) -> float:
 	return float(REOPEN_S.get(id, REOPEN_DEF))
 

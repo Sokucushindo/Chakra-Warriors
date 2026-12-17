@@ -105,6 +105,7 @@ func _finish_seals() -> void:
 		return
 	var pr = Game.profile
 	var found = ""
+	var known: Array = []   # bu diziyle eşleşen bilinen teknikler
 	var learnable = ""
 	for jid in Data.jutsu.keys():
 		if jid.begins_with("_"):
@@ -112,21 +113,22 @@ func _finish_seals() -> void:
 		var j: Dictionary = Data.jutsu[jid]
 		if j.get("seals", []) == seal_seq:
 			if jid in pr["learned"]:
-				found = jid
-				break
+				known.append(jid)
 			elif learnable == "" and _can_discover(j):
 				learnable = jid
+	if known.size() == 1:
+		found = known[0]
+	elif known.size() > 1:
+		# aynı mühür dizisini paylaşan birden çok teknik: çubuğa (yuvalara) takılı olan seçilir, yoksa ilki
+		for sj in pr.get("slots", []):
+			if sj != null and String(sj) in known:
+				found = String(sj)
+				break
+		if found == "":
+			found = known[0]
 	if found != "":
-		var cost = float(Data.jutsu[found].get("cost", 0)) * 0.7
-		if p.chakra < cost:
-			Hud.msg("Yeterli chakra yok!", Color(0.5, 0.8, 1))
-			return
-		p.chakra -= cost
-		Hud.msg("Kusursuz mühürler! %s (-%%30 chakra)" % Data.jutsu[found]["name"], Color(1, 0.85, 0.5))
-		c.cast_jutsu = found
-		Jutsu.execute(p, found, c._auto_target(35.0))
-		p.model.play("cast_out", 0.05, 1.4, true)
-		Progress.on_technique_used(found)
+		# normal atışla aynı yol: bekleme, şart (sennin modu vb.), kaynak (taijutsu = stamina), ustalık; yalnız bedel %30 indirimli
+		c.begin_cast(found, true)
 	elif learnable != "":
 		Hud.banner("YENİ JUTSU KEŞFETTİN!", Data.jutsu[learnable]["name"], Color(0.6, 1, 0.7))
 		Progress.learn(learnable, false)

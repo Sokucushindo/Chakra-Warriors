@@ -7,6 +7,7 @@ extends Node3D
 
 const FPS := 60.0
 static var _cache := {}
+static var _drop_cache := {}   # izi silinmiş canlandırma kütüphanesi: her atışta derin kopya yerine bir kez kurulur
 
 var ap: AnimationPlayer
 var clip := ""
@@ -70,6 +71,11 @@ func part(n: String) -> Node3D:
 func drop_track(node_name: String, prop := "position") -> void:
 	if ap == null or clip == "":
 		return
+	var ck := "%s|%s|%s" % [String(name), node_name, prop]
+	if _drop_cache.has(ck):
+		ap.add_animation_library("blq", _drop_cache[ck])
+		clip = "blq/bl"
+		return
 	var a: Animation = ap.get_animation(clip).duplicate(true)
 	for i in range(a.get_track_count() - 1, -1, -1):
 		var p := String(a.track_get_path(i))
@@ -81,6 +87,7 @@ func drop_track(node_name: String, prop := "position") -> void:
 			a.remove_track(i)
 	var lib := AnimationLibrary.new()
 	lib.add_animation("bl", a)
+	_drop_cache[ck] = lib
 	ap.add_animation_library("blq", lib)
 	clip = "blq/bl"
 

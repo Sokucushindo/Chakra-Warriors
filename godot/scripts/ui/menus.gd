@@ -180,7 +180,7 @@ static func _beast_row(main: Node, id: String, where: String, active: bool) -> C
 	h.add_child(tv)
 	tv.add_child(LazyFx.g("UI").label(String(inf.get("name", id)) + ("   — AKTİF" if active else ""), 20, col, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var tr = TailedBeasts.trust(id)
-	tv.add_child(LazyFx.g("UI").label(("Tam kontrol" if tr >= 100.0 else "Kontrol yok: zihin dünyasında canavarı yen") if where == "held" else ("Sharingan'ınla bağlı; Bijū Kuchiyose ile çağırırsın." if where == "ms" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (güven sıfırdan başlar)."), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	tv.add_child(LazyFx.g("UI").label(("Tam kontrol" if tr >= 100.0 else "Kontrol yok: zihin dünyasında canavarı yen") if where == "held" else ("Sharingan'ınla bağlı; Bijū Kuchiyose ile çağırırsın." if where == "ms" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (tam kontrol için zihin dünyasında onu yenmelisin)."), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	if where == "held" and not active:
 		h.add_child(LazyFx.g("UI").button("Aktif yap", func():
 			TailedBeasts.set_active(id)
@@ -1758,17 +1758,22 @@ static func pause(main: Node) -> void:
 	bg.add_child(root)
 	root.add_child(LazyFx.g("UI").label("DURAKLATILDI", 15, LazyFx.g("UI").ACCENT, HORIZONTAL_ALIGNMENT_LEFT, true))
 	root.add_child(LazyFx.g("UI").label(String(Game.profile.get("name", "")), 54, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
-	root.add_child(LazyFx.g("UI").label("%s  •  %d yaşında  •  %s" % [Orgs.rogue_rank_name() if Orgs.is_rogue() else Data.RANKS[int(Game.profile.get("rank", 0))], int(Aging.player_years()), Game.region_name(Game.player.global_position) if Game.player else ""], 17, LazyFx.g("UI").MUTED))
+	root.add_child(LazyFx.g("UI").label("%s  •  %d yaşında  •  %s" % [Orgs.rogue_rank_name() if Orgs.is_rogue() else Data.RANKS[clampi(int(Game.profile.get("rank", 0)), 0, Data.RANKS.size() - 1)], int(Aging.player_years()), Game.region_name(Game.player.global_position) if Game.player else ""], 17, LazyFx.g("UI").MUTED))
 	root.add_child(LazyFx.g("UI").spacer(0, 26, false))
 	var items = [["Devam", "play", func(): main.resume()], ["Ninja Menüsü", "bag", func(): ninja_menu(main, last_tab())],
 		["Ekipman ve Kıyafetler", "armor", func(): ninja_menu(main, "wardrobe")], ["Jutsular", "scroll", func(): ninja_menu(main, "jutsu")],
 		["Harita", "map", func(): region_map(main)], ["Ayarlar", "settings", func(): settings(func(): pause(main))],
 		["Kaydet", "save", func():
-			Game.save_game()
-			Hud.msg("Oyun kaydedildi.", Color(0.6, 1, 0.6))],
+			if Game.save_game():
+				Hud.msg("Oyun kaydedildi.", Color(0.6, 1, 0.6))],
 		["Ana Menüye Dön (kaydeder)", "home", func(): main.to_main_menu()], ["Oyundan Çık (kaydeder)", "exit", func():
-			Game.save_game()
-			main.get_tree().quit()]]
+			if Game.save_game():
+				main.get_tree().quit()
+			else:   # yazılamadı: oyun açık kalır, oyuncu seçer
+				Hud.dialog(LazyFx.g("Lang").t("Kayıt yazılamadı"), LazyFx.g("Lang").t("Oyun kaydedilemedi (disk dolu ya da klasöre yazma izni yok). Ayarlar > Kayıt yerinden başka bir klasör seçebilir ya da kaydetmeden çıkabilirsin."), [
+					{"label": LazyFx.g("Lang").t("Tekrar dene"), "cb": func(): if Game.save_game(): main.get_tree().quit()},
+					{"label": LazyFx.g("Lang").t("Kaydetmeden çık"), "cb": func(): main.get_tree().quit()},
+					{"label": LazyFx.g("Lang").t("Vazgeç"), "cb": func(): pass}])]]
 	for i in items.size():
 		var b = _menu_entry(items[i][0], items[i][1], items[i][2])
 		b.add_theme_font_size_override("font_size", 22)
@@ -2666,6 +2671,8 @@ static func settings(back: Callable) -> void:
 			if upon:
 				choose.call(g, "Yükseltme kipi", "up_mode", [0, 1, 2, 3, 4, 5], Game.UPSCALE_MODE_NAMES, 2)
 			toggle.call(g, "Anime çizgileri", "outline", true)
+			choose.call(g, "Saç / kumaş fiziği", "dangle_phys", [true, false], ["Açık", "Kapalı (sabit)"], true)
+			note.call(g, "Saç, kıyafet eteği, alın bandı kuyruğu, pelerin gibi sarkan parçaların sallanması. Kapalıyken sabit durur; kalabalıkta işlemci yükü azalır.")
 			toggle.call(g, "Yumuşak filtre", "dreamy", false)
 			choose.call(g, "Atmosfer", "atmosphere_quality", [0, 1, 2], ["Klasik", "Sinematik", "Hacimsel ışık"], 1)
 			note.call(g, "Sinematik: güneş ve uzak pus. Hacimsel ışık: gerçek ışık huzmeleri (Forward+, daha yüksek GPU yükü).")
@@ -4231,8 +4238,8 @@ static func _jutsu_card(jid: String, selected: bool, cb: Callable) -> Button:
 ## Jutsunun bedeli: taijutsu chakra değil stamina harcar (PlayerCombat ile aynı hesap)
 static func _cost_text(j: Dictionary) -> String:
 	if LazyFx.g("Stats").is_taijutsu(j):
-		return LazyFx.g("Lang").t("%d stamina") % int(LazyFx.g("Stats").tai_stamina_cost(j))
-	return LazyFx.g("Lang").t("%d chakra") % int(PlayerCombat.jutsu_cost(j))
+		return LazyFx.g("Lang").t("%d stamina") % ceili(LazyFx.g("Stats").tai_stamina_cost(j))   # yukarı yuvarla: 62.5 bedel 62 görünüp yetmiyordu
+	return LazyFx.g("Lang").t("%d chakra") % ceili(PlayerCombat.jutsu_cost(j))
 
 
 ## Jutsunun yaklaşık hasarı (hasarsız teknikler: 0)
@@ -4967,7 +4974,7 @@ static func bingo_book(main: Node = null) -> void:
 	if String(e.get("rank", "")) in ["B", "A", "S"]:
 		v.add_child(mk.call("Dikkat: yenilmek üzereyken kaçmaya çalışır.", 14, red))
 	var id = int(e.get("id", 0))
-	if not dead:
+	if not dead and Missions.bounty_trackable(id):   # yalnız bilgi sayfası (kendi ödülün, örgüt üyeleri): Takip / Muhbir yok (#81)
 		var acts = LazyFx.g("UI").hbox(10)
 		acts.position = Vector2(50, 560)
 		rp.add_child(acts)
@@ -4975,9 +4982,13 @@ static func bingo_book(main: Node = null) -> void:
 		acts.add_child(LazyFx.g("UI").primary("Takipte" if tracked else "Takip Et", func():
 			Missions.track_bounty(id)
 			bingo_book(main), 220, "target"))
-		var cost = maxi(50, int(int(e.get("bounty", 0)) * 0.05))
-		acts.add_child(LazyFx.g("UI").ink_button("Muhbire sor (%d Ryō)" % cost, func():
-			Missions.ask_informant(id), 250))
+		var inf: Dictionary = Missions.informant_info(id)   # ne vereceği düğmede yazar; vermeyecekse para alınmaz (#82/#83)
+		var ib = LazyFx.g("UI").ink_button(Missions.informant_label(id), func():
+			Missions.ask_informant(id)
+			bingo_book(main), 250)
+		if not bool(inf.get("ok", false)) and ib is BaseButton:
+			ib.disabled = true
+		acts.add_child(ib)
 	# sayfa çevirme
 	var nav = LazyFx.g("UI").hbox(14)
 	nav.position = Vector2(960, 640)

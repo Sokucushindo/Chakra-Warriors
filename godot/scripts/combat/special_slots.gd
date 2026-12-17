@@ -111,7 +111,7 @@ static func cooldown(p: Player, jid: String) -> float:
 		return 0.0
 	if v.begins_with("eye:") and m.eyes:
 		return float(m.eyes.cd.get(v.substr(4), 0.0))
-	if v == "kamui_space" or v == "kamui_out":
+	if v == "kamui_space" or v == "kamui_out" or v == "msbijuu" or v == "clan:kurama":   # kendi bekleme süresini combat.cooldowns'a yazanlar
 		return float(p.combat.cooldowns.get(jid, 0.0))
 	if v.begins_with("susanoo:") and m.eyes and m.eyes.susanoo and is_instance_valid(m.eyes.susanoo_node):
 		return float(m.eyes.susanoo_node.tech_cd[int(v.substr(8))])
@@ -231,9 +231,14 @@ static func cast(p: Player, jid: String) -> bool:
 		if p.chakra < 40.0:
 			Hud.msg("Yeterli chakra yok (40).", Color(0.6, 0.7, 1))
 			return true
+		# hedef bir kez seçilir; geçerli hedef yoksa bedel / bekleme düşmez (eskiden chakra gidip bekleme başlıyordu)
+		var kt = p.combat._cast_target()
+		if kt == null or not is_instance_valid(kt) or kt.is_dead() or p.global_position.distance_to(kt.global_position) > 26.0:
+			Hud.msg("Resim genjutsusu: görebildiğin bir hedef seç (26 m).", Color(0.85, 0.6, 0.8))
+			return true
 		p.chakra -= 40.0
 		p.combat.cooldowns[jid] = 18.0
-		Jutsu.kurama_painting(p, p.combat._cast_target())
+		Jutsu.kurama_painting(p, kt)
 		return true
 	if v.begins_with("susanoo:"):
 		var i = int(v.substr(8))
