@@ -517,7 +517,7 @@ func _q_investigate(here: String) -> Dictionary:
 func _q_track(here: String, rank: String) -> Dictionary:
 	var hunt = rank == "A"
 	var start = _spot(here, 20, 80)
-	var hide = _near_spot(start, 380 if not hunt else 700, 600 if not hunt else 1100)
+	var hide = _near_spot(start, 380 if not hunt else 700, 600 if not hunt else 1100, true)   # kaçak kampı köy içine düşmesin (2026-12-16 Discord: Otogakure'nin ortasındaydı)
 	var n = _npc("izci", "İzci Ninja Kobu", "ninja")
 	var boss = {}
 	var name = ""

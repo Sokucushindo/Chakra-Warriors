@@ -15104,6 +15104,7 @@ const LOD_NEAR := 14.0
 const LOD_MID := 35.0
 var _lod := 0
 var _lod_acc := 0.0
+var _lod_dt := 0.0
 var _lod_ph := randi() % 4
 func _set_lod(l: int) -> void:
 	_lod = l
@@ -15128,7 +15129,15 @@ func _lod_step(dt: float) -> void:
 func _process(dt: float) -> void:
 	_skel_sleep()
 	if _lod > 0:
+		# uzak karakter (LOD 1-2): iskelet / animasyon 2-4 karede bir ilerliyor; duruş, silah, sarkan parça hesapları da yalnız o
+		# karede biriken süreyle yapılır (eskiden her karede çalışıyordu: kalabalık köyde kare başına ~6 ms, 2026-12-17 ölçüm)
+		var stepf: bool = (Engine.get_process_frames() + _lod_ph) % (2 if _lod == 1 else 4) == 0
 		_lod_step(dt)
+		_lod_dt += dt
+		if not stepf:
+			return
+		dt = _lod_dt
+		_lod_dt = 0.0
 	if anim:
 		var tc = _time_comp()
 		if absf(anim.speed_scale - _anim_speed * tc) > 0.001:

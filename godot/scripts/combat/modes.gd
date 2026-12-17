@@ -428,6 +428,11 @@ static func _close_others(id: String) -> bool:
 			continue
 		if k in ["cloak", "biju"] and id in ["cloak", "biju", "kurama_link"]:
 			continue   # pelerin kademeleri aynı sistem: set_level geçişi yapar
+		# kanon istisnası (Naruto: Kurama Sennin Modu; 2026-12-17 Discord): Sennin modu jinchūriki bağ / chakra moduyla birlikte
+		# açık kalır. Öteki modlar yine birbirini kapatır; üst üste açık modun chakra bedeli _stack_tick'te
+		var tied := ["kurama_link", "kyubi_chakura_modo", "biju_chakra", "biju_link"]
+		if (k == "sage" and id in tied) or (k in tied and id == "sage"):
+			continue
 		var stuck: bool = k in ["biju_baryon", "barion_modo"] or (k == "gates" and m != null and m.gates >= 8) 			or (k in ["cloak", "biju", "kurama_link"] and m != null and m.cloak != null and m.cloak.leak_lvl > 0)
 		if stuck:
 			Hud.msg("%s açıkken başka mod açılamaz." % name_of(o), Color(1, 0.7, 0.45), 2.5)

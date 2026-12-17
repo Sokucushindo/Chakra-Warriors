@@ -219,4 +219,8 @@ static func form_broken(b: TailedBeast, tired := true) -> void:
 	e.hp = e.max_hp * 0.15
 	e.add_buff("jin_tukenme", 30.0, {"melee": 0.6, "speed": 0.7})
 	Combat.popup_text(e.global_position + Vector3.UP * (e.height + 1.4), "Canavar formu dağıldı — bitkin!", Color(1, 0.85, 0.5))
+	# 2026-12-16 Discord: "canavar 1 canda ışınlanıp kayboldu" — dev form dağılıp küçük jinchūriki dumanın içinde yere düşünce
+	# oyuncu onu görmüyordu: ne olduğu açıkça yazsın
+	var bn := String(LazyFx.g("BeastModels").INFO.get(String(b.id), {}).get("name", "Canavar")).get_slice(" — ", 0)
+	Hud.banner("CANAVAR FORMU DAĞILDI", LazyFx.g("Lang").t("%s formu çöktü: jinchūriki %s bitkin hâlde önünde. Yen, sonra canavarı mühürleyebilirsin.") % [bn, String(e.get("display_name"))], Color(1, 0.75, 0.4))
 	Hud.boss_bar(e)

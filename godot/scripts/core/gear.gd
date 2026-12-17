@@ -1878,7 +1878,8 @@ static func set_head(L: Dictionary, sid: String) -> void:
 	var slashed: bool = String(L.get("band_style", "")) == "slashed"
 	L["head_style"] = sh.get("head_style")
 	L["headgear"] = sh.get("c", Color(0.2, 0.2, 0.22))
-	L["face_style"] = sh.get("face_style")
+	if sh.get("face_style") != null or L.get("face_style") == null:
+		L["face_style"] = sh.get("face_style")   # takılı yüz eşyası (maske) setin yüzsüz başlığıyla silinmez (2026-12-16 Discord)
 	if sh.get("face_style") != null:
 		L["facegear"] = sh.get("c", Color(0.2, 0.2, 0.22))
 	if sh.has("hood"):
@@ -2263,11 +2264,12 @@ static func apply_look(p: Dictionary) -> void:
 		var g0 = equipped(p, s[0])
 		if g0.is_empty():
 			continue
-		if own_head and s[0] == "kafa":
-			continue   # set kendi başlığını getirir: kafa eşyası görünmez (statı sayılır)
 		var it0 = item(g0["id"])
 		if it0.is_empty():
 			continue
+		if own_head and s[0] == "kafa" and String(it0.get("slot", "")) != "yuz":
+			continue   # set kendi başlığını getirir: kafa eşyası görünmez (statı sayılır). Yüz eşyası (maske, gözlük) görünür:
+			# 2026-12-16 Discord: başlıklı sette Shima / Tobi / ANBU maskesi hiç görünmüyordu
 		if String(it0.get("slot", "")) == "set":
 			L["set_id"] = String(it0.get("base", g0["id"]))
 			# elle yapılmış set boyası: seçilen üst / alt renk + eşyanın varsayılanı (fark varsa kıyafetin ana renkleri çevrilir)

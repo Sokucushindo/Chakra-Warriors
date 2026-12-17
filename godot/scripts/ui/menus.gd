@@ -2122,12 +2122,12 @@ const SET_DESC := {
 	"Fareyi ters çevir (Y)": "Fareyi yukarı itince kamera aşağı bakar.",
 	"Tuş atamaları": "Bütün tuşları değiştirebileceğin ekran.",
 }
-const SET_TABS := [["general", "leaf", "Genel"], ["graphics", "monitor", "Görüntü"], ["sound", "sound", "Ses"], ["controls", "controls", "Kontrol"], ["cheats", "skull", "Hileler"]]
+const SET_TABS := [["general", "leaf", "Genel"], ["graphics", "monitor", "Görüntü"], ["sound", "sound", "Ses"], ["controls", "controls", "Kontrol"], ["cheats", "skull", "Hileler"], ["howto", "book", "Nasıl Yapılır"]]
 ## Ayar ekranı mühürleri (hanko): sekme / bölüm / tuş grubu adı -> kanji
 const SET_SEALS := {"Ayarlar": "設", "Kontroller": "操", "Genel": "基", "Görüntü": "画", "Ses": "音", "Kontrol": "操",
 	"Oyun": "遊", "Ekran": "映", "Grafik": "彩", "Dünya": "界", "Kamera": "眼", "Kare Hızı": "速", "Ses Düzeyi": "音",
 	"Fare ve Tuşlar": "操", "Hareket": "走", "Dövüş": "闘", "Modlar ve çağrı": "術", "Eşya ve etkileşim": "具",
-	"Menüler": "巻", "Jutsu yuvaları": "印", "Sabit": "固", "Hileler": "秘", "Hile Kuralları": "秘", "Anında": "急", "Göz Ver": "眼",
+	"Menüler": "巻", "Jutsu yuvaları": "印", "Sabit": "固", "Hileler": "秘", "Hile Kuralları": "秘", "Nasıl Yapılır": "書", "Anında": "急", "Göz Ver": "眼",
 	"Jutsu Aç": "術", "Güç ve Rütbe": "力", "Kuyruklu Canavar": "獣", "Eşya Ver": "具", "Işınlanma ve Dünya": "界"}
 static var _set_tab := "general"
 static var _set_focus := -1          # klavye / kol ile seçili satır (yeniden çizimde korunur)
@@ -2684,6 +2684,9 @@ static func settings(back: Callable) -> void:
 			choose.call(f, "FPS sınırı", "max_fps", fl, fl.map(func(x): return "Sınırsız" if x == 0 else str(x)), 60)
 			note.call(f, "Ekran kartı ısınıyorsa sınırı 60 ya da 45 yap: kart daha az çalışır, daha serin kalır. Menüde ve duraklatmada oyun kendiliğinden 30'a, arka plandayken 10'a iner.")
 			toggle.call(f, "FPS göster", "show_fps", false)
+			if OS.get_name() == "Windows":
+				choose.call(f, "Çizim sürücüsü", "render_driver", ["vulkan", "d3d12"], ["Vulkan", "DirectX 12"], "vulkan")
+				note.call(f, "Oyunu yeniden başlatınca geçerli olur. Oyun açılışta çöküyorsa ya da görüntü bozuluyorsa öbürünü dene (eski AMD sürücülerinde DirectX 12).")
 			if not OS.has_feature("mobile"):
 				toggle.call(f, "Çok çekirdekli çizim (deneysel)", "render_thread", false)
 				note.call(f, "Çizimi ayrı işlemci çekirdeğinde yapar; kalabalık savaşlarda FPS artar. Oyunu yeniden başlatınca geçerli olur. Çökme ya da görüntü bozulması olursa kapat.")
@@ -2712,6 +2715,8 @@ static func settings(back: Callable) -> void:
 			h.add_child(kb)
 		"cheats":
 			Cheats.build_tab(body, lw, pick, func(): settings(back))   # Hileler: scripts/core/cheats.gd
+		"howto":
+			preload("res://scripts/ui/howto.gd").build_tab(body, lw, pick, func(): settings(back))   # Trello rehberleri
 	if _fresh:
 		LazyFx.g("UI").pop_in(area, 0.985)
 	# klavyeyle değiştirilen satır yeniden çizimde seçili kalsın

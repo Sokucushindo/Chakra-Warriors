@@ -1259,7 +1259,9 @@ static func _raid_tick() -> void:
 static func _break_seal() -> void:
 	var bs = TailedBeasts.beasts()
 	var names = []
+	sealing_was = []
 	for s in sealing():
+		sealing_was.append(String(s[0]))
 		bs[s[0]]["state"] = "wild"
 		bs[s[0]].erase("seal_end")
 		bs[s[0]].erase("seal_by")
@@ -1267,6 +1269,46 @@ static func _break_seal() -> void:
 	AkatsukiCave.seal_fx_off()
 	if not names.is_empty():
 		_news("Akatsuki'nin mağarası basıldı ve mühür töreni bozuldu: %s heykelden kurtulup inine döndü." % ", ".join(names), true)
+	# 2026-12-17 Discord: baskını yapan (köylü ya da Akatsuki dışı kaçak) yarıda kalan canavarı kendine de alabilsin:
+	# tören bozulunca canavar bitkin; canavar mühürü biliyorsan kendi kabına mühürlersin, yoksa inine döner
+	if not player_in() and _inside() == "akatsuki_cave":
+		var freed: Array = []
+		for s in sealing_was:
+			freed.append(String(s))
+		_raid_offer(freed)
+
+
+static var sealing_was: Array = []
+
+
+## Kurtulan canavarlar için sırayla seçim: kendi kabına mühürle / serbest bırak
+static func _raid_offer(ids: Array) -> void:
+	if ids.is_empty():
+		return
+	var id := String(ids[0])
+	var rest := ids.slice(1)
+	var TB = TailedBeasts
+	var bn := String(TB._bname(id))
+	var can: bool = LazyFx.g("BeastTransfer").can_seal_beast()
+	var num := int(LazyFx.g("BeastModels").INFO.get(id, {}).get("num", 1))
+	var cost := 40.0 + 12.0 * float(num)
+	var opts: Array = []
+	if can and Game.player and Game.player.chakra >= cost:
+		opts.append({"label": "Kendi kabına mühürle", "tip": "Heykelden yarı çekilmiş canavar bitkin: mühür kabına hapsedersin, sonra Tab > Kuyruklu Canavarlar'dan içine aktarabilirsin.", "cb": func():
+			Game.player.chakra -= cost
+			TB.beasts()[id]["state"] = "sealed_jar"
+			Sfx.play("seal", Game.player.global_position, 0.6)
+			Orgs.add_infamy(150)   # Akatsuki'nin avını çaldın: örgüt bunu unutmaz
+			Hud.banner("MÜHÜRLENDİ", "%s Akatsuki'nin elinden alındı ve senin kabına mühürlendi." % bn, Color(1, 0.8, 0.4))
+			_news("%s Akatsuki'nin mühür törenini bozdu ve %s'yi kendi kabına mühürledi." % [String(Game.profile.get("name", "Biri")), bn], true)
+			_raid_offer(rest)})
+	opts.append({"label": "Serbest bırak", "tip": "Canavar inine döner.", "cb": func(): _raid_offer(rest)})
+	var body := Lang.t("Tören yarıda kaldı: canavar heykelden kopup bitkin hâlde salonda.")
+	if not can:
+		body += "\n\n" + Lang.t("Kabına mühürlemek için bir canavar mühürleme tekniği gerekir (Shiki Fūjin, Shishō Fūin, Hakke no Fūin Shiki, Bijū Fūin, Genryū Kyū Fūjin ya da Uzumaki mühürleri).")
+	elif Game.player and Game.player.chakra < cost:
+		body += "\n\n" + Lang.t("Mühürlemek için %d chakra gerekli.") % int(cost)
+	Hud.dialog("%s — Mühürleme" % bn, body, opts)
 
 
 static func _join() -> void:

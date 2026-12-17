@@ -872,9 +872,13 @@ func _start_susanoo() -> void:
 	if not _can_susanoo() or susanoo:
 		return
 	var bcl = p.combat.modes.cloak if p.combat and p.combat.modes else null
+	var iso_ride := false
 	if bcl != null and String(bcl.ride_id) != "":
-		Hud.msg("Kuyruklu canavarın tepesindeyken Susanoo çağrılmaz; önce in (F).", Color(1, 0.6, 0.45))
-		return
+		# kanon (Madara–Kurama): Isō Susanoo bilen, bindiği canavara Susanoo'yu zırh olarak giydirir (BeastSus); bilmeyen inmeli
+		if not "iso_susanoo" in Game.profile.get("learned", []):
+			Hud.msg("Kuyruklu canavarın tepesindeyken Susanoo'yu ona giydirmek için Isō: Susanoo gerekir; yoksa önce in (F).", Color(1, 0.6, 0.45))
+			return
+		iso_ride = true
 	if blind() >= 1.0 and not _ems():
 		Hud.msg("Gözlerin kör: Susanoo'yu çağıramıyorsun.", Color(1, 0.45, 0.45))
 		return
@@ -898,6 +902,9 @@ func _start_susanoo() -> void:
 	Hud.banner("SUSANOO", "Kademe %d — %s   (sol tık: dev savuruş, sağ tık: silah)" % [sn.tier, Susanoo.TIER_NAMES[sn.tier]], Color(sn.mat.get_shader_parameter("col")))
 	Sfx.play("susanoo_open", p.global_position, 1.0, 1.0)
 	var h = Susanoo.TIER_HEIGHT[sn.tier]
+	if iso_ride:
+		LazyFx.g("BeastSus").sync(p)   # Isō: bindiğin canavar giyer; sen sırtta oturmaya devam edersin (kaldırma / kanat / kamera yok)
+		return
 	if sn.tier >= 2:
 		# kamera Susanoo boyuna göre; kullanıcı Susanoo'nun içinde (göğüs / alın) süzülür
 		LazyFx.g("BeastSus").cam(p)
@@ -912,9 +919,11 @@ func _start_susanoo() -> void:
 func _end_susanoo() -> void:
 	susanoo = false
 	LazyFx.g("BeastSus").sync(p)
-	p.model_lift = 0.0
-	p.model_seat_off = Vector3.ZERO
-	LazyFx.g("BeastSus").cam(p)
+	var bcl = p.combat.modes.cloak if p.combat and p.combat.modes else null
+	if not (bcl != null and String(bcl.ride_id) != ""):   # canavar sırtındaysan oturma yerin bozulmasın (Isō)
+		p.model_lift = 0.0
+		p.model_seat_off = Vector3.ZERO
+		LazyFx.g("BeastSus").cam(p)
 	if p.has_meta("wing_flight"):
 		p.remove_meta("wing_flight")
 	if p.has_method("flight_source") and p.flight_source() == "susanoo":

@@ -355,8 +355,24 @@ static func at_site(key: String) -> String:
 	for id in fs:
 		var f: Dictionary = fs[id]
 		if String(f.get("site", "")) == key and String(f.get("status", "")) == "" and not f.get("party", false) and String(f.get("kage", "")) == "":
+			if _on_stage(String(id)):
+				continue   # zaten sahnede (yuvasında, takımda ya da sana saldırıyor): yuva onu ikinci kez doğurmaz
 			return String(id)
 	return ""
+
+
+## Bu tanıdık şu an dünyada bir bedenle var mı (köylü, klan sakini ya da düşmana dönmüş hali). 2026-12-16 Discord:
+## köy alarmı Uchiha bölgesindeki babayı düşmana çeviriyor, boşalan yuva onu yeniden doğuruyor, alarm onu da çeviriyordu:
+## 20+ "baba" (Sharingan çiftliği).
+static func _on_stage(id: String) -> bool:
+	var tree := Game.get_tree()
+	for gname in ["talkers", "fighters"]:
+		for n in tree.get_nodes_in_group(gname):
+			if is_instance_valid(n) and not n.is_queued_for_deletion() and (String(n.get_meta("friend_id", "")) == id or String(n.get_meta("slain_fid", "")) == id):
+				if n.has_method("is_dead") and n.is_dead():
+					continue
+				return true
+	return false
 
 
 ## Başındaki isim etiketi: ad + rütbe, bağ rengiyle

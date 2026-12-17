@@ -28,6 +28,7 @@ var settings := {
 	"look": 2,   # görünüm sürümü: 2 = yumuşak filtre kapalı + hafif doygun renk (eski kayıtlarda bir kez uygulanır)
 	"aa": 2, "ssao": true, "res_scale": 1.0, "upscale": 0, "up_mode": 2, "grass": 3, "crowd": 2, "potato": false,
 	"render_thread": false,   # çok çekirdekli çizim (override.cfg); listede olmazsa açılışta okunmuyor, ilk kayıtta ayar kendini kapatıyordu
+	"render_driver": "vulkan",   # Windows çizim sürücüsü: vulkan / d3d12 (override.cfg, yeniden başlatınca)
 }
 var profile: Dictionary = {}
 var paused := false
@@ -289,6 +290,8 @@ func _driver_guard() -> bool:
 	if not OS.has_feature("template") or OS.get_name() != "Windows":
 		return false
 	var drv := RenderingServer.get_current_rendering_driver_name()
+	# seçici o an çalışan sürücüyü göstersin (eski sürümde koruma DX12'ye geçirmiş oyuncu Ayarlar'da Vulkan'a dönebilsin)
+	settings["render_driver"] = "d3d12" if drv == "d3d12" else "vulkan"
 	var cf := ConfigFile.new()
 	var crashed := cf.load(BOOT_GUARD) == OK and String(cf.get_value("boot", "driver", "")) == "vulkan" and drv == "vulkan"
 	if crashed:
@@ -299,6 +302,11 @@ func _driver_guard() -> bool:
 			oc.set_value("rendering", "rendering_device/driver.windows", "d3d12")
 			if oc.save(path) == OK:
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT_GUARD))
+				settings["render_driver"] = "d3d12"   # Ayarlar > Görüntü'deki seçici de DirectX 12 göstersin
+				var sc := ConfigFile.new()
+				for k in settings.keys():
+					sc.set_value("ayarlar", k, settings[k])
+				sc.save(SETTINGS_PATH)
 				push_warning("Önceki açılış Vulkan'da çöktü: DirectX 12 ile yeniden başlatılıyor")
 				OS.create_process(OS.get_executable_path(), OS.get_cmdline_args())
 				get_tree().quit()
@@ -1760,12 +1768,19 @@ func _render_thread_cfg() -> void:
 	var cf := ConfigFile.new()
 	cf.load(path)
 	var has := int(cf.get_value("rendering", "driver/threads/thread_model", 1)) == 2
-	if want == has:
+	var drv := String(settings.get("render_driver", "vulkan"))
+	var has_drv := String(cf.get_value("rendering", "rendering_device/driver.windows", "vulkan"))
+	if want == has and (drv == has_drv or OS.get_name() != "Windows"):
 		return
 	if want:
 		cf.set_value("rendering", "driver/threads/thread_model", 2)
-	else:
+	elif cf.has_section_key("rendering", "driver/threads/thread_model"):
 		cf.erase_section_key("rendering", "driver/threads/thread_model")
+	if OS.get_name() == "Windows":
+		if drv == "d3d12":
+			cf.set_value("rendering", "rendering_device/driver.windows", "d3d12")
+		elif cf.has_section_key("rendering", "rendering_device/driver.windows"):
+			cf.erase_section_key("rendering", "rendering_device/driver.windows")
 	if cf.get_sections().is_empty():
 		DirAccess.remove_absolute(path)
 	else:
