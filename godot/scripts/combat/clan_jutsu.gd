@@ -1722,12 +1722,12 @@ func c_tsuga(c: Node3D, t: Node3D) -> void:
 ## Canavar-İnsan Klonu: ninken sana dönüşür, 20 sn yanında senin gibi dövüşür
 func c_jujin_bunshin(c: Node3D, _t: Node3D) -> void:
 	var at = c.global_position + c.global_transform.basis.x * 2.0
-	for n in get_tree().get_nodes_in_group("ninken"):
-		at = n.global_position
-		n.visible = false
-		after(20.0, func():
-			if is_instance_valid(n):
-				n.visible = true)
+	var dg = ClanMech.jujin_take(c)   # yalnız kendi köpeği; yoksa klon yok
+	if dg == null:
+		if c is Player:
+			Hud.msg("Jūjin Bunshin için ninkenin yanında olmalı.", Color(0.95, 0.75, 0.6))
+		return
+	at = dg.global_position
 	FX.smoke_puff(at + Vector3.UP, 1.0, 14)
 	var cl = ShadowClone.new()
 	cl.team = c.team
@@ -1735,6 +1735,7 @@ func c_jujin_bunshin(c: Node3D, _t: Node3D) -> void:
 	cl.life = 20.0
 	get_tree().current_scene.add_child(cl)
 	cl.global_position = gp(at)
+	ClanMech.jujin_watch(dg, cl, 20.0)
 	FX.aura(cl, Color(0.85, 0.3, 0.2), 0.8, Vector3(0, 0.9, 0), 20.0)
 	Hud.msg("Jūjin Bunshin: ninken sana dönüştü", Color(0.95, 0.75, 0.6))
 

@@ -594,7 +594,16 @@ func _finish_after_dress() -> void:
 ## Oyun sırasında kurulan dünya bölgesi: parçaların meshe dönüşmesi ortak kare bütçesiyle karelere yayılır
 ## (tek karede 25-100 ms sürüyordu). Köyler (pişirme bekler) eskisi gibi tek seferde.
 func _spread() -> bool:
-	return key == "yapilar" and Game.player != null and Game.player.is_inside_tree()
+	return key == "yapilar" and spread_ok()
+
+
+## Dünya parçaları karelere yayılarak mı kurulsun: oyunda ve ana menüde evet, yalnız yükleme ekranında tek seferde.
+## (2026-12-17 oyuncular: "giriş menüsü aşırı kasıyor": menüde oyuncu yok diye tek karede kuruluyordu, bölge başına ~400 ms donma)
+static func spread_ok() -> bool:
+	if Game.player != null and Game.player.is_inside_tree():
+		return true
+	var cs = Game.get_tree().current_scene if Game.get_tree() else null
+	return cs != null and cs.get("mode") == "menu" and cs.get("loading") == null
 
 
 static var resting := 0   # karelere yayılmış _finish_rest sayısı (yükleme ekranı bitmesini bekler)

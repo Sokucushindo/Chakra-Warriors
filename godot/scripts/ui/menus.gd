@@ -5297,9 +5297,11 @@ static func region_map(main: Node) -> void:
 	bg.add_child(tr)
 	var pm = Game.to_map(Game.player.global_position)
 	var region = ""
+	var region_vid = ""
 	for v in Game.world_info["villages"]:
 		if pm.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * 1.3:
 			region = String(v["name"])
+			region_vid = String(v["id"])
 	var title = LazyFx.g("UI").label("BÖLGE HARİTASI" + ("  —  " + region.to_upper() if region != "" else ""), 30, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	title.position = Vector2(tr.position.x, tr.position.y - 50)
 	bg.add_child(title)
@@ -5314,7 +5316,16 @@ static func region_map(main: Node) -> void:
 			var cp: Vector3 = LazyFx.g("Friends").where(String(fid))
 			if cp != Vector3.INF:
 				lms.append({"pos": cp, "name": LazyFx.g("Lang").t("Kaçak kampı: %s") % String(ff["name"]), "glyph": "▲", "col": Color(0.75, 0.9, 0.7), "important": true})
-	for lm in lms:
+	# klan mahalleleri (2026-12-17 oyuncu: "Konoha'da Senju bulamadım"): her klanın gerçek evlerinin ortası; sakinleri orada doğar
+	var clan_lms: Array = []
+	if region_vid != "":
+		for c in ClanWorld._clans_of(region_vid):
+			if LazyFx.g("ClanFolk").is_fam(String(c)) or LazyFx.g("ClanFolk").clan_doors(region_vid, String(c)).is_empty():
+				continue
+			var dp: Vector3 = LazyFx.g("ClanScene").district(region_vid, String(c))
+			clan_lms.append({"pos": dp, "name": LazyFx.g("Lang").t("%s mahallesi") % ClanWorld.clan_name(String(c)), "glyph": "⌂", "col": Color(0.85, 0.75, 0.95)})
+		clan_lms.sort_custom(func(a, b): return String(a["name"]) < String(b["name"]))
+	for lm in lms + clan_lms:
 		var q: Vector2 = to_px.call(lm["pos"])
 		if q.x < 0 or q.y < 0 or q.x > sz.x or q.y > sz.y:
 			continue
@@ -5389,6 +5400,9 @@ static func region_map(main: Node) -> void:
 		shown.append_array(imp)
 	shown.append("BU BÖLGEDE")
 	shown.append_array(rest.slice(0, 18))
+	if not clan_lms.is_empty():
+		shown.append("KLAN MAHALLELERİ")
+		shown.append_array(clan_lms)
 	for lm in shown:
 		if lm is String:
 			sv.add_child(LazyFx.g("UI").header(lm, 18))

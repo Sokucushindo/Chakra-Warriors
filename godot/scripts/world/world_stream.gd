@@ -200,14 +200,14 @@ func _build_body(k: Vector2i, with_pois: bool) -> void:
 			var ff: Dictionary = f.duplicate()
 			ff["g"] = g if f["t"] != "bridge" else 0.0
 			var before := Interact.items.size()
-			if ff["t"] == "paddy" and Game.player != null and Game.player.is_inside_tree():
+			if ff["t"] == "paddy" and Builder.spread_ok():
 				await LazyFx.g("BuildFeatures").paddy_async(b, ff, rng)
 				if not is_instance_valid(node) or regions.get(k) != reg:
 					return
 			else:
 				LazyFx.g("BuildFeatures")._build(b, ff, rng)
 			reg["inter"].append_array(Interact.items.slice(before))   # her yapının etkileşimleri ayrı (aradaki karelerde başkaları da ekler)
-			if Game.player != null and Game.player.is_inside_tree() and BuildSites.frame_busy():   # ortak kare bütçesi (yükleme ekranında beklemez)
+			if Builder.spread_ok() and BuildSites.frame_busy():   # ortak kare bütçesi (yükleme ekranında beklemez)
 				await get_tree().process_frame
 				if not is_instance_valid(node) or regions.get(k) != reg:
 					return   # bu arada uzaklaşıldı, bölge silindi

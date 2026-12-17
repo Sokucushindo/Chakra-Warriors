@@ -369,13 +369,56 @@ static func use_aki_pill() -> bool:
 
 
 # ------------------------------------------------------------------ Inuzuka ortağı
-static func dog() -> Node3D:
+static func dog(with_jujin := false) -> Node3D:
 	if Game.player == null:
 		return null
 	for n in Game.player.get_tree().get_nodes_in_group("ninken"):
-		if is_instance_valid(n) and n.get("owner_f") == Game.player and not n.dead:
+		if is_instance_valid(n) and n.get("owner_f") == Game.player and not n.dead and (with_jujin or not n.has_meta("jujin")):
 			return n
 	return null
+
+
+## Jūjin Bunshin (2026-12-17 oyuncu: "jujin atıp kuchiyose ile 10-15 kişi gezebiliyorsun"): yalnız sahibin KENDİ köpeği klona döner;
+## köpek o sürede yoktur (görünmez, dövüşmez, köpekli teknik ve yeni Jūjin yapılamaz). Klon ölünce / süre bitince klonun yerinde geri gelir.
+## Köpek yoksa null (teknik klon çıkarmaz). Oyuncu ve NPC aynı kural.
+static func jujin_take(c: Node3D) -> Node3D:
+	if c == null or not c.is_inside_tree():
+		return null
+	for n in c.get_tree().get_nodes_in_group("ninken"):
+		if is_instance_valid(n) and n.get("owner_f") == c and not n.dead and not n.has_meta("jujin") and not n.has_meta("in_form"):
+			n.set_meta("jujin", true)
+			n.visible = false
+			n.set_meta("jujin_layer", n.collision_layer)
+			n.collision_layer = 0
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+			return n
+	return null
+
+
+static func jujin_watch(n: Node3D, cl: Node3D, life: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	var clw: WeakRef = weakref(cl)
+	var tm := Timer.new()
+	tm.wait_time = 0.5
+	tm.process_mode = Node.PROCESS_MODE_PAUSABLE
+	n.get_parent().add_child(tm)
+	tm.timeout.connect(func():
+		var k = clw.get_ref()
+		var gone: bool = k == null or not is_instance_valid(k) or (k.has_method("is_dead") and k.is_dead())
+		if not gone and Time.get_ticks_msec() - t0 < int(life * 1000.0):
+			return
+		tm.queue_free()
+		if not is_instance_valid(n):
+			return
+		if k != null and is_instance_valid(k):
+			n.global_position = k.global_position
+			if not gone:
+				k.queue_free()
+		n.remove_meta("jujin")
+		n.collision_layer = int(n.get_meta("jujin_layer", 1))
+		n.process_mode = Node.PROCESS_MODE_INHERIT
+		n.visible = true)
+	tm.start()
 
 
 static func _spawn_dog() -> void:
@@ -417,7 +460,7 @@ static func tick(dt: float) -> void:
 		"inuzuka":
 			if not pr.has("ninken_name"):
 				pr["ninken_name"] = ["Kiba-maru", "Shiromaru", "Tora", "Hayate", "Kuromaru", "Yuki"].pick_random()
-			if dog() == null:
+			if dog(true) == null:   # Jūjin klonundaki köpek de sayılır (yoksa yenisi doğup köpekler çoğalıyordu)
 				if _dog_t <= 0.0:
 					_dog_t = NINKEN_RESPAWN
 					if pr.get("_dog_seen", false):

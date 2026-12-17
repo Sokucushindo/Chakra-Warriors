@@ -2333,6 +2333,8 @@ static func _gatsuga_run(pj: PathJutsu, node: Node3D, p: Vector3, side: float, s
 	var drill = _drill(size)
 	drill.top_level = true
 	node.add_child(drill)
+	if owner_c != null:   # köpeğin matkabı: köpeğin tüy rengi (sahibininki gri kalır)
+		InuzukaModels.paint_drill(drill, owner_c)
 	var vis: Node3D = node.get("model") if node.get("model") else node.get("vis")
 	var dm: ShaderMaterial = drill.get_meta("drill_mat")
 	dm.set_shader_parameter("form", 0.0)
@@ -2503,12 +2505,12 @@ static func _feral_tongues(pj: PathJutsu, c: Node3D, bones: Array, dur: float, s
 static func jujin_bunshin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	_feral_tongues(pj, c, ["LeftHand", "RightHand"], 1.5, 0.8)
 	var at = c.global_position + c.global_transform.basis.x * 2.0
-	for n in pj.get_tree().get_nodes_in_group("ninken"):
-		at = n.global_position
-		n.visible = false
-		pj.after(20.0, func():
-			if is_instance_valid(n):
-				n.visible = true)
+	var dg = ClanMech.jujin_take(c)   # yalnız kendi köpeği; yoksa klon yok
+	if dg == null:
+		if c is Player:
+			Hud.msg("Jūjin Bunshin için ninkenin yanında olmalı.", Color(0.95, 0.75, 0.6))
+		return
+	at = dg.global_position
 	# dönüşüm: beyaz-kahve kürk tutamları sarmal yükselir, sonra dışa kabarıp dağılır
 	var g: Vector3 = pj.gp(at)
 	_swarm(pj, _tuft_mesh(), _vc("fur", false, 0.9, 2.6), 46, 0.75, func(i: int, u: float) -> Array:
@@ -2526,6 +2528,7 @@ static func jujin_bunshin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	cl.life = 20.0
 	_scene(pj).add_child(cl)
 	cl.global_position = pj.gp(at)
+	ClanMech.jujin_watch(dg, cl, 20.0)
 	var clw = weakref(cl)
 	pj.after(0.15, func():   # klon vahşi: pençeler ve el / sırttaki kızıl chakra dilleri
 		var k2 = clw.get_ref()

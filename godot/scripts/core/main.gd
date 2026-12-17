@@ -968,6 +968,9 @@ func _vram_log(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_vram_log(dt)
+	if Game.auto_q_note >= 0 and mode == "game" and player and loading == null:   # ilk açılışta ekran kartına göre kademe düşürüldüyse haber ver
+		Hud.banner(Lang.t("Grafik ayarı ekran kartına göre: %s") % Lang.t(Game.QUALITY4_NAMES[Game.auto_q_note]), "Ayarlar > Görüntü'den değiştirebilirsin", Color(1.0, 0.75, 0.3))
+		Game.auto_q_note = -1
 	if mode == "menu" and menu_cam:
 		menu_t += dt * 0.05
 		var v = Game.village("konoha")

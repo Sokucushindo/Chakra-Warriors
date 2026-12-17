@@ -344,3 +344,104 @@ static func twin_wolf(heads := 2, h := 4.4, coat := 0) -> Dictionary:
 	_mesh(tail, tb)
 	out["tail"] = tail
 	return out
+
+
+## ------------------------------------------------------------------ Blender modelleri (plan/blender/assets/inuzuka_dogs.py)
+## kind: "small" (yavru, omuz 0.45 m) · "big" (binilebilir, 1.3 m) · "garo" (iki başlı dev kurt, 4.4 m). h = istenen omuz yüksekliği.
+## Doku renk-bağımsız maskeden oyunda boyanır (COATS[coat]); kemikli + animasyonlu (idle, walk, run, bite, howl, jump).
+## Dönen: {"root", "anim": AnimationPlayer, "legs": [], "tail": null, "heads": [], "jaws": []} (eski el yapımı köpekle aynı anahtarlar)
+const BL_H := {"small": 0.45, "big": 1.3, "garo": 4.4, "santoro": 5.0}
+const BL_LOOP := ["idle", "walk", "run"]
+static var _bl_mats := {}
+static func bl_dog(kind: String, h: float, coat := 0) -> Dictionary:
+	var out = {"root": Node3D.new(), "anim": null, "legs": [], "tail": null, "heads": [], "jaws": []}
+	var root: Node3D = out["root"]
+	var ps: PackedScene = load("res://assets/chars/ninken/ninken_%s.glb" % kind)
+	if ps == null:
+		return out
+	var inst: Node3D = ps.instantiate()
+	inst.scale = Vector3.ONE * (h / float(BL_H.get(kind, 1.0)))
+	root.add_child(inst)
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		for si in (mi as MeshInstance3D).mesh.get_surface_count():
+			var m: Material = (mi as MeshInstance3D).mesh.surface_get_material(si)
+			if m and m.resource_name in ["M_dog_coat", "M_dog_ear"]:
+				(mi as MeshInstance3D).set_surface_override_material(si, _bl_coat_mat(kind, coat % COATS.size(), m.resource_name == "M_dog_ear"))
+	var ap: AnimationPlayer = inst.find_children("*", "AnimationPlayer", true, false)[0] if not inst.find_children("*", "AnimationPlayer", true, false).is_empty() else null
+	if ap:
+		for an in BL_LOOP:
+			if ap.has_animation(an):
+				ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+		ap.play("idle")
+		out["anim"] = ap
+	return out
+
+
+## Köpeğin o anki hareketine göre klip: koşu / yürüyüş / bekleme (ısırma ve uluma tek seferlik, bitene kadar sürer)
+static func bl_dog_move(ap: AnimationPlayer, spd: float, ref_spd: float) -> void:
+	if ap == null or not is_instance_valid(ap):
+		return
+	if ap.current_animation in ["bite", "howl", "jump"] and ap.is_playing():
+		return
+	var want := "run" if spd > ref_spd * 0.55 else ("walk" if spd > 0.3 else "idle")
+	if ap.current_animation != want:
+		ap.play(want, 0.15)
+	ap.speed_scale = clampf(spd / (ref_spd * (0.9 if want == "run" else 0.35)), 0.6, 1.6) if want != "idle" else 1.0
+
+
+static func _bl_shade(c: Color) -> Color:
+	if c.s < 0.16:
+		if c.v > 0.7:
+			return Color.from_hsv(0.64, 0.10 + c.s * 0.3, c.v * 0.80)
+		return Color.from_hsv(0.66, minf(1.0, c.s + 0.08), c.v * 0.68 + 0.02)
+	return Color.from_hsv(fposmod(c.h - 0.018, 1.0), minf(1.0, c.s * 1.12 + 0.05), c.v * 0.68)
+
+
+static func _bl_coat_mat(kind: String, coat: int, ear: bool) -> ShaderMaterial:
+	var key := "%s|%d|%s" % [kind, coat, ear]
+	if _bl_mats.has(key):
+		return _bl_mats[key]
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/ninken_coat.gdshader")
+	sm.set_shader_parameter("mask_tex", load("res://assets/chars/ninken/ninken_%s_%smask.png" % [kind, "ear_" if ear else ""]))
+	var c: Array = COATS[coat]
+	var v3 := func(col: Color) -> Vector3: return Vector3(col.r, col.g, col.b)
+	sm.set_shader_parameter("c_body", v3.call(c[0]))
+	sm.set_shader_parameter("c_under", v3.call(c[1]))
+	sm.set_shader_parameter("c_ear", v3.call(c[2]))
+	sm.set_shader_parameter("s_body", v3.call(_bl_shade(c[0])))
+	sm.set_shader_parameter("s_under", v3.call(_bl_shade(c[1])))
+	sm.set_shader_parameter("is_ear", ear)
+	_bl_mats[key] = sm
+	return sm
+
+
+## Köpeğin sahibine göre tüy rengi: oyuncu kendi seçtiği (kayıtta), NPC kendi kimliğinden (her seferinde aynı renk)
+static func coat_of(o) -> int:
+	if o == null or not is_instance_valid(o):
+		return 0
+	if o is Player:
+		return player_coat()
+	if o.has_meta("ninken_coat"):
+		return int(o.get_meta("ninken_coat")) % COATS.size()
+	var nm = o.get("display_name")
+	var c := absi(hash(str(nm) if nm != null and str(nm) != "" else str(o.get_instance_id()))) % COATS.size()
+	o.set_meta("ninken_coat", c)
+	return c
+
+
+## Köpeğin dönüştüğü matkap (Gatsūga / Garōga) köpeğin kendi tüy renginde (2026-12-17 oyuncu: "dönüşümler hep beyaz geliyor")
+static func paint_drill(drill: Node3D, owner) -> void:
+	if drill == null or not drill.has_meta("drill_mat"):
+		return
+	var c: Color = COATS[coat_of(owner)][0]
+	var m: ShaderMaterial = (drill.get_meta("drill_mat") as ShaderMaterial).duplicate()   # paylaşılan malzemeyi boyama (sahibinin matkabı gri kalsın)
+	for mi in drill.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).material_override == drill.get_meta("drill_mat"):
+			(mi as MeshInstance3D).material_override = m
+	drill.set_meta("drill_mat", m)
+	m.set_shader_parameter("body", c)          # Garōga matkabı (vfx_drill)
+	m.set_shader_parameter("shade", _bl_shade(c))
+	m.set_shader_parameter("base_col", c)      # Gatsūga matkabı (DRILL_CODE)
+	m.set_shader_parameter("light_col", c.lightened(0.25))
+	m.set_shader_parameter("dark_col", _bl_shade(c).darkened(0.55))

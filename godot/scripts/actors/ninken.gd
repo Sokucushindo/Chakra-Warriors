@@ -16,13 +16,17 @@ var vis: Node3D
 var parts := {}
 var gait := 0.0
 var drill_t = 0.0
+var anim: AnimationPlayer = null   # Blender köpeği (InuzukaModels.bl_dog): idle / walk / run / bite / howl / jump
 
 
 func _ready() -> void:
 	add_to_group("fighters")
 	add_to_group("ninken")
 	# kanon: Akamaru Part I'de (Akademi/Genin) ceketine sığan yavru, Chūnin'de orta boy, Part II'de (Jōnin+) dev köpek
-	var rk = int(Game.profile.get("rank", 1))
+	# boy sahibin rütbesinden: oyuncu kendi kaydı, NPC kendi rütbesi (eskiden NPC köpeği de oyuncunun rütbesini / rengini alıyordu)
+	var rk = int(Game.profile.get("rank", 1)) if (owner_f == null or owner_f is Player) else 3
+	if owner_f != null and not (owner_f is Player) and owner_f.get("rank") is String:
+		rk = {"genin": 1, "chunin": 2}.get(String(owner_f.get("rank")), 3)
 	var dog_h = 0.45 if rk <= 1 else (0.8 if rk == 2 else 1.3)
 	radius = clampf(0.45 * dog_h / 1.3, 0.2, 0.45)
 	height = dog_h / 1.3
@@ -38,7 +42,9 @@ func _ready() -> void:
 	vis = Node3D.new()
 	add_child(vis)
 	# referans (Akamaru, Part II): kabarık krem-beyaz dev köpek, sarkık kahve kulaklar, kısık gözler (InuzukaModels)
-	parts = InuzukaModels.akamaru(dog_h, InuzukaModels.player_coat())   # rütbeyle büyür (yavru -> dev köpek)
+	# Blender modeli (2026-12-17): yavru (küçük) / binilebilir (büyük); rütbeyle büyür, renk sahibinin köpek renginden
+	parts = InuzukaModels.bl_dog("small" if dog_h < 0.6 else "big", dog_h, InuzukaModels.coat_of(owner_f))
+	anim = parts.get("anim")
 	vis.add_child(parts["root"])
 
 
@@ -119,6 +125,9 @@ func _physics_process(dt: float) -> void:
 			elif cd <= 0.0:
 				cd = 0.6
 				var pt = global_position + Vector3.UP * 0.7 + v.normalized() * 0.9
+				if anim and is_instance_valid(anim) and anim.is_inside_tree():
+					anim.play("bite", 0.08)
+					anim.speed_scale = 1.8
 				if not Combat.hit_sphere(self, pt, 0.8, {"dmg": 6.0 * Stats.melee_mult(Game.profile), "knock": 2.0, "kind": "light"}).is_empty():
 					FX.hit_spark(pt, Color(1, 0.9, 0.7), 0.5)
 					Sfx.play("punch", pt, 1.4, 0.6)
@@ -143,6 +152,8 @@ func _physics_process(dt: float) -> void:
 	var spd = Vector2(velocity.x, velocity.z).length()
 	gait += dt * (3.0 + spd * 1.2)
 	var mv = clampf(spd / 6.0, 0.0, 1.0)
+	if anim and is_instance_valid(anim) and anim.is_inside_tree():
+		InuzukaModels.bl_dog_move(anim, spd, 14.0)
 	if parts.has("legs"):
 		for i in parts["legs"].size():
 			(parts["legs"][i] as Node3D).rotation.x = sin(gait) * 0.6 * mv * (1.0 if i % 2 == 0 else -1.0) * (1.0 if i < 2 else -1.0)
@@ -153,5 +164,5 @@ func _physics_process(dt: float) -> void:
 		global_position.y = g
 		velocity.y = 0
 	vis.rotation.y = facing
-	if wish.length() > 1.0:
+	if wish.length() > 1.0 and anim == null:   # el yapımı eski köpek (gardiyan tazısı): zıplayarak koşu; Blender köpeğinde koşu klibi
 		vis.position.y = absf(sin(Time.get_ticks_msec() * 0.02)) * 0.12

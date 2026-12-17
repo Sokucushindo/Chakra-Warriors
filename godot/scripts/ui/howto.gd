@@ -193,6 +193,7 @@ static func _card(c: Dictionary, list_name: String, body: Control) -> Control:
 static func _open(c: Dictionary, list_name: String, body: Control) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 120
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS   # oyun içi ayarlar duraklatılmış oyunda açılır: yoksa Kapat / boşluk tıklaması hiç gelmiyordu
 	body.get_tree().root.add_child(layer)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)

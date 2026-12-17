@@ -2121,6 +2121,10 @@
 "BOOM!": "BOOM!",
 "BORÇLU KAÇAK": "A ROGUE IN YOUR DEBT",
 "BOYUN EĞDİ": "SUBJUGATED",
+"KLAN MAHALLELERİ": "CLAN DISTRICTS",
+"%s mahallesi": "%s district",
+"Jūjin Bunshin için ninkenin yanında olmalı.": "Your ninken must be with you for Jūjin Bunshin.",
+"Ninkenin şu an Jūjin Bunshin klonu; klon bitince yanına döner.": "Your ninken is currently your Jūjin Bunshin clone; it returns when the clone ends.",
 "BU BÖLGEDE": "IN THIS REGION",
 "BYAKUGAN: duvarların ardını görüyorsun": "BYAKUGAN: you can see through walls",
 "Baba": "Dad",
@@ -18612,5 +18616,7 @@
 "Kabına mühürlemek için bir canavar mühürleme tekniği gerekir (Shiki Fūjin, Shishō Fūin, Hakke no Fūin Shiki, Bijū Fūin, Genryū Kyū Fūjin ya da Uzumaki mühürleri).": "Sealing it into a jar needs a tailed beast sealing technique (Shiki Fūjin, Shishō Fūin, Hakke no Fūin Shiki, Bijū Fūin, Genryū Kyū Fūjin or the Uzumaki seals).",
 "Mühürlemek için %d chakra gerekli.": "Sealing needs %d chakra.",
 "%s Akatsuki'nin mühür törenini bozdu ve %s'yi kendi kabına mühürledi.": "%s broke the Akatsuki's sealing ritual and sealed %s into their own jar.",
-"Kuyruklu canavarın tepesindeyken Susanoo'yu ona giydirmek için Isō: Susanoo gerekir; yoksa önce in (F).": "To clothe the tailed beast you are riding in Susanoo you need Isō: Susanoo; otherwise dismount first (F)."
+"Kuyruklu canavarın tepesindeyken Susanoo'yu ona giydirmek için Isō: Susanoo gerekir; yoksa önce in (F).": "To clothe the tailed beast you are riding in Susanoo you need Isō: Susanoo; otherwise dismount first (F).",
+"Grafik ayarı ekran kartına göre: %s": "Graphics set for your graphics card: %s",
+"Ayarlar > Görüntü'den değiştirebilirsin": "You can change it in Settings > Display"
 }

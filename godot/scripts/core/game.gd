@@ -29,6 +29,8 @@ var settings := {
 	"aa": 2, "ssao": true, "res_scale": 1.0, "upscale": 0, "up_mode": 2, "grass": 3, "crowd": 2, "potato": false,
 	"render_thread": false,   # çok çekirdekli çizim (override.cfg); listede olmazsa açılışta okunmuyor, ilk kayıtta ayar kendini kapatıyordu
 	"render_driver": "vulkan",   # Windows çizim sürücüsü: vulkan / d3d12 (override.cfg, yeniden başlatınca)
+	"auto_q_616": false,         # ekran kartına göre kademe önerisi bir kez yapıldı mı
+	"drv_fix_616": false,        # eski çökme korumasının DX12'ye attığı oyuncu bir kez Vulkan'a döndürüldü mü
 }
 var profile: Dictionary = {}
 var paused := false
@@ -283,38 +285,92 @@ func _ready() -> void:
 
 ## Eski sürücüde Vulkan çökmesi (2026-12-16 Discord: AMD Radeon tümleşik, Vulkan 1.2.196 — "Can't create buffer, VkResult -10",
 ## ekran kartı belleği 0 MB görünüyor, oyun açılışta kapanıyor). Açılış bir işaret bırakır; oyun 90 sn ayakta kalır ya da düzgün
-## kapanırsa silinir. Önceki açılış Vulkan'da işaret silinmeden bittiyse (çöktü) exe'nin yanına DirectX 12 seçimi yazılır ve oyun
-## kendini DirectX 12 ile yeniden başlatır. Yalnız bir kez (DirectX 12 de çökerse döngüye girmez). true: yeniden başlatılıyor.
+## kapanırsa silinir. Önceki açılış Vulkan'da işaret silinmeden bittiyse VE önceki oturumun kaydında gerçek Vulkan hatası varsa
+## exe'nin yanına DirectX 12 seçimi yazılır ve oyun kendini DirectX 12 ile yeniden başlatır. Yalnız bir kez. true: yeniden başlatılıyor.
+## 0.612-0.615 koruması kaydı okumadan her erken kapanışı (yüklemede kapatma, Alt+F4) çökme sayıp oyuncuyu kalıcı DirectX 12'ye
+## geçiriyordu; DirectX 12'de kaynak tablosu dolunca her çizim hata basıp oyun 1-5 FPS'e iniyordu. Bu oyuncular bir kez Vulkan'a döner.
 const BOOT_GUARD := "user://boot_guard.cfg"
+const DRV_FIX_KEY := "drv_fix_616"
 func _driver_guard() -> bool:
 	if not OS.has_feature("template") or OS.get_name() != "Windows":
 		return false
 	var drv := RenderingServer.get_current_rendering_driver_name()
-	# seçici o an çalışan sürücüyü göstersin (eski sürümde koruma DX12'ye geçirmiş oyuncu Ayarlar'da Vulkan'a dönebilsin)
+	# seçici o an çalışan sürücüyü göstersin
 	settings["render_driver"] = "d3d12" if drv == "d3d12" else "vulkan"
+	var path := OS.get_executable_path().get_base_dir().path_join("override.cfg")
+	if not bool(settings.get(DRV_FIX_KEY, false)):
+		settings[DRV_FIX_KEY] = true
+		if drv == "d3d12":
+			return _restart_with_driver(path, "vulkan")
+		_save_settings_now()
 	var cf := ConfigFile.new()
-	var crashed := cf.load(BOOT_GUARD) == OK and String(cf.get_value("boot", "driver", "")) == "vulkan" and drv == "vulkan"
+	var crashed := cf.load(BOOT_GUARD) == OK and String(cf.get_value("boot", "driver", "")) == "vulkan" and drv == "vulkan" \
+		and _prev_log_vulkan_crash()
 	if crashed:
-		var path := OS.get_executable_path().get_base_dir().path_join("override.cfg")
 		var oc := ConfigFile.new()
 		oc.load(path)
 		if String(oc.get_value("rendering", "rendering_device/driver.windows", "")) != "d3d12":
-			oc.set_value("rendering", "rendering_device/driver.windows", "d3d12")
-			if oc.save(path) == OK:
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT_GUARD))
-				settings["render_driver"] = "d3d12"   # Ayarlar > Görüntü'deki seçici de DirectX 12 göstersin
-				var sc := ConfigFile.new()
-				for k in settings.keys():
-					sc.set_value("ayarlar", k, settings[k])
-				sc.save(SETTINGS_PATH)
-				push_warning("Önceki açılış Vulkan'da çöktü: DirectX 12 ile yeniden başlatılıyor")
-				OS.create_process(OS.get_executable_path(), OS.get_cmdline_args())
-				get_tree().quit()
-				return true
+			push_warning("Önceki açılış Vulkan'da çöktü: DirectX 12 ile yeniden başlatılıyor")
+			return _restart_with_driver(path, "d3d12")
 	cf = ConfigFile.new()
 	cf.set_value("boot", "driver", drv)
 	cf.save(BOOT_GUARD)
 	get_tree().create_timer(90.0).timeout.connect(_boot_ok)
+	return false
+
+
+## exe'nin yanındaki override.cfg'ye sürücüyü yazar (vulkan = anahtarı siler), ayarları kaydeder, oyunu yeniden başlatır.
+func _restart_with_driver(path: String, want: String) -> bool:
+	var oc := ConfigFile.new()
+	oc.load(path)
+	if want == "d3d12":
+		oc.set_value("rendering", "rendering_device/driver.windows", "d3d12")
+	elif oc.has_section_key("rendering", "rendering_device/driver.windows"):
+		oc.erase_section_key("rendering", "rendering_device/driver.windows")
+	var ok: bool
+	if oc.get_sections().is_empty() or (oc.get_sections().size() == 1 and oc.get_section_keys(oc.get_sections()[0]).is_empty()):
+		ok = not FileAccess.file_exists(path) or DirAccess.remove_absolute(path) == OK
+	else:
+		ok = oc.save(path) == OK
+	if not ok:
+		_save_settings_now()
+		return false
+	settings["render_driver"] = want
+	_save_settings_now()
+	if want == "vulkan":
+		# Vulkan bu makinede gerçekten çöküyorsa koruma bir sonraki açılışta yakalasın
+		var bc := ConfigFile.new()
+		bc.set_value("boot", "driver", "vulkan")
+		bc.save(BOOT_GUARD)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT_GUARD))
+	OS.create_process(OS.get_executable_path(), OS.get_cmdline_args())
+	get_tree().quit()
+	return true
+
+
+func _save_settings_now() -> void:
+	var sc := ConfigFile.new()
+	for k in settings.keys():
+		sc.set_value("ayarlar", k, settings[k])
+	sc.save(SETTINGS_PATH)
+
+
+## Önceki oturumun kaydı (logs/ içindeki en yeni yedek) gerçek bir Vulkan hatası içeriyor mu, ya da oyun daha açılmadan mı kesildi.
+func _prev_log_vulkan_crash() -> bool:
+	var dir := "user://logs"
+	var best := ""
+	for f in DirAccess.get_files_at(dir):
+		if f.begins_with("godot") and f.ends_with(".log") and f != "godot.log" and f > best:
+			best = f
+	if best == "":
+		return false
+	var t := FileAccess.get_file_as_string(dir.path_join(best))
+	if t.find("Sürüm ") < 0:
+		return true   # oyunun ilk satırına bile gelmeden kesildi
+	for key in ["VkResult", "VK_ERROR", "vkCreate", "Vulkan device", "vulkan_context"]:
+		if t.find(key) >= 0:
+			return true
 	return false
 
 
@@ -1636,7 +1692,46 @@ func load_settings() -> void:
 			_quality_details(int(settings["quality"]))
 	else:
 		settings["lang"] = "en"   # ilk kurulum (ayar dosyası yok): oyun İngilizce açılır; Ayarlar > Dil'den değişir
+	_auto_quality()
 	apply_settings()
+
+
+## 2026-12-17 düşük donanım ("oyun 3-5 FPS" şikâyetleri): herkes Yüksek kademeyle başlıyor, zayıf makinedeki oyuncu ayarı
+## bulamıyordu. Bir kez (yeni kurulumda da, eski kayıtta da): ekran kartı / işlemciye göre önerilen kademe şu ankinden düşükse
+## ona inilir ve menüde haber verilir. Yükseltmez; sonra oyuncu Ayarlar'dan istediği gibi değiştirir.
+var auto_q_note := -1   # >= 0: menüde gösterilecek "ayar düşürüldü" haberi (kademe)
+func _auto_quality() -> void:
+	if bool(settings.get("auto_q_616", false)) or DisplayServer.get_name() == "headless" or OS.has_feature("editor") or OS.has_feature("mobile"):
+		return
+	settings["auto_q_616"] = true
+	var tier := gpu_tier()
+	if tier < quality4():
+		set_quality4(tier)
+		auto_q_note = tier
+	var cf := ConfigFile.new()
+	for k in settings.keys():
+		cf.set_value("ayarlar", k, settings[k])
+	cf.save(SETTINGS_PATH)
+
+
+## Ekran kartı adı / türü + işlemci çekirdeğine göre önerilen kademe: 0 Patates, 1 Düşük, 2 Orta, 3 Yüksek
+static func gpu_tier() -> int:
+	var t := RenderingServer.get_video_adapter_type()
+	var n := RenderingServer.get_video_adapter_name().to_upper()
+	var tier := 3
+	if t == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or t == RenderingDevice.DEVICE_TYPE_CPU or t == RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU \
+			or n.contains("UHD GRAPHICS") or n.contains("IRIS") or n.contains("HD GRAPHICS") or n.contains("RADEON(TM) GRAPHICS") or n.contains("RADEON GRAPHICS") or n.contains("VEGA"):
+		tier = 0
+	elif RegEx.create_from_string("GT \\d|MX ?\\d|GTX (6|7|9)\\d\\d|GTX 10(3|5)0|GTX 1650|QUADRO (K|P[0-9]{3}\\b|T[0-9]{3,4}\\b)|RX (4[0-9]0|5[0-7]0|550|560|640|6400|6500)\\b|R[579] |HD [5-8][0-9]{3}|ARC A3").search(n):
+		tier = 1
+	elif RegEx.create_from_string("GTX 10(6|7|8)0|GTX 16(6|5)0|RTX 20(5|6)0|RTX 3050|RX (580|590|5500|5600)|ARC A(5|7)").search(n):
+		tier = 2
+	var cores := OS.get_processor_count()
+	if cores <= 4:
+		tier = mini(tier, 1)
+	elif cores <= 8:
+		tier = mini(tier, 2)
+	return tier
 
 
 ## Oyunun fareyi yakalamak isteyip istemediği (oynanış = true, menü / konuşma = false). Telefonda motor fareyi yakalayamaz ve

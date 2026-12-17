@@ -1456,6 +1456,12 @@ func j_mushi_swarm(c: Node3D, t: Node3D) -> void:
 # ---------------------------------------------------------------- Inuzuka
 func j_ninken(c: Node3D, _t: Node3D) -> void:
 	for n in get_tree().get_nodes_in_group("ninken"):
+		if n.get("owner_f") != c:
+			continue   # başkasının (NPC'nin) köpeğine dokunma
+		if n.has_meta("jujin"):   # köpeğin şu an senin klonun: çağrı yeni köpek doğurmaz (sınırsız klon açığı)
+			if c is Player:
+				Hud.msg("Ninkenin şu an Jūjin Bunshin klonu; klon bitince yanına döner.", Color(0.95, 0.75, 0.6))
+			return
 		n.queue_free()
 	var d = LazyFx.g("Ninken").new()
 	d.owner_f = c

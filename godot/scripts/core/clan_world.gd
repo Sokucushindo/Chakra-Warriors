@@ -633,8 +633,13 @@ func _resident_spots(v: Dictionary, c: String, n: int) -> Array:
 	rng.seed = hash(c + String(v["id"]))
 	var cds: Array = LazyFx.g("ClanFolk").clan_doors(String(v["id"]), c)
 	if not cds.is_empty():   # gerçek nüfus: klanın kendi evlerinin kapıları (mahallesi)
+		# mahalle merkezine (haritadaki klan mahallesi işareti) en yakın kapılar: kapılar geniş bir dilime yayılınca eşit aralıkla
+		# seçilen ilk kapı merkezden 400+ m uzak kalıyordu, merkeze giden oyuncu hiç sakin görmüyordu (Senju)
+		var mid: Vector3 = LazyFx.g("ClanScene").district(String(v["id"]), c)
+		var near: Array = cds.duplicate()
+		near.sort_custom(func(a, b): return a.distance_squared_to(mid) < b.distance_squared_to(mid))
 		for i in n:
-			out.append(cds[int(float(i) * cds.size() / maxf(1.0, float(n))) % cds.size()])
+			out.append(near[i % near.size()])
 		return out
 	if v["id"] == "konoha" and KONOHA_DISTRICT.has(c):
 		var d: Array = KONOHA_DISTRICT[c]
@@ -848,9 +853,16 @@ func _tick_residents() -> void:
 	if not _groups.has(String(here["id"])):
 		_gb_v = here   # klan yerleri karelere yayılarak hesaplanır (_process); bitince sakinler sıraya girer
 		return
+	var CFd = LazyFx.g("ClanFolk")
 	for g in _groups_of(here):
 		if not g["nodes"].is_empty() or g["spots"].is_empty() or int(g.get("pending", 0)) > 0 or _queue.any(func(q): return q[0] == g):
 			continue
+		# köy parça parça yüklendikçe klanın kapı listesi değişir: yerler ilk girişteki listeyle kalınca mahalle işareti
+		# ile sakinlerin doğduğu yer ayrışıyordu (Kiri / Suna klanlarında kimse doğmuyordu)
+		var nd: int = CFd.clan_doors(String(g["vid"]), String(g["clan"])).size()
+		if nd > 0 and int(g.get("nd", -1)) != nd:
+			g["nd"] = nd
+			g["spots"] = _resident_spots(here, String(g["clan"]), (g["spots"] as Array).size())
 		var spot: Vector3 = g["spots"][0]
 		if Vector2(p.x - spot.x, p.z - spot.z).length() < 280.0:
 			# gece sokakta çok az kişi (nöbetten dönen, geç kalan); gündüz mahalle dolu

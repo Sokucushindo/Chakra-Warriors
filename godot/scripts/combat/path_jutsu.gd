@@ -7729,6 +7729,9 @@ func p_garoga(c: Node3D, t: Node3D) -> void:
 		var start = c.global_position + Vector3.UP * 1.5 + side * (1.6 if k == 0 else -1.6)
 		var aim = ((tt.global_position + Vector3.UP - start).normalized()) if tt else d
 		prs.append(_inu_drill(c, start, aim, tt if scented else null, 1.0, 1.3, "garoga"))
+		if k == 1 and prs[-1] != null and is_instance_valid(prs[-1]):   # ikinci matkap ninken: köpeğin tüy rengi
+			for ch in (prs[-1] as Node).get_children():
+				InuzukaModels.paint_drill(ch, c)
 	_ride_drills(c, prs, 1.3)
 	Sfx.play("roar", c.global_position, 0.9)
 
@@ -9833,7 +9836,8 @@ func _inuzuka_form(c: Node3D, heads: int) -> void:
 	VFX.shockwave(at + Vector3.UP * 0.2, Color(0.9, 0.9, 0.92), 10.0, 0.5)
 	var wolf = Node3D.new()
 	get_tree().current_scene.add_child(wolf)
-	var parts: Dictionary = InuzukaModels.twin_wolf(heads, 4.4 if heads == 2 else 5.0, InuzukaModels.player_coat() if c is Player else 0)   # referans: Double-Headed Wolf karesi
+	# Blender modelleri (2026-12-17, kemikli + koşu klibi): iki başlı Garō, üç başlı Santōrō. Renk sahibin köpeğinden (NPC dahil)
+	var parts: Dictionary = InuzukaModels.bl_dog("garo" if heads == 2 else "santoro", 4.4 if heads == 2 else 5.0, InuzukaModels.coat_of(c))   # referans: Double-Headed Wolf karesi
 	var mdl: Node3D = parts["root"]
 	wolf.add_child(mdl)
 	var gait = [0.0, Vector3.ZERO]   # yürüyüş evresi, önceki konum
@@ -9854,15 +9858,23 @@ func _inuzuka_form(c: Node3D, heads: int) -> void:
 			var spd = Vector2(np.x - gait[1].x, np.z - gait[1].z).length() * 30.0
 			gait[1] = np
 			wolf.global_position = np
+			# biçim sürdükçe beden kurdun içinde (2026-12-17 oyuncu: "dönünce karakter hala altta görünüyor"): biten teknikler
+			# (Garōga matkabı, kaçış, vb.) bedeni yeniden açıyordu; matkap sırasında kurt da gizli kalır, ondan sonra kurt geri gelir
+			if c.get("model") and c.model.visible:
+				c.model.visible = false
+			if not wolf.visible and not c.has_meta("inu_drilling"):
+				wolf.visible = true
 			var fd: Vector3 = c.face_dir()
 			wolf.rotation.y = atan2(-fd.x, -fd.z)
 			# yürüyüş: hızla orantılı bacak salınımı (çapraz çiftler), gövde inip kalkar, kuyruk sallanır
 			var mv = clampf(spd / 8.0, 0.0, 1.0)
+			if parts.get("anim"):
+				InuzukaModels.bl_dog_move(parts["anim"], spd, 16.0)
 			gait[0] += (1.0 / 30.0) * (4.0 + spd * 0.9)
 			var sw = sin(gait[0])
 			for i in parts["legs"].size():
 				(parts["legs"][i] as Node3D).rotation.x = sw * 0.55 * mv * (1.0 if i % 2 == 0 else -1.0) * (1.0 if i < 2 else -1.0)
-			mdl.position.y = absf(sin(gait[0])) * 0.25 * mv
+			mdl.position.y = absf(sin(gait[0])) * 0.25 * mv if parts.get("anim") == null else 0.0
 			if parts.get("tail"):
 				(parts["tail"] as Node3D).rotation.y = sin(gait[0] * 0.5) * (0.25 + 0.2 * mv), func():
 		if is_instance_valid(wolf):
@@ -9897,6 +9909,7 @@ func _ride_drills(c: Node3D, prs: Array, dur: float) -> void:
 	var wolf = c.get_meta("inu_wolf") if c.has_meta("inu_wolf") else null
 	if is_instance_valid(wolf):
 		wolf.visible = false
+	c.set_meta("inu_drilling", true)   # kurt biçimi döngüsü matkap bitene kadar kurdu açmasın
 	if c.get("model"):
 		c.model.visible = false
 	var last = [c.global_position]
@@ -9916,6 +9929,7 @@ func _ride_drills(c: Node3D, prs: Array, dur: float) -> void:
 			if is_instance_valid(pr):
 				pr.life = 0.0
 		if is_instance_valid(c):
+			c.remove_meta("inu_drilling")
 			FX.smoke_puff(gp(c.global_position) + Vector3.UP * 1.5, 1.6, 12)
 			if is_instance_valid(wolf):
 				wolf.visible = true

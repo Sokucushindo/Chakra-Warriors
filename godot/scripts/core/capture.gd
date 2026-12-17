@@ -1315,6 +1315,7 @@ static func _guard_dog(owner: Node3D, at: Vector3, team: String) -> Node3D:
 	dg.global_position = at
 	for ch in dg.vis.get_children():
 		ch.queue_free()
+	dg.anim = null   # el yapımı tazı: Blender köpeğinin klip oynatıcısı gitti
 	dg.parts = InuzukaModels.dog(0.95, {"c": Color(0.16, 0.14, 0.13), "under": Color(0.52, 0.36, 0.22), "earc": Color(0.12, 0.1, 0.1), "ear": "prick", "snout": 0.27,
 		"girth": 0.86, "head": 1.0, "fluff": 0.15, "tail": "plume", "muzzle": true, "neck_band": true, "eyes": "open"})
 	dg.vis.add_child(dg.parts["root"])

@@ -101,16 +101,32 @@ static func on_decision(vid: String, c0: String, topic: String, key: String, rel
 	add(vid, c0, String(m[0]), String(m[1]))
 
 
+static var _dist_c := {}
 static func district(vid: String, c0: String) -> Vector3:
 	var ds: Array = CF().clan_doors(vid, c0)
 	if ds.is_empty():
 		var v: Dictionary = Game.village(vid)
 		var p := Game.from_map(Vector2(float(v["x"]), float(v["y"]))) if not v.is_empty() else Vector3.ZERO
 		return p
-	var s := Vector3.ZERO
-	for q in ds:
-		s += q
-	return s / ds.size()
+	# kapıların en sık toplandığı kapı (ortalama değil: kapılar köyün her yanına dağılınca ortalama boş araziye düşüyordu,
+	# haritadaki mahalle işareti de, sakinlerin doğduğu yer de bu noktayı kullanır)
+	var ck := "%s|%s|%d" % [vid, c0, ds.size()]
+	if _dist_c.has(ck):
+		return _dist_c[ck]
+	var best: Vector3 = ds[0]
+	var bn := -1
+	var step := maxi(1, int(ds.size() / 80))
+	for i in range(0, ds.size(), step):
+		var a: Vector3 = ds[i]
+		var k := 0
+		for b in ds:
+			if a.distance_squared_to(b) < 3600.0:
+				k += 1
+		if k > bn:
+			bn = k
+			best = a
+	_dist_c[ck] = best
+	return best
 
 
 static func add(vid: String, c0: String, kind: String, sub: String) -> void:

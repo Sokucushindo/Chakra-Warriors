@@ -1579,7 +1579,9 @@ func _face_and_hair() -> void:
 			var vk = "%s|%s|%s|%s|%s" % [hd[0], hd[1], donor, look["gender"], look.get("age", "adult")]   # saç stili adı gereksizdi (aynı VRoid saçı tekrar hesaplanıyordu)
 			var vto = head_rest * hair_mi.transform
 			var vroot = skull_c.y + skull_r.y * 0.2   # alın hizasından aşağısı (perçemler, yanlar, ense) oynar
-			if not _vhair_dyn.has(vk) and not look.get("npc", false):
+			# 2026-12-17 düşük donanım: paket (~150-300 ms) yalnız oyuncunun kendi modelinde anında hesaplanır; kimliği olan diğer
+			# herkes (dünya ninjası, klan sakini, dost) köylü gibi arka planda (_vh_wait) -> köye girerken kişi başına donma kalktı
+			if not _vhair_dyn.has(vk) and not look.get("npc", false) and get_parent() is Player:
 				_vhair_dyn[vk] = Dangle.sectors(hp["mesh"], vto, skull_c, vroot, {"fade": 0.09})
 			var vd = Dangle.make(_vhair_dyn[vk]) if _vhair_dyn.has(vk) else null
 			if vd != null:
@@ -15062,7 +15064,11 @@ func _skel_sleep() -> void:
 	# uzaklık kademesi (2026-12-02, 100 kişilik savaş hedefi): orta mesafede animasyon + kemik katmanları iki karede bir, uzakta
 	# dört karede bir (geçen süreyle ilerler: hız aynı); oyuncu ve yakındakiler her kare
 	var lod := 0
-	if not far and cam != null and not (get_parent() is Player) and bool(Game.settings.get("anim_lod", false)):   # 2026-12-02 ölçüm: kazanç yok (önceki iki denemede de) -> kapalı
+	# 2026-12-17 düşük donanım: kademe önceden ayarla kapalıydı ve "uzak" (iskeleti uyuyan, çoğu başka köyde km'lerce ötede)
+	# kişilere hiç uygulanmıyordu -> Uchiha mahallesinde 59 modelin ~50'si her kare tam hesaplanıyordu. Uzak = 8 karede bir.
+	if far and cam != null and not (get_parent() is Player):
+		lod = 3
+	elif cam != null and not (get_parent() is Player):
 		var dl: float = cam.global_position.distance_squared_to(global_position) / maxf(1.0, global_transform.basis.get_scale().y)
 		lod = 0 if dl < LOD_NEAR * LOD_NEAR else (1 if dl < LOD_MID * LOD_MID else 2)
 		# kalabalıkta sıra kademesi: kameraya en yakın LOD_R0 kişi tam, sonraki LOD_R1 kişi iki karede bir, kalanlar dört karede bir
@@ -15101,11 +15107,12 @@ static func lod_rank_tick(tree: SceneTree) -> void:
 
 
 const LOD_NEAR := 14.0
+const LOD_EVERY := [1, 2, 4, 8]
 const LOD_MID := 35.0
 var _lod := 0
 var _lod_acc := 0.0
 var _lod_dt := 0.0
-var _lod_ph := randi() % 4
+var _lod_ph := randi() % 8
 func _set_lod(l: int) -> void:
 	_lod = l
 	_lod_acc = 0.0
@@ -15117,7 +15124,7 @@ func _set_lod(l: int) -> void:
 
 func _lod_step(dt: float) -> void:
 	_lod_acc += dt
-	if (Engine.get_process_frames() + _lod_ph) % (2 if _lod == 1 else 4) != 0:
+	if (Engine.get_process_frames() + _lod_ph) % LOD_EVERY[_lod] != 0:
 		return
 	if anim and anim.process_mode != Node.PROCESS_MODE_DISABLED:
 		anim.advance(_lod_acc)
@@ -15131,7 +15138,7 @@ func _process(dt: float) -> void:
 	if _lod > 0:
 		# uzak karakter (LOD 1-2): iskelet / animasyon 2-4 karede bir ilerliyor; duruş, silah, sarkan parça hesapları da yalnız o
 		# karede biriken süreyle yapılır (eskiden her karede çalışıyordu: kalabalık köyde kare başına ~6 ms, 2026-12-17 ölçüm)
-		var stepf: bool = (Engine.get_process_frames() + _lod_ph) % (2 if _lod == 1 else 4) == 0
+		var stepf: bool = (Engine.get_process_frames() + _lod_ph) % LOD_EVERY[_lod] == 0
 		_lod_step(dt)
 		_lod_dt += dt
 		if not stepf:
