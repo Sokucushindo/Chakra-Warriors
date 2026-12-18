@@ -956,7 +956,10 @@ static func _wire(pj: PathJutsu, a_fn: Callable, b_fn: Callable, dur: float, col
 		im.clear_surfaces()
 		var a: Vector3 = a_fn.call()
 		var b: Vector3 = b_fn.call()
-		if a == Vector3.ZERO or b == Vector3.ZERO or a.distance_to(b) < 0.05:
+		if a == Vector3.ZERO or b == Vector3.ZERO:   # ucu tutan kişi öldü / silindi: ip biter (yoksa her karede hata yazılıyordu)
+			mi2.queue_free()
+			return
+		if a.distance_to(b) < 0.05:
 			return
 		var eye = _cam(pj, a)
 		var td = (b - a).normalized()

@@ -131,7 +131,7 @@ func enter(it: Dictionary) -> void:
 		return
 	var opx: Vector3 = it.get("out", it["pos"])
 	for z in WorldAssault.ruins():   # yıkılmış bina (saklanılan bina bombalandı / köy düştü): içine girilmez
-		if bool(z.get("total", false)) and not String(it.get("room", "")) in ["prison_cell", "akatsuki_cave"] and Vector2(opx.x - float(z["x"]), opx.z - float(z["z"])).length() < WorldAssault.ruin_r(z):
+		if bool(z.get("total", false)) and not String(it.get("room", "")) in ["prison_cell", "akatsuki_cave", "rogue_hideout", "lair_cave", "lair_lab", "snake_lab"] and Vector2(opx.x - float(z["x"]), opx.z - float(z["z"])).length() < WorldAssault.ruin_r(z):
 			Hud.msg(Lang.t("Bina yıkık: içine girilemez."), Color(1, 0.6, 0.45))
 			return
 	busy = true

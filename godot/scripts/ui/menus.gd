@@ -272,7 +272,7 @@ static func _tab_summons(main: Node, body: Control) -> void:
 		var opts := [-1]
 		var labels := [L.t("Otomatik (en büyüğü)")]
 		var locked := []
-		for tk in [0, 1, 2]:
+		for tk in LazyFx.g("Contracts").TIER_ORDER:
 			if not tiers.has(tk):
 				continue
 			var td: Dictionary = tiers[tk]
@@ -575,6 +575,9 @@ static func _eye_panel(main: Node, dv: VBoxContainer, pr: Dictionary) -> void:
 			dv.add_child(LazyFx.g("UI").button("Sağ gözüne geri tak" if slot_here == "sag_goz" else "Sol gözüne geri tak", func():
 				_eye_insert(pr, uid, slot_here)
 				ninja_menu(main, "eyes"), 300, "eye"))
+			# iki kullanılmış Mangekyō de birleşir (Discord 2026-12-18): kendi gözün takılı Mangekyō'nun yerine NAKLEDİLİRSE Ebedi olur
+			if String(g["id"]) == "goz_mangekyo" and String(cur.get("id", "")) == "goz_mangekyo":
+				dv.add_child(LazyFx.g("UI").button("Takılı Mangekyō ile birleştir (nakil → Ebedi Mangekyō)", func(): EyeSurgery.menu_offer(uid, slot_here), 380, "eye"))
 		else:
 			# başkasının gözü: tıbbi nakil (kanon şartı tutmuyorsa nedeni yazılır, düğme yok)
 			var why = EyeSurgery.block_reason(pr, g)
@@ -1892,7 +1895,7 @@ static func controls(back: Callable, keep := false) -> void:
 				keys_list.append(kb)
 				h.add_child(kb)
 	# değişmeyen tuşlar ve tuş birleşimleri (atanan tuşla yazılır)
-	var fixed = [["Fare", "Kamera"], ["Fare tekerleği", "Kamera uzaklığı"], ["Esc", "Menü / geri"], ["%s + 1-9, 0, -, =" % Keys.name("seal_mode"), "Mühür ör"],
+	var fixed = [["Fare", "Kamera"], ["Fare tekerleği", "Kamera uzaklığı"], ["Esc", "Menü / geri"], 
 		["Duvarda %s" % Keys.name("leap"), "Duvar atılımı (chakra)"],
 		["Havada %s" % Keys.name("attack"), "Hava kombosu (rakip yakınsa) / dalış tekmesi"]]
 	var fs = _set_section(colv[ncol - 1], "lock", "Sabit")
@@ -2866,7 +2869,7 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	info.offset_left = -720; info.offset_right = -110; info.offset_top = 36
 	info.alignment = BoxContainer.ALIGNMENT_END
 	bg.add_child(info)
-	info.add_child(LazyFx.g("UI").icon_label("person", "%s  •  %s  •  %d yaşında  •  Güç %d" % [pr["name"], Data.RANKS[int(pr["rank"])], int(Aging.player_years()), int(pr["level"])], 16, LazyFx.g("UI").TEXT))
+	info.add_child(LazyFx.g("UI").icon_label("person", "%s  •  %s  •  %d yaşında  •  Güç %d" % [pr["name"], Orgs.rank_title(), int(Aging.player_years()), int(pr["level"])], 16, LazyFx.g("UI").TEXT))
 	# lakap seçici (◀ ▶, 2026-12-09 Discord): kazanılan lakaplardan biri ya da "dünya seçsin"; kilitliler şartıyla görünür, seçilemez
 	var EP = LazyFx.g("Epithet")
 	var ecs: Array = EP.choices()
@@ -5569,7 +5572,7 @@ static func world_map(main: Node) -> void:
 		if not visited:
 			continue
 		var vid: String = v["id"]
-		if Orgs.is_rogue() and vid in Orgs.ROGUE_BANNED:
+		if Orgs.is_rogue() and vid in Orgs.ROGUE_BANNED and not Orgs.welcome(vid):
 			continue   # kaçak gizli köylere ışınlanamaz
 		sv.add_child(LazyFx.g("UI").button(v["name"], func(): main.fast_travel(vid), side_w - 40, "village"))
 	# köylerinde yaşayan jinchūriki'ler: kim nerede (gidip bulmak için)

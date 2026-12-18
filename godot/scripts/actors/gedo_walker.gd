@@ -359,6 +359,9 @@ func _act_tick(dt: float) -> void:
 			pj.shake(0.7)
 		if act_step == 1 and act_t >= 0.85:
 			act_step = 2
+			for k in 5:   # elin geçtiği yaydaki yapılar yıkılır (yalnız kişilere vuruyordu, Discord 2026-12-18)
+				var bd := (Basis(Vector3.UP, lerpf(-1.1, 1.1, k / 4.0)) * fw).normalized()
+				WorldDamage.impact(pj.gp(g.global_position + bd * 38.0) + Vector3.UP * 2.0, 16.0, {"dmg": 800.0, "kind": "heavy", "attacker": owner_f})
 			if pj.live(owner_f):
 				var side := fw.cross(Vector3.UP).normalized()
 				for f in pj.enemies_near(owner_f, g.global_position + fw * 20.0, 52.0):
@@ -386,6 +389,7 @@ func _act_tick(dt: float) -> void:
 			var fp: Vector3 = pj.gp(g.foot_pos(1.0))
 			g.shake = 0.8
 			pj.shake(2.2)
+			WorldDamage.impact(fp + Vector3.UP * 2.0, 30.0, {"dmg": 800.0, "kind": "heavy", "attacker": owner_f})   # darbe halkasındaki yapılar yıkılır
 			Sfx.play("earth", fp, 0.7, 0.5)
 			for k in 5:   # ayaktan ışınsal yarıklar
 				var ang2 := TAU * k / 5.0 + randf_range(-0.3, 0.3)

@@ -379,8 +379,8 @@ static func orphan_tick(dt: float) -> void:
 	_ambush_tick(dt, o, lead)
 	# sahne: oyuncu yaklaşınca gerçek kişiler
 	var near: bool = Game.player != null and (Interiors.inst == null or Interiors.inst.inside == "") and Vector3(Game.player.global_position.x, 0, Game.player.global_position.z).distance_to(pos) < 200.0
-	if near and orphan_nodes.is_empty():
-		_orphan_spawn(pos, dest, [heir, lead if lead_alive else {}, WorldPeople.get_p(String(o.get("girl", "")))])
+	if near and orphan_nodes.is_empty() and not _orphan_busy:
+		_orphan_spawn([heir, lead if lead_alive else {}, WorldPeople.get_p(String(o.get("girl", "")))])
 	elif not near and not orphan_nodes.is_empty() and (leader_n == null or Game.player.global_position.distance_to(leader_n.global_position) > 260.0):
 		_orphan_drop()
 	elif leader_n != null:
@@ -491,9 +491,17 @@ static func _ambush_tick(dt: float, o: Dictionary, lead: Dictionary) -> void:
 		Hud.banner(L.t("PUSU"), L.t("Turuncu saçlı genç pusuda öldü."), Color(0.85, 0.3, 0.3))
 
 
-static func _orphan_spawn(pos: Vector3, dest: Vector3, ps: Array) -> void:
-	var lead_n: Villager = null
-	var k := 0
+static var _orphan_busy := false
+static func _orphan_spawn(ps: Array) -> void:
+	_orphan_busy = true
+	await _orphan_spawn_body(ps)
+	_orphan_busy = false
+
+
+## Üçü önce sahne dışında, aşama aşama hazırlanır (tek karede 120-150 ms donduruyordu); hazır olunca birlikte sahneye girerler
+static func _orphan_spawn_body(ps: Array) -> void:
+	var scene: Node = Game.player.get_tree().current_scene
+	var made: Array = []
 	for p in ps:
 		if (p as Dictionary).is_empty() or not WorldPeople.alive(p):
 			continue
@@ -503,7 +511,39 @@ static func _orphan_spawn(pos: Vector3, dest: Vector3, ps: Array) -> void:
 		n.display_override = String(p["name"])
 		n.look_extra = lk
 		n.lines_override = ["Bu yağmur bir gün dinecek.", "Amegakure'nin yetimleriyiz. Savaşı bitireceğiz."] if p.get("orphan_lead", false) else (["...", "Gözlerime bakma. Herkes korkuyor."] if p.get("heir", false) else ["Kâğıttan bir çiçek katlıyor.", "..."])
-		Game.player.get_tree().current_scene.add_child(n)
+		n.plan_look()
+		await CharacterModel.ready_turn(scene, n.look)
+		var pm = await CharacterModel.staged_model(scene, n.look)
+		if pm != null:
+			n.model = pm
+		made.append([p, n])
+	# hazırlık sürerken oyuncu gitmiş, kayıt değişmiş ya da biri ölmüş olabilir
+	var o: Dictionary = Game.profile.get("orphans", {})
+	var ok: bool = is_instance_valid(scene) and scene.is_inside_tree() and Game.player != null and Game.player.is_inside_tree() and not o.is_empty() and not exists() \
+		and (Interiors.inst == null or Interiors.inst.inside == "") and orphan_nodes.is_empty()
+	if not ok:
+		for e in made:
+			if e[1].model != null and is_instance_valid(e[1].model):
+				e[1].model.queue_free()
+				e[1].model = null
+			e[1].free()
+		return
+	var pos := Vector3(float(o["pos"][0]), 0, float(o["pos"][1]))
+	var dest := Vector3(float(o["dest"][0]), 0, float(o["dest"][1]))
+	var lead_n: Villager = null
+	var k := 0
+	for e in made:
+		var p: Dictionary = e[0]
+		var n: Villager = e[1]
+		if k > 0:   # her biri ayrı karede girer (üçü birden 90 ms)
+			await Engine.get_main_loop().process_frame
+		if not WorldPeople.alive(p) or not is_instance_valid(scene) or not scene.is_inside_tree() or (k > 0 and orphan_nodes.is_empty()):   # öldü / bu arada uzaklaşıldı
+			if n.model != null and is_instance_valid(n.model):
+				n.model.queue_free()
+				n.model = null
+			n.free()
+			continue
+		scene.add_child(n)
 		var at: Vector3 = Missions.open_ground(Vector3(pos.x, Game.ground_height(pos.x, pos.z), pos.z) + Vector3(k * 1.6, 0, k * -1.2), 12.0)
 		n.global_position = at
 		n.home = at
@@ -527,6 +567,8 @@ static func _orphan_spawn(pos: Vector3, dest: Vector3, ps: Array) -> void:
 			n.follow_off = Vector3(-1.4 if k % 2 else 1.4, 0, -1.6)
 		orphan_nodes.append(n)
 		k += 1
+	if orphan_nodes.is_empty():
+		return
 	var pr: Dictionary = Game.profile
 	if not pr.get("heir_seen", false):
 		pr["heir_seen"] = true
@@ -732,6 +774,8 @@ static func _recruit() -> void:
 	var kt: int = LazyFx.g("AkatsukiPanel").tier()
 	if free < 0 or (randf() > (0.3 if kt >= 3 else 0.15) and not for_player):   # kara pazar ağı: boş yüzükler daha çabuk dolar
 		return
+	if not for_player and _ring_held():
+		return
 	if not for_player and Aging.clock() - float(d.get("rec_t", -1e9)) < Aging.YEAR * RECRUIT_GAP * (0.5 if kt >= 3 else 1.0):
 		return   # örgüt yavaş büyür: en çok yarım yılda bir yeni yüzük
 	var cs = _candidates(MEMBER_LV)
@@ -742,7 +786,7 @@ static func _recruit() -> void:
 	if cs.is_empty():
 		# hazır kaçak yok: lider, köyüne bağı zayıf (yaslı, sadakatsiz) güçlü bir ninjayı ikna eder; o da köyünden kaçar
 		var min_lv: int = 60 if for_player else MEMBER_LV
-		var base = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "")
+		var base = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and not is_member(q) and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "")
 		var vs = base.filter(func(q): return int(q.get("loyalty", 50)) < 45 or q.get("grief", false))
 		if vs.is_empty() and for_player:
 			vs = base   # oyuncunun ortağı için: en güçlü jōnin'lerden biri Akatsuki'nin teklifine kanar
@@ -1051,6 +1095,7 @@ static func tick(dt: float) -> void:
 			# liderliğe meydan okunan rakip hariç (2026-11-30: düello açılınca lider her karede tarafsıza dönüp geziniyordu)
 			if f is Enemy and f != duel and f.team == "enemy" and int((f.arch as Dictionary).get("akatsuki", -1)) >= 0:
 				f.team = "neutral"
+	_invite_tick()
 	_gate_tick()
 	if is_instance_valid(mate) and not mate.is_dead() and player_in() and _inside() == "":
 		Exams.follow_player([mate])   # ortak oyuncuyla yürür (takım arkadaşı takibiyle aynı sistem)
@@ -1106,7 +1151,66 @@ static func can_invite() -> bool:
 		return false
 	if player_beast():
 		return false   # jinchūriki / canavar sahibi örgüte alınmaz
-	return (D()["slots"] as Array).find("", 1) >= 0 and Orgs.is_rogue() and Orgs.rogue_rank() >= 3
+	# bütün yüzükler doluysa da çağırırlar: en zayıf üyeyle yüzüğü için dövüşülür (eskiden örgüt dolunca davet bir daha hiç gelmiyordu)
+	return Orgs.is_rogue() and Orgs.rogue_rank() >= INVITE_RANK and ((D()["slots"] as Array).find("", 1) >= 0 or not _weakest().is_empty())
+
+
+const INVITE_RANK := 2   # «Tehaisha» (900 şöhret); 2000 şöhrette kimse görmüyordu (2026-12-19 Discord: "davet gelmiyor")
+
+
+static func _weakest() -> Dictionary:
+	var ms = members().filter(func(q): return String(q["id"]) != String(D()["leader"]))
+	ms.sort_custom(func(a, b): return int(a["level"]) < int(b["level"]))
+	return ms[0] if not ms.is_empty() else {}
+
+
+## Davet neden yok (simsar söyler; eskiden seçenek sessizce çıkmıyordu)
+static func why_not() -> String:
+	if not exists():
+		return Lang.t("örgüt daha kurulmadı")
+	if D().get("traitor", false):
+		return Lang.t("yüzüğünü bırakan haini geri almazlar")
+	if player_beast():
+		return Lang.t("kuyruklu canavar taşıyanı ya da bağlayanı almazlar, avlarlar")
+	if Orgs.rogue_rank() < INVITE_RANK:
+		return Lang.t("%d şöhrette seni fark ederler (şimdi %d)") % [int(Orgs.ROGUE_RANKS[INVITE_RANK][0]), Orgs.infamy()]
+	return ""
+
+
+## Davet oyuncunun ayağına gelir: sığınağa gidip simsarı bulmak gerekmez. Dövüşte / görevde / pencere açıkken beklenir;
+## kabul edilmezse bir oyun yılı sonra yeniden sorulur
+static func _invite_tick() -> void:
+	if not can_invite() or Game.paused or Missions.quiet() or not _inside() in ["", "rogue_hideout"] or Hud.dialog_open():
+		return
+	var d = D()
+	if d.has("inv_t") and Aging.clock() - float(d["inv_t"]) < Aging.YEAR:
+		return
+	var pl = Game.player
+	if pl.is_dead() or float(pl.input_locked) > 0.0 or (_inside() == "" and pl.global_position.y - Game.jutsu_floor_at(pl.global_position).y > 1.0) or Combat.nearest_enemy(pl, 45.0) != null:
+		return
+	d["inv_t"] = Aging.clock()
+	Sfx.play("th_crow", pl.global_position, 1.0)
+	invite_dialog(true)
+
+
+## Yüzük sınavda kazanıldı: boş yüzük yoksa sınayanın yüzüğü boşalır
+static func _vacate(me: Dictionary) -> void:
+	var sl: Array = D()["slots"]
+	var i := slot_of(String(me.get("by", "")))
+	if sl.find("", 1) >= 0 or i <= 0:
+		return
+	var q: Dictionary = WorldPeople.get_p(String(me["by"]))
+	sl[i] = ""
+	(D()["assign"] as Dictionary).erase(str(i / 2))
+	if not q.is_empty():
+		WorldPeople.log_event(q, "Akatsuki yüzüğünü bir sınavda kaybetti")
+		_news(Lang.t("%s yüzüğünü sınavda kaybetti; Akatsuki'den ayrıldı.") % String(q["name"]))
+
+
+## Sınava çağrılan / sınavı geçen oyuncunun yüzüğü bir oyun yılı başkasına verilmez
+static func _ring_held() -> bool:
+	var me: Dictionary = D()["me"]
+	return String(me.get("test", "")) != "" and not player_in() and Aging.clock() - float(me.get("t", -1e9)) < Aging.YEAR
 
 
 ## Sınavı geçmiş (ya da bariyeri kırmış) kaçağın yüzük takma hakkı hâlâ geçerli mi: "" = geçerli, değilse sebep (oyuncuya).
@@ -1122,7 +1226,7 @@ static func _accept_why() -> String:
 		return "Gözlerinle bir kuyruklu canavarı emrine almışsın. Canavar bağlayan örgütte duramaz; önce o bağ kopmalı."
 	if not Orgs.is_rogue():
 		return "Köyünün alın koruyucusunu hâlâ taşıyorsun. Yüzük yalnız köyünü bırakmış kaçağa verilir."
-	if (D()["slots"] as Array).find("", 1) < 0:
+	if (D()["slots"] as Array).find("", 1) < 0 and slot_of(String((D()["me"] as Dictionary).get("by", ""))) <= 0:   # dolu: sınayanın yüzüğü için dövüşülür
 		return "Sahipsiz yüzük kalmadı."
 	return ""
 
@@ -1145,6 +1249,8 @@ static func _drop_stale_invite() -> String:
 static func _recruiter_p() -> Dictionary:
 	var sl: Array = D()["slots"]
 	var free = sl.find("", 1)
+	if free < 0:
+		return _weakest()   # yer yok: en zayıf üye yüzüğünü ortaya koyar
 	if free >= 0 and (free ^ 1) != 0 and _ok(String(sl[free ^ 1])):
 		return WorldPeople.get_p(String(sl[free ^ 1]))
 	var ms = members().filter(func(q): return String(q["id"]) != String(D()["leader"]))
@@ -1171,17 +1277,26 @@ static func is_cave_mark(wp) -> bool:
 
 
 ## Simsar aracılığıyla gelen çağrı (Orgs simsar penceresi)
-static func invite_dialog() -> void:
+static func invite_dialog(crow := false) -> void:
 	var l = leader()
 	var r = _recruiter_p()
 	if l.is_empty() or r.is_empty():
 		return
-	Hud.dialog("Yeraltı Simsarı", "Simsar sesini alçaltıyor: \"Kızıl bulutlular seni soruyor. Başlarında %s var; şu an %d kişiler ve bir yüzükleri sahipsiz. Seni görmek isteyen %s. Ateş ile Rüzgâr ülkeleri arasındaki mağaralarının önünde, torii'nin altında bekleyecek. Gidersen sınanırsın; gitmezsen bir daha sormazlar.\"" % [String(l["name"]), members().size(), String(r["name"])], [
+	var full_now: bool = (D()["slots"] as Array).find("", 1) < 0
+	var acts := [
 		{"label": "Gideceğim", "tip": "Haritada mağara işaretlenir. Kapıda dövüşle sınanırsın.", "cb": func():
-			D()["me"] = {"test": "go", "by": String(r["id"])}
+			D()["me"] = {"test": "go", "by": String(r["id"]), "t": Aging.clock()}
 			_mark()
 			Hud.msg("Akatsuki mağarası haritada işaretlendi.", Color(0.9, 0.4, 0.4))},
-		{"label": "İlgilenmiyorum", "cb": func(): pass}])
+		{"label": "İlgilenmiyorum", "cb": func(): pass}]
+	if crow:
+		Hud.dialog(Lang.t("Kızıl gözlü karga"), Lang.t("Bir karga omzuna konuyor; bacağında kızıl bulutlu bir not var:\n\n\"Adını duyduk. Başımızda %s var. %s seni mağaramızın önünde, torii'nin altında bekleyecek. Gelirsen sınanırsın.\"") % [String(l["name"]), String(r["name"])] \
+			+ (("\n\n" + Lang.t("On yüzüğün onu da dolu: %s'yi yenersen onun yüzüğünü alırsın.") % String(r["name"])) if full_now else ""), acts)
+		return
+	if full_now:
+		Hud.dialog("Yeraltı Simsarı", Lang.t("Simsar sesini alçaltıyor: \"Kızıl bulutlular seni soruyor. Başlarında %s var. On yüzüğün onu da dolu; ama %s yüzüğünü ortaya koydu. Mağaralarının önünde onu yenersen yüzük senin.\"") % [String(l["name"]), String(r["name"])], acts)
+		return
+	Hud.dialog("Yeraltı Simsarı", "Simsar sesini alçaltıyor: \"Kızıl bulutlular seni soruyor. Başlarında %s var; şu an %d kişiler ve bir yüzükleri sahipsiz. Seni görmek isteyen %s. Ateş ile Rüzgâr ülkeleri arasındaki mağaralarının önünde, torii'nin altında bekleyecek. Gidersen sınanırsın; gitmezsen uzun süre sormazlar.\"" % [String(l["name"]), members().size(), String(r["name"])], acts)
 
 
 static func _gate_tick() -> void:
@@ -1217,6 +1332,8 @@ static func _gate_tick() -> void:
 			recruiter.remove_meta("duel_rival")
 			recruiter.hp = recruiter.max_hp
 			me["test"] = "pass"
+			me["t"] = Aging.clock()
+			_vacate(me)
 			Hud.dialog("%s — Akatsuki" % String(recruiter.arch.get("name", "")), "Elini kaldırıp dövüşü kesiyor: \"Yeter. Yüzüğü taşıyabilirsin. İçeri gir; lider seni bekliyor.\"", [])
 	# ortak değişti / oyuncu ayrıldı: sahnedeki eski ortak (ve panonun aynı kişiye tuttuğu ref) temizlenir — kimlikle eşleşir
 	if is_instance_valid(mate) and not mate.is_dead() and (not player_in() or String(mate.get_meta("aka_pid", "")) != partner_of("player")):
@@ -1433,6 +1550,9 @@ static func _join() -> void:
 			free = i
 			break
 	if free < 0:
+		free = sl.find("", 1)
+	if free < 0:
+		_vacate(d["me"])
 		free = sl.find("", 1)
 	if free < 0:
 		Hud.msg("Sahipsiz yüzük kalmadı.", Color(0.9, 0.4, 0.4))

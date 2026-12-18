@@ -138,7 +138,7 @@ static func measured(nm: String) -> Dictionary:
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
 	var v3 := func(a) -> Vector3: return Vector3(float(a[0]), float(a[1]), float(a[2]))
 	for kk in d["keys"]:
-		for n in ["hip", "lf", "rf", "rt"]:
+		for n in ["hip", "lf", "rf", "rt", "bl"]:
 			if kk.has(n):
 				kk[n] = v3.call(kk[n])
 		for n in ["lh", "rh"]:

@@ -32,6 +32,10 @@ static func build(model: String, h: float, length: float) -> Dictionary:
 		if model == "snake_boss":
 			_coil_anim(out, sf["node"], sz)
 		return out
+	var bl = load("res://scripts/actors/summon_bl.gd")
+	if bl.has(model):   # Blender modeli: iskeletli, kendi hareketleriyle
+		bl.build(out, model, h)
+		return out
 	match model:
 		"toad_boss":
 			_gamabunta(out, h)

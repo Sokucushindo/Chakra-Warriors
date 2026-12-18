@@ -7,6 +7,8 @@ uniform int surface = 0;          // 0 kürk, 1 deri/pul, 2 kabuk/zırh, 3 süm�
 uniform float stroke = 0.35;      // fırça izi gücü
 uniform vec4 shadow_tint : source_color = vec4(0.32, 0.26, 0.42, 1.0);
 uniform float hit_flash = 0.0;
+uniform bool clean = false;        // Blender modelleri: gölge ve ayrıntı dokuda boyalı; üstüne leke, kenar çizgisi, üçüncü gölge bandı eklenmez
+uniform float sat_fix = 1.0;       // ekranın genel doygunluk artışını geri alır (renk Blender'dakiyle aynı görünsün)
 uniform float near_fade = 0.0;     // >0: kameraya bu mesafeden yakın yüzeyler noktalı şeffaflaşır (oyuncunun kendi dev formu kamerayı kapatmasın)
 uniform bool use_tint = false;   // hazır modeller: vertex rengi yerine malzeme rengi
 uniform vec4 tint : source_color = vec4(1.0);
@@ -153,7 +155,9 @@ void fragment() {
 	if (use_tint) c = tint.rgb;
 	if (use_tex) { vec3 tx = texture(tex, UV).rgb; c = tex_luma ? tint.rgb * (0.55 + 0.6 * dot(tx, vec3(0.3, 0.59, 0.11))) : tx * tint.rgb; }
 	vec3 an = abs(normalize(ln));
-	if (surface == 0) {
+	if (clean) {
+		c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat_fix), vec3(0.0));
+	} else if (surface == 0) {
 		// kürk: normal yönüne göre uzayan fırça çizgileri (keskin, koyu)
 		vec2 uv = an.x > an.z ? lp.zy : lp.xy;
 		float s = vnoise(vec2(uv.x * 6.0, uv.y * 1.2)) * 0.6 + vnoise(vec2(uv.x * 14.0, uv.y * 2.5)) * 0.4;
@@ -172,6 +176,15 @@ void fragment() {
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
+	if (clean) {
+		// Blender önizlemesiyle aynı iki ton: ışık / hafif koyu gölge, ince yumuşak geçiş
+		float l2 = smoothstep(0.02, 0.1, ndl) * smoothstep(0.1, 0.6, ATTENUATION);
+		if (LIGHT_IS_DIRECTIONAL) {
+			DIFFUSE_LIGHT += LIGHT_COLOR * mix(shadow_tint.rgb, vec3(1.0), l2) / PI;
+		} else {
+			DIFFUSE_LIGHT += LIGHT_COLOR * l2 * ATTENUATION * 0.5 / PI;
+		}
+	} else {
 	// sert 3 bant: tam ışık / orta / koyu gölge
 	float b1 = step(0.0, ndl);
 	float b2 = step(0.45, ndl);
@@ -189,5 +202,6 @@ void light() {
 		}
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR * lit * 0.5 / PI;
+	}
 	}
 }

@@ -126,7 +126,7 @@ static func _details(m: Dictionary) -> String:
 			clan = String(Game.profile.get("clan", ""))
 			var els: Array = Game.profile.get("elements", [])
 			el = ", ".join(els.map(func(e): return Lang.t(String(Elements.NAMES.get(String(e), "")))))
-			parts.append(Lang.t(Data.RANKS[int(Game.profile.get("rank", 0))]))
+			parts.append(Lang.t(Orgs.rank_title()))
 		"friend":
 			var f: Dictionary = _F().all()[m["id"]]
 			clan = String(f.get("clan", ""))

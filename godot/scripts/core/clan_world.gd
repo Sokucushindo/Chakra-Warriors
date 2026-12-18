@@ -389,7 +389,7 @@ func spawn_enemy(c: String, lv: int, at: Vector3, opts := {}) -> Enemy:
 	e.home = at
 	after_spawn_enemy(e, c, lv, int(opts.get("eye", 0)))
 	if lv >= 28 and randf() < 0.3 and not e.has_meta("contract"):   # güçlü kaçaklar zor durumda hayvan çağırır
-		e.set_meta("contract", ["kurbağa", "yılan", "köpek", "şahin"].filter(func(x): return LazyFx.g("Contracts").DEFS.has(x)).pick_random())
+		e.set_meta("contract", "taşkurbağa" if String(a.get("look", {}).get("village", "")) == "kusa" else (["maymun"] if c == "sarutobi" else (["semender"] if String(a.get("look", {}).get("village", "")) == "ame" else ["örümcek", "yılan"] if String(a.get("look", {}).get("village", "")) == "oto" else ["kurbağa", "yılan", "köpek", "şahin"])).filter(func(x): return LazyFx.g("Contracts").DEFS.has(x)).pick_random())
 	if opts.get("duel", false):
 		e.get_node("ClanTrait").duel = true
 	return e

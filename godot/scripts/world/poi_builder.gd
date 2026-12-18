@@ -28,11 +28,11 @@ static func build(parent: Node3D, p: Dictionary) -> void:
 		5, 9, 14: style = "iwa" if style in ["wood", "kumo"] else style
 	match p["t"]:
 		"hamlet":
-			_hamlet(b, node, p, rng, style)
+			await _hamlet(b, node, p, rng, style)
 		"inn":
 			_inn(b, node, p, rng, style)
 		"camp":
-			_camp(b, node, p, rng)
+			await _camp(b, node, p, rng)
 		"ruin":
 			_ruin(b, node, p, rng)
 		"shrine":
@@ -47,7 +47,19 @@ static func build(parent: Node3D, p: Dictionary) -> void:
 			_tower(b, node, p, rng)
 		"monument":
 			_monument(b, p, rng)
-	b.finish()
+	if is_instance_valid(b.root):
+		b.finish()
+
+
+## Oyun akarken uzun kurulumu karelere böl (yükleme ekranında beklemez). false: yer bu arada silindi
+static func _spread() -> bool:
+	return Builder.spread_ok() and not BuildSites.boost
+
+
+static func _brk(node: Node3D) -> bool:
+	if _spread():
+		await Engine.get_main_loop().process_frame
+	return is_instance_valid(node) and node.is_inside_tree()
 
 
 # ------------------------------------------------------------------ yardımcılar
@@ -149,6 +161,8 @@ static func _hamlet(b: Builder, node: Node3D, p: Dictionary, rng: RandomNumberGe
 		var a = atan2(sp.z, sp.x)
 		b.house(sp.x, sp.z, rng.randf_range(7, 11), rng.randf_range(6, 9), rng.randi_range(1, 2),
 			rad_to_deg(-a) + 90.0, style, rng)
+		if not await _brk(node):
+			return
 	# mezra süsleri: ambar, odun yığını, saman, çiçek, taş fenerler, bank
 	for i in spots.size():
 		var sp: Vector3 = spots[i]
@@ -178,7 +192,11 @@ static func _hamlet(b: Builder, node: Node3D, p: Dictionary, rng: RandomNumberGe
 	if not Roadside._road_clear(pc + Vector2(fx, 0), 16.0):
 		fx = -fx
 	if Roadside._road_clear(pc + Vector2(fx, 0), 16.0):
+		if not await _brk(node):
+			return
 		_hamlet_field(b, fx, rng)
+		if not await _brk(node):
+			return
 	# köylüler
 	var pts = _ring_pts(30, 6)
 	for i in rng.randi_range(3, 5):
@@ -238,7 +256,9 @@ static func _cart(b: Builder, x: float, n: float, yaw: float) -> void:
 # ------------------------------------------------------------------ haydut kampı: çit, çadırlar, ateş, sandıklar, düşmanlar
 static func _camp(b: Builder, node: Node3D, p: Dictionary, rng: RandomNumberGenerator) -> void:
 	# kazık çitli kamp: kapı + gözcü kuleleri, bez çadırlar, ateş, ganimet, silah sehpaları (Haritadaki Haydut Kampı ile aynı kurucu)
-	load("res://scripts/world/bandit_camp.gd").build_poi(b, p)
+	await load("res://scripts/world/bandit_camp.gd").build_poi(b, p, _spread())
+	if not is_instance_valid(node) or not node.is_inside_tree():
+		return
 	# uzaklığa göre güç: Konoha'dan uzak kamplar kaçak ninjalarla dolu
 	var kv = Game.village("konoha")
 	var far = Vector2(float(p["x"]), float(p["y"])).distance_to(Vector2(kv["x"], kv["y"]))

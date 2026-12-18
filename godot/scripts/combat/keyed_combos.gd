@@ -31,7 +31,7 @@ const TABLE := {
 	"yagura_sopa": [preload("res://scripts/combat/yagura_anim.gd"), 1.0],
 	"yelpaze": [preload("res://scripts/combat/tessen_anim.gd"), 1.0],
 	"temari_ogi": [preload("res://scripts/combat/temari_anim.gd"), 1.0],   # Temari'nin dev yelpazesi: ay mekaniği
-	"kongo_asa": [preload("res://scripts/combat/kongo_anim.gd"), 1.0],
+	"kongo_asa": [preload("res://scripts/combat/kongo_anim.gd"), 1.15],
 	"kama": [preload("res://scripts/combat/orak_anim.gd"), 1.0],
 	"pence": [preload("res://scripts/combat/pence_anim.gd"), 1.05],
 	"senbon": [preload("res://scripts/combat/senbon_anim.gd"), 1.0],
@@ -1077,14 +1077,14 @@ static func mods(id: String, i: int) -> Dictionary:
 				5: m.merge({"knock": 14.0, "lunge_mul": 0.0})
 			return m
 		"kongo_asa":
-			var m = {"lunge_mul": 0.5, "knock": 4.0}
+			var m = {"lunge_mul": 0.45, "knock": 3.0, "special": ""}
 			match i:
-				0: m.merge({"reach_add": 2.4, "knock": 9.0})
-				1: m.merge({"heavy": true, "knock": 4.0, "reach_add": 1.2})
-				2: m.merge({"lunge_mul": 0.0, "knock": 0.0, "reach_add": -9.0})   # yakın vuruş yok: Maymun Kral vurur
-				3: m.merge({"knock": 9.0, "reach_add": 2.0})
-				4: m.merge({"knock": 12.0, "lunge_mul": 0.4})
-				5: m.merge({"knock": 14.0, "reach_add": 3.5, "lunge_mul": 0.0})
+				0: m.merge({"reach_add": 0.5, "lunge_mul": 1.0}, true)
+				1: m.merge({"reach_add": 0.6, "knock": 5.0}, true)
+				2: m.merge({"launch": 2.5, "reach_add": 0.3}, true)
+				3: m.merge({"knock": 9.0, "stun": 0.25}, true)
+				4: m.merge({"knock": 0.0, "reach_add": 1.9, "lunge_mul": 0.0}, true)   # Enma'nın eli yakalar, savurmaz
+				5: m.merge({"heavy": true, "knock": 15.0, "launch": 3.0, "reach_add": 2.4, "lunge_mul": 0.0}, true)
 			return m
 		"yagura_sopa":
 			# ağır kılıç gibi: geniş savuruşlar, uzun menzil (2.4 m sopa)
@@ -1690,19 +1690,7 @@ static func on_strike(id: String, i: int, who: Node3D, dmg: float) -> void:
 					Dangle.gust(who.global_position + f * 6.0, f * 40.0, 12.0, 1.0)
 					_shake(who, 0.5)
 		"kongo_asa":
-			match i:
-				0: _staff_extend(who, 2.2, 0.35)
-				1:
-					var q = gp.call(2.6)
-					VFX.cracks(q, 1.8)
-					_staff_extend(who, 1.6, 0.4)
-				2: _enma_cameo(who, dmg * 1.6, false)
-				3: _staff_extend(who, 2.0, 0.5)
-				5:
-					_staff_extend(who, 3.4, 0.55)
-					who.get_tree().create_timer(0.5).timeout.connect(func():
-						if is_instance_valid(who):
-							_enma_cameo(who, dmg * 2.0, true))
+			LazyFx.g("KongoFX").strike(who, i, dmg, f)
 		"yagura_sopa":
 			# her adımda su: sopa uçlarından su püskürür (kendi su chakrası), darbede sıçrama, bitirişte girdap
 			var wn = _weapon_node(who)
@@ -2072,6 +2060,9 @@ static func _fly_tag(who: Node3D, from: Vector3, to: Vector3, dur: float, dmg: f
 
 ## Adım başlarken (oyuncu _start_step / düşman _swing_keyed): sıçrama, Samehada'nın sargısını açıp büyümesi vb.
 static func on_start(id: String, i: int, who: Node3D) -> void:
+	if id == "kongo_asa":
+		LazyFx.g("KongoFX").start(who, i)
+		return
 	if id == "amagasa":
 		AmagasaFX.start(who, i)
 		return
@@ -3457,81 +3448,6 @@ static func _summon_three(who: Node3D, dmg: float, form: String) -> void:
 			"cage":
 				o["delay"] = k * 0.1
 				_spin_throw(who, dmg * 0.5, "circle", o.merged({"turns": 2.5, "orbit": 1.8, "return": false, "dur": 1.6}))
-
-
-## Elmas asa uzar: silah düğümü sap ekseninde (z) büyür, sonra eski boyuna döner
-static func _staff_extend(who: Node3D, mult: float, dur: float) -> void:
-	var n = _weapon_node(who)
-	if n == null:
-		return
-	var s0: Vector3 = n.scale
-	var tw = n.create_tween()
-	tw.tween_property(n, "scale", Vector3(s0.x, s0.y, s0.z * mult), dur * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(dur * 0.3)
-	tw.tween_property(n, "scale", s0, dur * 0.4).set_trans(Tween.TRANS_SINE)
-	Sfx.play("whoosh", who.global_position, 0.8, 0.5)
-
-
-## Maymun Kral (Enma) asadan çıkar: asa elinden kaybolur, dumanla hedefin yanında (big: üstünde) belirir, yumruk(lar) atar,
-## dumanla kaybolur, asa ele döner. Oyuncu ve düşman aynı.
-static func _enma_cameo(who: Node3D, dmg: float, big: bool) -> void:
-	var n = _weapon_node(who)
-	var tg = _throw_target(who, 16.0)
-	var f: Vector3 = who.face_dir() if who.has_method("face_dir") else Vector3.FORWARD
-	f.y = 0
-	f = f.normalized()
-	var at: Vector3 = (tg.global_position - f * 1.6) if tg != null else who.global_position + f * 3.0
-	at.y = tg.global_position.y if tg != null else who.global_position.y   # ground_height burada gerçek zeminden alçak dönebiliyor
-	if n != null:
-		n.visible = false
-		FX.smoke_puff(n.global_position, 0.6, 8)
-	var parts = LazyFx.g("SummonModels").build("monkey_king", 2.6 if big else 2.1, 1.0)
-	var mk: Node3D = parts["root"]
-	who.get_tree().current_scene.add_child(mk)
-	var look_to = (tg.global_position if tg != null else at + f * 2.0)
-	mk.global_position = at + (Vector3.UP * 3.0 if big else Vector3.ZERO)
-	var d = look_to - at
-	d.y = 0
-	if d.length() > 0.01:
-		mk.look_at(mk.global_position + d.normalized(), Vector3.UP)   # model önü -Z: hedefe dönük
-	FX.smoke_puff(mk.global_position + Vector3.UP * 1.2, 0.7, 10)
-	Sfx.play("summon", mk.global_position, 1.0, 0.6)
-	var base = mk.global_position
-	var fwd = d.normalized() if d.length() > 0.01 else f
-	var tw = mk.create_tween()
-	var hits = [0.32] if not big else [0.4, 0.75]
-	if big:
-		# yukarıdan iniş + iki yumruk
-		tw.tween_property(mk, "global_position", at, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(mk, "global_position", at + fwd * 0.6, 0.12)
-		tw.tween_property(mk, "global_position", at, 0.2)
-		tw.tween_property(mk, "global_position", at + fwd * 0.7, 0.12)
-		tw.tween_interval(0.35)
-	else:
-		# geri çekilip öne yumruk atılışı
-		tw.tween_property(mk, "global_position", base - fwd * 0.3, 0.18)
-		tw.tween_property(mk, "global_position", base + fwd * 0.9, 0.12).set_trans(Tween.TRANS_BACK)
-		tw.tween_interval(0.4)
-	tw.tween_callback(func():
-		if is_instance_valid(mk):
-			FX.smoke_puff(mk.global_position + Vector3.UP * 1.2, 0.7, 10)
-			mk.queue_free()
-		if n != null and is_instance_valid(n):
-			n.visible = true
-			FX.smoke_puff(n.global_position, 0.6, 8))
-	for ht in hits:
-		who.get_tree().create_timer(ht).timeout.connect(func():
-			if not is_instance_valid(who) or not is_instance_valid(mk):
-				return
-			var p = mk.global_position + fwd * 1.2 + Vector3.UP * 1.0
-			Combat.hit_sphere(who, p, 1.8 if not big else 2.6, {"dmg": dmg * (0.6 if big else 1.0), "knock": 14.0 if not big else 6.0, "launch": 0.0 if not big else 3.0, "kind": "heavy", "hitstop": 0.08, "melee": false})
-			VFX.star(p, Color(1.0, 0.9, 0.6), 1.6, 0.14)
-			_shake(who, 0.5)
-			if big:
-				var q = mk.global_position + fwd * 1.0
-				q.y = at.y + 0.05
-				VFX.cracks(q, 2.6)
-				VFX.debris(q, Color(0.5, 0.45, 0.4), 10, 5.0, 0.3))
 
 
 ## Senbon atışları (Haku tarzı): adım başına farklı düzen; iğneler gerçek mermi (Projectile.tool), oyuncu ve düşman aynı

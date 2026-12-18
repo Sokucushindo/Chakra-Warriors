@@ -112,11 +112,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			preload("res://scripts/combat/omori.gd").toggle(p)
 	elif e.is_action_pressed("lock"):
 		toggle_lock()
+	elif e.is_action_pressed("summon"):   # sözleşme hayvanını çağır; zaten yanındaysa geri gönder
+		summon_key()
 	elif e.is_action_pressed("summon_cmd"):   # Kuchiyose komutu: Saldır -> Koru -> Bekle -> Takip
 		Summon.issue_next(p)
 	elif e.is_action_pressed("summon_special"):   # çağrılar imza tekniğini hemen kullanır
 		Summon.order_special(p)
-	elif e.is_action_pressed("dash") and lock_target and p.grounded and action == "" and not LazyFx.g("Gear").weapon_of(p).get("ranged", false):   # uzak silahta Shift = koşu (Discord: yay / atarla koşup ateş edilemiyordu)
+	elif e.is_action_pressed("dash") and lock_target and _toward(lock_target) and p.grounded and action == "" and not LazyFx.g("Gear").weapon_of(p).get("ranged", false):   # uzak silahta Shift = koşu (Discord: yay / atarla koşup ateş edilemiyordu)
 		chakra_dash()
 	for i in 9:
 		if e.is_action_pressed("slot%d" % (i + 1)):
@@ -1418,7 +1420,34 @@ func throw_tool() -> void:
 		Projectile.tool(p, start, dir, tool, tgt)
 
 
+## Çağrı tuşu (G): yuvaya takmadan Kuchiyose no Jutsu. Şart, chakra ve bekleme jutsunun kendisiyle aynı
+func summon_key() -> void:
+	var out: Array = get_tree().get_nodes_in_group("summons").filter(func(s): return is_instance_valid(s) and s.owner_f == p and not s.dead)
+	if not out.is_empty():
+		for s in out:
+			s.dismiss()
+		return
+	LazyFx.g("Contracts").ensure()
+	if LazyFx.g("Contracts").active() == "" or not "kuchiyose" in Game.profile.get("learned", []):
+		Hud.msg("Hiçbir hayvanla sözleşmen yok. Gizli bilgelerin yerlerini bul ya da köy sözleşme ustalarına danış.", Color(1, 0.7, 0.5))
+		return
+	begin_cast("kuchiyose")
+
+
 # ------------------------------------------------------------------ chakra dash (Storm)
+## Kilitliyken Shift yalnız hedefe doğru (ya da yön basmadan) atılır; yana / geri koşarken normal ninja koşusu: hangi yöne
+## koşarsan koş rakibin kılıcına sürüklüyordu (Discord 2026-12-18)
+func _toward(tgt: Node3D) -> bool:
+	if not is_instance_valid(tgt):
+		return false
+	var w: Vector3 = p.wish_dir()
+	if w.length() < 0.1:
+		return true
+	var v: Vector3 = tgt.global_position - p.global_position
+	v.y = 0.0
+	return w.normalized().dot(v.normalized()) > 0.7
+
+
 func chakra_dash() -> void:
 	if p.chakra < 8.0:
 		return
@@ -1436,6 +1465,9 @@ func _do_chakra_dash(dt: float) -> bool:
 	if dash_target == null or not is_instance_valid(dash_target) or dash_target.is_dead() or t > 1.2:
 		action = ""
 		return false
+	if t > 0.08 and not _toward(dash_target):   # atılırken yön değiştirdin: atılış bırakılır
+		action = ""
+		return false
 	face_to(dash_target)
 	var v = dash_target.global_position - p.global_position
 	var d = v.length() - dash_target.radius - p.radius
@@ -1451,12 +1483,7 @@ func _do_chakra_dash(dt: float) -> bool:
 
 
 # ------------------------------------------------------------------ jutsu
-## Elle mühür (G + tuşlar) indirimi: gerçek bedelin (chakra ya da taijutsuda stamina) %30'u düşer
-const MANUAL_SEAL_K := 0.7
-
-## manual: mühürler oyuncu tarafından elle örüldü (PlayerModes._finish_seals) — aynı şart / bekleme / ustalık
-## denetiminden geçer, yalnız bedel indirimli ve mühür süresi kısa (dizi zaten örüldü)
-func begin_cast(jid: String, manual := false) -> void:
+func begin_cast(jid: String) -> void:
 	if LazyFx.g("SpecialSlots").cast(p, jid):   # göz / kuyruklu canavar tekniği (slotta)
 		return
 	if jid != "henge":
@@ -1610,8 +1637,6 @@ func begin_cast(jid: String, manual := false) -> void:
 	var tai = LazyFx.g("Stats").is_taijutsu(j)   # taijutsu chakra değil stamina harcar
 	if tai and not Game.has_meta("sandbox"):
 		cost = LazyFx.g("Stats").tai_stamina_cost(j)   # stamina bedeli seviyeyle şişmez (büyüyen şey stamina barı: dayanıklılık/taijutsu ustalığı)
-	if manual:
-		cost *= MANUAL_SEAL_K   # elle mühür indirimi gerçek bedele (kaynağına) uygulanır
 	if tai and p.stamina < cost:
 		Hud.msg("Nefesin tükendi! Biraz soluklan (stamina)", Color(1, 0.75, 0.35))
 		return
@@ -1655,12 +1680,10 @@ func begin_cast(jid: String, manual := false) -> void:
 		var f = p.cam_forward()
 		p.facing = atan2(-f.x, -f.z)
 	# mühürler + jutsuya özel hazırlık/salınım koreografisi (CastAnim)
-	cast_anim = CastAnim.play(p, jid, 0.3 if from_combo or manual else -1.0)
+	cast_anim = CastAnim.play(p, jid, 0.3 if from_combo else -1.0)
 	cast_time = cast_anim.release_t * LazyFx.g("Limbs").seal_mul(p, seals.size())   # tek kolla mühür yavaş (NPC ile aynı)
 	Jutsu.jutsu_prep.emit(p, jid, cast_time)
-	if manual:
-		Hud.msg(("Kusursuz mühürler! %s (-%%30 stamina)" if tai else "Kusursuz mühürler! %s (-%%30 chakra)") % j["name"], Color(1, 0.85, 0.5))
-	elif seals.size() > 0:
+	if seals.size() > 0:
 		Hud.show_seals(seals)
 
 

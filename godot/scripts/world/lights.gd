@@ -20,7 +20,7 @@ func _ready() -> void:
 		l.shadow_enabled = false
 		# toon.gdshader'daki taban gölge payı nokta ışıklarda küme hücrelerini kare kare boyar;
 		# fenerler yalnızca katman 1'i (arazi, çimen, karakterler) aydınlatır, yapılar katman 2'de.
-		l.light_cull_mask = 1
+		l.light_cull_mask = 1 | 4
 		# uzaklıkla yumuşak sönme (Godot performans rehberi: ışıklarda Distance Fade); kapalıyken çizime hiç girmez
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = 70.0

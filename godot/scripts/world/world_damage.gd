@@ -12,7 +12,8 @@ const REGEN := 300.0           # saniye: yıkılan/yanan şeyler geri gelir
 const REGEN_DIST := 90.0       # oyuncu bu mesafeden uzaktayken
 const MAX_BLAZE := 10          # aynı anda görünen yangın
 const MAX_CHAR := 160          # kömürleşmiş gövde vekili
-const MAX_DOWN := 12           # yıkık ev
+const VB = preload("res://scripts/world/village_blast.gd")   # örnekli ev olmayan binalar + uzak kabuk / süs temizliği
+const RENEW_OUT := 350.0       # köydeki yıkık bina, oyuncu köyden ve binadan bu kadar uzaklaşmadan onarılmaz
 const MAX_BEND := 40           # rüzgârla eğilen ağaç
 const HCELL := 32.0            # ev ızgarası
 const TCELL := 16.0            # ağaç ızgarası (parça içi)
@@ -38,7 +39,8 @@ var _stump_mesh: ArrayMesh
 var _rubble_meshes := {}
 var _mats := {}
 var _chunk_mms := {}   # parça -> dizinlenmiş MultiMesh'ler (parça yeniden kurulunca CPU kopyaları bırakılır)
-var _down := 0
+var _fall_q: Array = []   # sırada çökecek evler [kayıt, darbe yeri]: dev patlama merkezden dışa, kare başına bir ev (takılmasın)
+var _fx_t: Array = []     # son çöküşlerin anları: aynı saniyede çok ev yıkılırsa toz / kıymık seyrekleşir
 var _fall := 0
 var _char := 0
 
@@ -452,6 +454,9 @@ func _drain() -> void:
 		if not hgrid.has(k):
 			hgrid[k] = []
 		hgrid[k].append(rec)
+		for sh in rec["shapes"]:
+			if is_instance_valid(sh):
+				sh.set_meta("wd_reg", true)
 
 
 func _houses_near(pos: Vector3, reach: float) -> Array:
@@ -532,13 +537,16 @@ func _hit_houses(pos: Vector3, radius: float, fire: bool, force: float, dmg: flo
 	_drain()
 	if hgrid.is_empty():
 		return
+	# 2026-12-18 kullanıcı: sınır yok, her bina yıkılır; 2026-12-19: kaçak olma şartı da yok, herkes her köyü yıkabilir
+	if not fire and force >= 46.0:
+		VB.hit(pos, radius * 1.15 + clampf(force / 30.0, 0.0, 3.5), self)
 	for rec in _houses_near(pos, radius + 14.0):
 		# güçlü darbenin şok dalgası da yıkar (Rasengan hedefi duvara gömer)
 		if _house_dist(rec, pos) > radius * 1.3 + 1.6 + (clampf(force / 30.0, 0.0, 3.5) if not fire else 0.0):
 			continue
 		_resolve(rec)
 		var st: String = rec.get("state", "")
-		if st == "down":
+		if st == "down" or rec.get("q", false):
 			continue
 		if fire and dmg >= 5.0:
 			# ısı birikir (aynı alevin her karesi değil, ayrı isabetler sayılır)
@@ -547,10 +555,12 @@ func _hit_houses(pos: Vector3, radius: float, fire: bool, force: float, dmg: flo
 				rec["heat"] = float(rec.get("heat", 0.0)) + dmg
 			if st == "":
 				_ignite_house(rec)
-		elif force >= 46.0 and (not _protected(rec) or force >= 400.0):   # Bijūdama boyu patlama içinde iş yapılan binayı da yıkar (zamanla yeniden kurulur)
-			_collapse(rec, pos, false)
+		elif force >= 46.0:
+			rec["q"] = true
+			_fall_q.append([rec, pos])
 			_blame(rec)
-		elif force >= 20.0:
+		elif force >= 20.0 and _now - float(rec.get("shk", -9.0)) > 0.4 and _shake_ok():
+			rec["shk"] = _now
 			# sarsıntı: toz ve kiremit dökülür
 			var top = rec["pos"] + Vector3.UP * HouseKit.templates[rec["ti"]]["h"] * float(rec["scale"])
 			VFX.debris(top, rec["roof"].darkened(0.2), 6, 6.0, 0.3)
@@ -591,23 +601,6 @@ func _blame(rec: Dictionary) -> void:
 		be["bounty"] = int(be.get("bounty", 0)) + 5000
 		return
 var _blamed := {}
-
-
-## Dükkân, ev, görev yeri gibi girilebilen/etkileşimli binalar yıkılmaz (yalnız yanar ve kararır)
-func _protected(rec: Dictionary) -> bool:
-	if rec.has("prot"):
-		return rec["prot"]
-	var t: Dictionary = HouseKit.templates[rec["ti"]]
-	var r = maxf(t["w"], t["d"]) * 0.6 * float(rec["scale"]) + 3.0
-	var p: Vector3 = rec["pos"]
-	var prot := false
-	for it in Interact.items:
-		var ip: Vector3 = it["pos"]
-		if absf(ip.x - p.x) < r and absf(ip.z - p.z) < r:
-			prot = true
-			break
-	rec["prot"] = prot
-	return prot
 
 
 func _part_col(rec: Dictionary, part: String) -> Color:
@@ -658,7 +651,7 @@ func _ignite_house(rec: Dictionary) -> void:
 
 func _house_burnt(rec: Dictionary) -> void:
 	rec.erase("blaze")
-	if float(rec.get("heat", 0.0)) >= 24.0 and not _protected(rec) and _down < MAX_DOWN:
+	if float(rec.get("heat", 0.0)) >= 24.0:
 		_collapse(rec, rec["pos"] + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), true)
 	else:
 		rec["state"] = "scorch"
@@ -668,9 +661,8 @@ func _house_burnt(rec: Dictionary) -> void:
 
 ## Yıkım: sarsıntı -> duvarlar çöker, çatı yamulup iner -> toz bulutu -> moloz yığını (çarpışmalı)
 func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
-	if _down >= MAX_DOWN:
-		return
-	_down += 1
+	_resolve(rec)
+	var full: bool = fx_ok()
 	if not rec in active:
 		active.append(rec)
 	var blz = rec.get("blaze")
@@ -682,6 +674,12 @@ func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
 	var w: float = t["w"]; var d: float = t["d"]
 	var charf = 0.85 if burnt else float(rec.get("charf", 0.0))
 	_house_hidden(rec, true)
+	var vroot = VB.root_of(rec["body"])
+	if vroot != null:   # uzak kabuktaki hâli ve üstündeki süsler de gitsin (eskiden 120 m öteden ev sağlam duruyordu)
+		var mine := {}
+		for e in rec["mm"]:
+			mine[e[0]] = true
+		rec["undo"] = VB.strip(vroot, [_foot(rec)], mine)
 	var root = Node3D.new()
 	get_tree().current_scene.add_child(root)
 	root.global_transform = Transform3D(rec["basis"], rec["pos"])
@@ -690,6 +688,10 @@ func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
 	for part in ["walls", "roof", "detail"]:
 		var mi = MeshInstance3D.new()
 		mi.mesh = t[part]
+		for e in rec["mm"]:   # başka köylerin evi kendi görüntüsüyle çöksün (şablon Konoha evidir)
+			if e[2] == part and is_instance_valid(e[0]) and e[0].mesh != null:
+				mi.mesh = e[0].mesh
+				break
 		mi.layers = 2
 		var c = _part_col(rec, part).lerp(CHARCOAL, charf)
 		mi.material_override = _tint_mat(c)
@@ -706,9 +708,10 @@ func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
 	for k in 4:
 		tw.tween_property(root, "position", root.position + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25)), 0.06)
 	tw.tween_property(root, "position", root.position, 0.06)
-	VFX.debris(wp + Vector3.UP * h * sc * 0.6, rec["wall"].lerp(CHARCOAL, charf), 14, 9.0, 0.5)
-	VFX.debris(wp + Vector3.UP * h * sc, rec["roof"].lerp(CHARCOAL, charf), 10, 8.0, 0.4)
-	Sfx.play("boom", wp, 0.9, 0.7)
+	if full:
+		VFX.debris(wp + Vector3.UP * h * sc * 0.6, rec["wall"].lerp(CHARCOAL, charf), 14, 9.0, 0.5)
+		VFX.debris(wp + Vector3.UP * h * sc, rec["roof"].lerp(CHARCOAL, charf), 10, 8.0, 0.4)
+		Sfx.play("boom", wp, 0.9, 0.7)
 	# 2) çöküş
 	var fall = 1.15
 	tw.tween_callback(func():
@@ -721,7 +724,7 @@ func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
 		var t3 = r.create_tween().set_parallel(true)
 		t3.tween_property(r, "position", Vector3(0, -h * 0.86, 0) + rec["basis"].inverse() * away * 1.2 / sc, fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		t3.tween_property(r, "rotation", lax * deg_to_rad(randf_range(14.0, 22.0)) + Vector3(0, deg_to_rad(randf_range(-8, 8)), 0), fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		for k in 3:
+		for k in (3 if full else 1):
 			var a = TAU * k / 3.0
 			FX.dust(wp + Vector3(cos(a), 0, sin(a)) * foot * 0.5, 2.0 * sqrt(sc))
 	)
@@ -729,32 +732,35 @@ func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
 	# 3) toz bulutu + moloz
 	tw.tween_callback(func():
 		var gp = Vector3(wp.x, rec["pos"].y + 0.3, wp.z)
-		VFX.shockwave(gp, Color(0.8, 0.72, 0.6), foot * 1.6, 0.55)
-		FX.burst(gp + Vector3.UP * 1.5, {"cel": true, "amount": 26, "life": 2.6, "size": foot * 0.42, "radius": foot * 0.45,
-			"vmin": 2.0, "vmax": 7.0, "dir": Vector3.UP, "spread": 75.0, "damp": 2.2, "gravity": Vector3(0, 0.6, 0), "spin": 40.0,
-			"outline_col": Color(0.3, 0.25, 0.2), "rough": 0.38,
-			"colors": [Color(0.86, 0.79, 0.67, 1), Color(0.76, 0.69, 0.6, 0.9), Color(0.7, 0.65, 0.58, 0.0)] if not burnt else
-				[Color(0.45, 0.4, 0.37, 1), Color(0.3, 0.28, 0.27, 0.9), Color(0.22, 0.21, 0.21, 0.0)],
-			"scale_curve": [[0.0, 0.4], [0.25, 1.0], [1.0, 1.3]]})
-		VFX.debris(gp + Vector3.UP, Color(0.42, 0.3, 0.2), 16, 11.0, 0.55)
-		Sfx.play("earth", gp, 1.0, 0.6)
+		if full:
+			VFX.shockwave(gp, Color(0.8, 0.72, 0.6), foot * 1.6, 0.55)
+			FX.burst(gp + Vector3.UP * 1.5, {"cel": true, "amount": 26, "life": 2.6, "size": foot * 0.42, "radius": foot * 0.45,
+				"vmin": 2.0, "vmax": 7.0, "dir": Vector3.UP, "spread": 75.0, "damp": 2.2, "gravity": Vector3(0, 0.6, 0), "spin": 40.0,
+				"outline_col": Color(0.3, 0.25, 0.2), "rough": 0.38,
+				"colors": [Color(0.86, 0.79, 0.67, 1), Color(0.76, 0.69, 0.6, 0.9), Color(0.7, 0.65, 0.58, 0.0)] if not burnt else
+					[Color(0.45, 0.4, 0.37, 1), Color(0.3, 0.28, 0.27, 0.9), Color(0.22, 0.21, 0.21, 0.0)],
+				"scale_curve": [[0.0, 0.4], [0.25, 1.0], [1.0, 1.3]]})
+			VFX.debris(gp + Vector3.UP, Color(0.42, 0.3, 0.2), 16, 11.0, 0.55)
+			Sfx.play("earth", gp, 1.0, 0.6)
 		if Game.world and Game.world.env and Game.player and gp.distance_to(Game.player.global_position) < 70.0:
 			Game.world.env.add_shake(0.55)
 		if is_instance_valid(root):
 			var rub = MeshInstance3D.new()
-			rub.mesh = _rubble(rec["ti"], rec["wall"].lerp(CHARCOAL, charf), rec["roof"].lerp(Color(0.1, 0.09, 0.09), charf))
+			var rw: Color = rec["wall"].lerp(CHARCOAL, charf)
+			var rr: Color = rec["roof"].lerp(Color(0.1, 0.09, 0.09), charf)
+			rub.mesh = _rubble_wd(snappedf(w, 2.0), snappedf(d, 2.0), _snap_col(rw), _snap_col(rr))   # yuvarlanmış: binlerce moloz az sayıda mesh paylaşır
 			rub.layers = 2
 			root.add_child(rub)
 			rub.scale = Vector3(1, 0.2, 1)
 			rub.create_tween().tween_property(rub, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			parts["walls"].visible = false
-			parts["detail"].visible = false
+			parts["walls"].queue_free()
+			parts["detail"].queue_free()
 			# çatı bütün halde yere oturmasın: toz bulutunun altında ezilip molozun içine gömülür
 			var r2: MeshInstance3D = parts["roof"]
 			var t4 = r2.create_tween().set_parallel(true)
 			t4.tween_property(r2, "scale", Vector3(1.15, 0.2, 1.15), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			t4.tween_property(r2, "position:y", r2.position.y - 0.6, 0.45)
-			t4.chain().tween_callback(func(): r2.visible = false)
+			t4.chain().tween_callback(r2.queue_free)
 	)
 	# moloz çarpışması (üstüne çıkılabilir) — yalnız moloz görüntüsü kurulabiliyorsa (yoksa görünmez moloz duvarı)
 	if not is_instance_valid(root):
@@ -776,6 +782,77 @@ func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
 		_smolder(rec["pos"] + Vector3.UP * 1.5, foot * 0.25, 22.0)
 
 
+## Saniyede ilk 6 çöküş tam tozuyla, kalanı sade (bütün mahalle aynı anda inince kasmasın)
+func fx_ok() -> bool:
+	while not _fx_t.is_empty() and _now - float(_fx_t[0]) > 1.0:
+		_fx_t.pop_front()
+	if _fx_t.size() >= 6:
+		return false
+	_fx_t.append(_now)
+	return true
+
+
+var _shk_n := 0
+var _shk_t := 0.0
+func _shake_ok() -> bool:
+	if _now - _shk_t > 0.5:
+		_shk_t = _now
+		_shk_n = 0
+	_shk_n += 1
+	return _shk_n <= 6
+
+
+## Yıkık bina ne zaman onarılır: süre dolmuş + köydeyse oyuncu köyden çıkmış ve uzakta (gözünün önünde köy yeniden dikilmesin)
+func may_renew(p: Vector3, t: float) -> bool:
+	if _now - t < REGEN or Game.player == null:
+		return false
+	var pp: Vector3 = Game.player.global_position
+	var vid := VillageFall.vid_at(p, 1.1)
+	if vid == "":
+		return p.distance_to(pp) > REGEN_DIST
+	return p.distance_to(pp) > RENEW_OUT and VillageFall.vid_at(pp, 1.1) != vid
+
+
+func _snap_col(c: Color) -> Color:
+	return Color(snappedf(c.r, 0.1), snappedf(c.g, 0.1), snappedf(c.b, 0.1))
+
+
+## Evin gerçek taban izi (kendi görüntüsünün kutusundan; MeshCut biçimi)
+func _foot(rec: Dictionary) -> Array:
+	var t: Dictionary = HouseKit.templates[rec["ti"]]
+	var lo := Vector3(-t["w"] * 0.5, 0, -t["d"] * 0.5)
+	var hi := Vector3(t["w"] * 0.5, t["roof_top"], t["d"] * 0.5)
+	for e in rec["mm"]:
+		if is_instance_valid(e[0]) and e[0].mesh != null:
+			var ab: AABB = e[0].mesh.get_aabb()
+			lo = lo.min(ab.position)
+			hi = hi.max(ab.end)
+	var b: Basis = rec["basis"]
+	var c: Vector3 = rec["pos"] + b * Vector3((lo.x + hi.x) * 0.5, 0, (lo.z + hi.z) * 0.5)
+	var s := float(rec["scale"])
+	var yaw := b.get_euler().y
+	var hx := (hi.x - lo.x) * 0.5 * s
+	var hz := (hi.z - lo.z) * 0.5 * s
+	return [c.x, c.z, cos(yaw), sin(yaw), hx, hz, false, sqrt(hx * hx + hz * hz), hi.y * s, float(rec["pos"].y) - 0.4, 0.2]
+
+
+## Çökme sırası: darbeye en yakın ev önce; kare başına bir ev
+func _tick_falls() -> void:
+	if _fall_q.is_empty():
+		return
+	var bi := 0
+	var bd := 1e18
+	for i in _fall_q.size():
+		var d: float = (_fall_q[i][0]["pos"] as Vector3).distance_squared_to(_fall_q[i][1])
+		if d < bd:
+			bd = d
+			bi = i
+	var e: Array = _fall_q.pop_at(bi)
+	e[0].erase("q")
+	if is_instance_valid(e[0]["body"]) and String(e[0].get("state", "")) != "down":
+		_collapse(e[0], e[1], false)
+
+
 func _restore_house(rec: Dictionary) -> void:
 	for k in ["proxy", "rubble_cs", "blaze"]:
 		var n = rec.get(k)
@@ -786,12 +863,23 @@ func _restore_house(rec: Dictionary) -> void:
 				n.queue_free()
 		rec.erase(k)
 	if rec.get("state", "") == "down":
-		_down -= 1
 		_house_hidden(rec, false)
+		if rec.has("undo"):
+			VB.unstrip(rec["undo"])
+			rec.erase("undo")
 	_house_char(rec, 0.0)
 	rec["state"] = ""
 	rec["heat"] = 0.0
 	active.erase(rec)
+
+
+## Bir köydeki bütün darbe yıkıntılarını hemen onar (köy saldırısı yıkıntısı / köyün yok oluşu kendi bölgesini kurarken)
+func restore_root(root: Node) -> void:
+	for rec in active.duplicate():
+		if is_instance_valid(rec["body"]) and root.is_ancestor_of(rec["body"]):
+			_restore_house(rec)
+	_fall_q = _fall_q.filter(func(e): return not (is_instance_valid(e[0]["body"]) and root.is_ancestor_of(e[0]["body"])))
+	VB.renew(self, root)
 
 
 # ------------------------------------------------------------------ yangın
@@ -932,6 +1020,8 @@ func _process(dt: float) -> void:
 		elif not _raining() and int(st["gen"]) < 3 and st.has("blaze") and f > 0.3 and not st.has("spread"):
 			st["spread"] = true
 			_spread(st)
+	_tick_falls()
+	VB.tick(self)
 	_drain_houses()
 	_prune()
 	for b in blazes.duplicate():
@@ -962,10 +1052,9 @@ func _process(dt: float) -> void:
 					var n = rec.get(k)
 					if n != null and is_instance_valid(n):
 						n.queue_free()
-				if rec.get("state", "") == "down":
-					_down -= 1
-			elif rec.get("state", "") in ["down", "scorch"] and _now - float(rec["t"]) > REGEN and rec["pos"].distance_to(pp) > REGEN_DIST:
+			elif rec.get("state", "") in ["down", "scorch"] and may_renew(rec["pos"], float(rec["t"])):
 				_restore_house(rec)
+		VB.renew(self)
 
 
 func _drain_houses() -> void:
@@ -1169,12 +1258,6 @@ func _stump() -> ArrayMesh:
 	return _stump_mesh
 
 
-## Moloz yığını (şablon başına): kırık duvar parçaları, kiremit levhaları, kırık kirişler, taşlar
-func _rubble(ti: int, wall: Color, roof: Color) -> ArrayMesh:
-	var t: Dictionary = HouseKit.templates[ti]
-	return _rubble_wd(t["w"], t["d"], wall, roof)
-
-
 ## Taban ölçüsüne göre moloz yığını (VillageRuin de kullanır: önbellekli köyde şablon numarası yok)
 func _rubble_wd(w: float, d: float, wall: Color, roof: Color) -> ArrayMesh:
 	var key = "%.1f_%.1f_%s_%s" % [w, d, wall.to_html(), roof.to_html()]
@@ -1200,7 +1283,7 @@ func _rubble_wd(w: float, d: float, wall: Color, roof: Color) -> ArrayMesh:
 		var L = rng.randf_range(2.5, 4.5)
 		b.add("box", Vector3(u2.x, L * 0.3, u2.y), Vector3(0.28, L, 0.28), wood, Vector3(rng.randf_range(-55, 55), rng.randf() * 360.0, rng.randf_range(-20, 20)), 4)
 	# taban: düşük toprak/moloz tümseği
-	b.add_grad("sphere", Vector3(0, 0.0, 0), Vector3(w * 1.05, 1.6, d * 1.05), wall.darkened(0.15), Color(0.5, 0.44, 0.36), Vector3.ZERO, 8)
+	b.add_grad("sphere", Vector3(0, -0.1, 0), Vector3(w * 0.95, 0.9, d * 0.95), wall.darkened(0.15), Color(0.5, 0.44, 0.36), Vector3.ZERO, 8)
 	var m = b.build(LazyFx.g("Props").toon())
 	_rubble_meshes[key] = m
 	return m

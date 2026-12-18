@@ -504,6 +504,13 @@ func rogue_rank() -> int:
 	return r
 
 
+## Oyuncunun görünen rütbesi: kaçakta köy rütbesi yok (Discord 2026-12-18: karakter penceresinde jōnin yazıyordu)
+func rank_title() -> String:
+	if is_rogue():
+		return rogue_rank_name()
+	return String(Data.RANKS[clampi(int(Game.profile.get("rank", 0)), 0, Data.RANKS.size() - 1)])
+
+
 func rogue_rank_name() -> String:
 	return String(ROGUE_RANKS[rogue_rank()][1])
 
@@ -523,11 +530,19 @@ func _ensure_hideout() -> void:
 			Interact.items = Interact.items.filter(func(it): return it.get("kind", "") != "rogue_broker")
 		return
 	if is_instance_valid(_hideout_node) or Game.world == null:
+		# kapı listeden düşmüşse geri koy: yakında karelere yayılarak kurulan bir yer / bölge o sırada eklenen bu kapıyı kendi
+		# etkileşimi sanıyor, uzaklaşınca siliyordu; mağara duruyor ama girilemiyordu (Discord 2026-12-18)
+		if is_instance_valid(_hideout_node) and _hideout_node.is_inside_tree() and _hideout_node.has_meta("lair_door"):
+			var hd: Dictionary = _hideout_node.get_meta("lair_door")
+			if not Interact.items.any(func(it): return is_same(it, hd)):
+				Interact.add(hd)
 		return
 	var at = hideout_pos()
 	# kaçak sığınağı MAĞARA (eskiden içinden geçilen çadırlı kamptı): kaya tepenin ağzı; simsar ve kara pazar içeride
 	# (Interiors "rogue_hideout"); dışarıda ateş başında takılan kaçaklar ve antrenman kuklaları
-	_hideout_node = Missions._lair_mouth(at + Vector3(0, 0, -10), false, "rogue_hideout", "[F] Sığınağa gir (simsar, kara pazar, dinlen)")
+	var my: Vector3 = at + Vector3(0, 0, -10)
+	my.y = Game.ground_height(my.x, my.z)   # ağız kendi yerinin yüksekliğinde (yamaçta kapı metrelerce havada / toprakta kalıyordu)
+	_hideout_node = Missions._lair_mouth(my, false, "rogue_hideout", "[F] Sığınağa gir (simsar, kara pazar, dinlen)")
 	Interact.items = Interact.items.filter(func(it): return not String(it.get("kind", "")) in ROGUE_KINDS)
 	# ağız köye bakar (Missions._lair_mouth döndürür): ateş/kuklalar ağzın önüne, kayanın içine değil
 	var fz: Vector3 = _hideout_node.global_transform.basis.z.normalized()
@@ -697,6 +712,8 @@ func broker_dialog() -> void:
 		opts.append({"label": "Kızıl bulutların yerini yeniden tarif et", "tip": "Akatsuki çağrın hâlâ geçerli: mağara haritada yeniden işaretlenir.", "cb": func():
 			WorldAkatsuki._mark()
 			Hud.msg("Akatsuki mağarası haritada işaretlendi.", Color(0.9, 0.4, 0.4))})
+	elif not WorldAkatsuki.player_in() and WorldAkatsuki.why_not() != "":
+		opts.append({"label": LazyFx.g("Lang").t("(Akatsuki daveti: %s)") % WorldAkatsuki.why_not(), "cb": func(): pass})
 	opts.append({"label": "Ateşin başında dinlen (can/chakra, kayıt)", "cb": func():
 		if Game.player:
 			Game.player.hp = Game.player.max_hp
@@ -884,6 +901,19 @@ func _feud_watch(dt: float) -> void:
 			blood_alarm(vid)
 
 
+## Kage'si oyuncunun kuklası olan köy kaçak oyuncuyu avlamaz; o köyde kan döktüyse alarm yine işler
+## (Discord 2026-12-18: "kuklam Kage oldu, kapılar açık yazdı, girince yine saldırdılar, alarm çaldı")
+func welcome(vid: String) -> bool:
+	return vid != "" and LazyFx.g("PlayerOrg").is_puppet(vid) and not blood_on(vid)
+
+
+func village_pardon(vid: String) -> void:
+	if String(_blood.get("vid", "")) == vid:
+		_blood = {}
+	if String(_raid.get("vid", "")) == vid:
+		_end_raid()
+
+
 func _village_ban(dt: float) -> void:
 	_feud_watch(dt)
 	if not _raid.is_empty() and LazyFx.g("VillageFall").down(String(_raid.get("vid", ""))):
@@ -900,6 +930,8 @@ func _village_ban(dt: float) -> void:
 		var v = Game.village(vid)
 		if v.is_empty() or LazyFx.g("VillageFall").down(vid):
 			continue   # yok olmuş köy: muhafızı, alarmı, baskını yok (2026-11-28: "köy yok olsa da sürekli guard spawnlıyor")
+		if welcome(vid):
+			continue   # Kage'si kuklan: kaçak da olsan kapılar açık (kan dökersen yine alarm)
 		if m.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * 1.08:   # kapı ve nöbetçileri de köyün içi (eskiden 0.95: kapı nöbetçisi görmüyordu)
 			inside = vid
 			break
@@ -1081,7 +1113,7 @@ func rogue_confront(v: Node) -> bool:
 	var inside = ""
 	for vid in ROGUE_BANNED:
 		var vv = Game.village(vid)
-		if not vv.is_empty() and not LazyFx.g("VillageFall").down(vid) and m.distance_to(Vector2(vv["x"], vv["y"])) < float(vv["r"]) * 1.08:
+		if not vv.is_empty() and not welcome(vid) and not LazyFx.g("VillageFall").down(vid) and m.distance_to(Vector2(vv["x"], vv["y"])) < float(vv["r"]) * 1.08:
 			inside = vid
 			break
 	Combat.popup_text(v.global_position + Vector3.UP * 2.3, "Sen... kaçak ninja! Alarm!" if is_rogue() else "Katil! Durdurun onu!", Color(1, 0.35, 0.3))
@@ -1105,6 +1137,8 @@ func _hunter(v: Node) -> bool:
 		return true    # köyünde kan döküldü: af / kefaret istisnası yok, o köyün her ninjası saldırır
 	if not is_rogue():
 		return false   # kan alarmı yalnız o köyün ninjalarını ilgilendirir
+	if welcome(vid):
+		return false   # kukla Kage'nin ninjaları
 	return not (_pardon_active() and vid == String(flags().get("rogue_from", "")))
 
 
@@ -1401,6 +1435,8 @@ func _hunter_tick(dt: float) -> void:
 			return
 	if Game.player.global_position.distance_to(hideout_pos()) < 160.0:
 		return
+	if welcome(String(flags().get("rogue_from", "konoha"))):
+		return   # köyün Kage'si kuklan: peşine av takımı salmaz
 	# köy içinde değilken av-ninjaları gelir
 	var m = Game.to_map(Game.player.global_position)
 	for v in Game.world_info.get("villages", []):

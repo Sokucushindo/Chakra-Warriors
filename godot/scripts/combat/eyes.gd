@@ -408,6 +408,9 @@ func handle_input(e: InputEvent) -> bool:
 
 
 func toggle() -> void:
+	if susanoo and not active:   # gözsüz Susanoo: V kapatır
+		_end_susanoo()
+		return
 	if not has_eyes():
 		Hud.msg("Bir göz tekniğin yok. (Gözler: Tab > Gözler)", Color(0.8, 0.8, 0.8))
 		return
@@ -879,13 +882,15 @@ func _start_susanoo() -> void:
 			Hud.msg("Kuyruklu canavarın tepesindeyken Susanoo'yu ona giydirmek için Isō: Susanoo gerekir; yoksa önce in (F).", Color(1, 0.6, 0.45))
 			return
 		iso_ride = true
-	if blind() >= 1.0 and not _ems():
+	var free_sus: bool = Susanoo.bound(Game.profile)
+	if blind() >= 1.0 and not _ems() and not free_sus:
 		Hud.msg("Gözlerin kör: Susanoo'yu çağıramıyorsun.", Color(1, 0.45, 0.45))
 		return
-	if not active:
-		toggle()
-	if not ms_on:
-		open_ms()   # Susanoo Mangekyō gözüyle çağrılır
+	if has_ms() and (blind() < 1.0 or _ems()):
+		if not active:
+			toggle()
+		if not ms_on:
+			open_ms()   # Susanoo Mangekyō gözüyle çağrılır
 	susanoo = true
 	var sn = Susanoo.new()
 	sn.name = "Susanoo"
@@ -1102,6 +1107,12 @@ func _process(dt: float) -> void:
 				marker_t = 0.5
 				for f in _enemies_in(90.0):
 					_mark(f, Color(0.75, 0.85, 1.0, 0.9))
+	elif susanoo and is_instance_valid(susanoo_node):   # gözsüz Susanoo aynı chakrayı yer
+		p.chakra -= p.max_chakra * (0.012 + 0.004 * susanoo_node.tier) * maxf(0.65, 1.0 + LazyFx.g("Stats").skill(Game.profile, "eye_cost")) * dt
+		if p.chakra <= 0.0:
+			p.chakra = 0.0
+			Hud.msg("Chakran bitti, Susanoo dağıldı.", Color(0.8, 0.8, 1))
+			_end_susanoo()
 	# kanon (Kakashi): Uchiha kanı olmayan bedende nakil Sharingan kapanmaz — kapalıyken de chakrayı yavaşça emer
 	if not active and String(Game.profile.get("clan", "")) != "uchiha":
 		var open_n = 0
@@ -1519,6 +1530,8 @@ func _blind_tick(dt: float) -> void:
 		# 2026-12-07 körlük hızı dörtte bire indi: eski hızla biriken körlük de aynı oranda çevrilir
 		pr["ms_blind_v2"] = true
 		pr["ms_blind"] = float(pr.get("ms_blind", 0.0)) * 0.25
+	if _ems() and not Susanoo.bound(pr) and pr.has("flags"):
+		pr["flags"]["ems_susanoo"] = true
 	# Ebedi Mangekyō: körlük iyileşir
 	if _ems() and blind() > 0.0:
 		pr["ms_blind"] = 0.0

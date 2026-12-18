@@ -46,7 +46,15 @@ static func config(pr: Dictionary) -> Dictionary:
 
 
 ## Göz türlerine ve ustalığa göre ulaşılabilen en yüksek kademe
+## Kanon (Madara, Hashirama savaşında göz yuvaları boşken ve Edo Tensei'de): Ebedi Mangekyō'ya erişen biri Susanoo'yu artık
+## gözleri olmadan da kurar. Sıradan Mangekyō'da olmaz (Discord 2026-12-18)
+static func bound(pr: Dictionary) -> bool:
+	return bool((pr.get("flags", {}) as Dictionary).get("ems_susanoo", false))
+
+
 static func max_tier(pr: Dictionary) -> int:
+	if bound(pr):
+		return 5 if float(config(pr).get("mastery", 0.0)) >= MASTERY_STEPS[5] * 0.5 else 4
 	var r = LazyFx.g("Gear").equipped(pr, "sag_goz"); var l = LazyFx.g("Gear").equipped(pr, "sol_goz")
 	if r.is_empty() or l.is_empty():
 		return 0

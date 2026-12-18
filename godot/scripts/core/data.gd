@@ -7,7 +7,6 @@ var jutsu = {}
 var clans = {}
 var items = {}
 var skills = {}   # yetenek ağacı: {branches, nodes, sp_per_level, ...}
-var seals: Array = []
 
 
 func _ready() -> void:
@@ -20,8 +19,6 @@ func _ready() -> void:
 		if not jutsu.has(k):
 			jutsu[k] = LegendPaths.EXTRA_JUTSU[k].duplicate(true)
 			jutsu[k]["id"] = k
-	if jutsu.has("_seals"):
-		seals = jutsu["_seals"]
 	apply_lang()
 
 

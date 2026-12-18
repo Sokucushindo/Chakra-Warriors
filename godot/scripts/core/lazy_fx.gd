@@ -34,6 +34,7 @@ const PATHS := {
 	"BeastSonGoku": "res://scripts/actors/beast_son_goku.gd",
 	"BeastSurf": "res://scripts/actors/beast_surf.gd",
 	"BeastSus": "res://scripts/combat/beast_susanoo.gd",
+	"KongoFX": "res://scripts/combat/fx/kongo_fx.gd",
 	"HealChannel": "res://scripts/combat/heal_channel.gd",
 	"ModeEruptFX": "res://scripts/combat/fx/mode_erupt_fx.gd",
 	"BijuChomeiFX": "res://scripts/combat/fx/biju_chomei_fx.gd",

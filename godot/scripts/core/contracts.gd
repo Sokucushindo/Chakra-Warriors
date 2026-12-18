@@ -4,12 +4,13 @@ extends RefCounted
 ## profile["contracts"] = {id: {"mastery": sn, "sage": bool, "sage_trials": n}}, profile["summon"] = aktif sözleşme
 ## Kademe: 0 küçük (haberci/izci), 1 orta (savaşçı), 2 dev (binek/boss). Chakra ve ustalıkla açılır.
 
-const TIER_NAMES := ["Küçük", "Orta", "Dev"]
-const TIER_COST := [12.0, 40.0, 90.0]
-const TIER_UPKEEP := [0.0, 1.2, 3.0]          # chakra/sn
-const TIER_LIFE := [90.0, 60.0, 45.0]
-const TIER_MASTERY := [0.0, 20.0, 90.0]       # kademe için gereken ustalık (sn çağrılı kalma)
-const TIER_LEVEL := [1, 8, 18]
+const TIER_NAMES := ["Küçük", "Orta", "Dev", "İri"]   # 3 (İri): orta ile dev arası (Aoda); sıra için TIER_ORDER
+const TIER_ORDER := [0, 1, 3, 2]              # küçükten büyüğe
+const TIER_COST := [12.0, 40.0, 90.0, 62.0]
+const TIER_UPKEEP := [0.0, 1.2, 3.0, 2.0]          # chakra/sn
+const TIER_LIFE := [90.0, 60.0, 45.0, 55.0]
+const TIER_MASTERY := [0.0, 20.0, 90.0, 50.0]       # kademe için gereken ustalık (sn çağrılı kalma)
+const TIER_LEVEL := [1, 8, 18, 13]
 
 ## Sözleşmeler. realm: gizli yer (sennin eğitimi + sözleşme), sage: sennin modu var mı
 const DEFS := {
@@ -32,7 +33,9 @@ const DEFS := {
 				"lines": ["Ssss...", "Avımız nerede?"]},
 			1: {"name": "Dev Yılan", "model": "snake_giant", "h": 3.0, "len": 14.0, "hp": 600.0, "role": "fighter", "dmg": 34.0, "speed": 12.0,
 				"lines": ["Bana kurban mı getirdin?", "Zehrim hazır.", "Ssss... Sabrım sınırsız değil."]},
-			2: {"name": "Manda", "model": "snake_boss", "h": 11.0, "len": 70.0, "hp": 3200.0, "role": "giant", "dmg": 110.0, "speed": 14.0, "mount": true,
+			3: {"name": "Aoda", "model": "snake_aoda", "h": 9.0, "len": 30.0, "hp": 1700.0, "role": "giant", "dmg": 68.0, "speed": 17.0, "mount": true,
+				"lines": ["Emrinizdeyim.", "Başımın üstüne çıkın, sizi istediğiniz yere götürürüm.", "Size dokunmalarına izin vermem."]},
+			2: {"name": "Manda", "model": "snake_boss", "h": 11.0, "len": 30.0, "hp": 3200.0, "role": "giant", "dmg": 110.0, "speed": 14.0, "mount": true,
 				"lines": ["Karşılığında yüz kurban isterim!", "Böyle küçük bir iş için mi uyandırdın beni?!", "Ezilin!"]},
 		}},
 	"sümüklü": {"name": "Sümüklüböcek Sözleşmesi", "animal": "Sümüklüböcekler", "realm": "Namekumori: Sisli Sümüklüböcek Ormanı", "sage": true, "color": Color(0.55, 0.85, 0.55),
@@ -58,7 +61,7 @@ const DEFS := {
 	"köpek": {"name": "Ninken Sözleşmesi", "animal": "Ninja Köpekleri", "realm": "", "sage": false, "color": Color(0.55, 0.45, 0.35), "keeper": "konoha",
 		"intro": "Burnumuz hiçbir izi kaçırmaz.",
 		"tiers": {
-			0: {"name": "Pakkun", "model": "dog_small", "h": 0.5, "hp": 70.0, "role": "tracker", "dmg": 10.0, "speed": 13.0, "lines": ["Kokuyu aldım!", "Hav! Bu taraftan!"]},
+			0: {"name": "Pakkun", "model": "dog_small", "h": 0.5, "hp": 70.0, "role": "tracker", "dmg": 10.0, "speed": 9.0, "lines": ["Kokuyu aldım!", "Hav! Bu taraftan!"]},
 			1: {"name": "Ninken Sürüsü", "model": "dog_pack", "h": 0.9, "hp": 120.0, "role": "pack", "dmg": 14.0, "speed": 13.0, "count": 6,
 				"lines": ["Hepimiz buradayız!", "Isır ve tut!"]},
 			2: {"name": "Bull", "model": "dog_giant", "h": 7.5, "hp": 1800.0, "role": "giant", "dmg": 70.0, "speed": 18.0, "mount": true,
@@ -74,9 +77,9 @@ const DEFS := {
 	"karga": {"name": "Karga Sözleşmesi", "animal": "Kargalar", "realm": "", "sage": false, "color": Color(0.2, 0.2, 0.25), "keeper": "kiri",
 		"intro": "Kargalar gölgelerde fısıldar; gözleri yanıltır.",
 		"tiers": {
-			0: {"name": "Karga Sürüsü", "model": "crow_flock", "h": 0.5, "hp": 60.0, "role": "genjutsu", "dmg": 6.0, "speed": 16.0, "fly": true, "lines": ["Gaak!"]},
+			0: {"name": "Karga Sürüsü", "model": "crow_flock", "h": 0.5, "hp": 60.0, "role": "genjutsu", "dmg": 12.0, "speed": 16.0, "fly": true, "count": 5, "lines": ["Gaak!"]},
 		}},
-	"semender": {"name": "Semender Sözleşmesi", "animal": "Semenderler", "realm": "", "sage": false, "color": Color(0.35, 0.3, 0.45), "keeper": "kiri",
+	"semender": {"name": "Semender Sözleşmesi", "animal": "Semenderler", "realm": "", "sage": false, "color": Color(0.35, 0.3, 0.45), "keeper": "ame",
 		"intro": "Zehirli sis, bataklığın efendisinin nefesidir.",
 		"tiers": {
 			2: {"name": "Ibuse", "model": "salamander", "h": 6.0, "len": 26.0, "hp": 2600.0, "role": "giant", "dmg": 60.0, "speed": 9.0, "mount": true,
@@ -85,21 +88,21 @@ const DEFS := {
 	"kaplumbağa": {"name": "Kaplumbağa Sözleşmesi", "animal": "Kaplumbağalar", "realm": "", "sage": false, "color": Color(0.35, 0.55, 0.4), "keeper": "kiri",
 		"intro": "Sabırlı kabuk her darbeyi taşır.",
 		"tiers": {
-			0: {"name": "Ningame", "model": "turtle_small", "h": 0.9, "hp": 300.0, "role": "tank", "dmg": 10.0, "speed": 6.0, "lines": ["Kabuğumun arkasına geç!"]},
-			2: {"name": "Genbu", "model": "turtle_giant", "h": 12.0, "len": 30.0, "hp": 4000.0, "role": "giant", "dmg": 50.0, "speed": 8.0, "mount": true, "seat": Vector3(0, 0.66, -0.72),
+			0: {"name": "Ningame", "model": "turtle_small", "h": 1.3, "hp": 300.0, "role": "tank", "dmg": 16.0, "speed": 3.4, "lines": ["Kabuğumun arkasına geç!"]},
+			2: {"name": "Genbu", "model": "turtle_giant", "h": 12.0, "len": 30.0, "hp": 4000.0, "role": "giant", "dmg": 50.0, "speed": 6.2, "mount": true, "seat": Vector3(0, 0.66, -0.72),
 				"lines": ["Sırtımda bir köy taşıyabilirim.", "Sabır, genç ninja."]},
 		}},
 	"gelincik": {"name": "Orak Gelincik Sözleşmesi", "animal": "Orak Gelincikler", "realm": "", "sage": false, "color": Color(0.85, 0.8, 0.7), "keeper": "suna",
 		"intro": "Rüzgar orakla keser.",
 		"tiers": {
-			1: {"name": "Kamatari", "model": "weasel_trio", "h": 0.8, "hp": 160.0, "role": "wind", "dmg": 24.0, "speed": 16.0, "count": 3,
+			1: {"name": "Kamatari", "model": "weasel_trio", "h": 0.8, "hp": 160.0, "role": "wind", "dmg": 24.0, "speed": 11.0, "count": 3,
 				"lines": ["Rüzgar orağı!", "Hızlıyız, çok hızlı!"]},
 		}},
 	"kedi": {"name": "Ninneko Sözleşmesi", "animal": "Ninja Kedileri", "realm": "", "sage": false, "color": Color(0.35, 0.45, 0.8), "keeper": "kumo",
 		"intro": "Kediler sadık değildir... ama doğru mamayla belki.",
 		"tiers": {
-			0: {"name": "Ninneko Denka", "model": "cat_small", "h": 0.6, "hp": 90.0, "role": "fighter", "dmg": 12.0, "speed": 14.0, "lines": ["Miyav! Önce mama."]},
-			2: {"name": "Nekomata", "model": "cat_giant", "h": 9.0, "len": 16.0, "hp": 2000.0, "role": "giant", "dmg": 75.0, "speed": 16.0, "mount": true,
+			0: {"name": "Ninneko Denka", "model": "cat_small", "h": 0.6, "hp": 90.0, "role": "fighter", "dmg": 12.0, "speed": 8.0, "lines": ["Miyav! Önce mama."]},
+			2: {"name": "Nekomata", "model": "cat_giant", "h": 9.0, "len": 16.0, "hp": 2000.0, "role": "giant", "dmg": 75.0, "speed": 18.0, "mount": true,
 				"lines": ["Mavi alevlerim yakar.", "Sırtıma bin, uçar gibi koşarım."]},
 		}},
 	"baku": {"name": "Baku Sözleşmesi", "animal": "Baku", "realm": "", "sage": false, "color": Color(0.9, 0.4, 0.15), "keeper": "konoha",
@@ -108,11 +111,17 @@ const DEFS := {
 			2: {"name": "Baku", "model": "baku", "h": 9.0, "hp": 2600.0, "role": "giant", "dmg": 60.0, "speed": 8.0, "mount": true,
 				"lines": ["...", "Hrooooo..."]},
 		}},
-	"örümcek": {"name": "Örümcek Sözleşmesi", "animal": "Örümcekler", "realm": "", "sage": false, "color": Color(0.3, 0.25, 0.2), "keeper": "iwa",
+	"örümcek": {"name": "Örümcek Sözleşmesi", "animal": "Örümcekler", "realm": "", "sage": false, "color": Color(0.3, 0.25, 0.2), "keeper": "oto",
 		"intro": "Ağlarımızdan kaçış yoktur.",
 		"tiers": {
 			1: {"name": "Kyodaigumo", "model": "spider", "h": 4.0, "hp": 700.0, "role": "binder", "dmg": 26.0, "speed": 11.0, "mount": true, "seat": Vector3(0, 0.8, 0.3),
 				"lines": ["Ağımı örüyorum...", "Takıldın mı sinekçik?"]},
+		}},
+	"taşkurbağa": {"name": "Taş Kurbağa Sözleşmesi", "animal": "Taş Kurbağalar", "realm": "", "sage": false, "color": Color(0.55, 0.66, 0.4), "keeper": "kusa",
+		"intro": "Kusagakure'nin tepelerinden biri her yüz yılda bir yerinden kalkar. Adı Iwahibiki.",
+		"tiers": {
+			2: {"name": "Iwahibiki", "model": "iwahibiki", "h": 14.0, "hp": 2800.0, "role": "giant", "dmg": 80.0, "speed": 9.0, "mount": true, "seat": Vector3(0, 0.71, -0.71),
+				"lines": ["Yüz yıldır uyuyordum. İyi bir sebebin vardır umarım.", "Davulum çalınca dağlar susar.", "Sırtıma çık; taşım seni tutar."]},
 		}},
 }
 
@@ -181,17 +190,22 @@ static func best_tier(id: String, chakra: float, force_giant := false) -> int:
 	var lv = int(p().get("level", 1))
 	var m = mastery(id)
 	var best = -1
-	for t in [0, 1, 2]:
+	for t in TIER_ORDER:
 		if not d.has(t):
 			continue
 		if lv < TIER_LEVEL[t] or m < TIER_MASTERY[t] or chakra < TIER_COST[t]:
 			continue
 		best = t
 	if best < 0:
-		for t in [0, 1, 2]:
+		for t in TIER_ORDER:
 			if d.has(t):
 				return t
 	return best
+
+
+## İki kademenin küçüğü (3 numara orta ile dev arasında)
+static func smaller_tier(a: int, b: int) -> int:
+	return a if TIER_ORDER.find(a) <= TIER_ORDER.find(b) else b
 
 
 ## Kuchiyose: çağırma çemberi + duman, kademe seçimi, NPC çağrıları için de kullanılır
@@ -209,7 +223,7 @@ static func summon(c: Node3D, jd: Dictionary) -> void:
 		tier = best_tier(id, c.chakra + float(jd.get("cost", 0)), giant)
 		var pref = int(p()["contracts"].get(id, {}).get("tier_pref", -1))   # Tab > Kuchiyose: tercih edilen kademe
 		if pref >= 0 and DEFS[id]["tiers"].has(pref) and not giant:
-			tier = mini(tier, pref)
+			tier = smaller_tier(tier, pref)
 		if giant and DEFS[id]["tiers"].has(2) and int(p()["level"]) >= TIER_LEVEL[2]:
 			tier = 2
 		var extra = maxf(0.0, TIER_COST[tier] - float(jd.get("cost", 0)))
@@ -340,6 +354,12 @@ static func _blood_sign(id: String) -> void:
 	Contracts.sign(id)   # (çıplak "sign(id)" Godot'nun matematik fonksiyonuna gidiyordu: hiçbir sözleşme imzalanmıyordu)
 
 
+## Köy ustasının istediği bedel: devi olan sözleşme 30 bin, olmayan 20 bin; her ek hayvan 5 bin (kaçak ustada yarı fazlası)
+static func sign_price(id: String) -> int:
+	var t: Dictionary = DEFS[id]["tiers"]
+	return (30000 if t.has(2) else 20000) + 5000 * (t.size() - 1)
+
+
 ## Köy sözleşme ustaları: dağsız sözleşmeler (şahin, ninken, maymun, karga, semender, kaplumbağa, gelincik, kedi, örümcek)
 static func keeper_interact(it: Dictionary) -> void:
 	var vid = String(it.get("village", "konoha"))
@@ -354,9 +374,10 @@ static func keeper_interact(it: Dictionary) -> void:
 		if signed(id):
 			opts.append({"label": "%s (imzalı) — aktif yap" % d["name"], "cb": func():
 				pr["summon"] = id
-				Hud.msg("Aktif sözleşme: %s" % d["name"], d["color"])})
+				Hud.msg("Aktif sözleşme: %s" % d["name"], d["color"])
+				teach_contract_arts(id)})
 		else:
-			var price = (800 + 400 * DEFS[id]["tiers"].size()) * (3 if rogue else 2) / 2
+			var price: int = sign_price(id) * (3 if rogue else 2) / 2
 			opts.append({"label": "%s — %d Ryō, %s" % [d["name"], price, "Chunin ya da kaçak rütbesi" if rogue else "Chunin"], "tip": d["intro"], "cb": func():
 				if Gear.eff_rank(pr) < 2:
 					Hud.msg("Bu sözleşme için Chunin olmalısın.", Color(1, 0.6, 0.4))
@@ -402,7 +423,7 @@ static func teach_contract_arts(id: String) -> int:
 		if int(pr["level"]) < int(j.get("level", 1)) or Progress.element_block(jid) != "":
 			continue
 		Progress.learn(jid, false)
-		Hud.msg("%s öğretti: %s" % [DEFS[id]["elder"], String(j.get("name", jid))], DEFS[id]["color"])
+		Hud.msg("%s öğretti: %s" % [String(DEFS[id].get("elder", "Sözleşme Ustası")), String(j.get("name", jid))], DEFS[id]["color"])
 		n += 1
 	return n
 

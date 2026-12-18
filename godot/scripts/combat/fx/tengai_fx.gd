@@ -882,7 +882,7 @@ static func _land1(pj, c, host: Node, st: Dictionary, goal: Vector3) -> void:
 	sph.radius = R1 * 0.97
 	md["body"] = _solid(host, sph, Transform3D(Basis(), C), C)
 	if is_instance_valid(pj) and pj.live(c):
-		var h1: Array = pj.hit(c, goal + Vector3.UP, FOOT1, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 30.0, "launch": 12.0, "kind": "heavy", "hitstop": 0.2}))
+		var h1: Array = pj.hit(c, goal + Vector3.UP, FOOT1, pj.inf(c, "tengai_shinsei", 8.0, {"knock": 30.0, "launch": 12.0, "kind": "heavy", "hitstop": 0.2}))
 		_shock(pj, c, goal, FOOT1 * SHOCK_K, 2.0, 24.0, h1)
 	Sfx.play("boom", goal, 0.35, 1.0)
 	_quake(host, goal, R1, 2.8, 0.45)
@@ -1011,7 +1011,7 @@ static func _collide(pj, c, host: Node, st: Dictionary, goal: Vector3, top1: Vec
 		_impact(host, goal, R2, FOOT2, ROCK_COL)
 		_dust_column(host, goal + Vector3.UP * R1 * 1.6, R1)
 		if is_instance_valid(pj) and pj.live(c):
-			var h2: Array = pj.hit(c, goal + Vector3.UP, FOOT2, pj.inf(c, "tengai_shinsei", 5.0, {"knock": 36.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.2}))
+			var h2: Array = pj.hit(c, goal + Vector3.UP, FOOT2, pj.inf(c, "tengai_shinsei", 8.0, {"knock": 36.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.2}))
 			_shock(pj, c, goal, FOOT2 * SHOCK_K, 2.4, 30.0, h2)
 		WorldDamage.impact(goal, 36.0, {"dmg": 300.0, "kind": "heavy"})   # göktaşı ayak izi: ağaç / ev devrilir (oyunun dünya hasarı)
 		Sfx.play("boom", goal, 0.25, 1.0)

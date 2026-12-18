@@ -28,7 +28,7 @@ func _process(dt: float) -> void:
 	# takımları yürüt: lider hedefe, diğerleri liderin arkasında üçgen dizilişte
 	for tm in teams.duplicate():
 		var ns: Array = tm["nodes"].filter(func(n): return is_instance_valid(n) and not n.dead)
-		if Orgs.is_rogue() and not Missions.quiet() and not ns.is_empty() and ns[0].global_position.distance_to(pp) < 22.0 and not tm.get("hostile", false):
+		if Orgs.is_rogue() and not Missions.quiet() and not ns.is_empty() and not Orgs.welcome(String((ns[0].get_meta("vt", [""]) as Array)[0])) and ns[0].global_position.distance_to(pp) < 22.0 and not tm.get("hostile", false):
 			Hud.msg("«Kaçak! Bu o — alnındaki çizik!» Köyün takımı seni tanıdı.", Color(1, 0.45, 0.35))
 			_team_attack(tm, false)
 			continue
@@ -278,7 +278,7 @@ func _talk(n: Node) -> void:
 			if n in tm["nodes"]:
 				return tm
 		return {}
-	if Orgs.is_rogue():
+	if Orgs.is_rogue() and not Orgs.welcome(String((n.get_meta("vt", [""]) as Array)[0])):
 		Hud.dialog(n.display, "Kaçak! Alnındaki çizik her şeyi anlatıyor. Teslim ol!", [
 			{"label": "Savaş", "cb": func():
 				var tm2 = tm_of.call()

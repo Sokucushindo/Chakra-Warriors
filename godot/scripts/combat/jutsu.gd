@@ -2067,7 +2067,7 @@ func shinra_core(c: Node3D, center: Vector3, r: float, power: float) -> void:
 				dd.y = 0
 			var heavy = f is TailedBeast or f.has_meta("boss")
 			var k = (0.4 if heavy else 1.0) * power
-			f.take_hit(_inf(c, "shinra_tensei", 1.1 * power, {"knock": 30.0 * k, "launch": 7.0 * k, "kind": "heavy", "dir": dd.normalized(), "attacker": c}))
+			f.take_hit(_inf(c, "shinra_tensei", 1.4 * power, {"knock": 30.0 * k, "launch": 7.0 * k, "kind": "heavy", "dir": dd.normalized(), "attacker": c}))
 
 
 ## ================================================================ Gakidō (kanon, Rinnegan)

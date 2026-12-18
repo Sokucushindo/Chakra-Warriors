@@ -2,7 +2,7 @@ class_name Keys
 extends RefCounted
 ## Tuş atamaları: varsayılanlar, oyuncunun değiştirdikleri (user://tuslar.cfg), InputMap'e uygulama, tuş adları.
 ## Kod > 0: fiziksel tuş (klavye düzeninden bağımsız yer); kod < 0: fare düğmesi (-1 sol, -2 sağ, -3 orta, -8 / -9 yan düğmeler).
-## Esc (duraklat), F3-F9 (teşhis) ve mühür örme tuşları (mühür modunda 1-9, 0, -, =) sabittir.
+## Esc (duraklat) ve F3-F9 (teşhis) sabittir.
 
 const PATH := "user://tuslar.cfg"
 const GROUPS := [
@@ -12,7 +12,7 @@ const GROUPS := [
 	["Dövüş", [["attack", "Saldırı", [-1]], ["guard", "Blok", [-2]], ["lock", "Hedefe kilitlen", [KEY_E, -3]],
 		["substitute", "Kawarimi (genjutsu'dayken: Kai)", [KEY_Q]], ["charge", "Chakra şarjı (basılı)", [KEY_C]],
 		["throw", "Alet fırlat", [KEY_R]], ["tool_next", "Fırlatılacak aleti değiştir", [KEY_T]],
-		["weapon_draw", "Silahı çek / kınına sok", [KEY_N]], ["wstance", "Silah duruşu (Hafif / Orta / Ağır)", [KEY_ALT]], ["omori", "Ağırlıkları çıkar / tak (Omori)", [KEY_P]], ["seal_mode", "Mühür modu", [KEY_G]]]],
+		["weapon_draw", "Silahı çek / kınına sok", [KEY_N]], ["wstance", "Silah duruşu (Hafif / Orta / Ağır)", [KEY_ALT]], ["omori", "Ağırlıkları çıkar / tak (Omori)", [KEY_P]], ["summon", "Çağrı hayvanını çağır / geri gönder (Kuchiyose)", [KEY_G]]]],
 	["Modlar ve çağrı", [["dojutsu", "Dōjutsu: gözleri aç / kapat (basılı: Susanoo)", [KEY_V]],
 		["gates", "Mod: seçili modu aç / bir üst kademe (basılı: kapat; mod kapalıyken jinchūriki: zihin dünyası) — Tab > Modlar", [KEY_B]], ["summon_cmd", "Çağrı komutu", [KEY_J]], ["summon_special", "Çağrı özel tekniği", [KEY_U]]]],
 	["Eşya ve etkileşim", [["interact", "Etkileşim / konuş", [KEY_F]], ["salve", "Merhem", [KEY_H]], ["pill", "Hap", [KEY_Y]],

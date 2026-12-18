@@ -1293,7 +1293,7 @@ static func _summon_contract(pj, c: Node3D, jd: Dictionary) -> void:
 		tier = Contracts.best_tier(id, c.chakra + float(jd.get("cost", 0)), giant)
 		var pref = int(Contracts.p()["contracts"].get(id, {}).get("tier_pref", -1))
 		if pref >= 0 and Contracts.DEFS[id]["tiers"].has(pref) and not giant:
-			tier = mini(tier, pref)
+			tier = Contracts.smaller_tier(tier, pref)
 		if giant and Contracts.DEFS[id]["tiers"].has(2) and int(Contracts.p()["level"]) >= Contracts.TIER_LEVEL[2]:
 			tier = 2
 		var extra = maxf(0.0, Contracts.TIER_COST[tier] - float(jd.get("cost", 0)))

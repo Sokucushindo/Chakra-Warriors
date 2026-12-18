@@ -1803,8 +1803,9 @@ static func sarutobi_enma_kongonyoi(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 		et.tween_callback(enma.queue_free)
 	_flash(pj, g + Vector3.UP, ENMA_G, 3.0, 5.0, 0.3)
 	# oyunun gerçek Kongōnyoi modeli (Elmas Asa silahıyla aynı: CharacterModel.weapon_mesh "kongo_asa", sap +Z boyunca ~1.25 m)
-	var staff = MeshInstance3D.new()
-	staff.mesh = CharacterModel.weapon_mesh("kongo_asa")
+	var KF = LazyFx.g("KongoFX")
+	var staff: Node3D = KF.node()
+	var ext := [0.0]   # ön ucun uzaması (m): sap uzar, başlık bozulmaz
 	_scene(pj).add_child(staff)
 	var sp0 = c.global_position + Vector3.UP * 1.2 + d * 0.3 + d.cross(Vector3.UP) * 0.3
 	staff.global_position = sp0
@@ -1814,9 +1815,11 @@ static func sarutobi_enma_kongonyoi(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 		var s2 = sw.get_ref()
 		if s2 == null:
 			return null
-		return (s2 as Node3D).global_transform * Vector3(0, 0, 1.2)
+		return (s2 as Node3D).global_transform * Vector3(0, 0, 1.2 + ext[0])
 	var tw = staff.create_tween()
-	tw.tween_property(staff, "scale", Vector3(1.6, 1.6, 12.0), 0.18)
+	tw.tween_method(func(m: float):
+		ext[0] = m
+		KF.extend(staff, m), 0.0, 13.0, 0.18)
 	tw.tween_callback(func():
 		Combat.hit_zone(c, c.global_position, d, 15.0, 8.0, 1.5, pj.inf(c, "sarutobi_enma_kongonyoi", 1.6, {"knock": 18.0, "kind": "heavy", "hitstop": 0.1}))
 		var ip = pj.gp(c.global_position + d * 14.0)   # uçta yer yarılır, taş fışkırır
@@ -1830,7 +1833,9 @@ static func sarutobi_enma_kongonyoi(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 		pj.hit(c, c.global_position + Vector3.UP, 7.0, pj.inf(c, "sarutobi_enma_kongonyoi", 0.8, {"knock": 14.0, "kind": "heavy"}))
 		_dust_ring(pj, pj.gp(c.global_position), 7.0, EARTH_C, 30, 0.9, 53.0)
 		_scatter(pj, _leaf_mesh(), c.global_position + Vector3.UP * 0.5, 16, 3.0, 6.0, 1.0, 0.2, 54.0, 0.6))
-	tw.tween_property(staff, "scale", Vector3(1, 1, 1), 0.15)
+	tw.tween_method(func(m: float):
+		ext[0] = m
+		KF.extend(staff, m), 13.0, 0.0, 0.15)
 	tw.tween_callback(func():
 		_flash(pj, c.global_position + Vector3.UP * 1.2, ENMA_G, 2.0, 3.0, 0.25)
 		staff.queue_free())

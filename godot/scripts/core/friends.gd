@@ -1821,9 +1821,21 @@ var _enc_t := 600.0
 var _plot_t := 900.0
 
 
+## Sahnedeki yönetici: ağaca girince kendini kaydeder (eskiden her çağrı 128 bin düğümlük ağacı arıyordu, kare başına ~20 ms)
+static var _inst: Friends = null
+
+
 static func inst() -> Friends:
-	var tree = Engine.get_main_loop() as SceneTree
-	return tree.current_scene.find_child("Friends", true, false) if tree and tree.current_scene else null
+	return _inst if is_instance_valid(_inst) else null
+
+
+func _enter_tree() -> void:
+	_inst = self
+
+
+func _exit_tree() -> void:
+	if _inst == self:
+		_inst = null
 
 
 static func job_of(f: Dictionary) -> String:

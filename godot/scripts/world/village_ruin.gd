@@ -10,6 +10,7 @@ extends RefCounted
 
 const GCELL := 12.0
 const VL = preload("res://scripts/world/village_life.gd")
+const MC = preload("res://scripts/world/mesh_cut.gd")
 const BAND := 18.0       # onarım cephesi: bölge kenarından içeri bu kadar metredeki evler inşa hâlinde (iskele + yükselen duvar)
 const MAX_SITES := 4     # aynı anda işçi çalışan şantiye
 static var _z := {}     # bölge kimliği -> {root, busy, groups, shells, ext, r_idx, applied}
@@ -79,7 +80,7 @@ static func _drop(st: Dictionary, restore: bool, host: Node) -> void:
 		pair[0]["off"] = true
 	for e in st.get("cm", []):
 		if is_instance_valid(e["mi"]):
-			e["mi"].mesh = e["orig"]
+			MC.uncut(e["mi"], -int(st["zid"]))
 	st["dead"] = true
 
 
@@ -113,7 +114,9 @@ static func tick(dt: float, host: Node) -> void:
 			if Vector2(pp.x - float(z["x"]), pp.z - float(z["z"])).length() > float(z["r"]) + 1600.0:
 				continue
 			st = {"root_ref": weakref(root), "busy": true, "groups": [], "shells": [], "ext": [], "r_idx": float(z.get("r_max", z["r"])), "applied": -1.0,
-				"cells_on": String(z["vid"]) != "konoha", "cm": []}
+				"cells_on": String(z["vid"]) != "konoha", "cm": [], "zid": id}
+			# dev darbelerle tek tek yıkılmış binalar onarılmış sayılır, bölge kendi yıkıntısını kurar
+			host.restore_root(root)
 			_z[id] = st
 			_index(st, z, root, host)
 			continue
@@ -347,7 +350,7 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if cells_on:
 			if mi.mesh is ArrayMesh and _hits(mi.global_transform * mi.get_aabb(), c, R):
-				cm.append({"mi": mi, "orig": mi.mesh, "ab": mi.global_transform * mi.get_aabb(), "sig": 0})
+				cm.append({"mi": mi, "ab": mi.global_transform * mi.get_aabb(), "sig": 0})
 			continue
 		if mi.visibility_range_begin > 1.0 and mi.mesh != null:
 			if not mi.visibility_range_begin in begins:
@@ -628,96 +631,34 @@ static func _cluster(free: Array, c: Vector2, R: float) -> Array:
 	return out
 
 
-## Yıkık evlerin üçgenlerini hücre mesh'lerinden çıkarır (özgün mesh saklanır; ev onarılınca geri gelir). Kareler boyunca çalışır.
-static func _cells_refresh(st: Dictionary, host: Node) -> void:
-	if st.get("cm_busy", false):
-		st["cm_again"] = true
-		return
-	st["cm_busy"] = true
-	var tree = host.get_tree()
-	while true:
-		st["cm_again"] = false
-		var down: Array = []
-		for g in st["groups"]:
-			if g.has("foot") and g["hidden"]:
-				down.append(g)
-		var t0 = Time.get_ticks_usec()
-		for e in st["cm"]:
-			var mi = e["mi"]
-			if not is_instance_valid(mi):
-				continue
-			var ab: AABB = e["ab"]
-			var grid := {}
-			var sig = 0
-			for g in down:
-				for f in g["foot"]:
-					var br = float(f[7]) + 1.5
-					if float(f[0]) + br < ab.position.x or float(f[0]) - br > ab.end.x or float(f[1]) + br < ab.position.z or float(f[1]) - br > ab.end.z:
-						continue
-					sig = hash([sig, g["cid"], f[0], f[1]])
-					for gx in range(floori((float(f[0]) - br) / 8.0), floori((float(f[0]) + br) / 8.0) + 1):
-						for gz in range(floori((float(f[1]) - br) / 8.0), floori((float(f[1]) + br) / 8.0) + 1):
-							var gk = Vector2i(gx, gz)
-							if not grid.has(gk):
-								grid[gk] = []
-							grid[gk].append(f)
-			if sig == int(e["sig"]):
-				continue
-			e["sig"] = sig
-			if grid.is_empty():
-				mi.mesh = e["orig"]
-				continue
-			var orig: ArrayMesh = e["orig"]
-			var nm = ArrayMesh.new()
-			var gt: Transform3D = mi.global_transform
-			var ident = gt.is_equal_approx(Transform3D.IDENTITY)
-			for s in orig.get_surface_count():
-				var arr: Array = orig.surface_get_arrays(s)
-				if orig.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-					nm.add_surface_from_arrays(orig.surface_get_primitive_type(s), arr)
-					nm.surface_set_material(nm.get_surface_count() - 1, orig.surface_get_material(s))
+## Yıkık evlerin üçgenlerini hücre mesh'lerinden çıkarır (MeshCut: arka çekirdekte; ev onarılınca özgün mesh geri gelir)
+static func _cells_refresh(st: Dictionary, _host: Node) -> void:
+	var down: Array = []
+	for g in st["groups"]:
+		if g.has("foot") and g["hidden"]:
+			down.append(g)
+	for e in st["cm"]:
+		var mi = e["mi"]
+		if not is_instance_valid(mi):
+			continue
+		var ab: AABB = e["ab"]
+		var sig = 0
+		var feet: Array = []
+		for g in down:
+			for f in g["foot"]:
+				var br = float(f[7]) + 1.5
+				if float(f[0]) + br < ab.position.x or float(f[0]) - br > ab.end.x or float(f[1]) + br < ab.position.z or float(f[1]) - br > ab.end.z:
 					continue
-				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-				var idx = arr[Mesh.ARRAY_INDEX]
-				var has_idx = idx != null and (idx as PackedInt32Array).size() > 0
-				var cnt = ((idx as PackedInt32Array).size() if has_idx else vs.size()) / 3
-				var keep = PackedInt32Array()
-				for t in cnt:
-					var i0 = idx[t * 3] if has_idx else t * 3
-					var i1 = idx[t * 3 + 1] if has_idx else t * 3 + 1
-					var i2 = idx[t * 3 + 2] if has_idx else t * 3 + 2
-					var ctr: Vector3 = (vs[i0] + vs[i1] + vs[i2]) / 3.0
-					if not ident:
-						ctr = gt * ctr
-					var lst = grid.get(Vector2i(floori(ctr.x / 8.0), floori(ctr.z / 8.0)))
-					var kill = false
-					if lst != null:
-						for f in lst:
-							if _in_foot(f, ctr.x, ctr.z, 1.0):
-								kill = true
-								break
-					if not kill:
-						keep.append(i0)
-						keep.append(i1)
-						keep.append(i2)
-					if t % 3000 == 2999 and Time.get_ticks_usec() - t0 > 5000:
-						await tree.process_frame
-						t0 = Time.get_ticks_usec()
-						if st.get("dead", false) or not is_instance_valid(mi):
-							st["cm_busy"] = false
-							return
-				if keep.is_empty():
-					continue
-				arr[Mesh.ARRAY_INDEX] = keep
-				nm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-				nm.surface_set_material(nm.get_surface_count() - 1, orig.surface_get_material(s))
-			if st.get("dead", false) or not is_instance_valid(mi):
-				st["cm_busy"] = false
-				return
-			mi.mesh = nm
-		if not st.get("cm_again", false):
-			break
-	st["cm_busy"] = false
+				sig = hash([sig, g["cid"], f[0], f[1]])
+				var f2: Array = f.duplicate()
+				f2.append(1.0)
+				feet.append(f2)
+		if sig == int(e["sig"]):
+			continue
+		e["sig"] = sig
+		MC.uncut(mi, -int(st["zid"]))
+		for f in feet:
+			MC.cut(mi, -int(st["zid"]), f)
 
 
 static func _rubble(g: Dictionary, host: Node, grow: bool) -> void:

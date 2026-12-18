@@ -457,7 +457,7 @@ static func scroll_sellable(jid: String) -> bool:
 ## Parşömeni olmayan genel element teknikleri (yalnız köy eğitmeni öğretiyordu; dükkânda hiç çıkmıyordu: Katon'da 44 teknikten
 ## yalnız 4'ünün parşömeni vardı). Göz / sennin / bijū / sözleşme / yol / yasak teknikler buraya girmez, kendi yollarıyla öğrenilir.
 const SCROLL_TRAINERS := ["konoha", "kiri", "suna", "iwa", "kumo"]
-const SCROLL_EXTRA := []   # köy dışı eğitmen tekniği ama parşömencide de satılır (Onidōrō 2026-12-02 Tenrō klan tekniği oldu: satılmaz)
+const SCROLL_EXTRA := ["suiton_taihodan", "suiton_mizu_arare"]   # köy dışı eğitmen tekniği ama parşömencide de satılır (Onidōrō 2026-12-02 Tenrō klan tekniği oldu: satılmaz)
 func _ensure_scroll_items() -> void:
 	var have = {}
 	for iid in Data.items:
@@ -1113,7 +1113,7 @@ func interact(it: Dictionary) -> void:
 			LegendPaths.interact(it)
 		"home_note":
 			var lv = int(pr["level"])
-			Hud.dialog("Notlar", "Kendi el yazınla: \"%s\"\nGüç %d • %s • %d Ryō\nGörevler: D%d C%d B%d A%d S%d" % [_note_line(), lv, Data.RANKS[int(pr["rank"])], int(pr["ryo"]),
+			Hud.dialog("Notlar", "Kendi el yazınla: \"%s\"\nGüç %d • %s • %d Ryō\nGörevler: D%d C%d B%d A%d S%d" % [_note_line(), lv, Orgs.rank_title(), int(pr["ryo"]),
 				pr["missions_done"]["D"], pr["missions_done"]["C"], pr["missions_done"]["B"], pr["missions_done"]["A"], pr["missions_done"]["S"]] + HomeLife.note_text() + LazyFx.g("KidLife").note_text(), [])
 		"bbq":
 			_eat(80, "Yakiniku! Can ve chakra doldu, 60sn boyunca +%20 güç.", "Garson")

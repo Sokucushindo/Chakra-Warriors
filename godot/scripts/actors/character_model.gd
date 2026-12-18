@@ -11912,6 +11912,8 @@ func _weapons() -> void:
 			continue
 		var skin = String(look.get("weapon_skin_" + ("r" if side == "Right" else "l"), ""))   # kendi modeli olan özel silah (Hakkō Chakura Tō)
 		var node: Node3D = null if skin != "" else LazyFx.g("SFProps").weapon_node(id)  # hayran modeli varsa (yoksa prosedürel)
+		if id == "kongo_asa" and skin == "":
+			node = LazyFx.g("KongoFX").node()   # uzayan, içinden Enma'nın kolu çıkan iskeletli asa
 		if node == null:
 			var mi = MeshInstance3D.new()
 			mi.mesh = weapon_mesh(skin if skin != "" else id)
@@ -13629,10 +13631,8 @@ static func weapon_mesh(id: String) -> ArrayMesh:
 			_yagura(yb)
 			b.add_mesh(yb, Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.45), Vector3(0, 0, 0.8 * 1.45)))   # ~2.4 m (ölçek mesh'te: kın kelepçeleri doğru yerde)   # Y ekseninde çevir: büyük kanca + çiçek -Y'de kalır (vuran yüz)
 		"kongo_asa":
-			# elmas asa (referans: Maymun Kral'ın dönüştüğü asa): düz siyah gövde, iki uçta kemik beyazı başlık
-			b.add("cyl", Vector3(0, 0, 0.15), Vector3(0.05, 2.1, 0.05), Color(0.08, 0.08, 0.09), Vector3(90, 0, 0), 12)
-			for z in [-0.86, 1.16]:
-				b.add("cyl", Vector3(0, 0, z), Vector3(0.056, 0.18, 0.056), Color(0.88, 0.86, 0.78), Vector3(90, 0, 0), 12)
+			_weapon_cache[id] = LazyFx.g("KongoFX").mesh()   # Blender modeli (kın, simge, jutsular)
+			return _weapon_cache[id]
 		"bo":
 			b.add("cyl", Vector3(0, 0, 0.1), Vector3(0.036, 1.7, 0.036), Color(0.45, 0.32, 0.2), Vector3(90, 0, 0), 8)
 			for z in [-0.72, 0.92]:
@@ -14828,6 +14828,8 @@ func _mk_trail(w: Dictionary) -> void:
 ## İSKELET GÜNCELLEMESİNİN İÇİNDE çağrılır (kol pozu uygulandıktan hemen sonra): bir kare gecikmeyle elden kopmaz.
 ## Yumruk sapın en ucunda (silah sap boyunca kaydırılır); kılıç ucu yere girecekse yerin hemen üstüne kaldırılır.
 func _key_blade_sk(sk: Skeleton3D, blade: Vector3) -> void:
+	if overlay.key_lo > -8.0 and rig != null:
+		rig.two_hand_off = overlay.key_lo   # sol el sapta kayar (bōjutsu)
 	for w0 in weapons:
 		if w0["id"] in ["tekko", "tonfa", "chakra_bicak", "pence", "nanato", "katar", "kusari_fundo"] or w0["id"] in ARM_WEAR:   # tonfa: gövde ön kol boyunca (FOREARM_LOCK); bilek çevrilince kol önünde yatay çıkıyordu
 			return   # muşta bıçak / pençe: yumruğa bağlı, bilek silaha göre çevrilmez (kol pozları yeter; pençenin ucu +x,

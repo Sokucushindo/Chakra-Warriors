@@ -22,9 +22,21 @@ var t := 0.0
 var decay_t := 0.0
 
 
+## Sahnedeki yönetici: ağaca girince kendini kaydeder (eskiden her çağrı 128 bin düğümlük ağacı arıyordu, kare başına ~20 ms)
+static var _inst: Crime = null
+
+
 static func inst() -> Crime:
-	var tree = Engine.get_main_loop() as SceneTree
-	return tree.current_scene.find_child("Crime", true, false) if tree and tree.current_scene else null
+	return _inst if is_instance_valid(_inst) else null
+
+
+func _enter_tree() -> void:
+	_inst = self
+
+
+func _exit_tree() -> void:
+	if _inst == self:
+		_inst = null
 
 
 static func heat() -> int:

@@ -39,6 +39,7 @@ var key_t := -1.0
 var key_spd := 1.0
 var time_comp := 1.0   # oyuncu: Sharingan algısında anahtar animasyon normal hızda
 var key_blade := Vector3.ZERO
+var key_lo := -9.0    # iki elli ölçülmüş adım: sol elin sağ yumruktan sap boyunca uzaklığı (m); -9 = silahın sabit değeri
 var key_roll := 0.0   # silahın sap ekseni etrafında dönüşü (derece; gunbai kalkan itişi)   # o anki silah ucu yönü (iskelet uzayı); CharacterModel silahı buna çevirir
 var charge_k := 0.0     # süper zıplama şarjı 0..1: çömelme derinliği
 var glide_land := 0.0   # süzülmeden inişe hazırlık 0..1 (dizler öne, kollar dengede)
@@ -1227,15 +1228,18 @@ func _apply_keys(sk: Skeleton3D, dt: float) -> void:
 func _bm_blade(sk: Skeleton3D, k1: Dictionary, k2: Dictionary, u: float, dt: float) -> void:
 	var a: Vector3 = k1["bl"]
 	var b: Vector3 = k2["bl"]
-	var uu := u * u * (3.0 - 2.0 * u)
+	var ms: bool = k1.get("m", false)   # ölçülmüş sık anahtar: asanın yönü kayıttan, yumuşatma ve yay gecikmesi yok
+	var uu := u if ms else u * u * (3.0 - 2.0 * u)
 	var blade: Vector3 = _sl(a, b, uu)
+	key_lo = lerpf(float(k1["lo"]), float(k2.get("lo", k1["lo"])), uu) if k1.has("lo") else -9.0
 	var om = lerpf(30.0, 11.0, key_mass)
 	var ze = lerpf(0.9, 0.5, key_mass)
 	if not _key_chain and key_t < 0.03:
 		_spr.erase("_blade")
 		_key_prev = Vector3.ZERO
 	if dt > 0.0:
-		blade = _spring("_blade", blade, om, ze, dt).normalized()
+		if not ms:
+			blade = _spring("_blade", blade, om, ze, dt).normalized()
 		if _key_prev != Vector3.ZERO:
 			_key_bv = _key_bv.lerp((blade - _key_prev) / dt, clampf(dt * 12.0, 0.0, 1.0))
 	_key_prev = blade

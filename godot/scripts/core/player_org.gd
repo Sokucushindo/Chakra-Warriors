@@ -238,6 +238,8 @@ static func candidates() -> Array:
 	for p in WorldPeople.all().values():
 		if not WorldPeople.alive(p) or p.get("missing", false) or p.get("porg", false) or WorldAkatsuki.is_member(p) or String(p.get("kage", "")) != "":
 			continue
+		if refused(p):
+			continue
 		if int(p["level"]) < minlv or int(p["level"]) > reach_lv():
 			continue   # örgütün ününün yetmediği güçlüler davete kulak asmaz (örgüt büyüdükçe daha güçlüleri gelir)
 		var rogue: bool = WorldPeople.is_rogue(p)
@@ -283,10 +285,20 @@ static func _recruit_pick() -> void:
 	Hud.dialog(String(D()["name"]), L().t("Kime ulak gönderilsin?"), opts)
 
 
+## Daveti reddeden aday bir yıl (oyun yılı) yeniden çağrılamaz: "ulak gönder"e art arda basınca zar yeniden atılıyor, reddeden
+## eninde sonunda katılıyordu (Discord 2026-12-18)
+const REFUSE_T := 450.0
+static func refused(p: Dictionary) -> bool:
+	return Aging.clock() < float(p.get("porg_no", -1.0))
+
+
 ## Davet: kabul şansı güç farkı, ün ve amaca göre; köyünde olan aday kabul ederse köyünden kaçar
 static func _invite(pid: String) -> void:
 	var p: Dictionary = WorldPeople.get_p(pid)
-	if p.is_empty():
+	if p.is_empty() or p.get("porg", false):
+		return
+	if refused(p):   # açık kalan / art arda tıklanan pencere yeniden zar attırmaz
+		Hud.dialog(String(p["name"]), L().t("Cevabımı verdim. Ulağını bir daha yollama."), [])
 		return
 	var me := float(Game.profile.get("level", 1))
 	var ch := 0.4 + (me - float(p["level"])) / 250.0 + float(Orgs.flags().get("infamy", 0)) / 3000.0
@@ -295,6 +307,7 @@ static func _invite(pid: String) -> void:
 	if not WorldPeople.is_rogue(p):
 		ch -= 0.25
 	if randf() > clampf(ch, 0.05, 0.92):
+		p["porg_no"] = Aging.clock() + REFUSE_T
 		Hud.dialog(String(p["name"]), L().t("Senin örgütün mü? ...Hayır. Kendi yolumda yürürüm."), [])
 		return
 	if not WorldPeople.is_rogue(p):
@@ -363,6 +376,7 @@ static func _assault() -> void:
 	var fd = Game.profile.get("kage_feud", {})
 	if fd is Dictionary:
 		fd.erase(tgt)
+	Orgs.village_pardon(tgt)   # süren alarm söner, dalgalar çekilir
 	if tgt != Progress.home():
 		Kage.change_relation(tgt, 60)
 	var rp: Dictionary = Game.profile.get_or_add("rep", {})
@@ -370,6 +384,15 @@ static func _assault() -> void:
 	D()["target"] = ""
 	Hud.banner(L().t("İHTİLAL"), L().t("%s düştü! Yeni Kage örgütünden %s — artık senin kuklan. Köy hazinesinden %d Ryō (yarısı örgüt kasasına), her gün haraç; köy sana kapılarını açtı.") % [WorldPeople.vname(tgt), String(nk["name"]), loot], Color(0.95, 0.4, 0.3))
 	Journal.add(L().t("%s örgütü %s'nin Kage'sini devirdi.") % [String(D()["name"]), WorldPeople.vname(tgt)], "milestone")
+
+
+## Bu köyün Kage'si senin kuklan mı (kaçak olsan da köy seni avlamaz)
+static func is_puppet(vid: String) -> bool:
+	var r = Game.profile.get("reigns", {}).get(vid)
+	if not r is Dictionary or not r.has("puppet"):
+		return false
+	var wp = WorldPeople.get_p(String(r["puppet"]))
+	return not wp.is_empty() and String(wp.get("status", "")) != "öldü" and String(wp.get("kage", "")) == vid
 
 
 ## Kuklan olan Kage'ler: [köy, kişi]; kukla ölmüş ya da tahttan inmişse bağ düşer

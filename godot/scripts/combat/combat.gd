@@ -223,6 +223,10 @@ func cc_dur(n: Node, kind: String, d: float) -> float:
 		return d * cc_power_k(n)
 	if not kind in CC:
 		return d
+	# kanon: Chibaku Tensei'den güç farkıyla değil yalnız canavar gücüyle çıkılır (Naruto altı kuyrukluyken); sıradan kaçak
+	# kayaları kırıp kurtuluyordu (Discord 2026-12-18). Boss / kuyruklu canavarın kısa tutma süresi tekniğin kendisinde
+	if kind == "bind" and n.has_meta("chibaku_hold"):
+		return d
 	var pk = cc_power_k(n)
 	if pk < 0.999:
 		d *= pk
@@ -399,6 +403,8 @@ const CONTACT_R := 0.2   # uzuv kalınlığı + giysi payı (kapsül gövdenin i
 func contact_pt(model: Node, ks) -> Vector3:
 	if not (ks is Dictionary) or not ks.has("eff") or model == null or not ("overlay" in model) or model.overlay == null:
 		return Vector3.INF
+	if String(ks["eff"]).begins_with("rod"):   # vuran uç silahın kendisi (Kongōnyoi): sap boyunca değen nokta
+		return LazyFx.g("KongoFX").contact(model, String(ks["eff"]))
 	var bm = model.overlay._bm
 	if bm == null or not bm.eff_w.has(ks["eff"]):
 		return Vector3.INF
@@ -824,11 +830,21 @@ func _on_lane(xz: Vector2) -> bool:
 	var RM = load("res://scripts/world/road_map.gd")
 	var ls: Array = RM.lanes
 	if ls.size() != _lane_n:
+		# yalnız yeni eklenenler işlenir: her yeni patikada dünyanın bütün şeritleri baştan bölünüyordu (Kusa'da yarım saniyede bir 60-80 ms)
+		if ls.size() < _lane_n or _lane_n < 0:
+			_lane_n = 0
+			_lane_grid.clear()
+		var kv: Dictionary = Game.village("kusa")   # uzun çimen yalnız Kusa'da (tall_grass_at)
+		var kc := Vector2(float(kv["x"]), -float(kv["y"]))
+		var kr := float(kv["r"]) + 40.0
+		var from := _lane_n
 		_lane_n = ls.size()
-		_lane_grid.clear()
-		for ln in ls:
+		for li in range(from, ls.size()):
+			var ln: Array = ls[li]
 			var a: Vector2 = ln[0]
 			var e: Vector2 = ln[1]
+			if absf(a.x - kc.x) > kr or absf(a.y - kc.y) > kr:
+				continue
 			var hw: float = float(ln[2]) + 0.8
 			var x0 := int(floorf((minf(a.x, e.x) - hw) / 16.0)); var x1 := int(floorf((maxf(a.x, e.x) + hw) / 16.0))
 			var z0 := int(floorf((minf(a.y, e.y) - hw) / 16.0)); var z1 := int(floorf((maxf(a.y, e.y) + hw) / 16.0))

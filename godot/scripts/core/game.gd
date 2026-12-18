@@ -230,6 +230,7 @@ func _process(dt: float) -> void:
 		thr_tick(dt)
 		if player != null:
 			LazyFx.warm_bg()
+			HouseKit.warm_styles()
 			if Engine.get_process_frames() % 10 == 0:
 				CharacterModel.lod_rank_tick(get_tree())   # kalabalık savaşta yakın/orta/uzak sıra kademesi (kapalı: ölçülen kazanç yok)
 			_crowd_rate(dt)
@@ -2402,7 +2403,7 @@ func slot_summary(slot: int) -> String:
 		if FileAccess.file_exists(p) or FileAccess.file_exists(p + ".bak"):
 			return Lang.t("⚠ Kayıt okunamadı (dosya bozuk) — yükleme denenebilir, yedek aranır")
 		return ""
-	return "%s — %s, Güç %d  (%s)" % [d.get("name", "?"), Data.RANKS[int(d["rank"])], int(d.get("level", 1)), d.get("saved_at", "")]
+	return "%s — %s, Güç %d  (%s)" % [d.get("name", "?"), Lang.t("Kaçak Ninja") if bool((d.get("flags", {}) as Dictionary).get("rogue", false)) else Data.RANKS[int(d["rank"])], int(d.get("level", 1)), d.get("saved_at", "")]
 
 
 ## Sonsuz tekrarlı Tween: yayın motorunda süre harcamayan tur (hedefi silinmiş, süresi 0) oyunu kilitler; her tur en az 1 ms sürsün.

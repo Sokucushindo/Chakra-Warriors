@@ -81,9 +81,17 @@ static func tick(dt: float) -> void:
 		_live_tick(dt)
 	# köy turları ayrı karelere yayılır (2026-11-30: beş köy aynı karede ~1 sn takılma yapıyordu)
 	if not _q.is_empty():
-		var qv: String = _q.pop_front()
-		if not LazyFx.g("VillageFall").down(qv):
-			_village_tick(qv)
+		# her karede tek klan: bir köyün bütün klanları aynı karede 35-77 ms tutuyordu
+		var q = _q.pop_front()
+		if q is String:
+			if not LazyFx.g("VillageFall").down(q):
+				var todo: Array = clans_of(q).map(func(c): return [q, c])
+				todo.append([q, ""])
+				_q = todo + _q
+		elif String(q[1]) == "":
+			LazyFx.g("ClanCouncil").tick(q[0])   # konsey: mevsimlik / olağanüstü toplantı
+		else:
+			_clan_tick(q[0], q[1])
 		return
 	_t -= dt
 	if _t > 0.0:
@@ -95,32 +103,30 @@ static func tick(dt: float) -> void:
 static var _q: Array = []
 
 
-static func _village_tick(vid: String) -> void:
+static func _clan_tick(vid: String, c: String) -> void:
 	var kclan := Kage.kage_clan(vid)
 	var cs := clans_of(vid)
 	var seats := 0
-	for c in cs:
-		if bool(rec(vid, c).get("seat", false)):
+	for k in cs:
+		if bool(rec(vid, k).get("seat", false)):
 			seats += 1
-	for c in cs:
-		var r := rec(vid, c)
-		# yavaş kayma: Kage'nin klanı ve konseydeki klan yukarı, gözetimdeki aşağı, yoksa nötre (10) doğru
-		var target := 10 + (40 if c == kclan else 0) + (20 if r.get("seat", false) else 0) - (25 if r.get("watch", false) else 0)
-		r["rel"] = int(r["rel"]) + signi(target - int(r["rel"])) * mini(2, absi(target - int(r["rel"])))
-		# olaylar (dünyanın kendi akışı)
-		if randf() < 0.18:
-			_grievance(vid, c, kclan)
-		# NPC Kage iç işleri: bağlılığı düşen klana ödenek / konsey koltuğu (oyuncu Kage ise masadan kendisi yapar)
-		if not player_kage_of(vid) and int(r["rel"]) < -30 and randf() < 0.35:
-			if seats < LazyFx.g("ClanCouncil").SEATS and not r.get("seat", false) and randf() < 0.5:
-				r["seat"] = true
-				seats += 1
-				_log(vid, "%s, %s klanına konseyde koltuk verdi." % [Kage.kage_name(vid), cn(c)])
-			else:
-				change(vid, c, 12)
-		_plot_tick(vid, c, r)
-		LazyFx.g("ClanIssues").scan(vid, c)   # gerçek durumdan doğan klan dertleri (sözcüler makama gelir)
-	LazyFx.g("ClanCouncil").tick(vid)   # konsey: mevsimlik / olağanüstü toplantı
+	var r := rec(vid, c)
+	# yavaş kayma: Kage'nin klanı ve konseydeki klan yukarı, gözetimdeki aşağı, yoksa nötre (10) doğru
+	var target := 10 + (40 if c == kclan else 0) + (20 if r.get("seat", false) else 0) - (25 if r.get("watch", false) else 0)
+	r["rel"] = int(r["rel"]) + signi(target - int(r["rel"])) * mini(2, absi(target - int(r["rel"])))
+	# olaylar (dünyanın kendi akışı)
+	if randf() < 0.18:
+		_grievance(vid, c, kclan)
+	# NPC Kage iç işleri: bağlılığı düşen klana ödenek / konsey koltuğu (oyuncu Kage ise masadan kendisi yapar)
+	if not player_kage_of(vid) and int(r["rel"]) < -30 and randf() < 0.35:
+		if seats < LazyFx.g("ClanCouncil").SEATS and not r.get("seat", false) and randf() < 0.5:
+			r["seat"] = true
+			seats += 1
+			_log(vid, "%s, %s klanına konseyde koltuk verdi." % [Kage.kage_name(vid), cn(c)])
+		else:
+			change(vid, c, 12)
+	_plot_tick(vid, c, r)
+	LazyFx.g("ClanIssues").scan(vid, c)   # gerçek durumdan doğan klan dertleri (sözcüler makama gelir)
 
 
 static func _grievance(vid: String, c: String, kclan: String) -> void:

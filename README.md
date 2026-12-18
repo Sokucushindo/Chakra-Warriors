@@ -9,7 +9,7 @@ An open-world ninja action RPG made with Godot 4.7, set in the Naruto universe. 
 - **Create your own ninja**: clan, home village, chakra nature, looks and outfit
 - **1300+ jutsu**: ninjutsu, genjutsu, taijutsu and kekkei genkai, learned by practice
 - **Dōjutsu**: Sharingan, Mangekyō Sharingan, Byakugan, Rinnegan and more
-- **Hand seals**: weave real seal sequences to cast techniques
+- **Hand seals**: your character weaves the real seal sequence of each technique
 - **Susanoo, Sage Mode, the Eight Gates, tailed beast modes**
 - **Huge open world**: the five great villages and the lands between them
 - **RPG systems**: missions from D to S rank, Bingo Book bounties, outfits and gear, rank progression
@@ -37,7 +37,7 @@ The game starts in English; you can switch the language in the settings.
 | Left click / Right click | Attack / block |
 | 1–9 | Jutsu slots |
 | ` / 0 | Previous / next jutsu build |
-| G | Hand seal mode |
+| G | Summon / dismiss your contract animal |
 | Q | Kawarimi (substitution) |
 | C | Charge chakra |
 | R / T | Throw / switch throwing tool |

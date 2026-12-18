@@ -2771,6 +2771,8 @@ static func melee(user: Node3D, id: String, pt: Vector3, r: float, dmg: float, d
 		"shock":
 			info["stun"] = 0.5
 	var hits = _hit(user, pt, r, info)
+	if r >= 5.0:   # dev pençe: doğası ateş olsa da gövdenin ağırlığı yapıyı yıkar (ateş yalnız yakıyordu)
+		WorldDamage.impact(pt - Vector3.UP * 2.5, r, {"dmg": r * 12.0, "kind": "heavy", "attacker": user})
 	var s = r / 3.0
 	match String(m[2]):
 		"sand":

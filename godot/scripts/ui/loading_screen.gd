@@ -82,7 +82,7 @@ static func tips() -> Array:
 	return [
 		["Kawarimi", "%s ile darbe gelmeden yerine kütük bırakıp kaçarsın. Sol üstteki kütükler kalan hakkını gösterir. Genjutsu'ya düştüğünde aynı tuş Kai olur." % k.call("substitute")],
 		["Chakra şarjı", "%s tuşunu basılı tutarak chakra toplarsın. Jutsu attıkça ve meditasyon yaptıkça chakra kontrolün de gelişir." % k.call("charge")],
-		["Mühür modu", "%s ile mühür moduna geç; 1-9, 0, - ve = tuşlarıyla mühürleri örerek jutsu yaparsın." % k.call("seal_mode")],
+		["Çağrı tuşu", "Bir hayvanla sözleşmen varsa %s ile yanına çağırırsın; aynı tuş onu geri gönderir. %s ile emir verirsin." % [k.call("summon"), k.call("summon_cmd")]],
 		["Duvar atılımı", "Duvardayken %s ile chakra harcayıp atılırsın. Duvar ve ağaç tırmanmak chakra kontrolünü geliştirir." % k.call("leap")],
 		["Ustalık", "Yaptıkça gelişirsin: yumrukla vurdukça taijutsu, silahla vurdukça kenjutsu ilerler. Antrenman kuklasına vurmak iki kat sayılır."],
 		["Klan teknikleri", "Klanının gizli teknikleri Güç'ün arttıkça kendiliğinden öğrenilir. Doğana uymayan teknikler, o doğayı ikinci doğa olarak alınca açılır."],

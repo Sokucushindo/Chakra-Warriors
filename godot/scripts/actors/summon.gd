@@ -19,6 +19,7 @@ var parts := {}
 var anim_t = 0.0
 var hop_t = -1.0
 var mounted = false
+var bl: Node = null   # Blender modelli çağrı: hareket ve teknik sürücüsü (summon_bl.gd)
 var bubble: Label3D
 var bubble_t = 0.0
 var trail: Array = []          # yılan: baş izi (gövde segmentleri takip eder)
@@ -88,7 +89,9 @@ func show_cmd() -> void:
 		cmd_label = Label3D.new()
 		cmd_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		cmd_label.font_size = 42
-		cmd_label.pixel_size = 0.006 * clampf(height * 0.5, 1.0, 5.0)
+		cmd_label.fixed_size = true   # ekrandaki boyu hep aynı: dev çağrının yanında yazı ekrana sığmıyordu
+		cmd_label.pixel_size = 0.0007
+		cmd_label.visibility_range_end = 70.0 + height * 5.0
 		cmd_label.outline_size = 10
 		cmd_label.no_depth_test = true
 		cmd_label.modulate = Color(1.0, 0.85, 0.5)
@@ -131,10 +134,15 @@ func _ready() -> void:
 		add_child(cs)
 	parts = LazyFx.g("SummonModels").build(def.get("model", ""), h, length)
 	add_child(parts["root"])
-	parts["root"].scale = Vector3.ONE * 0.05
-	parts["root"].create_tween().tween_property(parts["root"], "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK)
+	if parts["anim"] == "bl":
+		bl = load("res://scripts/actors/summon_bl.gd").new()
+		add_child(bl)
+		bl.setup(self)
+	else:
+		parts["root"].scale = Vector3.ONE * 0.05
+		parts["root"].create_tween().tween_property(parts["root"], "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK)
 	get_tree().create_timer(0.45).timeout.connect(_make_solid)   # büyüme bitince: gövde katı olur (içinden geçilmez)
-	if def.get("role", "") == "staff" and owner_f is Player:
+	if def.get("role", "") == "staff" and (owner_f is Player or owner_f is Enemy):
 		_become_staff()
 	# ortak jutsu: sahibi element jutsusu atınca katıl
 	if owner_f is Player and Jutsu.has_signal("jutsu_cast"):
@@ -162,14 +170,18 @@ func say(text: String, dur := 3.0) -> void:
 		bubble = Label3D.new()
 		bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		bubble.font_size = 56
-		bubble.pixel_size = 0.0075 * clampf(height * 0.6, 1.0, 6.0)
+		bubble.fixed_size = true
+		bubble.pixel_size = 0.0006
+		bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bubble.width = 1100.0
+		bubble.visibility_range_end = 70.0 + height * 5.0
 		bubble.outline_size = 12
 		bubble.modulate = Color(1, 0.97, 0.88)
 		bubble.outline_modulate = Color(0.08, 0.06, 0.06)
 		bubble.no_depth_test = true
 		add_child(bubble)
 	bubble.position = Vector3(0, height * 1.15 + 0.6, 0)
-	bubble.text = "%s: %s" % [String(def.get("name", "")).split(" ")[-1], Lang.t(text)]   # Label3D kendisi çevirmez: çağrılar İngilizcede Türkçe konuşuyordu
+	bubble.text = "%s: %s" % [Lang.t(String(def.get("name", ""))).split(" (")[0], Lang.t(text)]   # Label3D kendisi çevirmez: çağrılar İngilizcede Türkçe konuşuyordu
 	bubble.visible = true
 	bubble_t = dur
 
@@ -177,6 +189,8 @@ func say(text: String, dur := 3.0) -> void:
 ## Uzun gövdeli dev çağrılar (yılan hükümdarı: 70 m, çöreklenir): isabet yalnız merkez kapsülde sayılıyordu,
 ## gövdeye/kafaya vuruşlar ıskalıyordu ("yılan ölmüyor"). Gövdenin kapladığı silindir + kafa (ağız) bölgesi
 func hit_test(point: Vector3, extra: float) -> bool:
+	if parts.has("segs"):
+		return bl.seg_hit(point, extra)
 	var base = global_position
 	var length: float = float(def.get("len", 0.0)) * scale_m
 	var reach = maxf(radius, length * 0.32)
@@ -191,11 +205,13 @@ func hit_test(point: Vector3, extra: float) -> bool:
 
 
 func take_hit(info: Dictionary) -> void:
-	if dead:
+	if dead or (bl != null and bl.under):   # toprağın altındayken vurulamaz
 		return
 	var dmg: float = info.get("dmg", 5.0)
 	if def.get("role", "") == "tank":
 		dmg *= 0.5
+	if bl != null:
+		dmg *= bl.guard   # kabuğuna kapanmış
 	hp -= dmg
 	Combat.damage_number(global_position + Vector3.UP * (height + 0.5), dmg, Color(1, 0.8, 0.5))
 	# Chikushōdō Çok Başlı Dev Köpek (kanon): her darbe aldığında bölünüp çoğalır (aile en çok 4)
@@ -216,7 +232,10 @@ func take_hit(info: Dictionary) -> void:
 			cl.hp = maxf(hp, cl.max_hp * 0.5)
 			Combat.popup_text(global_position + Vector3.UP * (height + 1.0), "Bölündü!", Color(0.8, 0.7, 1.0))
 			FX.smoke_puff(cl.global_position + Vector3.UP * height * 0.5, maxf(1.0, height * 0.3), 14)
-	if parts.has("root"):
+	if bl != null:
+		if dmg > max_hp * 0.02:
+			bl.hurt()
+	elif parts.has("root"):
 		var r: Node3D = parts["root"]
 		var tw = r.create_tween()
 		tw.tween_property(r, "position:y", 0.15 * clampf(height, 0.5, 4.0), 0.06)
@@ -236,7 +255,8 @@ func dismiss() -> void:
 	for k in markers:
 		if is_instance_valid(markers[k]):
 			markers[k].queue_free()
-	FX.smoke_puff(global_position + Vector3.UP * height * 0.5, maxf(1.2, height * 0.35), 20 + int(height * 2))
+	if not (hp <= 0.0 and bl != null and bl.burst_out()):
+		FX.smoke_puff(global_position + Vector3.UP * height * 0.5, maxf(1.2, height * 0.35), 20 + int(height * 2))
 	Sfx.play("poof", global_position, clampf(1.5 - height * 0.04, 0.6, 1.5))
 	if owner_f is Player and def.get("role", "") == "staff":
 		Game.profile["equip"].erase("_staff_tmp")
@@ -272,7 +292,13 @@ func _physics_process(dt: float) -> void:
 	if life <= 0.0 or (owner_f != null and (not is_instance_valid(owner_f) or (owner_f.has_method("is_dead") and owner_f.is_dead()))):
 		dismiss()
 		return
-	if mounted:
+	if bl != null and bl.ride_host():   # Katsuyu parçası yaralının omzunda
+		pass
+	elif bl != null and bl.locked():   # vuruş / teknik sürerken yerinde durur
+		velocity = Vector3(0.0, velocity.y - 32.0 * dt, 0.0) if not def.get("fly", false) else Vector3.ZERO
+		move_and_slide()
+		_ground()
+	elif mounted:
 		_ride(dt)
 	else:
 		_ai(dt)
@@ -294,7 +320,12 @@ var _solids: Array = []   # [parça, gövde]
 ## kurması dev çağrıda 15-30 ms sürüyordu; aynı türün sonraki çağrıları hazır şekli paylaşır (Jolt ağacı şekil başına bir kez kurulur)
 static var _shape_cache := {}
 func _make_solid() -> void:
-	if dead or not is_inside_tree() or height < 2.0 or not visible or parts.is_empty():
+	if dead or not is_inside_tree() or height < 2.0 or not visible or parts.is_empty() or (bl != null and not bl.solid()):
+		return
+	if parts.has("segs"):   # kıvrılan gövde: parçalar kemiklerden
+		for e in bl.solids():
+			_add_solid(e[0], e[1])
+		_follow_solids()
 		return
 	var list := []
 	var all_mi: Array = (parts["root"] as Node).find_children("*", "MeshInstance3D", true, false)
@@ -325,13 +356,18 @@ func _make_solid() -> void:
 			if _shape_cache.size() > 120:
 				_shape_cache.clear()
 			_shape_cache[key] = sh
+		var cs := CollisionShape3D.new()
+		cs.shape = sh
+		_add_solid(mi, cs)
+	_follow_solids()
+
+
+func _add_solid(part: Node3D, cs: CollisionShape3D) -> void:
 		var b := AnimatableBody3D.new()
 		b.collision_layer = 1
 		b.collision_mask = 0
 		b.top_level = true
 		b.sync_to_physics = false
-		var cs := CollisionShape3D.new()
-		cs.shape = sh
 		b.add_child(cs)
 		add_child(b)
 		add_collision_exception_with(b)
@@ -339,8 +375,7 @@ func _make_solid() -> void:
 		# binerken zaten çarpışmasız). Düşmanlar için gövde katı kalır.
 		if is_instance_valid(owner_f) and owner_f is CharacterBody3D:
 			owner_f.add_collision_exception_with(b)
-		_solids.append([mi, b])
-	_follow_solids()
+		_solids.append([part, b])
 
 
 ## İÇİNDE SIKIŞMA (2026-12-03, oyuncu: "dev yılanın gövdesinin içinde kalıyorum; çağırınca ya da kafasından inince"): dev çağrının
@@ -445,6 +480,10 @@ func _ai(dt: float) -> void:
 			tgt = lt   # kilitlediğin hedefe saldır
 		elif tgt == null or not is_instance_valid(tgt) or tgt.is_dead():
 			tgt = Combat.nearest_enemy(self, 30.0 + height * 2.0)
+	if bl != null and special_cd <= 0.0 and bl.busy == "" and bl.care() != "":   # yaralı dost: hedef olmasa da şifa / koruma
+		special_cd = _special_cd()
+		_special()
+		return
 	var wish = Vector3.ZERO
 	var spd: float = def.get("speed", 9.0)
 	var keep = 5.0 + height * 0.5
@@ -459,7 +498,7 @@ func _ai(dt: float) -> void:
 		var v = tgt.global_position - global_position
 		v.y = 0
 		facing = atan2(-v.x, -v.z)
-		if v.length() > radius + tgt.radius + 1.5 + height * 0.25:
+		if v.length() > (radius + tgt.radius + 1.5 + height * 0.25 if bl == null or bl.reach() <= 0.0 else bl.reach()):
 			wish = v.normalized() * spd
 		elif cd <= 0.0:
 			cd = _attack_cd()
@@ -525,7 +564,10 @@ func _support(role: String, dt: float) -> void:
 						_mark(f, Color(1.0, 0.85, 0.3))
 				if tgt and special_cd <= 0.0 and tgt.global_position.distance_to(global_position) < 18.0:
 					special_cd = 4.0
-					_water_gun(tgt)
+					if bl != null:
+						_special()
+					else:
+						_water_gun(tgt)
 		"tracker":
 			if cd <= 0.0:
 				cd = 2.0
@@ -539,7 +581,9 @@ func _support(role: String, dt: float) -> void:
 					special_cd = 10.0
 					say("Hedefin izi pusulanın gösterdiği yönde!", 2.5)
 		"healer":
-			if owner_f and owner_f.hp < owner_f.max_hp:
+			if bl != null:
+				bl.seek_host()
+			elif owner_f and owner_f.hp < owner_f.max_hp:
 				owner_f.hp = minf(owner_f.max_hp, owner_f.hp + 6.0 * dt * (1.0 + tier))
 				if cd <= 0.0:
 					cd = 1.5
@@ -611,6 +655,9 @@ func _attack() -> void:
 	var dmg: float = def.get("dmg", 20.0) * 0.4 / sqrt(maxf(1.0, float(def.get("count", 1)))) * (1.0 + float(Game.profile.get("level", 1)) * 0.025) * (1.0 + LazyFx.g("Stats").skill(Game.profile, "summon_power") + LazyFx.g("Stats").skill(Game.profile, "squad") + LazyFx.g("Mastery").get_v(Game.profile, "kuchiyose") * 0.01)
 	if tgt != null and is_instance_valid(tgt) and (tgt.has_method("hit_test") or tgt.get("arch") is Dictionary and (tgt.arch as Dictionary).has("style")):
 		dmg *= 0.5
+	if bl != null:
+		bl.attack(dmg)
+		return
 	var model: String = def.get("model", "")
 	var pt = _front(height * 0.15)
 	if model.begins_with("toad"):
@@ -661,6 +708,10 @@ const SIG_NAME := {"hozuki_hound": "Sōtō Kaen", "toad_small": "Suiton: Kurbağ
 
 
 func _special() -> void:
+	if bl != null:
+		if not bl.special(float(def.get("dmg", 20.0)) * 0.6):
+			special_cd = 0.4   # süren hareket bitince yeniden dener
+		return
 	skill_anim_t = 1.0
 	for sa in parts["root"].find_children("SnakeAnim*", "", true, false):   # yılan: teknikte de başını geri çekip atılır
 		sa.bite()
@@ -1005,7 +1056,13 @@ func combo(el: String) -> void:
 	var from = global_position + parts["root"].transform.basis * parts.get("mouth", Vector3.UP * height * 0.5)
 	var dir = owner_f.cam_forward() if (t == null and owner_f is Player) else ((t.global_position + Vector3.UP - from).normalized() if t else face_dir())
 	var name = ""
-	if model.begins_with("toad") and tier >= 1 and el == "katon":
+	if bl != null and (model.begins_with("slug") and el == "suiton" or model == "salamander" and el == "fuuton" or model in ["hawk_giant", "hawk_mount"] and el == "fuuton"):
+		# çağıranın elementi hayvanın kendi tekniğini güçlendirir (asit + su, zehir sisi + rüzgâr, kanat + rüzgâr)
+		var a: String = "zesshi" if el == "suiton" else ("dokugiri" if model == "salamander" else ("kaza_firtina" if model == "hawk_mount" else "kanat"))
+		if model == "slug_frag" or not bl.special(float(def.get("dmg", 20.0)) * 1.1, a):
+			return
+		name = {"zesshi": "Zesshi Nensan Dalgası (Asit + Su)", "dokugiri": "Zehirli Sis Fırtınası (Rüzgar + Sis)", "kanat": "Şahin Kasırgası (Rüzgar)", "kaza_firtina": "Şahin Kasırgası (Rüzgar)"}[a]
+	elif model.begins_with("toad") and tier >= 1 and el == "katon":
 		name = "Gamayu Endan (Kurbağa Yağı Ateş Mermisi)"
 		for k in 14:
 			Combat.hit_sphere(self, from + dir * (2.0 + k * 3.0), 2.0 + height * 0.12, {"dmg": 30.0 + height * 4.0, "knock": 10.0, "kind": "heavy", "element": "katon", "dir": dir})
@@ -1050,10 +1107,21 @@ func _become_staff() -> void:
 	await get_tree().create_timer(1.8).timeout
 	if dead or not is_instance_valid(owner_f):
 		return
-	FX.smoke_puff(global_position + Vector3.UP * height * 0.5, 1.4, 22)
-	Sfx.play("poof", global_position, 1.0)
-	if is_instance_valid(owner_f):
-		FX.smoke_puff(owner_f.global_position + Vector3.UP * 1.1, 0.8, 12)
+	bl.to_staff()   # gövdesi sopaya toplanır (24. kare), o anda çağıranın eline geçer
+	await get_tree().create_timer(0.8).timeout
+	if dead or not is_instance_valid(owner_f):
+		return
+	Sfx.play("metal", global_position, 0.8)
+	if not owner_f is Player:   # yapay zekâ çağırdıysa asa onun eline geçer (oyuncuyla aynı süre)
+		var KF = LazyFx.g("KongoFX")
+		var old = KF.arm_npc(owner_f, true)
+		visible = false
+		collision_layer = 0
+		get_tree().create_timer(minf(life, 45.0)).timeout.connect(func():
+			if is_instance_valid(owner_f) and owner_f.hp > 0.0:
+				KF.arm_npc(owner_f, false, old)
+			dismiss())
+		return
 	var pr = Game.profile
 	LazyFx.g("Gear").ensure(pr)
 	var prev_r = pr["equip"].get("sag", -1)
@@ -1070,8 +1138,6 @@ func _become_staff() -> void:
 	collision_layer = 0
 	get_tree().create_timer(minf(life, 45.0)).timeout.connect(func():
 		# süre bitti: asa yeniden maymuna döner, sahibinin silahı geri gelir
-		if is_instance_valid(owner_f):
-			FX.smoke_puff(owner_f.global_position + Vector3.UP * 1.1, 1.0, 14)
 		var g = LazyFx.g("Gear").find(pr, uid)
 		if not g.is_empty():
 			pr["gear"].erase(g)
@@ -1109,11 +1175,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			var bc = pl.combat.modes.cloak if pl.combat and pl.combat.modes else null
 			if bc != null and String(bc.ride_id) != "":
 				return   # kuyruklu canavarın tepesindeyken hayvana binilmez (önce canavardan in)
-			mounted = true
-			_seat = Vector3.INF
-			pl.set_meta("riding", self)
-			_ride_cam(pl, true)
-			say(def["lines"].pick_random(), 2.5)
+			_mount(pl)
 			get_viewport().set_input_as_handled()
 	elif mounted and e.is_action_pressed("attack"):
 		get_viewport().set_input_as_handled()
@@ -1130,6 +1192,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		special_cd = _special_cd()
 		tgt = Combat.nearest_enemy(self, 40.0 + height * 2.0, owner_f.cam_forward(), 0.3)
 		_special()
+
+
+func _mount(pl: Player) -> void:
+	mounted = true
+	_seat = Vector3.INF
+	pl.set_meta("riding", self)
+	_ride_cam(pl, true)
+	say(def["lines"].pick_random(), 2.5)
 
 
 func _dismount() -> void:
@@ -1454,7 +1524,9 @@ func _seat_rider() -> void:
 	var pl: Player = owner_f
 	if pl == null or not is_instance_valid(pl) or _seat == Vector3.INF:
 		return
-	if _seat_snake != null and is_instance_valid(_seat_snake) and _seat_head != Vector3.INF:
+	if parts.has("saddle"):
+		pl.global_position = (parts["saddle"] as Node3D).global_position   # sırt kemiğiyle birlikte oynar
+	elif _seat_snake != null and is_instance_valid(_seat_snake) and _seat_head != Vector3.INF:
 		pl.global_position = _seat_snake.holder.global_transform * _seat_snake.deform(_seat_head)
 	elif _seat_head != Vector3.INF and parts.get("head") != null and is_instance_valid(parts["head"]):
 		pl.global_position = (parts["head"] as Node3D).global_transform * _seat_head
@@ -1463,7 +1535,7 @@ func _seat_rider() -> void:
 		pl.global_position = root.global_transform * _seat
 	pl.velocity = Vector3.ZERO
 	pl.facing = facing
-	pl.ride_cam_lift(maxf(2.0, height) * 0.35)
+	pl.ride_cam_lift(maxf(2.0, height) * (0.35 if bl == null else 0.75))   # başta durur: kamera hayvanın sırtının üstünden görsün
 
 
 # ------------------------------------------------------------------ prosedürel animasyon
@@ -1482,6 +1554,8 @@ func _animate(dt: float) -> void:
 		strike = -sin(ap2 / 0.3 * PI) * 0.45 if ap2 < 0.3 else sin((ap2 - 0.3) / 0.7 * PI)
 	var air = hop_t < 0.0 and not def.get("fly", false) and global_position.y - Game.ground_height(global_position.x, global_position.z) > maxf(0.6, height * 0.2)   # gerçekten havada (zeminden yüksekte)
 	match parts["anim"]:
+		"bl":
+			bl.tick(dt, moving)
 		"model":  # hazır modelin kendi animasyonları
 			var ap: AnimationPlayer = parts.get("player")
 			if ap:
@@ -1617,7 +1691,7 @@ func _animate(dt: float) -> void:
 	if skill_anim_t > 0.0 and not parts["anim"] in ["model", "shader", "static"]:
 		skill_anim_t = maxf(0.0, skill_anim_t - dt)
 		var pose = clampf((1.0 - skill_anim_t) / 0.3 if skill_anim_t > 0.7 else skill_anim_t / 0.7, 0.0, 1.0)
-		var heavy = String(def.get("model", "")) in ["turtle_small", "turtle_giant", "rin_rhino", "rin_ox", "rin_panda", "salamander", "toad_boss", "toad_mid", "baku", "dog_giant"]
+		var heavy = String(def.get("model", "")) in ["turtle_small", "turtle_giant", "rin_rhino", "rin_ox", "rin_panda", "salamander", "toad_boss", "toad_mid", "baku", "dog_giant", "iwahibiki"]
 		match parts["anim"]:
 			"fly":
 				for i in parts["wings"].size():

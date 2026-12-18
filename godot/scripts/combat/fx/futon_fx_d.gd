@@ -682,7 +682,8 @@ static func kuchiyose_kirikiri_mai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.get_tree().current_scene.add_child(fly)
 	fly.global_position = at + d * 0.8
 	fly.look_at(fly.global_position + d, Vector3.UP)
-	var weasel: Node3D = SummonModels.build("weasel_trio", 0.55, 1.0)["root"]
+	var kama: Dictionary = SummonModels.build("weasel_trio", 0.55, 1.0)
+	var weasel: Node3D = kama["root"]
 	fly.add_child(weasel)
 	weasel.position = Vector3(0, -0.2, 0)
 	var tw = fly.create_tween()
@@ -690,8 +691,9 @@ static func kuchiyose_kirikiri_mai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	tw.tween_property(fly, "global_position", at + d * 20.0 + Vector3.UP * 0.6, 0.65).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func(): _kiri_vanish(pj, fly.global_position, d))
 	tw.tween_callback(fly.queue_free)
-	var spin = weasel.create_tween()
-	spin.tween_property(weasel, "rotation:z", TAU * 7.0, 0.95)
+	var kap: AnimationPlayer = kama["bl_ap"]   # kendi burgu dönüşü (16-40. kareler): fırlayınca döner
+	kap.play("sk_kirikiri")
+	kap.seek(7.0 / 30.0, true)
 	_kiri_ride(pj, fly)
 	pj.after(0.4, func():
 		_kiri_wave(pj, c, at, d)

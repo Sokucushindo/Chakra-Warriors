@@ -98,8 +98,8 @@
     "d": "Open **K** (or Tab > Jutsu). Drag a jutsu card onto one of the **9 slots**, or select it and click a slot.\n\n- Drag between slots to swap them; drag to the bin or right-click a slot to clear it\n- Press **1–9** to cast\n- **Jutsu Book** shows every technique and **how it is learned**\n- Eye techniques, beast arts and summons are also placed in slots"
    },
    {
-    "t": "Hand seal mode",
-    "d": "Press **G** to enter **seal mode**, then weave seals with **1–9, 0, - and =** (12 seals). When you finish a jutsu's sequence, it is cast.\n\nSeals get faster as your **Ninjutsu** mastery grows. If your mastery is below a jutsu's requirement, the seal may **fail**. Far below it, you cannot perform the jutsu at all."
+    "t": "Summon key",
+    "d": "Press **G** to cast **Kuchiyose no Jutsu** if you have signed a contract and know the jutsu. It does not need a slot. Press **G** again to send your summons back.\n\nYou can still put it in one of the **1–9 slots** like any other jutsu. **J** gives your summon orders."
    },
    {
     "t": "Chakra natures and kekkei genkai",

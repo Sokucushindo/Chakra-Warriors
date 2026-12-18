@@ -832,20 +832,26 @@ static func thread(pj: PathJutsu, a_fn: Callable, b_fn: Callable, w: float, col:
 	var m := glow(col, 1.0, 0.25)
 	var x := mi(_cyl(5), m)
 	pj.get_tree().current_scene.add_child(x)
+	var wx = weakref(x)
 	var upd = func(_i, _k):
-		if not is_instance_valid(x):
+		var x2 = wx.get_ref()
+		if x2 == null or x2.is_queued_for_deletion():
 			return
 		var a: Vector3 = a_fn.call()
 		var b: Vector3 = b_fn.call()
-		if a.distance_to(b) < 0.05 or a == Vector3.ZERO or b == Vector3.ZERO:
-			x.visible = false
+		if a == Vector3.ZERO or b == Vector3.ZERO:
+			x2.queue_free()
 			return
-		x.visible = true
-		x.global_transform = _seg_xf(a, b, w)
+		if a.distance_to(b) < 0.05:
+			x2.visible = false
+			return
+		x2.visible = true
+		x2.global_transform = _seg_xf(a, b, w)
 	upd.call(0, 0.0)
 	pj.every(dur, 1.0 / 30.0, upd, func():
-		if is_instance_valid(x):
-			fade_out(x, m, 0.0, 0.2))
+		var x3 = wx.get_ref()
+		if x3 != null and not x3.is_queued_for_deletion():
+			fade_out(x3, m, 0.0, 0.2))
 	return x
 
 
@@ -1329,51 +1335,49 @@ static func _genjutsu_mark(pj: PathJutsu, f: Node3D, eye: Vector3, hold: float) 
 
 
 # ================================================================== 6) Çağırma: Ibuse Zehri
-## Ref: dev semender Ibuse (pembe ağız içi, kahverengi deri). Oyunun gerçek Ibuse modeli (SummonModels "salamander").
-## Kurgu: zeminde mürekkep sözleşme mührü yayılır → semender mühürden yükselerek belirir, etrafa mor mürekkep damlaları
-## saçılır → ağzından yere çöken bantlı mor zehir sisi akar; bataklıkta 8 sn kalıcı sis yatakları ve köpüren kabarcıklar
-## → semender mührün içine batarak çekilir.
+## Hanzō'nun semenderi Ibuse'nin kendisi (Blender modeli, kendi hareketleri): toprağı yarıp ağzı açık çıkar, boğazını şişirir,
+## Dokugiri'yi kusar (24 m'lik zehir bulutu öne yuvarlanır), sonra geri geri toprağa gömülüp gider.
 static func kuchiyose_ibuse_dokukami(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.2)
 	var d: Vector3 = pj.fwd(c, t)
 	var at: Vector3 = pj.gp(c.global_position + d * 15.0)   # 26 m'lik semender çağıranın önünde belirir (kuyruğu çağırana uzanır)
 	_contract_seal(pj, at, 6.0, 1.2)
+	var BL = load("res://scripts/actors/summon_bl.gd")
 	var parts = SummonModels.build("salamander", 6.0, 26.0)
 	var ib: Node3D = parts["root"]
+	var ap: AnimationPlayer = parts["bl_ap"]
 	pj.scene_add(ib, at)
 	ib.look_at(ib.global_position + d, Vector3.UP)   # model -Z'ye (başa) bakar
-	ib.scale = Vector3.ONE * 0.05
-	ib.create_tween().tween_property(ib, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK)
-	ib.global_position = at - Vector3.UP * 2.5
-	ib.create_tween().tween_property(ib, "global_position", at, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	burst(pj, at + Vector3.UP * 0.5, _sphere(8), cel(Color(0.28, 0.18, 0.36), 0.015, INK), 40, 1.1, {"r": 3.5, "dir": Vector3.UP, "spread": 50.0,
-		"vmin": 5.0, "vmax": 10.0, "g": Vector3(0, -16, 0), "smin": 0.15, "smax": 0.4, "hold": 0.8})
-	ground_ring(pj, at, Color(0.55, 0.4, 0.75), 9.0, 0.6)
-	pj.after(0.6, func():
+	ap.play("summon")
+	Sfx.play("earth", at, 0.5)
+	pj.after(13.0 / 30.0, func(): Sfx.play("boom", at, 0.6))
+	var t0 := 1.7   # çıkış bitince kusmaya geçer
+	pj.after(t0, func():
+		if is_instance_valid(ib):
+			ap.play("sk_dokugiri", 0.15))
+	pj.after(t0 + 1.0, func():
 		if not is_instance_valid(ib):
 			return
-		var mouth: Vector3 = ib.global_transform * (parts.get("mouth", Vector3(0, 5.7, -9.7)) as Vector3)
-		for k in 8:
-			pj.after(k * 0.12, func():
-				_poison_gout(pj, mouth, d, k))
-		var zc: Vector3 = mouth + d * 9.0
-		zc.y = at.y
-		_poison_bog(pj, zc, 9.0, 8.0)
-		pj.every(8.0, 0.5, func(_i, _k):
-			for e in pj.enemies_near(c, zc, 9.0):
+		Sfx.play("wind", at, 0.6)
+		BL.spawn_fx(pj, "ibuse", "dokugiri", ib.global_transform)
+		# bulut 24 karede 12 m, 50'de 24 m ileride: zehir alanı da onunla ilerler, 108. karede dağılır
+		pj.every(3.5, 0.35, func(i, _k):
+			var r: float = minf(24.0, 5.0 + float(i) * 4.5)
+			for e in pj.enemies_near(c, at + d * (8.0 + r * 0.5), 6.0 + r * 0.35):
 				if not pj.live(e):
 					continue
-				pj.st(e, "slow", 0.6)
-				e.take_hit(pj.inf(c, "kuchiyose_ibuse_dokukami", 0.15, {"knock": 0.0, "kind": "light", "poison": 4.0}))))
-	pj.after(9.0, func():
+				pj.st(e, "slow", 0.8)
+				e.take_hit(pj.inf(c, "kuchiyose_ibuse_dokukami", 0.24, {"knock": 0.0, "kind": "light", "poison": 5.0}))))
+	pj.after(t0 + 3.4, func():
 		if is_instance_valid(ib):
-			_contract_seal(pj, ib.global_position, 5.0, 0.6)
+			ap.play("sk_pusu", 0.2)   # 8-34. karelerde gövdesi toprağa girer
+			Sfx.play("earth", at, 0.6))
+	pj.after(t0 + 3.4 + 1.35, func():
+		if is_instance_valid(ib):
+			ap.pause()
 			var tw := ib.create_tween()
-			tw.set_parallel(true)
-			tw.tween_property(ib, "global_position", ib.global_position - Vector3.UP * 5.0, 0.45).set_ease(Tween.EASE_IN)
-			tw.tween_property(ib, "scale", Vector3.ONE * 0.05, 0.45).set_ease(Tween.EASE_IN)
-			tw.chain().tween_callback(ib.queue_free))
-	Sfx.play("poof", at, 0.6)
+			tw.tween_property(ib, "global_position", ib.global_position - Vector3.UP * 12.0, 0.6).set_ease(Tween.EASE_IN)
+			tw.tween_callback(ib.queue_free))
 
 
 ## Sözleşme mührü: zeminde dönen yazı halkası + merkezden yayılan mürekkep çizgileri
@@ -1389,50 +1393,6 @@ static func _contract_seal(pj: PathJutsu, at: Vector3, r: float, hold: float) ->
 			p.y = pj.gp(p).y + 0.05
 			pts.append(p)
 		ground_trace(pj, pts, 0.18, INK, Color(0.3, 0.2, 0.4), 0.25, hold, 0.4)
-
-
-## Ağızdan çıkan zehir dalgası: yassı bantlı sis kütleleri öne akıp yere çöker
-static func _poison_gout(pj: PathJutsu, mouth: Vector3, d: Vector3, k: int) -> void:
-	for q in 2:
-		var mm := mist_mat(0.75, 7.0)
-		var b := mi(_sphere(14), mm)
-		var p0 := mouth + d * (2.0 + k * 1.6) + Vector3(randf_range(-0.6, 0.6), randf_range(-0.4, 0.4), randf_range(-0.6, 0.6))
-		put(pj, b, p0)
-		var rad := 1.0 + k * 0.5
-		b.scale = Vector3(rad, rad * 0.7, rad) * 0.4
-		var g: Vector3 = pj.gp(p0 + d * 3.0) + Vector3.UP * rad * 0.4
-		var tw := b.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(b, "scale", Vector3(rad * 1.6, rad * 0.75, rad * 1.6), 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(b, "global_position", g, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		fade_out(b, mm, 2.2, 1.3)
-
-
-## Bataklık: yere yatık kalıcı sis yatakları + leke + köpüren mor kabarcıklar
-static func _poison_bog(pj: PathJutsu, zc: Vector3, r: float, dur: float) -> void:
-	var stain := cel(Color(0.3, 0.16, 0.36, 0.55), 0.0, INK, true, 6.0)
-	var s := mi(_cyl(28), stain)
-	put(pj, s, pj.gp(zc) + Vector3.UP * 0.03)
-	s.scale = Vector3(r * 0.3, 0.02, r * 0.3)
-	s.create_tween().tween_property(s, "scale", Vector3(r * 2.0, 0.02, r * 2.0), 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	fade_out(s, stain, dur, 1.0)
-	for k in 9:
-		var a := TAU * k / 9.0 + randf_range(-0.3, 0.3)
-		var p: Vector3 = zc + Vector3(cos(a), 0, sin(a)) * r * randf_range(0.15, 0.75)
-		p = pj.gp(p)
-		var mm := mist_mat(0.6, 7.0)
-		var b := mi(_sphere(14), mm)
-		put(pj, b, p + Vector3.UP * 0.5)
-		var sz := randf_range(3.0, 5.0)
-		b.scale = Vector3(sz * 0.3, 0.4, sz * 0.3)
-		b.create_tween().tween_property(b, "scale", Vector3(sz, 1.6, sz * randf_range(0.8, 1.2)), randf_range(0.8, 1.5)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		fade_out(b, mm, dur - 0.5, 1.0)
-	var bub := burst(pj, zc + Vector3.UP * 0.2, _sphere(8), cel(Color(0.62, 0.4, 0.75), 0.012, Color(0.2, 0.08, 0.25)), 30, 1.0,
-		{"emit": true, "r": r * 0.7, "dir": Vector3.UP, "spread": 15.0, "vmin": 0.5, "vmax": 1.6, "g": Vector3.ZERO, "smin": 0.1, "smax": 0.3, "start_scale": 0.3, "end_scale": 1.4, "hold": 0.85})
-	pj.after(dur, func():
-		if is_instance_valid(bub):
-			bub.emitting = false
-			pj.free_after(1.2, bub))
 
 
 # ================================================================== 7) Susanoo: Tsukumo

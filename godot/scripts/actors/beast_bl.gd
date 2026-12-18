@@ -11,7 +11,7 @@ const GLB := {"shukaku": ["res://assets/chars/bijuu/shukaku/shukaku.glb", 47.3],
 	"chomei": ["res://assets/chars/bijuu/chomei/chomei.glb", 44.44],
 	"kokuo": ["res://assets/chars/bijuu/kokuo/kokuo.glb", 42.4],
 	"gyuki": ["res://assets/chars/bijuu/gyuki/gyuki.glb", 47.47],
-	"kurama": ["res://assets/chars/bijuu/kurama/kurama.glb", 38.46],
+	"kurama": ["res://assets/chars/bijuu/kurama/kurama.glb", 36.69],
 	"jubi": ["res://assets/chars/bijuu/jubi/jubi.glb", 70.0],
 	"jubi2": ["res://assets/chars/bijuu/jubi/jubi_form2.glb", 102.99],
 	"jubi3": ["res://assets/chars/bijuu/jubi/jubi_form3.glb", 120.99],
@@ -75,7 +75,9 @@ static func build(r: BeastRig, root: Node3D, id: String) -> void:
 			bm.shader = load("res://shaders/beast.gdshader")
 			# Blender modelinin sümük parıltısı kendi dokusunda: oyunun "parlak sümük" yüzeyi (eski model içindi) plastik gösteriyordu
 			bm.set_shader_parameter("surface", 1 if id == "saiken" else BeastModels.SURFACE.get(id, 1))
-			bm.set_shader_parameter("shadow_tint", sh_tint)
+			bm.set_shader_parameter("clean", true)   # Blender'daki temiz hâliyle (çağrılarla aynı): üstüne leke / kenar çizgisi / üçüncü gölge bandı yok
+			bm.set_shader_parameter("sat_fix", {"kurama": 1.0, "son_goku": 1.0, "matatabi": 1.0, "chomei": 1.0, "isobu": 1.0, "shukaku": 0.95}.get(id, 0.85))   # canlı renkliler solmasın
+			bm.set_shader_parameter("shadow_tint", Color(0.8, 0.6, 0.52) if id in ["kurama", "son_goku"] else Color(0.74, 0.8, 0.72) if id == "chomei" else sh_tint.lerp(Color(0.8, 0.77, 0.85), 0.8))
 			bm.set_shader_parameter("stroke", 0.2)
 			bm.set_shader_parameter("use_tint", true)
 			bm.set_shader_parameter("tint", (sm as BaseMaterial3D).albedo_color)
@@ -129,7 +131,7 @@ static func build(r: BeastRig, root: Node3D, id: String) -> void:
 		for bn in ["hips", "spine", "spine_01", "spine_02", "chest"]:
 			if sk.find_bone(bn) >= 0:
 				var nd: Node3D = r.hips if bn == "hips" else (r.chest if bn == "chest" else att.call(bn))
-				r._collider(nd, Vector3.ZERO, Vector3(20.0, 20.0, 20.0) * s)
+				r._collider(nd, Vector3.ZERO, Vector3.ONE * (32.0 if id == "isobu" else 20.0) * s)   # Isobu: top gibi iri gövde
 		r._collider(r.head, Vector3.ZERO, Vector3(15.0, 15.0, 15.0) * s)
 		for a in r.arms:
 			r._collider(a["el"], Vector3.ZERO, Vector3(7.0, 12.0, 7.0) * s)
@@ -172,7 +174,7 @@ static func fx_has(id: String, n: String) -> bool:
 
 
 ## efektlerin üretildiği model boyu (model sonradan değişse de efekt kendi ölçüsünde kalır)
-const FXH := {}
+const FXH := {"kurama": 38.46}
 
 
 static func fx_k(id: String, s: float) -> float:

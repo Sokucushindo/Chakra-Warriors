@@ -271,6 +271,7 @@ static func tip(key: String, text: String) -> void:
 		"disperse": "Rüzgar yıldırımı dağıtır.", "wet_shock": "Islak hedefe yıldırım ekstra hasar verir ve yayılır.",
 		"extinguish": "Su, yanan hedefi söndürür.", "wet_fire": "Islak hedefe ateş zayıf işler.",
 		"thaw": "Ateş donmuş hedefi eritir: ekstra hasar.", "freeze_wet": "Buz ıslak hedefi dondurur.",
+		"oil_fire": "Yağa bulanan hedef ateş jutsusuyla alev alır: ekstra hasar.",
 		"spread": "Rüzgar yanan hedeften alevi çevreye yayar.", "mud": "Toprak çamuru hedefi yavaşlatır.",
 		"rain": "Yağmurda herkes ıslanır: ateş zayıflar, su ve yıldırım güçlenir.",
 	}.get(key, "")
@@ -317,6 +318,12 @@ static func on_hit(target: Node, info: Dictionary) -> float:
 			target.statuses.erase("wet")
 			Combat.popup_text(pos, "Islak...", Color(0.7, 0.8, 0.9))
 			tip("wet_fire", "Islak...")
+		elif target.has_status("oil"):   # kurbağa yağına bulanmış hedef (Gamayudan): tutuşur
+			m *= 1.5
+			target.statuses.erase("oil")
+			target.apply_status("burn", 5.0)
+			Combat.popup_text(pos, "Yağ tutuştu!", Color(1, 0.7, 0.25))
+			tip("oil_fire", "Yağ tutuştu!")
 		elif not info.has("burn"):
 			target.apply_status("burn", 2.0)
 	if has_part(el, "raiton"):

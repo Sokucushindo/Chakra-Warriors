@@ -168,7 +168,7 @@ class TravelGroup extends Node3D:
 	func _hunts_rogue() -> bool:
 		if kind != "ninja" or done or members.is_empty() or Game.player == null or not Orgs.is_rogue() or Buffs.has("henge"):
 			return false
-		if not vid in Orgs.ROGUE_BANNED:
+		if not vid in Orgs.ROGUE_BANNED or Orgs.welcome(vid):
 			return false
 		return not (Orgs._pardon_active() and vid == String(Orgs.flags().get("rogue_from", "")))
 

@@ -607,7 +607,7 @@ static func chibaku_tensei(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		pj.every(5.0, 1.0, func(_i, _k):
 			for e in pj.enemies_near(c, at, 22.0):
 				if is_instance_valid(e) and not e.is_dead():
-					e.take_hit(pj.inf(c, "chibaku_tensei", 0.5, {"knock": 0.0, "kind": "light"}))
+					e.take_hit(pj.inf(c, "chibaku_tensei", 0.8, {"knock": 0.0, "kind": "light"}))
 			L.chips(pj, at + Vector3(randf_range(-8, 8), -10.0, randf_range(-8, 8)), 4, 0.8, 3.0, Vector3.DOWN, 30.0), Callable())
 		# 4) çöküş: ay parçalanır, kayalar yağar
 		pj.after(5.2, func():
@@ -633,7 +633,7 @@ static func chibaku_tensei(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				mtw.tween_callback(moon.queue_free)
 			for e in pj.enemies_near(c, at, 20.0):
 				if is_instance_valid(e) and not e.is_dead():
-					e.take_hit(pj.inf(c, "chibaku_tensei", 1.4, {"knock": 6.0, "launch": 2.0, "kind": "heavy"}))
+					e.take_hit(pj.inf(c, "chibaku_tensei", 3.0, {"knock": 6.0, "launch": 2.0, "kind": "heavy"}))
 			pj.shake(1.8)
 			Sfx.play("boom", ground, 0.6)))
 	tw.tween_interval(8.5)
@@ -1050,7 +1050,7 @@ static func _shinra(pj: PathJutsu, c: Node3D, center: Vector3, r: float, power: 
 				dd.y = 0
 			var heavy = f is TailedBeast or f.has_meta("boss")
 			var k = (0.4 if heavy else 1.0) * power
-			f.take_hit(pj.inf(c, "shinra_tensei", 1.1 * power, {"knock": 30.0 * k, "launch": 7.0 * k, "kind": "heavy", "dir": dd.normalized(), "attacker": c}))
+			f.take_hit(pj.inf(c, "shinra_tensei", 1.4 * power, {"knock": 30.0 * k, "launch": 7.0 * k, "kind": "heavy", "dir": dd.normalized(), "attacker": c}))
 
 
 ## Chō Shinra Tensei (kanon, Pain'in Konoha saldırısı): Tendō göğe yükselir, chakrasını uzun süre toplar ve bütün alanı yerle

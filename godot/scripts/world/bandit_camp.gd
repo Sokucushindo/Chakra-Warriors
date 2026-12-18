@@ -117,8 +117,10 @@ func _build(parent: Node3D, l: Dictionary) -> void:
 
 ## Vahşi doğadaki haydut / kaçak kampı POI'si (PoiBuilder "camp"): aynı kamp, verilen Builder'a; kapı en yakın yola
 ## (200 m içinde yoksa POI yönüne) bakar. Düşmanları PoiBuilder doğurur. b.finish() çağıranda.
-static func build_poi(pb: Builder, p: Dictionary) -> void:
+static func build_poi(pb: Builder, p: Dictionary, can_yield := false) -> void:
 	var c = load("res://scripts/world/bandit_camp.gd").new()
+	c.spread = can_yield
+	c._t0 = Time.get_ticks_usec()
 	c.b = pb
 	c.rng.seed = hash(String(p["id"]))
 	var m = Vector2(float(p["x"]), float(p["y"]))
@@ -128,23 +130,29 @@ static func build_poi(pb: Builder, p: Dictionary) -> void:
 	else:
 		var yw = deg_to_rad(float(p.get("yaw", 0.0)))
 		c.F = Vector2(sin(yw), cos(yw))
-	c._layout(m.x, m.y)
+	await c._layout(m.x, m.y)
+
+
+## Kamp tek karede 60-75 ms sürüyordu: oyun akarken 3 ms dolunca sonraki kareye geçilir
+var spread := false
+var _t0 := 0
+func _brk() -> bool:
+	if not spread:
+		return true
+	if Time.get_ticks_usec() - _t0 > 3000:
+		await Engine.get_main_loop().process_frame
+		_t0 = Time.get_ticks_usec()
+	return is_instance_valid(b.root) and b.root.is_inside_tree()
 
 
 func _layout(mx: float, my: float) -> void:
 	Roadside._add_clear(mx, my, R_WALL + 8.0)   # orman ağaçları / çalı çitin içinden çıkmasın
 	Rt = Vector2(F.y, -F.x)
-	_ground_paths()
-	_palisade()
-	_gate()
-	_tower(R_WALL - 4.2, -7.0, 0.0)
-	_tower(R_WALL - 4.2, 7.0, 0.0)
-	_tower(-R_WALL + 4.5, 9.0, 1.0)
-	_fire_area()
-	_tents()
-	_loot_shelter()
-	_props()
-	_surroundings()
+	for part in [_ground_paths, _palisade, _gate, _tower.bind(R_WALL - 4.2, -7.0, 0.0), _tower.bind(R_WALL - 4.2, 7.0, 0.0),
+			_tower.bind(-R_WALL + 4.5, 9.0, 1.0), _fire_area, _tents, _loot_shelter, _props, _surroundings]:
+		await part.call()
+		if not await _brk():
+			return   # bu arada uzaklaşıldı, bölge silindi
 
 
 # ---------------------------------------------------------------- zemin: toprak patikalar ve çiğnenmiş meydan
@@ -191,6 +199,8 @@ func _palisade() -> void:
 				seg_logs = []
 			rails_prev = null
 			continue
+		if i % 8 == 0 and not await _brk():
+			return
 		var d = 0.3 + rng.randf() * 0.12
 		var h = 3.3 + rng.randf() * 0.6 + (0.25 if i % 7 == 0 else 0.0)
 		var base = W(f, r, -0.35)

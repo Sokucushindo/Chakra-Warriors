@@ -100,6 +100,8 @@ static func eye_label(g: Dictionary) -> String:
 	var st = String(g.get("ms_style", ""))
 	if Eyes.MS_STYLES.has(st):
 		nm += "  — %s" % String(Eyes.MS_STYLES[st]["name"])
+	if bool(g.get("own", false)):
+		nm += "  (%s)" % LazyFx.g("Lang").t("kendi gözün")
 	return nm
 
 
@@ -110,8 +112,6 @@ static func jar_groups(pr: Dictionary) -> Array:
 	for g in pr.get("gear", []):
 		if LazyFx.g("Gear").item(g["id"]).get("slot", "") != "goz" or LazyFx.g("Gear").is_equipped(pr, g):
 			continue
-		if String(g.get("origin", "dogustan")) == "dogustan" and bool(g.get("own", false)):
-			continue   # kendi çıkardığın göz: menüden geri takılır, nakil gerekmez
 		var key = "%s|%d|%s|%s" % [g["id"], int(g.get("lvl", 3)), String(g.get("ms_style", "")), str(bool(g.get("kin", false)))]
 		if seen.has(key):
 			out[int(seen[key])][1] += 1

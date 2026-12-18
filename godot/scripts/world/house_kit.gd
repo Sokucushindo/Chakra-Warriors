@@ -73,9 +73,32 @@ static func _merge(items: Array, part: String) -> ArrayMesh:
 	return out
 
 
+static var _mx := Mutex.new()
 static func ensure(count := 70) -> void:
 	if not templates.is_empty():
 		return
+	_mx.lock()
+	if templates.is_empty():
+		templates = _all(count)   # liste bitince tek seferde görünür (arka çekirdekte kurulurken yarım liste okunmasın)
+	_mx.unlock()
+
+
+## Ülkelerin ev setleri (iwa 478 ms, suna 317, kar 264...) o stildeki İLK yol kenarı evinde tek karede hesaplanıyordu:
+## oyun başlayınca arka çekirdekte sırayla hazırlanır
+static var _warmed := false
+static func warm_styles() -> void:
+	if _warmed or OS.has_feature("mobile") or OS.has_feature("android"):
+		return
+	_warmed = true
+	WorkerThreadPool.add_task(func():
+		for st in ["iwa", "suna", "snow", "kumo", "kiri", "ame", "kusa", "taki", "oto", "yu", "shimo", "tani", "nami"]:
+			var p := "res://scripts/world/%s_b/houses.gd" % st
+			if ResourceLoader.exists(p):
+				load(p).ensure())
+
+
+static func _all(count: int) -> Array:
+	var templates: Array = []
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 4242
 	# 2026-11-25: ilk 50 şablon 50 ayrı ev türü (house_variety.gd: plan + çatı + cephe + ekler); kalanlar eski türler
@@ -83,6 +106,7 @@ static func ensure(count := 70) -> void:
 	var hv = load("res://scripts/world/house_variety.gd")
 	for i in count:
 		templates.append(hv.make(rng, i) if i < 50 else _make(rng, i))
+	return templates
 
 
 ## Şablon türleri (Konoha şehir dokusu): 0-1 kasaba evi (2-4 kat), 2 apartman bloğu (4-6 kat, balkon sıraları, dış merdiven,

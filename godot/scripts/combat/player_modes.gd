@@ -1,9 +1,7 @@
 class_name PlayerModes
 extends Node
 ## Oyuncunun özel modları: Dōjutsu (V), Sekiz Kapı (B), Sennin Modu (Z), Kuyruklu Canavar (X),
-## Baika boyutu, Suika (su beden) ve mühür örme modu (G basılı + 1..9,0,-,=).
-
-const SEAL_KEYS = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL]
+## Baika boyutu, Suika (su beden).
 
 var c: PlayerCombat
 var p: Player
@@ -18,8 +16,6 @@ var beast_t = 0.0
 var beast_cd = 0.0
 var size = 1.0
 var size_t = 0.0
-var seal_mode = false
-var seal_seq: Array = []
 var auras := {}
 var markers := {}
 var marker_t = 0.0
@@ -60,25 +56,6 @@ func clan() -> String:
 # ------------------------------------------------------------------ girdi (PlayerCombat'tan çağrılır)
 ## true dönerse girdi tüketilmiştir
 func handle_input(e: InputEvent) -> bool:
-	if e.is_action_pressed("seal_mode"):
-		seal_mode = true
-		seal_seq.clear()
-		Hud.msg("MÜHÜR MODU: 1-9, 0, -, = ile mühür yap, G'yi bırakınca jutsu", Color(1, 0.9, 0.6), 2.0)
-		return true
-	if e.is_action_released("seal_mode") and seal_mode:
-		seal_mode = false
-		_finish_seals()
-		return true
-	if seal_mode:
-		if e is InputEventKey and e.pressed and not e.echo:
-			var i = SEAL_KEYS.find(e.physical_keycode)
-			if i >= 0 and i < Data.seals.size():
-				seal_seq.append(Data.seals[i])
-				Sfx.play("seal", p.global_position, 1.0 + seal_seq.size() * 0.04)
-				p.model.overlay.set_pose("seal", 1.0)
-				Hud.msg("Mühürler: " + " - ".join(seal_seq), Color(1, 0.9, 0.7), 2.0)
-				return true
-		return e is InputEventKey
 	if eyes and eyes.handle_input(e):
 		dojutsu = eyes.active
 		return true
@@ -96,59 +73,6 @@ func handle_input(e: InputEvent) -> bool:
 	if cloak and cloak.handle_input(e):
 		return true
 	return false
-
-
-# ------------------------------------------------------------------ mühür örme
-func _finish_seals() -> void:
-	p.model.overlay.set_pose("seal", 0.0)
-	if seal_seq.is_empty():
-		return
-	var pr = Game.profile
-	var found = ""
-	var known: Array = []   # bu diziyle eşleşen bilinen teknikler
-	var learnable = ""
-	for jid in Data.jutsu.keys():
-		if jid.begins_with("_"):
-			continue
-		var j: Dictionary = Data.jutsu[jid]
-		if j.get("seals", []) == seal_seq:
-			if jid in pr["learned"]:
-				known.append(jid)
-			elif learnable == "" and _can_discover(j):
-				learnable = jid
-	if known.size() == 1:
-		found = known[0]
-	elif known.size() > 1:
-		# aynı mühür dizisini paylaşan birden çok teknik: çubuğa (yuvalara) takılı olan seçilir, yoksa ilki
-		for sj in pr.get("slots", []):
-			if sj != null and String(sj) in known:
-				found = String(sj)
-				break
-		if found == "":
-			found = known[0]
-	if found != "":
-		# normal atışla aynı yol: bekleme, şart (sennin modu vb.), kaynak (taijutsu = stamina), ustalık; yalnız bedel %30 indirimli
-		c.begin_cast(found, true)
-	elif learnable != "":
-		Hud.banner("YENİ JUTSU KEŞFETTİN!", Data.jutsu[learnable]["name"], Color(0.6, 1, 0.7))
-		Progress.learn(learnable, false)
-	else:
-		Hud.msg("Mühürler bir şey oluşturmadı... (%s)" % " - ".join(seal_seq), Color(0.8, 0.8, 0.8))
-	seal_seq.clear()
-
-
-func _can_discover(j: Dictionary) -> bool:
-	var pr = Game.profile
-	if int(pr["level"]) < int(j.get("level", 1)) or LazyFx.g("Gear").eff_rank(pr) < int(j.get("rank", 0)):   # kaçakta Bingo sınıfı eşdeğer (S = Kage)
-		return false
-	if j.get("clan", "") != "" and j["clan"] != pr.get("clan", ""):
-		return false
-	var el = j.get("element", "")
-	if el != "" and not el in pr.get("elements", []):
-		return false
-	# görev/hoca ile öğrenilenler mühürle keşfedilemez
-	var learn = String(j.get("learn", ""))
-	return learn in ["element", "scroll", "academy", "clan"] or learn.begins_with("trainer")
 
 
 # ------------------------------------------------------------------ Dōjutsu (V)

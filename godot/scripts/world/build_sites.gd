@@ -50,10 +50,10 @@ class VillageStream extends Node3D:
 
 	func _build(node: Node3D, v: Dictionary, rec: Dictionary) -> void:
 		var id = String(v["id"])
-		var before = Interact.items.size()
-		var cached = LazyFx.g("VillageBake").try_load(node, id)
+		var cached = await LazyFx.g("VillageBake").load_async(node, id, rec)
+		if not is_instance_valid(node):
+			return
 		if cached != null:
-			rec["inter"] = Interact.items.slice(before)
 			rec["done"] = true
 			return
 		var snap = LazyFx.g("VillageBake").snapshot(id)

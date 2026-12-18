@@ -686,9 +686,9 @@ func _route(e: InputEvent) -> void:
 		use_item("pill")
 	elif e.is_action_pressed("pill_next"):
 		LazyFx.g("ClanMech").next_pill()
-	elif e.is_action_pressed("build_next") and not (Game.player != null and Game.player.combat != null and Game.player.combat.modes != null and Game.player.combat.modes.seal_mode):
+	elif e.is_action_pressed("build_next"):
 		preload("res://scripts/core/builds.gd").next()   # sonraki kurulum (jutsu çubuğu); savaşta da
-	elif e.is_action_pressed("build_prev") and not (Game.player != null and Game.player.combat != null and Game.player.combat.modes != null and Game.player.combat.modes.seal_mode):
+	elif e.is_action_pressed("build_prev"):
 		preload("res://scripts/core/builds.gd").prev()   # önceki kurulum (1'in solundaki " tuşu)
 
 
