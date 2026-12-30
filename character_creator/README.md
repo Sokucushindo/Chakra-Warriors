@@ -23,7 +23,7 @@ font from the web.
 - The skeleton has the same 65 bone names as `godot/assets/anim/mannequin_f.glb` and `ual2.glb`.
 - An exported character has a fixed shape. The sliders only work on this page.
 - Characters under 18 are always dressed. With no outfit chosen they wear a T-shirt and shorts.
-- Known issue: while walking, a raised thigh can show through the long coat and the armour skirt.
+- Known issue: when crouching or sitting, the thighs can still poke slightly through the armour skirt.
 
 ## Credits
 
